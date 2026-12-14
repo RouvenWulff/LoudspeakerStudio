@@ -46,3 +46,14 @@ over time.
 
 Simulation results should be independently verified before
 being relied upon for loudspeaker design decisions.
+
+## Open Source
+
+SonicForge is an open-source project licensed under the
+GNU General Public License v3.0 (GPL-3.0).
+
+Community contributions, feedback, bug reports and
+improvements are welcome.
+
+As this is primarily a personal passion project,
+there is no guarantee of regular updates or support.
