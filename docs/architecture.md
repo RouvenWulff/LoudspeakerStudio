@@ -52,6 +52,69 @@ precludes coherent acoustic summation or use as a complete complex impedance.
 A measured zero-degree phase is valid data. Compatibility of references across
 measurements requires separate checks before simulation.
 
+### Driver definitions and measurements
+
+`DriverDefinition()` creates an empty, valid definition with a generated
+`definition_id`. Manufacturer, model, classification and notes are optional
+text. Classification has no effect on driver behavior. Optional
+`ThieleSmallParameters`, acoustic measurements and a single optional
+`ImpedanceMeasurement` can be supplied independently. DC resistance never
+stands in for measured impedance. Validity does not imply that a particular
+simulation has sufficient data.
+
+`acoustic_measurements` takes an ordered sequence and retains its entries in
+an immutable tuple. Only a known plane **and** a known angle identify a
+position. Reject a repeated pair using exact equality of the stored degree
+values. Positive and negative zero coincide within one plane. Horizontal and
+vertical zero remain distinct. Retain every partially identified record in
+input order without assigning missing coordinates. No angular grid, on-axis
+sample or common frequency grid is required.
+
+### Manual Thiele-Small data
+
+The fields follow the [Klippel linear parameter definitions](https://docs.klippel.de/db-lab/latest/transducer-parameter-identification/lpm/lpm.html)
+with SI units. For [maximum linear excursion](https://www.daytonaudio.com/images/resources/UM12-22-Review-2.pdf#page=6)
+enter the one-way magnitude from rest. No peak-to-peak conversion or excursion
+limit calculation is performed.
+
+| Fields | Quantity | Unit |
+| --- | --- | --- |
+| `fs_hz` | Resonance frequency | Hz |
+| `re_ohm`, `le_h` | DC resistance, voice coil inductance | Ω, H |
+| `qms`, `qes`, `qts` | Mechanical, electrical and total quality factors | Dimensionless |
+| `vas_m3`, `sd_m2` | Equivalent compliance volume, effective diaphragm area | m³, m² |
+| `mms_kg`, `cms_m_per_n` | Moving mass including air load, suspension compliance | kg, m/N |
+| `rms_kg_per_s`, `bl_n_per_a` | Mechanical resistance, force factor magnitude | kg/s, N/A |
+| `xmax_m` | Maximum linear excursion, one way | m |
+
+All fields default to `None`. Use the same finite float64 conversion as for
+measurements. Require positive values for resonance, resistance, quality
+factors, volume, area, mass, compliance and force factor magnitude. Accept
+explicitly reported zero inductance or zero linear excursion as non-negative
+magnitudes distinct from unknown values. Reject any nonzero parameter that
+rounds to zero in storage. Check fields independently to preserve rounded
+specifications. No parameter is derived or reconciled.
+
+### Project driver instances
+
+`ProjectDriver(name=..., definition=...)` requires a nonblank display name
+and holds the immutable definition directly. Names may repeat. Each new
+instance gets its own `driver_id`. Both identifier fields accept non-nil UUIDs
+and default to newly generated UUIDs. Use `dataclasses.replace` for edits to
+retain identity. Replacing a definition leaves existing references unchanged.
+A future library copy can assign a fresh project definition ID and share
+immutable measurement objects without copying sample buffers or retaining a
+live link to a library entry.
+
+For now, each instance carries a separate immutable `DriverSimulationSettings`
+value in `settings`. Defaults are `Polarity.NORMAL`, 0 dB level adjustment,
+0 s manual time offset and no target distance. `Polarity.INVERTED` and signed
+finite adjustments are supported. A positive finite `target_distance_m` in
+meters records a requested correction. `None` disables it. The original
+distance may remain unknown. No setting changes the original data. The
+correction method, timing implications and ownership across versions remain
+open.
+
 ## Project data and ownership
 
 Represent these distinctions in `models` independently of the storage schema.

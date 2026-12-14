@@ -16,15 +16,13 @@ This protects against accidental edits, not deliberate bypasses of Python's
 attribute or memory protections.
 """
 
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import Enum
 
 import numpy as np
-from numpy.typing import ArrayLike, NDArray
+from numpy.typing import NDArray
 
-type _Scalar = float | np.float32 | np.float64 | np.longdouble
-type _Samples = ArrayLike | Sequence[_Scalar]
+from ._numeric import Samples, Scalar, as_float64, finite_scalar
 
 
 class MeasurementPlane(Enum):
@@ -32,51 +30,6 @@ class MeasurementPlane(Enum):
 
     HORIZONTAL = "horizontal"
     VERTICAL = "vertical"
-
-
-def _real_values(name: str, data: _Samples) -> NDArray[np.float64]:
-    """Convert finite real inputs to float64, preserving integer values exactly."""
-    if np.ma.is_masked(data):
-        raise ValueError(f"{name} must contain unmasked samples")
-    try:
-        values = np.asarray(data)
-    except (TypeError, ValueError) as error:
-        raise ValueError(f"{name} must contain real numbers") from error
-    if values.dtype.kind not in "iuf":
-        raise ValueError(f"{name} must contain real numbers")
-    if not np.isfinite(values).all():
-        raise ValueError(f"{name} must contain only finite numbers")
-    if values.dtype.kind in "iu":
-        try:
-            result = values.astype(np.float64, casting="same_value", copy=False)
-        except ValueError as error:
-            raise ValueError(f"{name} loses integer precision in float64") from error
-    else:
-        # Rounding to zero is checked by the field-specific positivity rules.
-        try:
-            with np.errstate(over="raise", invalid="raise", under="ignore"):
-                result = values.astype(np.float64, copy=False)
-        except FloatingPointError as error:
-            raise ValueError(f"{name} overflows float64") from error
-    if not np.isfinite(result).all():
-        raise ValueError(f"{name} must remain finite after conversion to float64")
-
-    # NumPy may promote integers and booleans in a mixed sequence.
-    # Compare original integers to the final float64 samples, even for longdouble.
-    if isinstance(data, Sequence) and result.ndim == 1:
-        for sample, converted in zip(data, result, strict=True):
-            if isinstance(sample, (bool, np.bool_)):
-                raise ValueError(f"{name} must contain real numbers, not booleans")
-            if isinstance(sample, (int, np.integer)) and int(sample) != int(converted):
-                raise ValueError(f"{name} loses integer precision during conversion")
-    return result
-
-
-def _scalar(name: str, value: _Scalar) -> float:
-    number = _real_values(name, value)
-    if number.ndim != 0:
-        raise ValueError(f"{name} must be a single number")
-    return float(number)
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +41,7 @@ class MeasurementMetadata:
     """
 
     original_filename: str | None = None
-    distance_m: _Scalar | None = None
+    distance_m: Scalar | None = None
     reference: str | None = None
     notes: str | None = None
 
@@ -98,16 +51,14 @@ class MeasurementMetadata:
             if value is not None and not isinstance(value, str):
                 raise TypeError(f"{name} must be a string or None")
         if self.distance_m is not None:
-            distance = _scalar("distance_m", self.distance_m)
+            distance = finite_scalar("distance_m", self.distance_m)
             if distance <= 0:
                 raise ValueError("distance_m must be strictly positive")
             object.__setattr__(self, "distance_m", distance)
 
 
-def _series(
-    name: str, data: _Samples, length: int | None = None
-) -> NDArray[np.float64]:
-    values = _real_values(name, data)
+def _series(name: str, data: Samples, length: int | None = None) -> NDArray[np.float64]:
+    values = as_float64(name, data)
     if values.ndim != 1:
         raise ValueError(f"{name} must be one-dimensional")
     if values.size == 0:
@@ -119,7 +70,7 @@ def _series(
     return values
 
 
-def _frequencies(data: _Samples) -> NDArray[np.float64]:
+def _frequencies(data: Samples) -> NDArray[np.float64]:
     frequencies = _series("frequency_hz", data)
     if np.any(frequencies <= 0):
         raise ValueError("frequency_hz must be strictly positive")
@@ -128,7 +79,7 @@ def _frequencies(data: _Samples) -> NDArray[np.float64]:
     return frequencies
 
 
-def _phase_bytes(phase_deg: _Samples | None, length: int) -> bytes | None:
+def _phase_bytes(phase_deg: Samples | None, length: int) -> bytes | None:
     if phase_deg is None:
         return None
     return _series("phase_deg", phase_deg, length).tobytes()
@@ -158,18 +109,18 @@ class AcousticMeasurement:
 
     def __init__(
         self,
-        frequency_hz: _Samples,
-        spl_db: _Samples,
-        phase_deg: _Samples | None = None,
+        frequency_hz: Samples,
+        spl_db: Samples,
+        phase_deg: Samples | None = None,
         *,
-        angle_deg: _Scalar | None = None,
+        angle_deg: Scalar | None = None,
         plane: MeasurementPlane | None = None,
         metadata: MeasurementMetadata | None = None,
     ) -> None:
         frequencies = _frequencies(frequency_hz)
         levels = _series("spl_db", spl_db, frequencies.size)
         if angle_deg is not None:
-            angle_deg = _scalar("angle_deg", angle_deg)
+            angle_deg = finite_scalar("angle_deg", angle_deg)
         if plane is not None and not isinstance(plane, MeasurementPlane):
             raise TypeError("plane must be a MeasurementPlane or None")
         _check_metadata(metadata)
@@ -216,9 +167,9 @@ class ImpedanceMeasurement:
 
     def __init__(
         self,
-        frequency_hz: _Samples,
-        magnitude_ohm: _Samples,
-        phase_deg: _Samples | None = None,
+        frequency_hz: Samples,
+        magnitude_ohm: Samples,
+        phase_deg: Samples | None = None,
         *,
         metadata: MeasurementMetadata | None = None,
     ) -> None:

@@ -1,0 +1,202 @@
+"""Immutable driver data, project identities and unapplied simulation settings."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field, fields
+from enum import Enum
+from uuid import UUID, uuid4
+
+from ._numeric import Scalar, finite_scalar
+from .measurements import AcousticMeasurement, ImpedanceMeasurement, MeasurementPlane
+
+
+def _validate_id(name: str, value: UUID) -> None:
+    if not isinstance(value, UUID):
+        raise TypeError(f"{name} must be a UUID")
+    if value.int == 0:
+        raise ValueError(f"{name} must not be the nil UUID")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ThieleSmallParameters:
+    """Optional, manually supplied driver data in SI units.
+
+    fs_hz is the resonance frequency, re_ohm the DC resistance and le_h the
+    voice coil inductance. qms, qes and qts are dimensionless mechanical,
+    electrical and total quality factors. vas_m3 is equivalent compliance
+    volume, sd_m2 effective diaphragm area and mms_kg moving mass including
+    air load. cms_m_per_n is suspension compliance, rms_kg_per_s mechanical
+    resistance and bl_n_per_a force factor magnitude. xmax_m is the maximum
+    linear excursion in one direction from rest.
+
+    None means unknown. Values must be finite and positive, except that
+    inductance and excursion may be explicitly zero. Each value is validated
+    independently. No missing or rounded specification is recalculated.
+    """
+
+    fs_hz: Scalar | None = None
+    re_ohm: Scalar | None = None
+    le_h: Scalar | None = None
+    qms: Scalar | None = None
+    qes: Scalar | None = None
+    qts: Scalar | None = None
+    vas_m3: Scalar | None = None
+    sd_m2: Scalar | None = None
+    mms_kg: Scalar | None = None
+    cms_m_per_n: Scalar | None = None
+    rms_kg_per_s: Scalar | None = None
+    bl_n_per_a: Scalar | None = None
+    xmax_m: Scalar | None = None
+
+    def __post_init__(self) -> None:
+        for parameter in fields(self):
+            name = parameter.name
+            supplied = getattr(self, name)
+            if supplied is None:
+                continue
+            value = finite_scalar(name, supplied)
+            if name in ("le_h", "xmax_m"):
+                # Only an explicit zero may be stored as zero, even if a tiny
+                # negative longdouble would round to negative zero.
+                if supplied < 0:
+                    raise ValueError(f"{name} must be non-negative")
+                if value == 0 and supplied != 0:
+                    raise ValueError(f"{name} is too small to retain in float64")
+            elif value <= 0:
+                raise ValueError(f"{name} must be strictly positive")
+            object.__setattr__(self, name, value)
+
+
+def _acoustic_measurements(
+    measurements: Sequence[AcousticMeasurement],
+) -> tuple[AcousticMeasurement, ...]:
+    """Keep the supplied order and reject only fully identified duplicates."""
+    if not isinstance(measurements, Sequence) or isinstance(
+        measurements, (str, bytes, bytearray)
+    ):
+        raise TypeError(
+            "acoustic_measurements must be a sequence of AcousticMeasurement"
+        )
+
+    snapshot = tuple(measurements)
+    seen: set[tuple[MeasurementPlane, float]] = set()
+    for index, measurement in enumerate(snapshot):
+        if not isinstance(measurement, AcousticMeasurement):
+            raise TypeError(
+                f"acoustic_measurements[{index}] must be an AcousticMeasurement"
+            )
+        plane, angle = measurement.plane, measurement.angle_deg
+        if plane is None or angle is None:
+            continue
+        if (plane, angle) in seen:
+            raise ValueError(
+                f"Duplicate {plane.value} acoustic measurement at {angle} degrees"
+            )
+        seen.add((plane, angle))
+    return snapshot
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DriverDefinition:
+    """Reusable original data with an automatically generated non-nil UUID.
+
+    All descriptive fields are optional text. Classification is a free-form
+    label with no physical effect. A definition can start empty and be updated
+    with dataclasses.replace, retaining its definition_id.
+
+    The acoustic sequence is stored as a tuple sharing immutable measurements.
+    A known plane and angle in degrees together must be unique. Records missing
+    either field remain separate. Impedance and Thiele-Small data are optional
+    and independent. Missing phase and missing measurements remain unknown.
+    """
+
+    definition_id: UUID = field(default_factory=uuid4)
+    manufacturer: str | None = None
+    model: str | None = None
+    classification: str | None = None
+    notes: str | None = None
+    thiele_small: ThieleSmallParameters | None = None
+    acoustic_measurements: Sequence[AcousticMeasurement] = ()
+    impedance_measurement: ImpedanceMeasurement | None = None
+
+    def __post_init__(self) -> None:
+        _validate_id("definition_id", self.definition_id)
+        for name in ("manufacturer", "model", "classification", "notes"):
+            value = getattr(self, name)
+            if value is not None and not isinstance(value, str):
+                raise TypeError(f"{name} must be a string or None")
+        if self.thiele_small is not None and not isinstance(
+            self.thiele_small, ThieleSmallParameters
+        ):
+            raise TypeError("thiele_small must be ThieleSmallParameters or None")
+        if self.impedance_measurement is not None and not isinstance(
+            self.impedance_measurement, ImpedanceMeasurement
+        ):
+            raise TypeError(
+                "impedance_measurement must be an ImpedanceMeasurement or None"
+            )
+        object.__setattr__(
+            self,
+            "acoustic_measurements",
+            _acoustic_measurements(self.acoustic_measurements),
+        )
+
+
+class Polarity(Enum):
+    """Electrical polarity requested for a driver instance."""
+
+    NORMAL = "normal"
+    INVERTED = "inverted"
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class DriverSimulationSettings:
+    """Neutral by default. These settings never modify measurements.
+
+    Level adjustment in dB and manual time offset in seconds may have either
+    sign and must be finite. A finite, positive target_distance_m in meters
+    requests a distance correction. None disables it. No original distance,
+    correction formula or propagation delay is inferred.
+    """
+
+    polarity: Polarity = Polarity.NORMAL
+    level_adjustment_db: Scalar = 0.0
+    time_offset_s: Scalar = 0.0
+    target_distance_m: Scalar | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.polarity, Polarity):
+            raise TypeError("polarity must be Polarity.NORMAL or Polarity.INVERTED")
+        for name in ("level_adjustment_db", "time_offset_s"):
+            object.__setattr__(self, name, finite_scalar(name, getattr(self, name)))
+        if self.target_distance_m is not None:
+            distance = finite_scalar("target_distance_m", self.target_distance_m)
+            if distance <= 0:
+                raise ValueError("target_distance_m must be strictly positive")
+            object.__setattr__(self, "target_distance_m", distance)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ProjectDriver:
+    """One project instance with a required nonblank name and driver definition.
+
+    A new instance receives its own non-nil UUID. Names may repeat. Replacing
+    the name or settings with dataclasses.replace preserves driver_id. The
+    instance holds an immutable definition directly, without a library lookup.
+    The settings association is provisional until version ownership is decided.
+    """
+
+    name: str
+    definition: DriverDefinition
+    driver_id: UUID = field(default_factory=uuid4)
+    settings: DriverSimulationSettings = field(default_factory=DriverSimulationSettings)
+
+    def __post_init__(self) -> None:
+        _validate_id("driver_id", self.driver_id)
+        if not isinstance(self.name, str):
+            raise TypeError("name must be a string")
+        if not self.name.strip():
+            raise ValueError("name must contain at least one non-whitespace character")
+        if not isinstance(self.definition, DriverDefinition):
+            raise TypeError("definition must be a DriverDefinition")
+        if not isinstance(self.settings, DriverSimulationSettings):
+            raise TypeError("settings must be DriverSimulationSettings")
