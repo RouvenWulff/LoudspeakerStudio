@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/logo.png" alt="SonicForge Logo" width="220">
+</p>
+
 # SonicForge
 
 ### Loudspeaker Engineering Studio
