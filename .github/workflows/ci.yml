@@ -49,6 +49,12 @@ jobs:
       - name: Check installed dependencies
         run: python -m pip check
 
+      - name: Install Qt system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libegl1
+
       - name: Run tests
         env:
           QT_QPA_PLATFORM: offscreen
