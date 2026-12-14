@@ -1,7 +1,7 @@
 # SonicForge architecture
 
 The packages under [`src/sonicforge/`](../src/sonicforge/) establish the
-boundaries for future code. They currently contain only package descriptions.
+dependency boundaries for SonicForge.
 Keep package imports free of startup work such as creating a Qt application,
 opening a database or loading a project.
 
@@ -26,6 +26,31 @@ Read each row from left to right. Each name is relative to `sonicforge`.
 Keep shared domain data in `models` so results can travel back to callers
 without reverse imports. Keep Qt types, database records and file formats out
 of these models. The application coordinates operations that span packages.
+
+### Original measurements
+
+`sonicforge.models` exposes `AcousticMeasurement` and `ImpedanceMeasurement`.
+Each stores its own frequency grid in Hz, levels in dB SPL or impedance
+magnitudes in ohms, and optional phase in degrees. These units preserve the
+measurement representation before any conversion for simulation. Frozen
+objects store samples in immutable byte buffers and expose read-only NumPy
+`float64` views. The buffers are private in-memory data, independent of any
+future file format.
+
+Samples, angles and distances use `float64` precision. Floating-point inputs
+may round during conversion. The precision and range of NumPy `longdouble`
+depend on the platform and can match those of `float64`. Integer inputs must
+retain their exact value. Reject non-finite inputs, overflow and non-finite
+results. Validate dimensions, lengths and physical constraints on the converted
+values. Frequencies, impedance magnitudes and distances must remain positive.
+Frequencies must still increase strictly, even when rounding would merge two
+distinct input frequencies.
+
+Unknown fields remain `None`, including the optional `MeasurementMetadata`,
+measurement distance, acoustic angle and `MeasurementPlane`. A missing phase
+precludes coherent acoustic summation or use as a complete complex impedance.
+A measured zero-degree phase is valid data. Compatibility of references across
+measurements requires separate checks before simulation.
 
 ## Project data and ownership
 
