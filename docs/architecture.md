@@ -106,14 +106,18 @@ A future library copy can assign a fresh project definition ID and share
 immutable measurement objects without copying sample buffers or retaining a
 live link to a library entry.
 
-For now, each instance carries a separate immutable `DriverSimulationSettings`
-value in `settings`. Defaults are `Polarity.NORMAL`, 0 dB level adjustment,
-0 s manual time offset and no target distance. `Polarity.INVERTED` and signed
-finite adjustments are supported. A positive finite `target_distance_m` in
-meters records a requested correction. `None` disables it. The original
-distance may remain unknown. No setting changes the original data. The
-correction method, timing implications and ownership across versions remain
-open.
+`ProjectDriver.settings` holds an immutable `DriverSimulationSettings`.
+Its finite, signed `level_adjustment_db` defaults to 0 dB and is the only
+level adjustment for that instance across all versions. This approved
+decision supersedes the proposal for per-version gain. The former
+`DriverSimulationSettings.polarity` field has been removed. Use the version's
+`polarity_for(driver_id)` instead.
+
+**Provisional ownership.** The same settings currently hold finite, signed
+`time_offset_s` (default 0 s) and optional positive finite `target_distance_m`
+in meters. `None` disables correction. The original distance may be unknown.
+The final scope of these two settings, the correction method and timing
+implications remain open. No settings are applied to the original data.
 
 ### Electrical circuits
 
@@ -188,7 +192,6 @@ immutable nodes and components. An application can use `dataclasses.replace`
 to edit a component while retaining its ID, then replace the circuit's
 component sequence. Update related nodes and assignments together in one
 replacement to avoid dangling references. The original circuit remains intact.
-This does not prescribe how a future version is duplicated.
 
 Structural validation checks types, values, identities and node references.
 Empty circuits, unused nodes, missing ground, open terminals, unassigned
@@ -202,9 +205,9 @@ Represent these distinctions in `models` independently of the storage schema.
 
 | Scope | Data |
 | --- | --- |
-| Project | Driver definitions, immutable original measurements and metadata, crossover versions, active version and persistent version numbering |
-| Crossover version | Stable identity independent of its name, schematic, explicit electrical connections, component values and tolerances |
-| Driver instance | Simulation settings applied to the original data during calculation |
+| Project | Driver instances, shared definitions, original measurements, metadata and Thiele-Small parameters, ordered crossover versions, active UUID and next number |
+| Crossover version | Stable UUID, assigned number, name, circuit including connectivity, values, tolerances, adjustment modes and driver assignments, per-driver polarity |
+| Project driver instance | Level adjustment shared across versions, provisionally also time offset and target distance |
 | Diagram instance | Project display configuration, including type, axes, smoothing, visible curves and comparison version selections |
 
 Keep electrical connectivity independent of drawing coordinates. The solver
@@ -212,10 +215,70 @@ must be able to use the connections without interpreting wire crossings,
 symbol positions or Qt objects. Duplicating a version must isolate its
 editable circuit data while preserving access to shared project measurements.
 
-**Proposal.** Scope driver instance settings to each crossover version.
-Before fixing the schema, resolve the [ownership questions](product-requirements.md#crossover-versions)
-around shared driver edits, instance identity and settings. Keep display
-settings separate from all simulation inputs.
+### Crossover version management
+
+`CrossoverVersions.initial()` creates and activates an empty `Version 1`.
+The ordered collection requires at least one `CrossoverVersion`, unique
+non-nil version UUIDs, unique positive integer numbers and exactly one
+`active_version_id` pointing to an existing version. `next_number` is a
+positive integer greater than every assigned number. Booleans and floating
+values are invalid numbers. Restore the counter explicitly with the ordered
+versions and active UUID. It cannot be inferred from remaining versions
+after a deletion.
+
+- `get(version_id)` and `active_version` retrieve versions. `activate(version_id)`
+  changes only the selection. Operations on an unknown UUID raise `KeyError`.
+- `create()` and `duplicate(version_id)` append and activate a new UUID, assign
+  `next_number`, name it `Version N` and advance the counter. Only duplication
+  carries over a circuit and polarity entries.
+- `rename(version_id, name)` accepts repeated names and preserves the exact
+  text if it contains a non-whitespace character. Names never select a version.
+- `update(version)` replaces the version with that UUID in place in the order
+  and rejects a changed number. To edit a circuit, pass a copy made with
+  `dataclasses.replace(version, circuit=edited_circuit)`. Editing an inactive
+  version leaves the active UUID intact.
+- `delete(version_id)` rejects deletion of the last version. Removing the active
+  version selects the preceding entry, or the next entry when removing the
+  first. No other deletion changes the selection. Neither deletion nor renaming
+  changes assigned numbers or the counter.
+
+Each operation returns a new validated state. Input sequences become tuples.
+Failed operations leave prior states intact. A duplicate may share the
+immutable circuit and polarity entries until an edit replaces them. Duplication
+retains component and node UUIDs, including terminal and ground references.
+
+These UUIDs are local to each version. For editing, selection and comparison,
+identify components by `(version_id, component_id)` and nodes by
+`(version_id, node_id)`. Future persistence must restore references within
+the owning version and keep objects with matching local IDs in different
+versions distinct. Simulation caches must respect the same scope and account
+for changes to simulation inputs even when the IDs stay the same.
+
+`DriverPolarity(driver_id=..., polarity=...)` stores a `Polarity` value for
+one non-nil project driver UUID. Each version accepts at most one entry per
+driver. `version.polarity_for(driver_id)` returns `Polarity.NORMAL` when absent.
+`versions.set_polarity(version_id, driver_id, polarity)` changes only that
+entry. The terminal assignments in the circuit remain independent of this
+setting. Driver existence and access to current project settings require the
+future project model. Empty circuits and unresolved assignments are allowed.
+
+### Required Phase 1.5 integration tests
+
+Resolve each circuit's driver assignments and polarity references against the
+project's current driver instances. Test the following with the project model.
+
+1. Change a project driver's level after duplicating a version. Verify that
+   every version referencing the driver resolves the new level.
+2. Set opposite polarities for the same driver in two versions. Verify that
+   changing its shared level preserves both polarities and that neither edit
+   alters the original measurements.
+3. Give two project drivers the same definition. Verify that changing one
+   driver's level leaves the other's level unchanged.
+4. Create, duplicate and delete versions. Verify that project driver IDs,
+   settings, definitions and original measurements remain intact, including
+   after removal of the last version referencing a particular driver.
+5. Detect unknown driver IDs in circuit assignments and polarity entries at
+   the project boundary while allowing intentionally unassigned driver elements.
 
 ## From import to display
 

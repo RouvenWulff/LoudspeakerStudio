@@ -24,6 +24,7 @@ from .measurements import (
     MeasurementMetadata,
     MeasurementPlane,
 )
+from .versions import CrossoverVersion, CrossoverVersions, DriverPolarity
 
 __all__ = [
     "ACVoltageSource",
@@ -32,8 +33,11 @@ __all__ = [
     "Circuit",
     "CircuitNode",
     "Component",
+    "CrossoverVersion",
+    "CrossoverVersions",
     "DriverDefinition",
     "DriverElement",
+    "DriverPolarity",
     "DriverSimulationSettings",
     "ImpedanceMeasurement",
     "Inductor",

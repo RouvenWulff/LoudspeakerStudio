@@ -56,7 +56,8 @@ its own visual design. Do not copy proprietary assets or implementation details.
 
 Users must be able to define drivers directly within a project. A project
 shares its driver definitions and original measurements across crossover
-versions. Each driver instance can have its own simulation settings.
+versions. Each project driver has its own level adjustment shared across
+versions. Its polarity can differ between versions.
 
 ### User Driver Library
 
@@ -137,13 +138,13 @@ Keep three layers separate throughout import, calculation, display and saving.
 | Layer | Contents | Effect of changes |
 | --- | --- | --- |
 | Original measurements | Original source data, acoustic and impedance magnitudes and phases, measurement metadata and import interpretation sufficient for reproduction | Preserve unchanged. Never apply project corrections to the originals. |
-| Simulation settings | Per driver instance, allow polarity inversion, level adjustment in dB, manual time offset and optional measurement distance correction | Start neutral. Apply only during calculation. |
+| Simulation settings | Project driver level adjustment in dB, version-specific driver polarity, manual time offset and optional measurement distance correction | Start neutral. Apply only during calculation. |
 | Display settings | Smoothing, axis limits, curve visibility, colors and styles, tolerance overlays, layout, cursor and frequency-axis synchronization | Affect presentation only. Preserve measurements and underlying results and avoid unnecessary recalculation. |
 
 Distinguish unknown metadata from explicitly specified values. Document the
 physical assumptions behind distance correction before use. It must never
-silently add a propagation delay. The [version ownership proposal](#crossover-versions)
-concerns where simulation settings are stored.
+silently add a propagation delay. See [crossover versions](#crossover-versions)
+for the scope of each setting.
 
 ## Passive crossover editor
 
@@ -249,21 +250,35 @@ initial release. Create and activate `Version 1` with a new project.
   increasing number. Never reuse deleted numbers or renumber other versions
   after deletion or renaming. Use stable internal identifiers independent of
   names.
-- Allow activation and optional renaming at any time. Confirm deletion.
-- Each version owns its schematic, electrical connectivity, component values
-  and tolerances. Editing a version, including a duplicate, must not
-  unintentionally change any other version.
+- Allow activation and optional renaming of any version. Names must contain
+  a non-whitespace character and may repeat. Renaming preserves the assigned
+  number. Exactly one version is active.
+- Confirm deletion in the application. Keep at least one version. Deleting
+  the active version selects its predecessor in collection order, or the next
+  version if the first was deleted. Deleting another version keeps the selection.
+- Each version owns its schematic, electrical connectivity, component values,
+  tolerances, adjustment modes, driver assignments and per-driver polarity.
+  A duplicate retains those choices and can be edited independently. Empty
+  and unfinished circuits are valid. Polarity defaults to normal.
 - Diagram configuration is generally project-wide. Let users choose comparison
   versions separately for each compatible diagram. Make comparison curves
   visually distinguishable from tolerance curves.
 
-**Proposed ownership.** Store polarity, gain, time offset and distance
-correction independently for each driver instance in each version.
+**Approved ownership.** The project driver owns the single level adjustment
+for measurement alignment, initially 0 dB. This supersedes the earlier proposal
+for independent gain in each version. Changing this value affects every version
+using that driver. Two instances sharing a driver definition can have different
+adjustments. Version operations must leave these settings intact. Attenuation
+from electrical components belongs to the future network calculation.
 
-**Open decisions.** Confirm the scope of those settings, how instances refer
-to shared drivers across versions and how edits to shared definitions or
-measurement assignments affect dependent versions. Define the behavior when
-deleting the last version. Do not assume an immutable snapshot mechanism.
+Versions reference the shared project driver by its stable identifier. Each
+version independently selects normal or inverted polarity for that driver.
+Neither setting changes original measurements or library entries.
+
+**Provisional implementation.** Manual time offset and optional distance
+correction currently belong to the project driver. Their final scope remains
+open, as does the handling of changes to shared definitions and measurement
+assignments in dependent versions.
 
 ## Simulation and scientific accuracy
 
@@ -380,9 +395,12 @@ following project data.
 
 - Project metadata, driver definitions, required original measurement data
   and the metadata needed to reproduce the import and simulation.
-- All crossover versions with identifiers, names, schematics, connectivity,
-  component values and tolerances, and all applicable simulation settings.
-- The active version and persistent naming counter or equivalent state.
+- Project driver identifiers and their shared level adjustments.
+- All crossover versions in order with identifiers, assigned numbers, names,
+  schematics, connectivity, component values, tolerances, adjustment modes,
+  driver assignments and polarities. Preserve all other applicable settings.
+- The active version identifier and next automatic number, even after deleting
+  the highest-numbered version.
 - Diagram types and configuration, layout and sizes, frequency and SPL axes,
   smoothing, curve visibility and styles, tolerance display, comparison
   selections and both synchronization settings.

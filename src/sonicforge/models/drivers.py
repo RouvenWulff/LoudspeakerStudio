@@ -136,7 +136,7 @@ class DriverDefinition:
 
 
 class Polarity(Enum):
-    """Electrical polarity requested for a driver instance."""
+    """Electrical polarity of a project driver in one crossover version."""
 
     NORMAL = "normal"
     INVERTED = "inverted"
@@ -144,22 +144,19 @@ class Polarity(Enum):
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class DriverSimulationSettings:
-    """Neutral by default. These settings never modify measurements.
+    """Project-wide settings for one driver, shared across crossover versions.
 
-    Level adjustment in dB and manual time offset in seconds may have either
-    sign and must be finite. A finite, positive target_distance_m in meters
-    requests a distance correction. None disables it. No original distance,
-    correction formula or propagation delay is inferred.
+    Level adjustment in dB and manual time offset in seconds are finite and
+    signed. A positive finite target_distance_m in meters requests a distance
+    correction. None disables it. Ownership of time and distance is provisional.
+    Polarity belongs to the crossover version. No original data is modified.
     """
 
-    polarity: Polarity = Polarity.NORMAL
     level_adjustment_db: Scalar = 0.0
     time_offset_s: Scalar = 0.0
     target_distance_m: Scalar | None = None
 
     def __post_init__(self) -> None:
-        if not isinstance(self.polarity, Polarity):
-            raise TypeError("polarity must be Polarity.NORMAL or Polarity.INVERTED")
         for name in ("level_adjustment_db", "time_offset_s"):
             object.__setattr__(self, name, finite_scalar(name, getattr(self, name)))
         if self.target_distance_m is not None:
@@ -176,7 +173,7 @@ class ProjectDriver:
     A new instance receives its own non-nil UUID. Names may repeat. Replacing
     the name or settings with dataclasses.replace preserves driver_id. The
     instance holds an immutable definition directly, without a library lookup.
-    The settings association is provisional until version ownership is decided.
+    Its settings hold the sole level adjustment for this driver across versions.
     """
 
     name: str

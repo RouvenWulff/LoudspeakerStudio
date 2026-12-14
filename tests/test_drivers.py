@@ -12,11 +12,11 @@ from numpy.testing import assert_array_equal
 from sonicforge.models import (
     AcousticMeasurement,
     DriverDefinition,
+    DriverPolarity,
     DriverSimulationSettings,
     ImpedanceMeasurement,
     MeasurementMetadata,
     MeasurementPlane,
-    Polarity,
     ProjectDriver,
     ThieleSmallParameters,
 )
@@ -303,17 +303,16 @@ def test_settings_are_independent_and_leave_originals_unchanged() -> None:
     left = ProjectDriver(name="Left", definition=definition)
     right = ProjectDriver(name="Right", definition=definition)
     settings = DriverSimulationSettings(
-        polarity=Polarity.INVERTED,
         level_adjustment_db=-3,
         time_offset_s=0.002,
         target_distance_m=1.5,
     )
     adjusted = replace(left, settings=settings)
     assert adjusted.driver_id == left.driver_id
-    assert adjusted.settings.polarity is Polarity.INVERTED
+    assert adjusted.settings.level_adjustment_db == -3
     assert adjusted.settings.target_distance_m == 1.5
     assert left.settings == right.settings
-    assert right.settings.polarity is Polarity.NORMAL
+    assert not hasattr(right.settings, "polarity")
     assert right.settings.level_adjustment_db == 0
     assert right.settings.time_offset_s == 0
     assert right.settings.target_distance_m is None
@@ -369,7 +368,7 @@ def test_reject_incompatible_field_types() -> None:
     with pytest.raises(TypeError, match="settings"):
         ProjectDriver(name="A", definition=DriverDefinition(), settings={})  # type: ignore[arg-type]
     with pytest.raises(TypeError, match="polarity"):
-        DriverSimulationSettings(polarity=-1)  # type: ignore[arg-type]
+        DriverPolarity(driver_id=UUID(int=1), polarity=-1)  # type: ignore[arg-type]
     with pytest.raises(ValueError, match="qms"):
         ThieleSmallParameters(qms=True)
     with pytest.raises(ValueError, match="level_adjustment_db"):
