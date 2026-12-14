@@ -59,6 +59,13 @@ shares its driver definitions and original measurements across crossover
 versions. Each project driver has its own level adjustment shared across
 versions. Its polarity can differ between versions.
 
+Projects can start without drivers or measurements. An unassigned driver
+element is valid during editing. Every assigned driver and explicit polarity
+must refer to an existing project driver, including in inactive versions.
+Replacing one driver's definition affects every version using that driver.
+Other instances retain their own definitions, even if they previously shared
+the same data.
+
 ### User Driver Library
 
 The User Driver Library is optional, initially empty, local and maintained by
@@ -277,8 +284,7 @@ Neither setting changes original measurements or library entries.
 
 **Provisional implementation.** Manual time offset and optional distance
 correction currently belong to the project driver. Their final scope remains
-open, as does the handling of changes to shared definitions and measurement
-assignments in dependent versions.
+open.
 
 ## Simulation and scientific accuracy
 

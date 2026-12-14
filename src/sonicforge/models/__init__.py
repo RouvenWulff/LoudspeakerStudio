@@ -24,6 +24,7 @@ from .measurements import (
     MeasurementMetadata,
     MeasurementPlane,
 )
+from .project import Project, ResolvedDriver
 from .versions import CrossoverVersion, CrossoverVersions, DriverPolarity
 
 __all__ = [
@@ -44,8 +45,10 @@ __all__ = [
     "MeasurementMetadata",
     "MeasurementPlane",
     "Polarity",
+    "Project",
     "ProjectDriver",
     "Resistor",
+    "ResolvedDriver",
     "ThieleSmallParameters",
     "ValueAdjustmentMode",
 ]

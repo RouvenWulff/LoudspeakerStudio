@@ -205,15 +205,78 @@ Represent these distinctions in `models` independently of the storage schema.
 
 | Scope | Data |
 | --- | --- |
-| Project | Driver instances, shared definitions, original measurements, metadata and Thiele-Small parameters, ordered crossover versions, active UUID and next number |
+| Project | Stable project UUID, name, optional notes, driver instances, shared definitions, original measurements, metadata and Thiele-Small parameters, ordered crossover versions, active UUID and next number |
 | Crossover version | Stable UUID, assigned number, name, circuit including connectivity, values, tolerances, adjustment modes and driver assignments, per-driver polarity |
 | Project driver instance | Level adjustment shared across versions, provisionally also time offset and target distance |
-| Diagram instance | Project display configuration, including type, axes, smoothing, visible curves and comparison version selections |
+| Future diagram instance | Project display configuration, including type, axes, smoothing, visible curves and comparison version selections |
 
 Keep electrical connectivity independent of drawing coordinates. The solver
 must be able to use the connections without interpreting wire crossings,
 symbol positions or Qt objects. Duplicating a version must isolate its
 editable circuit data while preserving access to shared project measurements.
+
+### Project interface
+
+`sonicforge.models.Project` is the authoritative in-memory project state.
+`Project()` creates a fresh non-nil `project_id`, the name `"Untitled"`,
+`notes=None`, no drivers and an empty, active `Version 1`. No file is needed.
+Pass `name` and optional text `notes` at construction or use `rename(name)`
+and `with_notes(notes)` later. Names must contain a non-whitespace character.
+Both fields preserve supplied text. Pass `None` to clear the notes.
+
+The application can read `project.name`, `project.drivers`,
+`project.crossover_versions.versions` and `project.active_version.circuit`.
+Each edit returns a new frozen project with the same UUID. The application
+can adopt the returned value after validation succeeds. A rejected edit leaves
+the previous project intact. No application services are needed for editing.
+
+#### Driver ownership and resolution
+
+The project snapshots the ordered driver sequence as a tuple. Use
+`add_driver(driver)`, `get_driver(driver_id)`, `rename_driver(driver_id, name)`
+and `update_driver(driver)`. Adding requires a unique driver UUID. Updating
+matches an existing UUID and preserves its position. Operations that look up
+an unknown driver or version raise `KeyError`.
+
+To replace a definition, pass `replace(driver, definition=new_definition)`
+from `dataclasses` to `update_driver`. Only that instance changes, even when
+others share the previous definition object or definition UUID. A definition
+UUID does not imply synchronization. Each referencing version sees the new
+definition through the driver UUID. Older project states retain their original
+definitions and immutable measurement buffers.
+
+`set_driver_settings(driver_id, settings)` replaces the project driver's
+settings across versions. `resolve_driver(driver_id, version_id)` requires
+both IDs to exist, even when the driver has yet to be placed. It returns an
+immutable `ResolvedDriver` with the current `driver` (including `definition`
+and `settings`) and that version's effective `polarity`. Missing entries
+resolve to normal. Resolve again after edits. This derived view is never
+stored in the project and applies no corrections to measurements.
+
+#### Version edits and reference checks
+
+`Project` delegates `create_version()`, `duplicate_version(version_id)`,
+`activate_version(version_id)`, `rename_version(version_id, name)`,
+`delete_version(version_id)` and `update_version(version)` to
+`CrossoverVersions`. Use `set_circuit(version_id, circuit)` to replace only
+the circuit and `set_polarity(version_id, driver_id, polarity)` to set one
+explicit polarity. These operations preserve the collection's numbering
+history and selection rules.
+
+Construction and every edit check all versions, including inactive ones.
+An unassigned `DriverElement` with `driver_id=None` is valid. An unknown
+assigned UUID or explicit polarity for an unknown driver raises `ValueError`
+with the version, reference and missing UUID. A driver may still lack
+measurements, phase or parameters. Structural validity permits unfinished
+circuits and makes no guarantee about simulation readiness.
+
+**Current removal policy.** `versions_using_driver(driver_id)` returns each
+referencing version once, in collection order. `remove_driver(driver_id)`
+rejects removal while any circuit assignment or explicit polarity remains,
+including an explicit normal entry. To release a driver, explicitly reassign
+or unassign its elements and remove its entries from `driver_polarities`
+using `update_version`. Removing the last reference leaves the driver in the
+project until explicitly removed. The future UI workflow remains open.
 
 ### Crossover version management
 
@@ -259,13 +322,14 @@ one non-nil project driver UUID. Each version accepts at most one entry per
 driver. `version.polarity_for(driver_id)` returns `Polarity.NORMAL` when absent.
 `versions.set_polarity(version_id, driver_id, polarity)` changes only that
 entry. The terminal assignments in the circuit remain independent of this
-setting. Driver existence and access to current project settings require the
-future project model. Empty circuits and unresolved assignments are allowed.
+setting. A standalone version can contain unresolved IDs. Adding it to a
+project requires every assigned ID to resolve to a project driver.
 
 ### Required Phase 1.5 integration tests
 
-Resolve each circuit's driver assignments and polarity references against the
-project's current driver instances. Test the following with the project model.
+All five cases are implemented and passed locally in
+[`tests/test_project.py`](../tests/test_project.py). Run them independently
+with `python -m pytest tests/test_project.py -k test_integration_`.
 
 1. Change a project driver's level after duplicating a version. Verify that
    every version referencing the driver resolves the new level.
@@ -274,7 +338,7 @@ project's current driver instances. Test the following with the project model.
    alters the original measurements.
 3. Give two project drivers the same definition. Verify that changing one
    driver's level leaves the other's level unchanged.
-4. Create, duplicate and delete versions. Verify that project driver IDs,
+4. Create, duplicate, activate, rename and delete versions. Verify that driver IDs,
    settings, definitions and original measurements remain intact, including
    after removal of the last version referencing a particular driver.
 5. Detect unknown driver IDs in circuit assignments and polarity entries at
