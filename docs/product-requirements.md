@@ -1,7 +1,13 @@
 # SonicForge product requirements
 
-This partial draft records product goals from the [project guidelines](../AGENTS.md)
-and the [architecture guide](architecture.md). It describes intended behavior.
+This document describes intended behavior. The [architecture guide](architecture.md)
+assigns responsibilities to the existing packages. The [project guidelines](../AGENTS.md)
+apply throughout development.
+
+Unless marked otherwise, the requirements below are **approved for the
+initial release**. Optional controls let users opt in. **Proposals** need
+approval, **open decisions** need clarification and **deferred features** are
+outside this release. The requirements describe planned functionality.
 
 ## Product scope
 
@@ -9,84 +15,402 @@ SonicForge is an open-source desktop application for professional loudspeaker
 design, simulation and optimization. Target platforms are macOS on Intel and
 Apple Silicon, Windows and Linux.
 
-## Projects and external data
+The initial release focuses exclusively on measurement-based loudspeaker
+simulation and passive crossover development. Experienced loudspeaker
+developers are the primary users. Optional assistance should help beginners
+without restricting experienced users. Prioritize scientific accuracy,
+reproducibility, responsiveness and efficient engineering workflows.
 
-- Let users manage, save and reopen projects offline.
-- Support importing and exporting measurements and other external files.
-- Validate external data and never execute code embedded in project or
-  measurement files.
-- Keep cloud services optional. Telemetry and analytics require explicit
-  approval from the project owner.
+### Main workflow
 
-## User Driver Library
+1. Create a project.
+2. Define project drivers.
+3. Import acoustic and impedance measurements.
+4. Design a passive crossover.
+5. Adjust component values.
+6. Analyze simulation results.
+7. Compare crossover versions.
+8. Save and reopen the self-contained project to continue work.
 
-The User Driver Library is planned but has not yet been implemented.
+## Main window
 
-### General principles
+Use the general workflow familiar to VituixCAD users while giving SonicForge
+its own visual design. Do not copy proprietary assets or implementation details.
 
-Users must be able to create and maintain a personal library to store and
-retrieve their loudspeaker driver data locally. The library must start empty,
-and its use must be optional. All library functions must work offline.
+- Place the schematic editor on the left and simulation diagrams on the right.
+  Start near a 35% / 65% width split with an adjustable divider.
+- Put a collapsible component properties editor below the schematic. Provide
+  a collapsible project explorer, hidden by default.
+- Put workspace navigation at the top and status information at the bottom.
+  Integrate tools and additional workspaces into the main window. Allow future
+  workspaces without showing placeholders for deferred features.
+- Keep the interface compact and information-dense. Provide an English
+  interface that can support additional languages later.
+- Support high-DPI displays, light and dark themes, accessible colors and
+  controls, and consistent typography, spacing and terminology. Use the
+  SonicForge orange accent sparingly.
+- Keep the interface responsive during simulations. Provide interactive
+  diagrams with clearly labeled physical quantities and units.
 
-### Library management
+## Project drivers and measurements
 
-Users should be able to perform the following tasks.
+Users must be able to define drivers directly within a project. A project
+shares its driver definitions and original measurements across crossover
+versions. Each driver instance can have its own simulation settings.
 
-- Create, edit, duplicate and delete driver entries.
-- Search and filter entries.
-- Enter Thiele-Small parameters manually.
-- Associate their own frequency response and impedance measurements with
-  driver entries.
-- Reuse driver entries across multiple projects.
-- Import and export their personal driver library.
+### User Driver Library
 
-### Project integration
+The User Driver Library is optional, initially empty, local and maintained by
+the user. All library functions must work offline. Support the following tasks.
 
-Users must be able to create drivers for a specific project without adding
-them to their personal library.
+- Create, edit, duplicate, delete, search and filter personal driver entries.
+- Enter Thiele-Small parameters manually and associate their own frequency
+  response and impedance measurements with an entry.
+- Import and export individual entries and the personal library.
+- Reuse entries across multiple projects.
 
-When a user selects a library entry for a project, SonicForge must copy the
-driver data into the project. Projects must not depend on permanent references
-to external library entries. Editing or deleting a library entry must never
-silently change existing projects.
+Adding a library driver copies its definition and required measurement data
+into the project. Later changes to or deletion of the library entry must
+never affect existing projects. Project adjustments must never change the
+library entry. Thiele-Small data does not enable enclosure simulation in
+this release.
 
-Projects must remain portable, self-contained and reproducible. The future
-project format should support embedding the measurement data needed to
-reproduce simulations.
+SonicForge must not ship a predefined driver database, provide a centrally
+maintained online database, scrape manufacturer websites automatically or
+require cloud services. The project assumes no responsibility for maintaining
+manufacturers' driver specifications.
 
-### Explicit exclusions
+Library storage belongs to `persistence`. Driver models remain independent of
+storage, UI and simulation algorithms. **Open decisions** include the library
+schema, exact storage format and user interface.
 
-- SonicForge must not ship with any predefined driver database, including
-  manufacturer databases.
-- SonicForge must not provide a centrally maintained online driver database,
-  automatically scrape manufacturer websites or require cloud services.
-- The SonicForge project assumes no responsibility for maintaining
-  manufacturers' driver specifications.
+### Measurement assumptions
 
-### Architecture
+Measure drivers individually in the intended baffle or test enclosure with
+the microphone in the same position, typically 1 m away on the tweeter
+reference axis. The measurements must preserve a common timing reference,
+relative acoustic phase and compatible amplitude references. Explain these
+conditions to users. Flag missing or incompatible references before presenting
+results that depend on them.
 
-The User Driver Library belongs to the `persistence` layer. Driver domain
-models in `models` must remain independent of the persistence implementation,
-the graphical user interface and simulation algorithms.
+Under these conditions, relative propagation delays and the measured baffle
+effects are already in the responses. Do not automatically apply driver
+position, acoustic-center or baffle diffraction corrections. Never replace
+valid imported phase automatically with a minimum-phase reconstruction.
 
-The exact database schema, storage format and user interface will be defined
-later.
+### Measurement import
+
+Support FRD, ZMA, TXT and CSV. Identify the data type, columns and units for
+frequency, magnitude and phase as applicable to acoustic response or impedance.
+Allow manual column assignment for ambiguous TXT and CSV files.
+
+Import one file, multiple files or a complete folder of angular measurements.
+Handle horizontal and vertical sets separately. The user or the selected
+import area determines the plane. Never infer it from the filename.
+
+For angle detection, remove the extension and read the complete numeric suffix
+after the last underscore as an angle in degrees. Allow arbitrary prefixes,
+signed angles, variable digit counts, irregular spacing and incomplete sets.
+
+| Filename | Angle |
+| --- | ---: |
+| `HT_00.frd` | 0° |
+| `HT_15.frd` | 15° |
+| `HT_30.frd` | 30° |
+| `HT_-15.frd` | −15° |
+| `Tweeter_05.frd` | 5° |
+| `ScanSpeak_D3004_120.frd` | 120° |
+
+Sort detected angles numerically. Preview the import and let users correct
+angles or assign missing ones manually. Report duplicate measurements within
+the same driver and plane, including conflicts with existing measurements.
+Never silently overwrite data.
+
+**Open decision.** If mirroring is offered, default it to off and require
+explicit opt-in separately for each plane. Distinguish mirrored data from
+measurements. Never assume symmetric radiation automatically.
+
+## Data and settings
+
+Keep three layers separate throughout import, calculation, display and saving.
+
+| Layer | Contents | Effect of changes |
+| --- | --- | --- |
+| Original measurements | Original source data, acoustic and impedance magnitudes and phases, measurement metadata and import interpretation sufficient for reproduction | Preserve unchanged. Never apply project corrections to the originals. |
+| Simulation settings | Per driver instance, allow polarity inversion, level adjustment in dB, manual time offset and optional measurement distance correction | Start neutral. Apply only during calculation. |
+| Display settings | Smoothing, axis limits, curve visibility, colors and styles, tolerance overlays, layout, cursor and frequency-axis synchronization | Affect presentation only. Preserve measurements and underlying results and avoid unnecessary recalculation. |
+
+Distinguish unknown metadata from explicitly specified values. Document the
+physical assumptions behind distance correction before use. It must never
+silently add a propagation delay. The [version ownership proposal](#crossover-versions)
+concerns where simulation settings are stored.
+
+## Passive crossover editor
+
+The primary editor is a freeform schematic. Allow arbitrary topologies built
+from supported elements without requiring predefined filter structures.
+
+- Support resistors, capacitors with optional equivalent series resistance
+  (ESR), inductors with optional DC resistance (DCR), loudspeaker drivers,
+  voltage sources, ground references, wires and electrical junctions.
+- Support placement, movement, rotation, grid and connection snapping,
+  orthogonal wire routing and explicit, unambiguous junctions. Assign
+  reference designators such as `R1`, `L1` and `C1` automatically.
+- Represent electrical connections explicitly. Graphical overlap alone must
+  never connect elements. A wire crossing must not create an unintended
+  junction. Preserve connectivity during moves wherever technically possible.
+- Allow multiple selection, copy, cut, paste, duplication, deletion, undo,
+  redo, direct value editing, canvas navigation and zoom.
+- Validate the electrical network and explain incomplete or invalid circuits
+  so users can identify what to fix.
+
+### Single-shot placement
+
+| Key | Pending element |
+| --- | --- |
+| `R` | Resistor |
+| `L` | Inductor |
+| `C` | Capacitor |
+| `G` | Ground |
+
+1. Press the shortcut to attach a preview immediately to the mouse cursor.
+2. Move the cursor to position the preview. It follows the cursor and snaps
+   to the grid.
+3. Each right-click rotates the pending element clockwise by 90°.
+4. Left-click to place exactly one element and immediately return to selection
+   mode. Each additional placement requires a new explicit action.
+
+Escape cancels placement without adding anything. Outside placement mode,
+right-click opens the normal context menu. Single-letter shortcuts must
+never intercept text or numeric input.
+
+**Open decision.** No additional bindings for wires, drivers, voltage sources,
+junctions or canvas navigation have been approved.
+
+### Circuit templates
+
+Offer an optional template library alongside freeform editing. Insert ordinary
+components and connections that remain individually editable. Labels must
+describe electrical networks without promising an acoustic slope or alignment
+for a real driver.
+
+**Proposed initial selection.** First- through fourth-order low-pass and
+high-pass networks, L-pad attenuators, Zobel impedance compensation, series
+and parallel RLC correction networks and baffle step compensation networks.
+The exact selection remains open.
+
+### Component values
+
+Support Free value, E6, E12 and E24. Free value accepts any valid numerical
+component value. In series modes, step between standardized values across
+decades. Use authoritative published series values. Do not generate approximate
+values from logarithmic spacing.
+
+Allow direct numerical input where applicable, increment and decrement
+controls, keyboard adjustment and direct interaction in the schematic.
+Switching series must leave the current value intact. The user decides whether
+to round it. Series selection and tolerance are independent.
+
+**Open decision.** Resolve any conflict between wheel adjustment of component
+values and canvas navigation before assigning a gesture.
+
+### Component tolerances
+
+Resistors, inductors and capacitors start with undefined tolerance. Let users
+explicitly enable and enter a validated percentage. Never infer it from the
+E-series. Distinguish nominal, minimum and maximum values. Save the tolerance
+with the component in its crossover version.
+
+Offer a frequency response overlay for one selected component. Hold every
+other component value fixed for all three simulations.
+
+| Selected component value | Frequency response line |
+| --- | --- |
+| Nominal | Solid |
+| Negative tolerance endpoint (minimum value) | Dashed |
+| Positive tolerance endpoint (maximum value) | Dashed |
+
+Identify curves by the component value used. Increasing the component value
+can lower the sound pressure level (SPL).
+Neither endpoint is a guaranteed upper or lower bound on the response. Future
+statistical or numerical analyses must distinguish estimates from proven bounds.
+
+**Proposal.** Optional shading between the endpoint curves could help compare
+them, provided it does not suggest guaranteed bounds.
+
+## Crossover versions
+
+A project must support multiple independently editable versions from the
+initial release. Create and activate `Version 1` with a new project.
+
+- Let users create an empty version or duplicate an existing one. Activate
+  the new version immediately without requiring a naming dialog.
+- Assign `Version 2`, `Version 3` and so on using a persistent, monotonically
+  increasing number. Never reuse deleted numbers or renumber other versions
+  after deletion or renaming. Use stable internal identifiers independent of
+  names.
+- Allow activation and optional renaming at any time. Confirm deletion.
+- Each version owns its schematic, electrical connectivity, component values
+  and tolerances. Editing a version, including a duplicate, must not
+  unintentionally change any other version.
+- Diagram configuration is generally project-wide. Let users choose comparison
+  versions separately for each compatible diagram. Make comparison curves
+  visually distinguishable from tolerance curves.
+
+**Proposed ownership.** Store polarity, gain, time offset and distance
+correction independently for each driver instance in each version.
+
+**Open decisions.** Confirm the scope of those settings, how instances refer
+to shared drivers across versions and how edits to shared definitions or
+measurement assignments affect dependent versions. Define the behavior when
+deleting the last version. Do not assume an immutable snapshot mechanism.
 
 ## Simulation and scientific accuracy
 
+Analyze the explicit passive network with measured, frequency-dependent
+complex driver impedances. Calculate complex electrical transfer functions,
+system input impedance and electrical phase. Apply the transfer functions to
+the complex acoustic responses and sum the filtered driver responses
+coherently. Calculate angular responses from compatible measurements.
+
+- Run calculations independently of Qt or any UI framework. Update results
+  automatically after valid simulation-relevant changes. Keep the interface
+  responsive during calculations.
 - Use established electroacoustic models. Document equations, sources,
-  assumptions, limitations and any approximations.
-- Check numerical stability and physical plausibility. Never present
-  placeholder results as valid calculations.
+  assumptions, limitations and any approximations. Check numerical stability
+  and physical plausibility. Never present placeholders as valid calculations.
 - Use SI units internally unless a documented numerical requirement calls
   for an exception. Convert units explicitly at application boundaries.
-- Distinguish peak, peak-to-peak and RMS values. Apply consistent conventions
+  Distinguish peak, peak-to-peak and RMS values. Apply consistent conventions
   for complex numbers, phase and logarithmic quantities.
+- Preserve phase throughout the calculation. Use unsmoothed inputs and
+  unsmoothed intermediate and final results.
+- Explain missing, invalid or insufficient data and identify affected results.
+  Never silently substitute nominal resistance for missing measured impedance
+  or fabricate acoustic or angular data.
 
-## User interface
+Provide derived metrics only when the implemented method and available
+measurements support a scientifically defensible result. This applies to
+sound power, directivity index, listening window, early reflections and
+predicted in-room response. Document assumptions, required coverage and
+limitations for each method. Never present an estimate from insufficient
+angular coverage as an exact full-space result.
 
-- Provide an English interface that can support additional languages later.
-- Keep the interface responsive during simulations and provide interactive
-  diagrams with clearly labeled physical quantities and units.
-- Support high-DPI displays, light and dark themes, accessible colors and
-  controls, and consistent typography, spacing and terminology.
+**Open decisions.** Define and document frequency-grid alignment, interpolation,
+extrapolation and phase handling, including how to handle missing phase and
+incompatible references. Specify the distance correction model and the
+methods and measurement requirements for each derived metric before use.
+
+## Simulation diagrams
+
+Start with six diagram instances in two columns and three rows.
+
+| Left | Right |
+| --- | --- |
+| SPL / Frequency Response | Power Response and Directivity Index |
+| Impedance | Acoustic Phase |
+| Horizontal Directivity | Vertical Directivity |
+
+Keep unavailable results clearly marked and explain why they are unavailable.
+A diagram's presence in the default layout does not guarantee sufficient
+measurements for its curves.
+
+**Open decision.** Additional planned diagram types include electrical filter
+transfer functions, listening window, polar plots, group delay, early
+reflections and predicted in-room response. Which are available at launch
+depends on implemented methods and suitable measurements.
+
+### Diagram configuration
+
+- Let users add, remove, rearrange, resize, maximize and restore diagrams.
+  Allow changing the type and displaying multiple instances of the same type.
+- Configure each instance independently, including applicable axes, curve
+  visibility and interactive legends. Reuse shared simulation results where
+  possible.
+- Allow users to restore the default layout and save a personal default.
+  Preserve the project's own layout when reopening it.
+
+### SPL mouse wheel
+
+Each wheel step changes only the SPL boundaries shown below. A positive
+change moves a boundary toward higher SPL values.
+
+| Gesture | Lower boundary | Upper boundary | Displayed SPL range |
+| --- | ---: | ---: | --- |
+| Wheel up | +5 dB | +5 dB | Unchanged |
+| Wheel down | −5 dB | −5 dB | Unchanged |
+| Shift + wheel up | Unchanged | +5 dB | Widens by 5 dB |
+| Shift + wheel down | Unchanged | −5 dB | Narrows by 5 dB |
+
+Ordinary scrolling pans vertically. Neither gesture changes the frequency
+axis or simulation data. Do not use two-axis wheel zoom by default. Validate
+minimum and maximum display ranges. **Open decision.** No numerical limits
+from a prototype are approved.
+
+### Synchronization
+
+Provide two independent, optional controls for compatible diagrams.
+
+- A synchronized cursor marks the same frequency across diagrams.
+- Synchronized frequency axes propagate changes to the visible frequency range.
+
+Keep vertical axes independent. Users must be able to retain an overview
+and a detail view simultaneously, even with a shared cursor.
+
+### Display smoothing
+
+Smoothing affects visualization only. Each compatible diagram instance has
+its own setting, initially **None**. Offer 1/48, 1/24, 1/12, 1/6, 1/3, 1/2
+and 1 octave. Save and restore each selection with the project.
+
+**Open decision.** Define and document the algorithm, mathematical domain and
+applicability by diagram type. Never apply magnitude smoothing indiscriminately
+to phase, complex impedance or other incompatible quantities.
+
+## Projects and external data
+
+Users must be able to manage, save and reopen projects offline and import
+and export measurements and other external files. Cloud services must remain
+optional. Telemetry and analytics require explicit project owner approval.
+
+A single portable project file must contain everything required to continue
+work without external measurement paths or the personal library. Avoid
+duplicating shared measurements across versions. Save and restore all of the
+following project data.
+
+- Project metadata, driver definitions, required original measurement data
+  and the metadata needed to reproduce the import and simulation.
+- All crossover versions with identifiers, names, schematics, connectivity,
+  component values and tolerances, and all applicable simulation settings.
+- The active version and persistent naming counter or equivalent state.
+- Diagram types and configuration, layout and sizes, frequency and SPL axes,
+  smoothing, curve visibility and styles, tolerance display, comparison
+  selections and both synchronization settings.
+
+Keep application-wide preferences, including personal layout defaults,
+separate from project settings. Support cross-platform portability and
+reproducibility within documented compatible simulation-engine versions.
+
+Use a documented, portable data format with explicit format or schema versions
+and support for future migrations. Validate projects and external data, handle
+malformed files safely and never execute embedded code or use executable
+serialization. Protect the existing valid project if saving fails.
+
+**Preferred proposal.** Use a ZIP-based container with the `.sfp` extension
+and a documented, versioned internal format. The extension, container and
+internal representation remain open. Self-containment is required regardless
+of the format chosen.
+
+## Deferred features
+
+- Enclosure simulation, including closed boxes, bass reflex, passive
+  radiators, transmission lines, horns and bandpass systems. Enclosure-based
+  cone excursion and port velocity analysis are also deferred.
+- Baffle geometry design and diffraction simulation, graphical driver
+  placement, X/Y/Z coordinates, geometric propagation delays, acoustic-center
+  geometry and individual driver orientation.
+- Combining measurements taken on different driver reference axes, merging
+  near-field and far-field measurements and SPL tracing tools.
+- Active crossovers, DSP and automatic crossover optimization.
+- Multi-component worst-case and Monte Carlo tolerance analysis.
+- Separate immutable simulation snapshots.

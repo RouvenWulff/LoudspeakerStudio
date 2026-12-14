@@ -5,6 +5,10 @@ boundaries for future code. They currently contain only package descriptions.
 Keep package imports free of startup work such as creating a Qt application,
 opening a database or loading a project.
 
+The [product requirements](product-requirements.md) define the initial
+measurement-based workflow. Keep the boundaries below as workspaces are
+added. Avoid abstractions or placeholder implementations for deferred features.
+
 ## Responsibilities and dependency direction
 
 The last column lists the other SonicForge packages each package may import.
@@ -23,19 +27,56 @@ Keep shared domain data in `models` so results can travel back to callers
 without reverse imports. Keep Qt types, database records and file formats out
 of these models. The application coordinates operations that span packages.
 
-## Running a simulation
+## Project data and ownership
 
-For example, when a user selects a measurement file, the UI passes the
-selection to the application. The application asks `io` to parse and validate
-the file, passes the resulting data to `simulation` and returns the results
-to the UI for plotting.
+Represent these distinctions in `models` independently of the storage schema.
+
+| Scope | Data |
+| --- | --- |
+| Project | Driver definitions, immutable original measurements and metadata, crossover versions, active version and persistent version numbering |
+| Crossover version | Stable identity independent of its name, schematic, explicit electrical connections, component values and tolerances |
+| Driver instance | Simulation settings applied to the original data during calculation |
+| Diagram instance | Project display configuration, including type, axes, smoothing, visible curves and comparison version selections |
+
+Keep electrical connectivity independent of drawing coordinates. The solver
+must be able to use the connections without interpreting wire crossings,
+symbol positions or Qt objects. Duplicating a version must isolate its
+editable circuit data while preserving access to shared project measurements.
+
+**Proposal.** Scope driver instance settings to each crossover version.
+Before fixing the schema, resolve the [ownership questions](product-requirements.md#crossover-versions)
+around shared driver edits, instance identity and settings. Keep display
+settings separate from all simulation inputs.
+
+## From import to display
+
+1. The UI supplies the file selection and measurement plane. `application`
+   asks `io` to parse and validate external data. Present the interpretation
+   for review, including uncertain columns, angles and conflicts. Preserve
+   the original source data and the confirmed interpretation in the project.
+   Adding a library driver instead copies the required data into the project
+   through `application`, with no lasting dependency on the library.
+2. For each requested calculation, `application` gathers the relevant circuit,
+   measurements and simulation settings. It coordinates automatic updates
+   after valid input changes and schedules expensive work outside the GUI
+   thread. Keep thread management out of numerical algorithms.
+3. `simulation` performs electrical and acoustic calculations, including
+   phase handling, frequency alignment and supported derived metrics.
+   Return unsmoothed results and report insufficient or incompatible inputs.
+   Keep scientific calculations out of the editor and diagram code.
+4. `application` shares results across diagrams using the same inputs.
+   Keep results for different versions and tolerance cases distinguishable.
+   Reuse valid results when a view changes. A comparison or tolerance overlay
+   may need additional calculations if the requested results are unavailable.
+5. `ui` handles layout, interaction and display-only transformations such
+   as smoothing. Each diagram can render the same results differently
+   without modifying them or feeding display values back into calculations.
 
 Simulation functions take explicit in-memory inputs and return data. They
 must run without Qt, a display, application state, a database or filesystem
 access. Convert units at input and output boundaries. Use SI units internally
 and document any numerical exceptions, phase conventions and amplitude
-definitions. Schedule expensive work outside the GUI thread while keeping
-thread management out of the numerical algorithms.
+definitions.
 
 ## Cross-platform design
 
@@ -47,11 +88,19 @@ target separately before claiming support.
 ## Future persistence
 
 Keep projects and user libraries available offline. SQLite is the planned
-storage engine for local libraries. The project file format remains open.
-Keep database queries, transactions, schema versions and migrations within
-`persistence`. Validate stored and imported data before use and never execute
-content from a file. External format changes should affect `io` independently
-of native project storage.
+storage engine for local libraries. Keep database queries, transactions,
+schema versions and migrations within `persistence`. External format changes
+should affect `io` independently of native project storage.
+
+Use the [project contents and restoration requirements](product-requirements.md#projects-and-external-data)
+as the contract for native persistence. Store shared data at project scope
+without unnecessary per-version copies. Keep application preferences separate.
+The proposed ZIP-based `.sfp` container remains undecided.
+
+Validate stored and imported data before use, including internal references
+and format compatibility. Never execute content from a file. Saving must
+protect a previously valid project against failed writes. Document which
+simulation-engine versions can reproduce saved projects.
 
 ## Testing
 
@@ -67,6 +116,9 @@ As features are added, test each responsibility separately.
   values, explicit tolerances, boundary cases and invalid inputs.
 - Test application workflows with in-memory data. Exercise persistence and
   file conversion with temporary files and databases, including round trips,
-  malformed input and schema upgrades.
+  malformed input, failed saves and schema upgrades. Reopen projects without
+  their source files or library and check version isolation and numbering.
+- Check that display-only changes preserve shared results and do not repeat
+  existing calculations. Test electrical connections independently of layout.
 - Use pytest-qt for interaction and rendering checks. Run integration tests
   on each target platform and record which environments were verified.
