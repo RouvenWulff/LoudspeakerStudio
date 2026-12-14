@@ -1,0 +1,223 @@
+# SonicForge – Agent Instructions
+
+## 1. Project Vision
+
+SonicForge is an open-source, cross-platform desktop application for professional loudspeaker design, simulation and optimization.
+
+It is a personal passion project developed through AI-assisted development (vibe coding).
+
+VituixCAD, BoxSim and XOver serve as functional references, but SonicForge should develop its own identity, architecture and user experience.
+
+Prioritize scientific accuracy, reliability, usability, maintainability and performance over rapid feature development.
+
+## 2. Technology Stack
+
+- Python
+- PySide6 / Qt 6
+- NumPy
+- SciPy
+- PyQtGraph
+- SQLite
+- pytest
+- Git and GitHub
+- GitHub Actions
+
+Use pyproject.toml for project configuration and dependency management.
+
+Use an isolated virtual environment (.venv).
+
+Do not introduce alternative frameworks, programming languages or major dependencies without prior approval.
+
+Rust or other compiled languages may be considered later for demonstrated performance bottlenecks.
+
+## 3. Architecture
+
+- Strictly separate the simulation engine from the graphical user interface.
+- The simulation engine must operate independently of Qt.
+- Keep numerical algorithms independent of application state and UI components.
+- Separate simulation, data models, persistence, visualization and application logic.
+- Prefer small, focused and independently testable modules.
+- Avoid unnecessary abstractions and premature complexity.
+- Design for future extensibility without implementing speculative features.
+
+## 4. Cross-Platform Compatibility
+
+SonicForge must support:
+
+- macOS (Intel and Apple Silicon)
+- Windows
+- Linux
+
+Develop platform-independent code from the beginning.
+
+Use pathlib for filesystem operations.
+
+Avoid hardcoded absolute paths and operating-system-specific assumptions.
+
+Clearly isolate platform-specific functionality when unavoidable.
+
+Do not claim compatibility with a platform unless it has been tested.
+
+## 5. Scientific and Mathematical Accuracy
+
+Scientific correctness is a mandatory requirement.
+
+- Never invent physical equations, coefficients, constants or reference values.
+- Use established electroacoustic models and reliable scientific sources.
+- Clearly document equations, sources, assumptions and limitations.
+- Use SI units internally unless a documented numerical requirement dictates otherwise.
+- Perform explicit unit conversions at application boundaries.
+- Clearly distinguish peak, peak-to-peak and RMS values.
+- Handle complex numbers, phase conventions and logarithmic quantities consistently.
+- Validate numerical stability and physical plausibility.
+- Never silently replace missing physical models with approximations.
+- Clearly identify approximations and their limitations.
+
+When a physical model or scientific assumption is uncertain, consult the project owner before implementing it.
+
+Never present placeholder simulation results as physically accurate calculations.
+
+## 6. Performance
+
+- Prefer vectorized NumPy and SciPy operations.
+- Avoid unnecessary Python loops in computationally intensive algorithms.
+- Keep the graphical user interface responsive during simulations.
+- Use background workers for computationally expensive operations.
+- Cache intermediate results when appropriate.
+- Measure performance before attempting optimization.
+- Introduce compiled extensions only when justified by profiling.
+- Never sacrifice numerical accuracy for performance without explicit approval.
+
+## 7. Testing and Validation
+
+Use pytest for automated testing.
+
+- Write tests for every significant simulation algorithm.
+- Include analytical reference cases, boundary conditions and invalid inputs.
+- Validate simulation results against established equations, published reference data and trusted simulation tools where available.
+- Use independently derived expected values.
+- Define numerical tolerances explicitly.
+- Add regression tests when fixing defects.
+- Never fabricate test results.
+- Never weaken or remove tests merely to make an implementation pass.
+- Clearly distinguish verified functionality from unverified functionality.
+
+Run relevant tests before reporting a task as completed.
+
+## 8. Code Quality
+
+- Follow PEP 8 conventions.
+- Use descriptive names and type annotations.
+- Prefer readable and maintainable code over clever solutions.
+- Document public interfaces and non-obvious algorithms.
+- Avoid unnecessary code duplication.
+- Handle errors explicitly.
+- Validate external and user-provided data.
+- Do not silently suppress exceptions.
+- Remove obsolete code when replacing functionality.
+- Keep changes focused on the requested task.
+
+## 9. User Interface and User Experience
+
+SonicForge should provide a modern, professional desktop user experience.
+
+- Support high-DPI displays.
+- Maintain consistent typography, spacing, colors and terminology.
+- Support light and dark themes.
+- Prioritize usability for complex engineering workflows.
+- Provide responsive and interactive diagrams.
+- Clearly label physical quantities and units.
+- Use accessible colors and controls.
+- Avoid unnecessary visual complexity.
+- Keep presentation logic separate from simulation logic.
+
+Do not copy the visual design, branding or proprietary assets of existing applications.
+
+Major UI and workflow decisions require approval from the project owner.
+
+## 10. Documentation and Language
+
+- Source code, code comments and technical documentation must be written in English.
+- The application interface should initially be in English.
+- Design the application so that additional languages can be supported later.
+- Explain implementation decisions, questions and results to the project owner in German.
+- Assume the project owner has no formal software development background.
+- Explain technical concepts clearly without unnecessary jargon.
+- Keep documentation consistent with the actual implementation.
+- Do not advertise functionality that has not been implemented.
+
+## 11. Open Source and Licensing
+
+SonicForge is licensed under GNU GPL v3.0.
+
+- Use dependencies compatible with the project's license.
+- Verify dependency licenses before introducing them.
+- Respect third-party copyright and attribution requirements.
+- Never copy proprietary source code.
+- Do not incorporate third-party measurement databases, driver specifications or assets without verifying their usage rights.
+- Obtain approval before introducing dependencies with unclear licensing terms.
+
+## 12. Security and Privacy
+
+SonicForge is an offline-first desktop application.
+
+- Do not introduce mandatory cloud services.
+- Do not introduce telemetry or analytics without explicit approval.
+- Never commit credentials, API keys, access tokens or private keys.
+- Do not access unrelated files or directories.
+- Do not modify system-wide settings without approval.
+- Do not install system-wide dependencies without approval.
+- Treat imported files and external data as untrusted input.
+- Do not execute code embedded in imported project or measurement files.
+
+## 13. Git Workflow
+
+- Inspect the repository state before making changes.
+- Preserve existing user changes.
+- Keep changes small, coherent and reviewable.
+- Never perform destructive Git operations without explicit approval.
+- Never create commits, push changes or publish releases without explicit approval.
+- Do not modify repository visibility or GitHub settings without approval.
+- Suggest a meaningful commit message after completing each development task.
+- Keep generated files, virtual environments and temporary files out of version control.
+
+## 14. AI Development Workflow
+
+Before implementing a significant task:
+
+1. Understand the requirement.
+2. Inspect the existing architecture and implementation.
+3. Identify relevant assumptions, dependencies and risks.
+4. Present a concise implementation plan.
+5. Obtain approval for major architectural decisions.
+6. Implement the requested functionality.
+7. Run relevant tests and validation.
+8. Summarize the changes and remaining limitations.
+
+Do not implement unrelated features or perform unnecessary refactoring.
+
+If a requirement is ambiguous and the decision has significant consequences, ask the project owner before proceeding.
+
+Never claim that code works unless it has been tested.
+
+At the end of each implementation task, report in German:
+
+- What was implemented
+- Which files were created or modified
+- Which tests were executed
+- Test results
+- Known limitations or unresolved issues
+- A suggested Git commit message
+
+## 15. Definition of Done
+
+A development task is considered complete when:
+
+- The agreed requirements are implemented.
+- The architecture remains consistent.
+- Relevant tests pass.
+- Scientific assumptions are documented.
+- Known limitations are disclosed.
+- Documentation is updated where necessary.
+- No unrelated modifications have been introduced.
+- The implementation is ready for review by the project owner.
