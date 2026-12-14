@@ -74,14 +74,51 @@ allowed imports and the testing strategy.
 [`pyproject.toml`](pyproject.toml) pins these eight versions and configures
 pytest, Ruff and mypy. Indirect dependency versions may change on reinstall.
 The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
-Verification covered imports and a temporary offscreen Qt test on this Intel
-Mac. Other platforms and Python versions remain untested.
+Local verification covered imports and a temporary offscreen Qt test on this
+Intel Mac. See [Continuous integration](#continuous-integration) for CI coverage.
 
 In [VS Code](https://code.visualstudio.com/docs/python/environments), open
 the repository with the Microsoft Python extension enabled. Press
 `Cmd+Shift+P`, run `Python: Select Interpreter` and choose
 `.venv/bin/python`. Open a new terminal and run
 `python -c "import sys; print(sys.executable)"` to confirm the path.
+
+## Continuous integration
+
+The [CI workflow](.github/workflows/ci.yml) runs on pushes to `main` and pull
+requests targeting `main`. Once the workflow is on the default branch, you can
+also select **Actions → CI → Run workflow** on GitHub.
+
+Each run starts four independent jobs on
+[standard GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
+
+| Configured target | Runner label |
+| --- | --- |
+| macOS 26, Intel x86_64 | `macos-26-intel` |
+| macOS 26, Apple Silicon ARM64 | `macos-26` |
+| Windows Server 2025, x86_64 | `windows-2025` |
+| Ubuntu 24.04, x86_64 | `ubuntu-24.04` |
+
+Each job creates a fresh Python 3.13 virtual environment, installs the `dev`
+group from `pyproject.toml` using prebuilt wheels and installs SonicForge in
+editable mode. To investigate a failure, open the affected job in **Actions**
+and expand the first failing step. An installation error can indicate a missing
+wheel for that platform. Later steps in that job are skipped on failure.
+The other platforms continue independently.
+
+| Check | What to look for in the log |
+| --- | --- |
+| `python -m pip check` | Missing or incompatible installed dependencies |
+| `python -m pytest` | Failing test names, tracebacks or Qt startup errors |
+| `python -m ruff check .` | File locations and violated lint rules |
+| `python -m ruff format --check .` | Files that need formatting |
+| `python -m mypy src tests` | Type errors under the project's strict settings |
+
+The table of targets describes the configuration. Check the job results for
+the specific commit to see which platforms passed. The current tests cover
+package imports and the simulation package's startup dependencies. CI runs
+pytest with `QT_QPA_PLATFORM=offscreen`, so a pass does not verify native
+window behavior, display scaling or other OS versions.
 
 ## Development Status
 
