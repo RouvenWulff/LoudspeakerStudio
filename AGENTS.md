@@ -176,7 +176,11 @@ SonicForge is an offline-first desktop application.
 - Preserve existing user changes.
 - Keep changes small, coherent and reviewable.
 - Never perform destructive Git operations without explicit approval.
-- Never create commits, push changes or publish releases without explicit approval.
+- Always run relevant local validation checks before requesting commit approval.
+- Never create commits, push changes or publish releases without explicit user authorization.
+- After a successful authorized push, report the commit hash, push status and local validation results.
+- Let GitHub Actions workflows run independently of the Codex session. Do not wait for, poll or monitor them unless the user explicitly requests it.
+- Report remote CI checks as successful only after verifying their results. Report any known CI failures encountered.
 - Do not modify repository visibility or GitHub settings without approval.
 - Suggest a meaningful commit message after completing each development task.
 - Keep generated files, virtual environments and temporary files out of version control.
