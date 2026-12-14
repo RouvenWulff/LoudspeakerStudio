@@ -20,11 +20,57 @@ Apple Silicon, Windows and Linux.
 
 ## User Driver Library
 
-Users must be able to store and retrieve their loudspeaker driver data
-locally and use the library offline.
+The User Driver Library is planned but has not yet been implemented.
 
-Only the general requirements for local user libraries are documented here.
-The detailed User Driver Library specification is still missing.
+### General principles
+
+Users must be able to create and maintain a personal library to store and
+retrieve their loudspeaker driver data locally. The library must start empty,
+and its use must be optional. All library functions must work offline.
+
+### Library management
+
+Users should be able to perform the following tasks.
+
+- Create, edit, duplicate and delete driver entries.
+- Search and filter entries.
+- Enter Thiele-Small parameters manually.
+- Associate their own frequency response and impedance measurements with
+  driver entries.
+- Reuse driver entries across multiple projects.
+- Import and export their personal driver library.
+
+### Project integration
+
+Users must be able to create drivers for a specific project without adding
+them to their personal library.
+
+When a user selects a library entry for a project, SonicForge must copy the
+driver data into the project. Projects must not depend on permanent references
+to external library entries. Editing or deleting a library entry must never
+silently change existing projects.
+
+Projects must remain portable, self-contained and reproducible. The future
+project format should support embedding the measurement data needed to
+reproduce simulations.
+
+### Explicit exclusions
+
+- SonicForge must not ship with any predefined driver database, including
+  manufacturer databases.
+- SonicForge must not provide a centrally maintained online driver database,
+  automatically scrape manufacturer websites or require cloud services.
+- The SonicForge project assumes no responsibility for maintaining
+  manufacturers' driver specifications.
+
+### Architecture
+
+The User Driver Library belongs to the `persistence` layer. Driver domain
+models in `models` must remain independent of the persistence implementation,
+the graphical user interface and simulation algorithms.
+
+The exact database schema, storage format and user interface will be defined
+later.
 
 ## Simulation and scientific accuracy
 
