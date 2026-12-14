@@ -49,14 +49,22 @@ CPython 3.13.3 and pip 25.1.1. From the repository root on macOS, run
 python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install --only-binary=:all: --group dev
+python -m pip install --editable .
 python -m pip check
+python -m pytest
 ```
 
 [Dependency groups](https://pip.pypa.io/en/stable/user_guide/#dependency-groups)
 require pip 25.1 or later. If needed, run `python -m pip install --upgrade pip`
 inside the activated environment before installing the group.
 The `dev` group includes `runtime`. Use `--group runtime` alone to omit
-development tools. Git ignores `.venv/`.
+development tools. The editable install links the environment to
+[`src/sonicforge/`](src/sonicforge/) so Python source changes take effect
+without reinstalling. Install the dependency group separately as shown above.
+Git ignores `.venv/`.
+
+See the [architecture guide](docs/architecture.md) for package responsibilities,
+allowed imports and the testing strategy.
 
 | Group | Verified direct dependencies |
 | --- | --- |

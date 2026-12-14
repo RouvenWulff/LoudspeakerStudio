@@ -1,4 +1,16 @@
-# Manage the development environment without building an application package.
+[build-system]
+requires = ["setuptools>=77.0.3"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sonicforge"
+version = "0.0.0.dev0"
+license-files = ["LICENSE"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+namespaces = false
+
 [dependency-groups]
 runtime = [
     "PySide6==6.12.1",
