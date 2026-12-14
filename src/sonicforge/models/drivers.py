@@ -5,15 +5,9 @@ from dataclasses import dataclass, field, fields
 from enum import Enum
 from uuid import UUID, uuid4
 
+from ._identity import validate_id
 from ._numeric import Scalar, finite_scalar
 from .measurements import AcousticMeasurement, ImpedanceMeasurement, MeasurementPlane
-
-
-def _validate_id(name: str, value: UUID) -> None:
-    if not isinstance(value, UUID):
-        raise TypeError(f"{name} must be a UUID")
-    if value.int == 0:
-        raise ValueError(f"{name} must not be the nil UUID")
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -119,7 +113,7 @@ class DriverDefinition:
     impedance_measurement: ImpedanceMeasurement | None = None
 
     def __post_init__(self) -> None:
-        _validate_id("definition_id", self.definition_id)
+        validate_id("definition_id", self.definition_id)
         for name in ("manufacturer", "model", "classification", "notes"):
             value = getattr(self, name)
             if value is not None and not isinstance(value, str):
@@ -191,7 +185,7 @@ class ProjectDriver:
     settings: DriverSimulationSettings = field(default_factory=DriverSimulationSettings)
 
     def __post_init__(self) -> None:
-        _validate_id("driver_id", self.driver_id)
+        validate_id("driver_id", self.driver_id)
         if not isinstance(self.name, str):
             raise TypeError("name must be a string")
         if not self.name.strip():

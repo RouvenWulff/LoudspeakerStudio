@@ -115,6 +115,87 @@ distance may remain unknown. No setting changes the original data. The
 correction method, timing implications and ownership across versions remain
 open.
 
+### Electrical circuits
+
+`Circuit(nodes=..., components=..., ground_node_id=...)` stores electrical
+connectivity. All three arguments are optional. A `CircuitNode` has a
+`node_id`. Each component has a `component_id` and a required, nonblank
+`reference` such as `R1`. Both kinds of ID default to fresh UUIDs. IDs must
+be non-nil and unique across nodes and components in the circuit. Reference
+designators are unique even during editing, ignoring surrounding whitespace
+and case for comparison. Renaming a component leaves its identity intact.
+
+Each terminal is identified by its component UUID and its positive or negative
+role. `positive_node_id` and `negative_node_id` independently hold a declared
+node UUID or `None` for an unconnected terminal. Two open terminals have no
+connection to each other. On passive parts these roles define an orientation
+for reference. Source and driver terminals retain their polarity.
+
+All terminals sharing one node are ideally connected. Use a single node for a
+junction, wire or ideal jumper, with no added resistance. `ground_node_id`
+selects one declared reference node or remains `None` during editing. Multiple
+ground symbols can point to that same node. A source's negative terminal
+requires an explicit connection like any other terminal.
+
+A future freeform editor can attach symbols to component UUIDs and draw wire
+segments and junctions for a node. A graphical crossing, rotation or overlap
+has no electrical effect. An editing operation must explicitly update terminal
+assignments to change connectivity. The circuit holds the only electrical
+topology. It stores no routing, geometry or second list of connections.
+
+#### Component data
+
+`Component` is the union of the five supported two-terminal types. All
+numerical fields follow the shared float64 conversion rules. Positive values
+must remain positive. For non-negative magnitudes and percentages, only an
+explicit zero may become zero. Optional fields distinguish `None` from zero.
+
+| Model | Required value | Additional fields |
+| --- | --- | --- |
+| `Resistor` | `resistance_ohm` > 0 in Ω | Use a shared node for a short circuit |
+| `Inductor` | `inductance_h` > 0 in H | Optional non-negative DC series resistance `dcr_ohm` in Ω |
+| `Capacitor` | `capacitance_f` > 0 in F | Optional non-negative equivalent series resistance `esr_ohm` in Ω |
+| `DriverElement` | No nominal electrical value | Optional `driver_id` of a `ProjectDriver` |
+| `ACVoltageSource` | Non-negative `voltage_rms_v` in V RMS | Finite `phase_deg` in degrees, default 0 |
+
+An unassigned driver has `driver_id=None`. An assigned UUID still needs
+project-level resolution. The element stores no measurement arrays, simulation
+settings or substitute impedance. A future calculation must obtain measured
+impedance from the referenced project driver.
+
+The independent ideal AC source specifies voltage at the positive terminal
+relative to the negative terminal. Phase is relative to the common excitation
+reference. A magnitude of 2.83 V RMS is one possible input and carries no
+fixed power assumption. No source impedance or transient behavior is modeled.
+
+Each R, L or C stores its own `adjustment_mode`. `ValueAdjustmentMode.FREE`
+is the default. `E6`, `E12` and `E24` record an editing preference without
+rounding the nominal value, requiring series membership or setting tolerance.
+
+For a nominal value `x` and symmetric `tolerance_percent=p`, the lower and
+upper endpoints are `x * (1 - p/100)` and `x * (1 + p/100)`. A missing
+percentage leaves the tolerance undefined. Zero means both endpoints equal
+the nominal value. Require `0 <= p < 100` because the lower endpoint must
+stay positive. Validate both endpoints using exact fractions of the stored
+values before rounding each result once to float64. Reject a zero minimum or
+an overflowing maximum. This validation applies to the nominal R, L or C
+only. DCR and ESR remain independent. No tolerance simulation is performed.
+
+#### Editing and validation
+
+The frozen circuit snapshots the input sequences as tuples and shares
+immutable nodes and components. An application can use `dataclasses.replace`
+to edit a component while retaining its ID, then replace the circuit's
+component sequence. Update related nodes and assignments together in one
+replacement to avoid dangling references. The original circuit remains intact.
+This does not prescribe how a future version is duplicated.
+
+Structural validation checks types, values, identities and node references.
+Empty circuits, unused nodes, missing ground, open terminals, unassigned
+drivers and both terminals on one node are valid editing states. Source
+connections, measured impedance availability, electrical rules and network
+solvability require separate checks before simulation.
+
 ## Project data and ownership
 
 Represent these distinctions in `models` independently of the storage schema.
