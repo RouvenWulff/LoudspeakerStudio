@@ -1,0 +1,31 @@
+# Manage the development environment without building an application package.
+[dependency-groups]
+runtime = [
+    "PySide6==6.12.1",
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+    "pyqtgraph==0.14.0",
+]
+dev = [
+    { include-group = "runtime" },
+    "pytest==9.2.0",
+    "pytest-qt==4.5.0",
+    "ruff==0.17.7",
+    "mypy==2.4.1",
+]
+
+[tool.pytest.ini_options]
+qt_api = "pyside6"
+addopts = "--strict-config --strict-markers"
+
+[tool.ruff]
+target-version = "py313"
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+exclude = ['^\.venv/']

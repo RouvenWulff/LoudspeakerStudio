@@ -40,6 +40,41 @@ development tools.
 - SQLite
 - pytest
 
+## Local development
+
+The initial environment was verified on Intel macOS 15.5 (x86_64) with
+CPython 3.13.3 and pip 25.1.1. From the repository root on macOS, run
+
+```sh
+python3.13 -m venv .venv
+source .venv/bin/activate
+python -m pip install --only-binary=:all: --group dev
+python -m pip check
+```
+
+[Dependency groups](https://pip.pypa.io/en/stable/user_guide/#dependency-groups)
+require pip 25.1 or later. If needed, run `python -m pip install --upgrade pip`
+inside the activated environment before installing the group.
+The `dev` group includes `runtime`. Use `--group runtime` alone to omit
+development tools. Git ignores `.venv/`.
+
+| Group | Verified direct dependencies |
+| --- | --- |
+| Runtime | PySide6 6.12.1 (Qt 6.12.1), NumPy 2.5.5, SciPy 1.18.1, PyQtGraph 0.14.0 |
+| Development tools | pytest 9.2.0, pytest-qt 4.5.0, Ruff 0.17.7, mypy 2.4.1 |
+
+[`pyproject.toml`](pyproject.toml) pins these eight versions and configures
+pytest, Ruff and mypy. Indirect dependency versions may change on reinstall.
+The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
+Verification covered imports and a temporary offscreen Qt test on this Intel
+Mac. Other platforms and Python versions remain untested.
+
+In [VS Code](https://code.visualstudio.com/docs/python/environments), open
+the repository with the Microsoft Python extension enabled. Press
+`Cmd+Shift+P`, run `Python: Select Interpreter` and choose
+`.venv/bin/python`. Open a new terminal and run
+`python -c "import sys; print(sys.executable)"` to confirm the path.
+
 ## Development Status
 
 SonicForge is currently in early development.
