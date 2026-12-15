@@ -33,6 +33,28 @@ class MeasurementPlane(Enum):
 
 
 @dataclass(frozen=True, slots=True)
+class MeasurementOrigin:
+    """Original bytes and interpretation labels, independent of external paths."""
+
+    filename: str
+    content: bytes = field(repr=False)
+    interpretation: tuple[tuple[str, str], ...] = ()
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.filename, str) or not self.filename:
+            raise ValueError("An original filename is required")
+        if not isinstance(self.content, bytes):
+            raise TypeError("Original content must be immutable bytes")
+        if not isinstance(self.interpretation, tuple) or not all(
+            isinstance(pair, tuple)
+            and len(pair) == 2
+            and all(isinstance(part, str) for part in pair)
+            for pair in self.interpretation
+        ):
+            raise TypeError("Interpretation must contain immutable text pairs")
+
+
+@dataclass(frozen=True, slots=True)
 class MeasurementMetadata:
     """Optional source details. None means unknown, including for distance.
 
@@ -44,8 +66,11 @@ class MeasurementMetadata:
     distance_m: Scalar | None = None
     reference: str | None = None
     notes: str | None = None
+    origin: MeasurementOrigin | None = None
 
     def __post_init__(self) -> None:
+        if self.origin is not None and not isinstance(self.origin, MeasurementOrigin):
+            raise TypeError("origin must be a MeasurementOrigin or None")
         for name in ("original_filename", "reference", "notes"):
             value = getattr(self, name)
             if value is not None and not isinstance(value, str):

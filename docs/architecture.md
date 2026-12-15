@@ -95,17 +95,42 @@ viewport only. SPL uses dB SPL, impedance uses ohms and acoustic phase uses
 degrees. Power and DI have no shared vertical scale or assumed power reference.
 The two directivity views show frequency versus angle in degrees for their
 respective planes. Their visible bounds imply no measurement coverage.
-No curves, maps or simulation results are generated. Native plot interactions
+Crossover generates no curves, maps or simulation results. Native plot interactions
 are disabled pending the specified viewport controls, including SPL scrolling.
+
+### Driver measurement plots
+
+`ui.measurement_plots.MeasurementDiagram` extends the existing engineering
+viewport for original measurements only. The inventory supplies immutable
+records keyed by snapshot slot. The diagram reconciles both slot and
+object identity before reusing a plot item. Color keys use the full sorted
+inventory rank independently of filtering. The active acoustic plane,
+selection and graphics objects belong to the UI and never enter the
+project. Impedance has its own independent item.
+
+Pass linear Hz to PyQtGraph. Its existing logarithmic x mode performs the
+single base-10 transformation. Use the original ordinate values and each
+series' own grid. Disable automatic range changes and dynamic ordinate
+clipping. Check visibility using actual sample pairs in the fixed viewport.
+See [display limits](measurement-import.md#view-original-measurements) for
+extreme graphics coordinates. No numerical processing feeds back into the
+measurement objects.
 
 ### Original measurements
 
 The [single-file import API](measurement-import.md) in `loudspeakerstudio.io`
 reads a file once into an immutable `MeasurementSource`. A caller can preview
 and import the same bytes. Only full validation produces a `MeasurementImport`
-with a domain measurement and resolved settings. Keep the source alongside
-the measurement for future project storage. The domain models have no file
-or parser dependency. The desktop shell does not yet invoke the importer.
+with a domain measurement and resolved settings. The Drivers workspace
+uses the application layer to coordinate [import review](measurement-import.md).
+The domain models have no file, parser or Qt dependency.
+
+For a desktop import, optional `MeasurementMetadata.origin` carries a frozen
+`MeasurementOrigin` with the original basename, bytes and immutable text
+pairs recording the interpretation choices. The source buffer is shared
+with the captured input. Existing measurements without a source remain
+valid. Copies share immutable measurements until a driver gets a new
+definition. Replacing the project needs no separate source registry.
 
 `loudspeakerstudio.models` exposes `AcousticMeasurement` and `ImpedanceMeasurement`.
 Each stores its own frequency grid in Hz, levels in dB SPL or impedance
@@ -147,6 +172,24 @@ retains the source associations and settings in angle order.
 objects suitable for `DriverDefinition`. The caller decides how to apply
 the new data. No existing driver is changed. Reference compatibility and
 coverage requirements for calculations remain separate decisions.
+
+### Project integration and removal
+
+An application `ImportPlan` holds one temporary selection. It merges explicit
+shared and per-file choices, then delegates to `io`. The original batch stays
+available when a file is unchecked. Filename angles and detected columns
+remain provisional. Only reviewed replacements can free existing positions
+for validation. Full validation precedes a single `ProjectSession` update.
+An identical replacement preserves the previous record and dirty state.
+
+A `MeasurementTarget` binds a project UUID to the exact immutable driver
+snapshot, including its UUID. The session checks that target before and
+after validation. A sorted table row carries the original acoustic tuple
+index or the separate impedance slot. These indices expire with the
+snapshot. This also distinguishes repeated occurrences of an unknown
+measurement. The UI checks the active driver and tab again after modal
+interactions. Removal creates a new definition retaining every other field
+and all unselected measurements. Neither operation changes circuit data.
 
 ### Driver definitions and measurements
 
@@ -442,7 +485,8 @@ with `python -m pytest tests/test_project.py -k test_integration_`.
 
 ## From import to display
 
-The following describes the intended application integration of measurement import.
+The desktop supports import, review and display of original measurements.
+Library integration, calculation and simulated curves are future work.
 
 1. The UI supplies the file selection and measurement plane. `application`
    asks `io` to parse and validate external data. Present the interpretation

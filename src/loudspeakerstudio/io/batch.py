@@ -3,7 +3,7 @@
 import math
 import re
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from pathlib import Path
@@ -88,6 +88,24 @@ class BatchPreview:
                 ImportDiagnostic("empty", "", "Select at least one acoustic file."),
             )
         return tuple(issue for item in self.files for issue in item.diagnostics)
+
+    def review_selection(
+        self,
+        settings: Mapping[int, ImportSettings],
+        *,
+        existing: Iterable[AcousticMeasurement],
+    ) -> "BatchPreview":
+        """Recheck a subset of captured slots with new choices in one pass."""
+        if not settings.keys() <= {item.index for item in self.files}:
+            raise IndexError("Unknown selection slot")
+        if any(type(i) is not int for i in settings):
+            raise IndexError("Expected integer selection slots")
+        selected = tuple(
+            replace(item, settings=settings[item.index])
+            for item in self.files
+            if item.index in settings
+        )
+        return _review(replace(self, files=selected, existing=tuple(existing)))
 
     def with_settings(self, index: int, settings: ImportSettings) -> "BatchPreview":
         """Replace one file's choices. Use replace(file.settings, ...) for edits."""

@@ -22,6 +22,7 @@ from .measurements import (
     AcousticMeasurement,
     ImpedanceMeasurement,
     MeasurementMetadata,
+    MeasurementOrigin,
     MeasurementPlane,
 )
 from .project import Project, ResolvedDriver
@@ -43,6 +44,7 @@ __all__ = [
     "ImpedanceMeasurement",
     "Inductor",
     "MeasurementMetadata",
+    "MeasurementOrigin",
     "MeasurementPlane",
     "Polarity",
     "Project",

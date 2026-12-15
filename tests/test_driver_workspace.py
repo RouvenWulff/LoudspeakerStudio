@@ -389,8 +389,12 @@ def test_measurement_inventory_and_unknowns(
     area = d.measurements
     assert not d.editor.fields["target_distance_m"].text()
     for diagram in (area.response, area.impedance):
-        assert diagram.empty.text() == "Curves unavailable"
-        assert not diagram.plot.listDataItems()
+        assert not diagram.empty.isVisible()
+        (curve,) = diagram.plot.listDataItems()
+        assert curve.isVisible() and curve.opts["symbol"] == "o"
+        assert curve.getData()[1].tolist() == (
+            [90] if diagram is area.response else [8]
+        )
     assert area.tabs.isTabVisible(3)
     for index, expected in enumerate(
         [
@@ -403,7 +407,9 @@ def test_measurement_inventory_and_unknowns(
         area.tabs.setCurrentIndex(index)
         table = area.pages[index].table
         assert table.isVisible() and table.rowCount() == 1
-        assert table.columnCount() == len(expected)
+        assert table.columnCount() == len(expected) + 1
+        points = table.item(0, len(expected))
+        assert points is not None and points.text() == "1"
         for column, value in enumerate(expected):
             item = table.item(0, column)
             assert item is not None and item.text() == value

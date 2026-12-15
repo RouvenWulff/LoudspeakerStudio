@@ -1,89 +1,261 @@
-"""Read-only measurement inventory and empty engineering plots."""
+"""Driver measurement inventory, local file selection and confirmed removals."""
 
+from functools import partial
 from html import escape
+from pathlib import Path
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QMimeData, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtGui import QDragEnterEvent, QDropEvent, QKeyEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QFileDialog,
     QFrame,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
+    QMenu,
+    QMessageBox,
+    QSizePolicy,
     QSplitter,
     QStackedWidget,
     QTableWidget,
     QTableWidgetItem,
     QTabWidget,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
-from loudspeakerstudio.models import (
-    AcousticMeasurement,
-    ImpedanceMeasurement,
-    MeasurementPlane,
-    ProjectDriver,
-)
+from loudspeakerstudio.application.measurement_target import Group, MeasurementTarget
+from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.models import AcousticMeasurement, ProjectDriver
 
-from .appearance import HANDLE_WIDTH, Theme, header_height
-from .diagrams import Diagram
+from .appearance import DARK, HANDLE_WIDTH, ICON_SIZE, Theme, header_height, symbol
+from .measurement_plots import MeasurementDiagram, swatch
 
 
-class _Inventory(QStackedWidget):
-    """Show only recorded metadata, in the supplied order."""
+def _local_paths(data: QMimeData) -> list[Path]:
+    urls = data.urls()
+    if not urls or any(
+        not u.isLocalFile() or u.host() or not Path(u.toLocalFile()).is_absolute()
+        for u in urls
+    ):
+        raise ValueError("Drop local measurement files or a single local folder.")
+    return [Path(u.toLocalFile()) for u in urls]
 
-    def __init__(self, *, acoustic: bool) -> None:
+
+class _InventoryTable(QTableWidget):
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if event.key() == Qt.Key.Key_Escape:
+            self.clearSelection()
+            event.accept()
+            return
+        super().keyPressEvent(event)
+
+
+class _Inventory(QWidget):
+    """One explicit destination. Row data holds slots from the original tuple."""
+
+    import_requested = Signal(bool)
+    dropped = Signal(list)
+    rejected = Signal(str)
+
+    def __init__(self, group: Group) -> None:
         super().__init__()
+        self.group = group
+        self.target: MeasurementTarget | None = None
+        self._drag_target: MeasurementTarget | None = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        tools = QHBoxLayout()
+        tools.setContentsMargins(6, 3, 8, 3)
+        tools.setSpacing(3)
+        layout.addLayout(tools)
+        self.buttons: dict[str, QToolButton] = {}
+        for icon, title in (
+            ("files", "Import File" if group is Group.IMPEDANCE else "Import Files"),
+            ("folder", "Import Folder"),
+            ("delete", "Remove Measurements"),
+        ):
+            if icon == "folder" and group.plane is None:
+                continue
+            if icon == "files" and group is Group.UNKNOWN:
+                continue
+            button = QToolButton()
+            button.setAccessibleName(title)
+            button.setToolTip(title)
+            button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            button.setFixedSize(
+                header_height() + (8 if icon == "delete" else 0), header_height()
+            )
+            if icon == "delete":
+                self.menu = QMenu(button)
+                button.setMenu(self.menu)
+                button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+            else:
+                button.clicked.connect(
+                    partial(self.import_requested.emit, icon == "folder")
+                )
+            tools.addWidget(button)
+            self.buttons[icon] = button
+        self.summary = QLabel()
+        self.summary.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        self.summary.setObjectName("driverUnit")
+        self.summary.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+        )
+        tools.addWidget(self.summary, 1)
+        self.stack = QStackedWidget()
+        layout.addWidget(self.stack, 1)
         self.empty = QLabel()
         self.empty.setObjectName("driverHint")
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.addWidget(self.empty)
-        labels = ["Source file", "Phase"]
-        if acoustic:
+        self.empty.setWordWrap(True)
+        self.stack.addWidget(self.empty)
+        labels = ["Source file", "Phase", "Points"]
+        if group is not Group.IMPEDANCE:
             labels.insert(0, "Angle")
-        table = self.table = QTableWidget(0, len(labels))
-        self.addWidget(table)
+        table = self.table = _InventoryTable(0, len(labels))
+        self.stack.addWidget(table)
+        table.setAccessibleName(f"{group.value} measurements")
         table.setHorizontalHeaderLabels(labels)
         table.setFrameShape(QFrame.Shape.NoFrame)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         table.setShowGrid(False)
+        table.setIconSize(QSize(16, 8))
+        table.setToolTip("Select rows to isolate curves. Press Escape to show all.")
         table.verticalHeader().hide()
         header = table.horizontalHeader()
         header.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        header.setSectionResizeMode(len(labels) - 2, QHeaderView.ResizeMode.Stretch)
-        header.setMinimumSectionSize(
-            self.fontMetrics().horizontalAdvance("Source file  ")
-        )
+        header.setSectionResizeMode(len(labels) - 3, QHeaderView.ResizeMode.Stretch)
+        header.setMinimumSectionSize(self.fontMetrics().horizontalAdvance("File  "))
         header.setDefaultAlignment(
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
 
-    def populate(
-        self, records: list[AcousticMeasurement | ImpedanceMeasurement], selected: bool
-    ) -> None:
-        self.empty.setText("No measurements" if selected else "No driver selected")
-        self.setCurrentWidget(self.table if records else self.empty)
+    def populate(self, target: MeasurementTarget | None, theme: Theme) -> None:
+        previous = self.target
+        self.target = target
+        records = target.records(self.group) if target else {}
+        if (
+            previous
+            and target
+            and previous.project_id == target.project_id
+            and previous.driver.driver_id == target.driver.driver_id
+            and previous.records(self.group) == records
+        ):
+            self.buttons["delete"].setEnabled(bool(target.records()))
+            return
+        for icon, button in self.buttons.items():
+            button.setEnabled(
+                target is not None and (icon != "delete" or bool(target.records()))
+            )
+        self.setAcceptDrops(target is not None and self.group is not Group.UNKNOWN)
+        hint = "No measurements"
+        if target and self.group is not Group.UNKNOWN:
+            hint = (
+                "Drop an impedance file here"
+                if self.group is Group.IMPEDANCE
+                else "Drop files or a folder here"
+            )
+        self.empty.setText("No measurements" if target else "No driver selected")
+        self.empty.setToolTip(hint if target else "")
+        summary = f"{len(records)} file" + ("" if len(records) == 1 else "s")
+        if self.group.plane is not None:
+            zero = any(
+                isinstance(m, AcousticMeasurement) and m.angle_deg == 0
+                for m in records.values()
+            )
+            summary += "   ·   0° " + ("present" if zero else "absent")
+        self.summary.setText(summary if target else "")
+        self.summary.setToolTip(self.summary.text())
+        self.stack.setCurrentWidget(self.table if records else self.empty)
+        self.table.setRowCount(0)
         self.table.setRowCount(len(records))
-        for row, record in enumerate(records):
+        for row, (slot, record) in enumerate(records.items()):
             name = record.metadata.original_filename if record.metadata else None
             values = [
                 name or "Unknown",
                 "Yes" if record.phase_deg is not None else "No",
+                str(record.frequency_hz.size),
             ]
             if isinstance(record, AcousticMeasurement):
                 angle = record.angle_deg
                 values.insert(0, "Unknown" if angle is None else f"{angle}°")
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
+                item.setData(Qt.ItemDataRole.UserRole, slot)
                 item.setToolTip(f"<p>{escape(value)}</p>")
                 self.table.setItem(row, column, item)
 
+        self.color_keys(theme)
+
+    def color_keys(self, theme: Theme) -> None:
+        if self.target:
+            for rank, record in enumerate(self.target.records(self.group).values()):
+                item = self.table.item(rank, 0)
+                assert item is not None
+                item.setIcon(swatch(record, rank, theme))
+
+    def selected(self) -> frozenset[int]:
+        return frozenset(
+            index.data(Qt.ItemDataRole.UserRole)
+            for index in self.table.selectionModel().selectedRows()
+        )
+
+    def dragEnterEvent(self, event: QDragEnterEvent) -> None:
+        self._drag_target = None
+        if not event.possibleActions() & Qt.DropAction.CopyAction:
+            self.rejected.emit("Use a local file copy. Moving files is unsupported.")
+            event.ignore()
+            return
+        try:
+            _local_paths(event.mimeData())
+        except ValueError as exc:
+            self.rejected.emit(str(exc))
+            event.ignore()
+            return
+        if self.target and self.group is not Group.UNKNOWN:
+            self._drag_target = self.target
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+
+    def dropEvent(self, event: QDropEvent) -> None:
+        event.ignore()
+        if self.target is None or self.target is not self._drag_target:
+            self.rejected.emit("The driver changed. Drop the files again.")
+            return
+        self._drag_target = None
+        if not event.possibleActions() & Qt.DropAction.CopyAction:
+            self.rejected.emit("Use a local file copy. Moving files is unsupported.")
+            event.ignore()
+            return
+        try:
+            paths = _local_paths(event.mimeData())
+        except ValueError as exc:
+            self.rejected.emit(str(exc))
+            return
+        event.setDropAction(Qt.DropAction.CopyAction)
+        event.accept()
+        self.dropped.emit(paths)
+
 
 class DriverMeasurements(QWidget):
-    """Keep both plot areas visible even before the first measurement."""
+    """Keep both plot areas visible and bind every operation to its review."""
 
-    def __init__(self) -> None:
+    changed = Signal()
+    rejected = Signal(str)
+
+    def __init__(self, session: ProjectSession) -> None:
         super().__init__()
+        self.session = session
+        self.theme = DARK
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         self.splitter = QSplitter(Qt.Orientation.Vertical)
@@ -94,26 +266,32 @@ class DriverMeasurements(QWidget):
         layout = QVBoxLayout(plots)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(1)
-        self.response = Diagram("Frequency Response", "dB SPL", (60, 110, 5))
-        self.impedance = Diagram("Impedance", "Ω", (0, 40, 5))
-        # Leave room for the title, unit and empty-state text at larger fonts.
+        self.response = MeasurementDiagram("Frequency Response", "dB SPL", (60, 110, 5))
+        self.impedance = MeasurementDiagram("Impedance", "Ω", (0, 40, 5))
         self.setMinimumWidth(max(264, self.response.header.minimumSizeHint().width()))
         for diagram in (self.response, self.impedance):
-            diagram.setToolTip("Measurement curves are not available yet.")
             diagram.plot.setMinimumHeight(max(90, 5 * self.fontMetrics().height()))
             layout.addWidget(diagram, 1)
         self.splitter.addWidget(plots)
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
         self.tabs.setUsesScrollButtons(True)
-        self.tabs.setMinimumHeight(3 * header_height() + 24)
+        self.tabs.setMinimumHeight(4 * header_height() + 16)
         self.pages: list[_Inventory] = []
-        for label in ("Horizontal", "Vertical", "Impedance", "Unknown plane"):
-            page = _Inventory(acoustic=label != "Impedance")
-            page.table.setAccessibleName(f"{label} measurements")
-            self.tabs.addTab(page, label)
+        for group in Group:
+            page = _Inventory(group)
+            self.tabs.addTab(page, group.value)
             self.pages.append(page)
+            page.menu.aboutToShow.connect(partial(self._menu, page))
+            page.import_requested.connect(partial(self._choose, page))
+            page.dropped.connect(partial(self._drop, page))
+            page.rejected.connect(self.rejected)
         self.splitter.addWidget(self.tabs)
+        self._acoustic = self.pages[0]
+        self.tabs.currentChanged.connect(self._display)
+        for page in self.pages:
+            if page.group is not Group.IMPEDANCE:
+                page.table.itemSelectionChanged.connect(self._display)
 
     def reset_split(self) -> None:
         """Divide the usable height equally between plots above a 30% inventory."""
@@ -123,26 +301,175 @@ class DriverMeasurements(QWidget):
 
     def show_driver(self, driver: ProjectDriver | None) -> None:
         """Keep unassigned records separate from both known planes."""
-        definition = driver.definition if driver else None
-        acoustic = definition.acoustic_measurements if definition else ()
-        impedance = definition.impedance_measurement if definition else None
-        horizontal = MeasurementPlane.HORIZONTAL
-        vertical = MeasurementPlane.VERTICAL
-        self.tabs.setTabVisible(3, any(m.plane is None for m in acoustic))
-        for index, plane in ((0, horizontal), (1, vertical), (3, None)):
-            self.pages[index].populate(
-                [m for m in acoustic if m.plane is plane], driver is not None
+        target = self.session.measurement_target(driver.driver_id) if driver else None
+        with QSignalBlocker(self.tabs):
+            self.tabs.setTabVisible(3, bool(target and target.records(Group.UNKNOWN)))
+            for page in self.pages:
+                with QSignalBlocker(page.table):
+                    page.populate(target, self.theme)
+        self._display()
+        self.impedance.display(
+            Group.IMPEDANCE,
+            target.records(Group.IMPEDANCE) if target else {},
+            frozenset(),
+        )
+
+    def _display(self) -> None:
+        """Impedance is independent of the last visible acoustic inventory."""
+        current = self.tabs.currentWidget()
+        if isinstance(current, _Inventory) and current.group is not Group.IMPEDANCE:
+            self._acoustic = current
+        if self._acoustic.group is Group.UNKNOWN and not self.tabs.isTabVisible(3):
+            self._acoustic = self.pages[0]
+        page = self._acoustic
+        records = page.target.records(page.group) if page.target else {}
+        self.response.display(page.group, records, page.selected())
+
+    def _active(self, page: _Inventory, target: MeasurementTarget) -> bool:
+        return (
+            self.tabs.currentWidget() is page
+            and page.target is target
+            and self.isVisible()
+        )
+
+    def _choose(self, page: _Inventory, folder: bool) -> None:
+        target = page.target
+        if not target or not self._active(page, target):
+            return
+        title = target.import_title(page.group)
+        if folder:
+            names = [QFileDialog.getExistingDirectory(self, title)]
+        elif page.group is Group.IMPEDANCE:
+            name, _ = QFileDialog.getOpenFileName(
+                self, title, "", "Impedance (*.zma *.txt *.csv);;All files (*)"
             )
-        self.pages[2].populate([impedance] if impedance else [], driver is not None)
-        for diagram, present in (
-            (self.response, bool(acoustic)),
-            (self.impedance, impedance is not None),
-        ):
-            message = "Curves unavailable" if present else "No data"
-            diagram.empty.setText(message)
-            diagram.plot.setAccessibleName(f"{diagram.title.text()} — {message}")
+            names = [name]
+        else:
+            names, _ = QFileDialog.getOpenFileNames(
+                self, title, "", "Acoustic (*.frd *.txt *.csv);;All files (*)"
+            )
+        if names and names[0]:
+            self._preview(page, target, [Path(name) for name in names], folder)
+
+    def _drop(self, page: _Inventory, paths: list[Path]) -> None:
+        target = page.target
+        if not target:
+            return
+        folder = any(p.is_dir() for p in paths)
+        if folder and len(paths) != 1:
+            self.rejected.emit("Drop one folder or select individual files separately.")
+            return
+        self._preview(page, target, paths, folder)
+
+    def _preview(
+        self,
+        page: _Inventory,
+        target: MeasurementTarget,
+        paths: list[Path],
+        folder: bool,
+    ) -> None:
+        from loudspeakerstudio.application.measurement_import import ImportPlan
+
+        from .measurement_dialog import MeasurementDialog
+
+        if not self._active(page, target):
+            self.rejected.emit("The target changed. Select the files again.")
+            return
+        try:
+            target.check(self.session.project)
+            plan = ImportPlan(target, page.group, paths, folder=folder)
+        except (ValueError, OSError) as exc:
+            self.rejected.emit(str(exc))
+            return
+        dialog = MeasurementDialog(
+            self, self.theme, plan, self.session, lambda: self._active(page, target)
+        )
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.accepted.connect(partial(self._refresh, target))
+        dialog.open()
+
+    def _refresh(self, target: MeasurementTarget) -> None:
+        self.show_driver(self.session.project.get_driver(target.driver.driver_id))
+        self.changed.emit()
+
+    def _menu(self, page: _Inventory) -> None:
+        menu = page.menu
+        menu.clear()
+        target = page.target
+        if not target:
+            return
+
+        def add(label: str, slots: frozenset[int], *, selected: bool = False) -> None:
+            action = menu.addAction(label)
+            action.setEnabled(bool(slots))
+            action.triggered.connect(
+                partial(self._remove, page, target, label, slots, selected)
+            )
+
+        group = page.group
+        current = frozenset(target.records(group))
+        if group is Group.IMPEDANCE:
+            add("Remove Impedance", current)
+        else:
+            add(f"Remove Selected ({group.value})", page.selected(), selected=True)
+            add(f"Remove All in {group.value}", current)
+        menu.addSeparator()
+        add("Remove All Measurements", frozenset(target.records()))
+
+    def _remove(
+        self,
+        page: _Inventory,
+        target: MeasurementTarget,
+        label: str,
+        slots: frozenset[int],
+        selected: bool,
+    ) -> None:
+        def current() -> bool:
+            return self._active(page, target) and (
+                not selected or page.selected() == slots
+            )
+
+        if not slots or not current():
+            return
+        records = target.records()
+        box = QMessageBox(self)
+        box.setWindowTitle("Remove Measurements")
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(f"{label}?\n{target.label}\nMeasurements to remove: {len(slots)}")
+        box.setInformativeText(
+            "Original files will be kept. This change cannot be undone."
+        )
+        details = []
+        for i in sorted(slots):
+            m = records[i]
+            name = m.metadata.original_filename if m.metadata else None
+            kind = "Impedance"
+            if isinstance(m, AcousticMeasurement):
+                angle = "Unknown angle" if m.angle_deg is None else f"{m.angle_deg}°"
+                kind = f"{m.plane.value if m.plane else 'Unknown plane'} · {angle}"
+            details.append(f"{kind} · {name or 'Unknown file'}")
+        box.setDetailedText("\n".join(details))
+        box.setStandardButtons(
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
+        )
+        box.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        confirmed = box.exec() == QMessageBox.StandardButton.Yes
+        box.deleteLater()
+        if confirmed and current():
+            try:
+                self.session.remove_measurements(target, slots)
+            except ValueError as exc:
+                self.rejected.emit(str(exc))
+                return
+            self._refresh(target)
 
     def apply_theme(self, theme: Theme) -> None:
+        self.theme = theme
+        for page in self.pages:
+            page.color_keys(theme)
+            for icon, button in page.buttons.items():
+                button.setIcon(symbol(icon, theme))
         self.response.apply_theme(theme)
         self.impedance.apply_theme(theme)
         self.tabs.setStyleSheet(

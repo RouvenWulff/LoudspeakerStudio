@@ -1,11 +1,16 @@
 """Manage one in-memory project without any presentation dependencies."""
 
 from dataclasses import replace
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from loudspeakerstudio.models import DriverDefinition, Project, ProjectDriver
 
 from .driver_fields import edit_field
+from .measurement_target import MeasurementTarget
+
+if TYPE_CHECKING:
+    from .measurement_import import ImportPlan
 
 
 class ProjectSession:
@@ -109,3 +114,27 @@ class ProjectSession:
     def remove_driver(self, driver_id: UUID) -> None:
         """Remove a confirmed driver subject to the project's reference checks."""
         self._apply(self.project.remove_driver(driver_id))
+
+    def measurement_target(self, driver_id: UUID) -> MeasurementTarget:
+        """Capture a project-owned driver snapshot before asking for user choices."""
+        return MeasurementTarget(
+            self.project.project_id, self.project.get_driver(driver_id)
+        )
+
+    def import_measurements(self, plan: "ImportPlan") -> None:
+        """Fully validate all included sources before the single project update."""
+        target = plan.target
+        target.check(self.project)
+        definition = plan.validate()
+        target.check(self.project)
+        self._apply(
+            self.project.update_driver(replace(target.driver, definition=definition))
+        )
+
+    def remove_measurements(
+        self, target: MeasurementTarget, slots: frozenset[int]
+    ) -> None:
+        """Apply a confirmed removal only to the reviewed snapshot."""
+        target.check(self.project)
+        driver = replace(target.driver, definition=target.without(slots))
+        self._apply(self.project.update_driver(driver))

@@ -148,16 +148,36 @@ width. Keep the headers and both plots visible at the minimum window size.
   text without committing it. Leaving another field completes only that
   field. Switching drivers or workspaces also completes folded notes.
 - **Measurements** starts with equal Frequency Response and Impedance
-  plots at about 35% each and a read-only inventory at 30%. Drag the
+  plots at about 35% each and a measurement inventory at 30%. Drag the
   horizontal divider to resize both plots together. Keep the split across
   driver, workspace and theme changes. Reset Workspace Layout in Drivers
   restores both the column widths and the measurement split. Use the panel
   header color across the full tab bar and underline the active tab in red.
-  Horizontal and Vertical show recorded angles, source
-  filenames and phase availability. Impedance omits angle. Show **Unknown
-  plane** only for acoustic records without a plane. Preserve missing
-  information and distinguish unavailable curves from absent data. The
-  desktop interface cannot import files or draw measurement curves yet.
+  Horizontal and Vertical show numerically sorted angles, filenames, phase
+  availability and point counts. Impedance omits angle. Show **Unknown
+  plane** only for records without a plane. Preserve missing information
+  and distinguish **Outside view** from **No data**.
+- Show original SPL for the selected acoustic plane. Filter by selected
+  rows, default to the whole plane and clear the selection with Escape.
+  Preserve the plane and filter on the Impedance tab. Keep measured
+  impedance visible independently. Use matching line keys in the table
+  and a compact plane and angle or count in the plot header. Reserve
+  amber and a slightly heavier stroke for measured 0° responses.
+- Keep the measurement toolbar directly below the tabs. Offer files and
+  folder for each acoustic plane, one file for impedance and removal only
+  for Unknown plane. Show counts and indicate whether 0° is present in
+  each known plane. Use tooltips for long filenames.
+- Route local drops and file pickers through the same [import review](measurement-import.md).
+  Name the driver and destination. Label sample status separately from full
+  validation. Keep per-file diagnostics accessible and advanced settings
+  collapsed initially. Show the driver's name without internal identifiers.
+  Separate included, excluded and skipped counts from unresolved issues
+  and replacements. Keep bulk inclusion separate from explicit replacement
+  approval. Skip ambiguous positions when approving conflicts together.
+- Allow extended row selection. The trash menu separates the selection,
+  current plane or impedance, and all measurements on this driver. Confirm
+  the scope, target and count with Cancel as the default. Provide file
+  details for review.
 
 | Display | Stored value |
 | --- | --- |
@@ -183,7 +203,7 @@ mark the project as modified. Check for unsaved changes after this step.
 Removing the last driver leaves the project modified. New Project clears
 the modified flag, driver selection, editor and inventory.
 
-### Engineering grids and empty plots
+### Engineering grids and plot ranges
 
 Space schematic dots 20 logical pixels apart. Keep them visible behind future
 symbols and wiring, with clear space under the empty-state text.
@@ -205,7 +225,7 @@ more distinct than grids and leave higher contrast available for future curves.
 
 These are display defaults only. Keep the numerical grid fixed while thinning
 tick labels for limited space. Preserve the two-column, three-row order above.
-All six plots currently show **No data**. Empty angular axes imply no measured
+All six Crossover plots currently show **No data**. Empty angular axes imply no measured
 coverage. Keep project status independent of plot availability.
 
 ### Verification
@@ -218,7 +238,7 @@ establish native appearance, OS menu behavior or display scaling.
 
 ## Future capabilities
 
-Component editing, schematic interaction, graphical data import, simulation
+Component editing, schematic interaction, simulation
 and diagram configuration are outside the current shell.
 Future fields may include reference, type, nominal value, DCR or ESR, tolerance
 and adjustment mode. Add them only with functional model-backed editing.

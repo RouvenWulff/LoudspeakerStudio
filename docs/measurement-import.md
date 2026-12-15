@@ -2,8 +2,100 @@
 
 Use `loudspeakerstudio.io` to read one acoustic frequency response, one
 electrical impedance measurement or an [acoustic batch](#acoustic-batches).
-The API works without a GUI, project,
-database or simulation. No import controls are available in the desktop shell.
+The API also works independently of the desktop and project session.
+
+## Import in Drivers
+
+Select a project driver and choose the destination tab before picking or
+dropping local files onto its measurement inventory. The tab determines
+the plane or electrical quantity. The dialog title shows the destination
+and driver name. Internal targeting uses the project and driver identities.
+
+| Tab | Selection |
+| --- | --- |
+| Horizontal or Vertical | One or more FRD, TXT or CSV files, or one folder using [batch discovery](#acoustic-batches) |
+| Impedance | One ZMA, TXT or CSV file |
+| Unknown plane | Review and remove existing records only |
+
+1. Review the filenames and sample results. Select a row to read its
+   diagnostics, including physical line and column where available.
+   Folder discovery lists skipped entries. A successful sample covers
+   at most five data rows.
+2. Double-click an angle to edit it in degrees. Decimal points and commas
+   are accepted. Clear the cell to retry [filename detection](#filename-angles-and-corrections).
+   Clear **Use** to exclude a file. Checking it again restores its captured
+   source and choices. The preview keeps the original selection order.
+   **Select All** and **Deselect All** change acoustic file inclusion
+   together. The summary distinguishes included files, deliberate
+   exclusions, unresolved issues, replacements and entries skipped
+   during discovery. One file can have several issues.
+3. Resolve duplicate incoming angles by changing an angle or excluding
+   a file. For an occupied position, choose **Replace**, assign a different
+   angle or exclude the new file. Editing the angle or excluding the file
+   clears its replacement approval. Replacing impedance also requires
+   **Replace**. Cancel to leave the existing data untouched.
+   **Replace All Conflicts** approves only included acoustic files whose
+   sole issue is a position occupied by an existing measurement. Duplicate
+   incoming angles still need individual resolution. This action grants
+   no approval to later additions. Deselecting all clears approvals while
+   preserving angle edits and import settings.
+4. Open **Advanced settings** when the sampled interpretation needs review.
+   Choose shared settings or overrides for the selected acoustic file.
+   **Use shared** restores inheritance. **Automatic** requests detection
+   for that file. Choose a delimiter, decimal mark, encoding or header
+   handling independently. The sample labels inferred and explicit values.
+   Inspect the indexed fields and headings before switching to manual
+   columns. Enter **one-based** frequency, SPL or impedance, and phase
+   column numbers. Enter `-` for phase to omit it deliberately. The
+   underlying Python API uses zero-based indices.
+5. Supply distance in meters, reference and notes only when known. Empty
+   per-file text fields inherit shared values. Leave shared fields blank
+   when a value applies only to individual files. No calibration or timing
+   reference is assumed.
+6. Choose **Validate and Import** to check every included file in full.
+   Any failure preserves all existing measurements, including approved
+   replacements. Resolve marked issues and retry, or cancel and reopen
+   the selection to read corrected files from disk. Changes on disk never
+   affect an open review.
+
+The inventory sorts known angles numerically. Its counts and 0° indicator
+describe recorded data only. They do not establish coverage, phase alignment
+or suitability for simulation. See the [angular limitations](#filename-angles-and-corrections)
+before interpreting periodic directions.
+
+## View original measurements
+
+**Frequency Response** shows SPL for the current acoustic plane. Each
+color key in the table matches its curve. A measured 0° response has a
+slightly thicker amber line. Select one or several rows to isolate them,
+or press Escape in the table to return to the whole plane. Switching to
+**Impedance** preserves the last acoustic plane and its selection. The
+impedance magnitude stays visible on every tab. Changing driver or
+rebuilding a changed inventory clears the corresponding row selection.
+
+The fixed logarithmic frequency viewport spans 20 Hz to 20 kHz. SPL spans
+60 to 110 dB SPL and impedance spans 0 to 40 Ω. **No data** indicates
+an empty inventory for that plot. **Outside view** means records exist
+but none of their measured points falls within both axes. The plot tooltip
+reports how many records fall outside the view. A single visible point
+is marked with a dot. Lines connect successive samples only for display.
+Each response keeps its original frequency grid and values, with no
+smoothing, resampling, normalization or project adjustments.
+
+For extreme finite magnitudes outside the float32 drawing guard, the
+renderer shows only in-view samples as individual points to avoid
+overflowing graphics bounds. The original float64 data remain intact.
+This display safeguard imposes no measurement-domain limit.
+
+## Remove measurements
+
+Select rows using Shift for a range or Cmd on macOS and Ctrl on Windows
+or Linux for individual rows. Open the trash menu to remove selected
+records, the current plane, the impedance record or all measurements on
+the selected driver. All measurements includes unknown planes and impedance.
+Check the scope, driver, count and file details before confirming. Cancel
+keeps everything. Source files and other drivers, including duplicates,
+remain intact. There is no undo. Projects exist only in memory.
 
 ## Read, preview and validate
 
@@ -60,7 +152,7 @@ to automatic detection. Both preview and full import repeat detection on
 the supplied bytes for those fields. This also applies to the resolved
 settings on a successful result.
 
-A future dialog can display the detected values and mark them as provisional.
+The desktop dialog marks detected values as provisional.
 Keep the captured source and collect only the choices the user actually
 confirms. Changing a detected value with `dataclasses.replace` preserves
 other fields' provenance. Assigning the same value to a detected field
@@ -264,11 +356,12 @@ Both default to `None`. Electrical files reject either direction setting.
 Single-file import never infers direction or reference from a filename or
 comment. Only batch import proposes filename angles.
 
-Future application code can reuse this API for each file after selection
-and review, keeping the bytes and resolved settings alongside the domain
-measurement in a self-contained project. Simulation will not need an
-absolute source path. The current API is in-memory only. Project storage
-and graphical mapping remain outside its scope.
+Desktop imports keep the filename, original bytes and interpretation
+choices on the measurement through `metadata.origin`. Its `interpretation`
+pairs retain the type, encoding, delimiter, decimal separator, header,
+column indices and angle choice. An `auto` entry records that detection
+was requested. The effective angle and plane are on the acoustic record.
+These data remain available in memory without an external path.
 
 ## Single-file diagnostics
 
@@ -403,6 +496,11 @@ for that file. To keep the other shared choices, use
 with `replace` from `dataclasses`. Use `with_angle` to change only the angle.
 Both operations return a new preview and recheck conflicts. No operation
 rewrites the input file or modifies an earlier preview.
+
+Use `batch.review_selection(settings, existing=...)` to review a subset
+in one pass. Supply a mapping from original integer indices to complete
+`ImportSettings` for the included files. Reuse the initial batch to
+reinclude a file without reading its path again.
 
 The embedded single-file preview retains its provisional settings.
 Reusing `item.preview.settings` as shared or individual settings preserves

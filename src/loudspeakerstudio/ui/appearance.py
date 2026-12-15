@@ -135,6 +135,8 @@ LIGHT = Theme(
 
 # Original line symbols in a common 24-unit view box.
 _SYMBOLS = {
+    "files": "M14 3H5v18h14V8z M14 3v5h5 M12 10v8 M9 15l3 3 3-3",
+    "folder": "M3 19V5h7l2 3h9v11z M3 10h18",
     "down": "M6 9l6 6 6-6",
     "right": "M9 6l6 6-6 6",
     "new": "M5 12h14M12 5v14",

@@ -68,7 +68,9 @@ class DriversWorkspace(QSplitter):
         self.setHandleWidth(HANDLE_WIDTH)
         self.editor = DriverProperties(session)
         self.editor.edited.connect(self._edited)
-        self.measurements = DriverMeasurements()
+        self.measurements = DriverMeasurements(session)
+        self.measurements.changed.connect(self.changed)
+        self.measurements.rejected.connect(self.editor.rejected)
         self.addWidget(_panel("Project Drivers", self._browser()))
         self.properties = QStackedWidget()
         empty = QLabel("No driver selected")
@@ -172,6 +174,7 @@ class DriversWorkspace(QSplitter):
         if driver_id is None:
             return
         driver = self.session.project.get_driver(driver_id)
+        self.measurements.show_driver(driver)
         for row in range(self.list.count()):
             item = self.list.item(row)
             if item.data(Qt.ItemDataRole.UserRole) == driver_id:

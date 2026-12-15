@@ -118,16 +118,23 @@ Return also completes a single-line edit. Escape cancels the current input. See 
 [Drivers workspace guide](docs/ui-design-guidelines.md#drivers-workspace)
 for units, validation and removal rules.
 
-**Projects exist only in memory.** Saving and opening files are unavailable.
+**Projects exist only in memory.** Saving and reopening projects are unavailable.
 Starting a new project or quitting discards the current project after a
 confirmation for unsaved changes. The schematic and six empty diagrams
-show the initial workspace. Circuit editing, measurement import and simulation
-are unavailable in the desktop interface.
+show the initial workspace. Circuit editing and simulation remain unavailable.
 
-The [measurement import API](docs/measurement-import.md) reads individual FRD,
-ZMA, TXT and CSV files and imports acoustic angular measurements from selected
-files or a directory. It retains the original bytes alongside immutable
-measurements. Electrical impedance is imported one file at a time.
+In **Drivers**, select a driver and a measurement tab. Use the toolbar or
+drop local files onto the inventory to [review measurements](docs/measurement-import.md).
+Horizontal and Vertical accept FRD, TXT and CSV files or one folder.
+Impedance accepts one ZMA, TXT or CSV file. Review angles, column assignments
+and conflicts before importing. A failed validation leaves the project
+unchanged. The project keeps the original bytes in memory. Confirmed
+removal affects only the selected driver and leaves source files intact.
+
+The Drivers plots show [original measured responses](docs/measurement-import.md#view-original-measurements).
+Select rows to isolate curves. Press Escape in the table to show the
+whole plane again. Impedance remains visible across tabs. The plots use
+fixed display ranges and apply no project corrections.
 
 ## Continuous integration
 
