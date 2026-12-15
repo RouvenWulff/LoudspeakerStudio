@@ -117,9 +117,10 @@ confirmation for unsaved changes. The schematic and six empty diagrams
 show the initial workspace. Circuit editing, measurement import and simulation
 are unavailable in the desktop interface.
 
-The [single-file measurement importer](docs/measurement-import.md) is available
-through the Python API. It reads supported FRD, ZMA, TXT and CSV files into
-immutable measurement models and retains the original bytes.
+The [measurement import API](docs/measurement-import.md) reads individual FRD,
+ZMA, TXT and CSV files and imports acoustic angular measurements from selected
+files or a directory. It retains the original bytes alongside immutable
+measurements. Electrical impedance is imported one file at a time.
 
 ## Continuous integration
 

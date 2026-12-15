@@ -1,4 +1,4 @@
-"""Import a single text measurement independently of the desktop application."""
+"""Import single measurements and acoustic batches without the desktop app."""
 
 from ._types import (
     ColumnMapping,
@@ -11,9 +11,25 @@ from ._types import (
     MeasurementType,
     SourceRow,
 )
+from .batch import (
+    AngularImport,
+    BatchFile,
+    BatchImport,
+    BatchImportError,
+    BatchPreview,
+    angle_from_filename,
+    import_batch,
+    preview_batch,
+    preview_directory,
+)
 from .measurements import import_measurement, preview_measurement
 
 __all__ = [
+    "AngularImport",
+    "BatchFile",
+    "BatchImport",
+    "BatchImportError",
+    "BatchPreview",
     "ColumnMapping",
     "ImportDiagnostic",
     "ImportPreview",
@@ -23,6 +39,10 @@ __all__ = [
     "MeasurementSource",
     "MeasurementType",
     "SourceRow",
+    "angle_from_filename",
+    "import_batch",
     "import_measurement",
+    "preview_batch",
+    "preview_directory",
     "preview_measurement",
 ]

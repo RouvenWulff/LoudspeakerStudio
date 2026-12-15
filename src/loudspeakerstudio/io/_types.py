@@ -23,6 +23,13 @@ type ErrorCode = Literal[
     "structure",
     "number",
     "domain",
+    "empty",
+    "unsupported_type",
+    "unresolved_angle",
+    "duplicate_angle",
+    "existing_angle",
+    "duplicate_source",
+    "plane_conflict",
 ]
 
 
@@ -134,9 +141,20 @@ class ImportSettings:
     @property
     def inferred(self) -> frozenset[str]:
         """Names still set to their original, automatically detected values."""
-        return frozenset(
-            name for name, value in self._detected if getattr(self, name) == value
-        )
+        unchanged = set()
+        for name, value in self._detected:
+            current = getattr(self, name)
+            # False compares equal to 0 in Python, even inside a dataclass.
+            # Keep ill-typed replacements visible to configuration validation.
+            if type(current) is not type(value):
+                continue
+            if isinstance(current, ColumnMapping) and any(
+                type(index) is not int for index in current.indices
+            ):
+                continue
+            if current == value:
+                unchanged.add(name)
+        return frozenset(unchanged)
 
     @property
     def explicit(self) -> "ImportSettings":
@@ -155,6 +173,7 @@ class ImportSettings:
             if "decimal_separator" in inferred
             else self.decimal_separator,
             header=None if "header" in inferred else self.header,
+            angle_deg=None if "angle_deg" in inferred else self.angle_deg,
             _detected=(),
         )
 
@@ -166,6 +185,7 @@ class ImportSettings:
             "delimiter",
             "decimal_separator",
             "header",
+            "angle_deg",
         )
         detected = tuple(
             (name, getattr(resolved, name))

@@ -106,6 +106,24 @@ precludes coherent acoustic summation or use as a complete complex impedance.
 A measured zero-degree phase is valid data. Compatibility of references across
 measurements requires separate checks before simulation.
 
+### Angular batch import
+
+The [acoustic batch API](measurement-import.md#acoustic-batches) in `io`
+captures one selection for one driver and one explicit plane. A
+`BatchPreview` keeps stable selection indices, paths for review, source
+bytes, per-file choices and diagnostics. Corrections reuse the captured
+sources. Directory discovery is separate from measurement parsing.
+
+The same single-file parser and domain constructors validate every accepted
+entry. The batch checks positions against the selected files and optional
+existing measurements. A failure returns diagnostics through
+`BatchImportError` without a partial result. On success, `BatchImport.entries`
+retains the source associations and settings in angle order.
+`BatchImport.measurements` is a tuple of existing `AcousticMeasurement`
+objects suitable for `DriverDefinition`. The caller decides how to apply
+the new data. No existing driver is changed. Reference compatibility and
+coverage requirements for calculations remain separate decisions.
+
 ### Driver definitions and measurements
 
 `DriverDefinition()` creates an empty, valid definition with a generated
@@ -400,7 +418,7 @@ with `python -m pytest tests/test_project.py -k test_integration_`.
 
 ## From import to display
 
-The following describes the intended integration beyond single-file parsing.
+The following describes the intended application integration of measurement import.
 
 1. The UI supplies the file selection and measurement plane. `application`
    asks `io` to parse and validate external data. Present the interpretation

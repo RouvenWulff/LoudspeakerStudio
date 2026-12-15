@@ -1,7 +1,8 @@
-# Single-file measurement import
+# Measurement import
 
-Use `loudspeakerstudio.io` to read one acoustic frequency response or one
-electrical impedance measurement. The API works without a GUI, project,
+Use `loudspeakerstudio.io` to read one acoustic frequency response, one
+electrical impedance measurement or an [acoustic batch](#acoustic-batches).
+The API works without a GUI, project,
 database or simulation. No import controls are available in the desktop shell.
 
 ## Read, preview and validate
@@ -260,15 +261,16 @@ therefore differ from the file read. Unknown distance, reference and notes
 stay `None`. For acoustics, supply `angle_deg` and `plane` independently
 using degrees and `MeasurementPlane.HORIZONTAL` or `MeasurementPlane.VERTICAL`.
 Both default to `None`. Electrical files reject either direction setting.
-No filename suffix or free-text comment supplies a direction or reference.
+Single-file import never infers direction or reference from a filename or
+comment. Only batch import proposes filename angles.
 
 Future application code can reuse this API for each file after selection
 and review, keeping the bytes and resolved settings alongside the domain
 measurement in a self-contained project. Simulation will not need an
-absolute source path. The current API is in-memory only. Batch handling,
-angle extraction, project storage and graphical mapping are outside its scope.
+absolute source path. The current API is in-memory only. Project storage
+and graphical mapping remain outside its scope.
 
-## Diagnostics
+## Single-file diagnostics
 
 Read `error.diagnostic` or `preview.diagnostic` for the code, filename,
 message and, where applicable, one-based physical line, one-based column
@@ -297,3 +299,175 @@ The restricted label vocabulary, strict row policy, one-row minimum, extra
 comment markers, encoding choices, preview limit and ambiguity checks are
 LoudspeakerStudio decisions. Compatibility with every vendor variant is
 outside this scope. The tests use independently constructed examples.
+
+## Acoustic batches
+
+A batch represents newly selected measurements for **one driver in one
+plane**. Always pass a `MeasurementPlane`. No filename or directory name
+selects a plane. Import electrical impedance separately with
+`import_measurement`. These examples use local files and no GUI.
+
+### Directory selection
+
+For a directory named `horizontal` containing `HT_-30.frd`, `HT_0.frd` and
+`HT_15.frd` with valid acoustic data, the following imports all three.
+
+```python
+from pathlib import Path
+
+from loudspeakerstudio.io import import_batch, preview_directory
+from loudspeakerstudio.models import DriverDefinition, MeasurementPlane
+
+batch = preview_directory(Path("horizontal"), plane=MeasurementPlane.HORIZONTAL)
+for item in batch.files:
+    print(item.index, item.path.name, item.angle_deg, item.diagnostics)
+result = import_batch(batch)
+assert result.angles_deg == (-30.0, 0.0, 15.0)
+driver = DriverDefinition(acoustic_measurements=result.measurements)
+```
+
+Discovery examines direct directory entries only, ordered by
+`(name.casefold(), name)`. Regular files with FRD, TXT or CSV suffixes
+are selected case-insensitively. Links to regular files are followed.
+Subdirectories, special files and other extensions including ZMA are
+listed in `batch.skipped`. A supported suffix makes a file a candidate.
+An unrelated TXT file or a CSV identified as impedance blocks acceptance
+until the caller explicitly excludes it. The batch never assumes that all
+generic text files contain acoustic data.
+
+`preview_batch(paths, plane=...)` takes an iterable of paths in selection
+order. It retains explicitly selected unsupported files as errors. Both
+functions capture readable candidates immediately. Each `BatchFile` has
+a stable zero-based `index`, `path`, captured `source` when available,
+`settings`, individual `preview` when possible, and `diagnostics`. Use the
+index for edits, including when two directories have the same basename.
+Indices survive exclusions and can differ from tuple offsets.
+
+### Filename angles and corrections
+
+`angle_from_filename(filename)` examines the entire suffix after the last
+underscore of the basename with its final extension removed. The grammar
+is `[+-]?[0-9]+` with ASCII digits, any number of leading zeros and no
+spaces. For example, `Tweeter_01_Horizontal_120.frd` gives 120°,
+`HT_+005.frd` gives 5° and `HT_-30.frd` gives −30°. Earlier digits have no
+effect. `HT15.frd`, `HT_15_extra.frd`, `HT_final.frd` and `HT_2.5.frd`
+remain unresolved. Integers without an exact finite float64 representation
+also require review. No fallback angle is assigned.
+
+`inferred_angle_deg` keeps the filename candidate. `explicit_angle_deg`
+takes precedence, including an explicit zero. `angle_deg` is the effective
+angle. Supply fractional angles explicitly. Passing `None` to `with_angle`
+restores detection. Invalid explicit values block import.
+
+For a file without a usable suffix, review its position before assigning
+the known angle. The following assumes a measured position of −7.5°.
+
+```python
+from pathlib import Path
+
+from loudspeakerstudio.io import import_batch, preview_batch
+from loudspeakerstudio.models import MeasurementPlane
+
+batch = preview_batch([Path("HT_final.frd")], plane=MeasurementPlane.VERTICAL)
+corrected = batch.with_angle(0, -7.5)
+result = import_batch(corrected)
+assert result.entries[0].source is batch.files[0].source
+assert result.angles_deg == (-7.5,)
+```
+
+The existing model accepts finite degree coordinates without a prescribed
+range or physical sign convention. There is no clamping or wrapping.
+−180° and +180° are distinct, as are 0° and 360°. Values outside common
+sweep ranges remain unchanged. Exact equality of stored angles defines a
+collision in the selected plane. Thus `_0`, `_00` and `_-0` collide.
+The same coordinate can occur independently in the other plane.
+
+Under a periodic angular convention, numerically distinct angles such as
+−180° and +180° or 0° and 360° may represent the same physical direction.
+Import preserves both coordinates. Before angular integration or calculations
+of sound power or directivity, establish the applicable convention and
+account for equivalent directions to avoid weighting them twice.
+
+### Settings and proof of origin
+
+Both selection functions accept shared `settings=ImportSettings(...)`.
+Each file starts with those explicit choices, including any supplied
+metadata or angle. Use shared physical metadata only when independently
+known to apply to every selected file. A shared angle on multiple files
+will produce duplicates. Any explicitly configured plane must agree with
+the selected plane.
+
+`batch.with_settings(index, settings)` replaces the **entire** configuration
+for that file. To keep the other shared choices, use
+`batch.with_settings(item.index, replace(item.settings, delimiter=";"))`
+with `replace` from `dataclasses`. Use `with_angle` to change only the angle.
+Both operations return a new preview and recheck conflicts. No operation
+rewrites the input file or modifies an earlier preview.
+
+The embedded single-file preview retains its provisional settings.
+Reusing `item.preview.settings` as shared or individual settings preserves
+automatic detection. Confirm only a reviewed field via `.explicit` as in
+[the single-file workflow](#carry-choices-from-preview-to-import).
+A filename-derived angle is recorded in `entry.settings.inferred` as
+`angle_deg` on success. A manually assigned angle is explicit. The batch
+plane is always an explicit choice.
+
+### Conflicts and atomic acceptance
+
+Pass `existing=driver.acoustic_measurements` to either preview function
+to check occupied positions. Only fully identified positions participate.
+Previously stored measurements are never replaced or added to the result.
+Repeated selections of the same file are detected using filesystem device
+and file identifiers when available, otherwise by path. Equal data or equal
+basenames alone do not establish file identity.
+
+For two files recording the same position, the caller can explicitly
+exclude one after review. This example assumes the first file was chosen
+as the original to retain.
+
+```python
+from pathlib import Path
+
+from loudspeakerstudio.io import BatchImportError, import_batch, preview_batch
+from loudspeakerstudio.models import MeasurementPlane
+
+paths = [Path("HT_0.frd"), Path("HT_00.frd")]
+batch = preview_batch(paths, plane=MeasurementPlane.HORIZONTAL)
+try:
+    result = import_batch(batch)
+except BatchImportError as error:
+    if {issue.code for issue in error.diagnostics} != {"duplicate_angle"}:
+        raise
+    result = import_batch(error.preview.excluding(1))
+assert result.angles_deg == (0.0,)
+```
+
+`batch.diagnostics` aggregates file and collection errors. In addition
+to the [single-file diagnostics](#single-file-diagnostics), check for
+`empty`, `unsupported_type`, `unresolved_angle`, `plane_conflict`,
+`duplicate_source`, `duplicate_angle` and `existing_angle`. Read failures
+use `access`. Use `error.preview.files` to associate diagnostics with
+selection indices and original source locations.
+
+A preview samples at most five data rows per file. Only `import_batch`
+can accept the selection. It checks the complete sources, collects failures
+across files and raises `BatchImportError` without any partial result if a
+problem remains. All retries on the captured selection use the same bytes,
+even if files change or disappear. Start a new selection to read revised
+files or retry an access failure. Exclusion is always explicit.
+
+### Coverage and scientific limits
+
+`BatchImport.entries` contains one `AngularImport` per selected source in
+ascending numeric angle order with its original index, source, resolved
+settings and acoustic measurement. `measurements` exposes the same domain
+objects in that order. `angles_deg` and `has_zero` describe actual coverage.
+Irregular spacing, missing zero, different frequency grids and missing
+phase are valid. No position or phase is generated and no sample is altered.
+
+`distances_m` and `references` report distinct metadata values. Multiple
+known values reveal differences and `None` indicates missing information.
+Inspect individual metadata for details. Equal labels or distances do not
+prove compatible amplitude, calibration or timing references. Successful
+import alone cannot establish suitability for coherent summation or
+directivity analysis.
