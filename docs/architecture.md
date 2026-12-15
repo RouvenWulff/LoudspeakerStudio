@@ -76,6 +76,13 @@ are disabled pending the specified viewport controls, including SPL scrolling.
 
 ### Original measurements
 
+The [single-file import API](measurement-import.md) in `loudspeakerstudio.io`
+reads a file once into an immutable `MeasurementSource`. A caller can preview
+and import the same bytes. Only full validation produces a `MeasurementImport`
+with a domain measurement and resolved settings. Keep the source alongside
+the measurement for future project storage. The domain models have no file
+or parser dependency. The desktop shell does not yet invoke the importer.
+
 `loudspeakerstudio.models` exposes `AcousticMeasurement` and `ImpedanceMeasurement`.
 Each stores its own frequency grid in Hz, levels in dB SPL or impedance
 magnitudes in ohms, and optional phase in degrees. These units preserve the
@@ -392,6 +399,8 @@ with `python -m pytest tests/test_project.py -k test_integration_`.
    the project boundary while allowing intentionally unassigned driver elements.
 
 ## From import to display
+
+The following describes the intended integration beyond single-file parsing.
 
 1. The UI supplies the file selection and measurement plane. `application`
    asks `io` to parse and validate external data. Present the interpretation

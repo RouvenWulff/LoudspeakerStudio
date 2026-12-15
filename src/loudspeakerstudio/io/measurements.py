@@ -1,0 +1,248 @@
+"""Preview or import one original frequency response or impedance measurement."""
+
+import math
+import re
+from array import array
+from dataclasses import replace
+from decimal import Decimal
+from itertools import chain, islice
+from pathlib import Path
+
+from loudspeakerstudio.models import (
+    AcousticMeasurement,
+    ImpedanceMeasurement,
+    MeasurementMetadata,
+)
+
+from ._mapping import resolve_columns, resolve_type, validate_settings
+from ._text import table
+from ._types import (
+    DecimalSeparator,
+    ImportPreview,
+    ImportSettings,
+    MeasurementImport,
+    MeasurementImportError,
+    MeasurementSource,
+    MeasurementType,
+    SourceRow,
+)
+
+_NUMBER = re.compile(
+    r"[+-]?(?P<mantissa>[0-9]+(?:\.[0-9]*|,[0-9]+)?|[.,][0-9]+)"
+    r"(?:[eE][+-]?[0-9]+)?"
+)
+_GROUP = re.compile(r"[1-9][0-9]{0,2}[.,][0-9]{3}")
+_SAMPLE_SIZE = 5
+
+
+def _number(
+    filename: str,
+    row: SourceRow,
+    index: int,
+    decimal: DecimalSeparator | None,
+    *,
+    detect_grouping: bool,
+) -> tuple[float, DecimalSeparator | None]:
+    token = row.fields[index]
+
+    def invalid(message: str) -> MeasurementImportError:
+        return MeasurementImportError(
+            "number", filename, message, row.line, index + 1, token
+        )
+
+    match = _NUMBER.fullmatch(token)
+    if not match:
+        raise invalid(
+            "Expected a finite decimal number" if token else "Missing numeric field"
+        )
+    mantissa = match["mantissa"]
+    if "." in mantissa or "," in mantissa:
+        separator: DecimalSeparator = "," if "," in mantissa else "."
+        if decimal is not None and decimal != separator:
+            raise invalid("Conflicting decimal separator. Check decimal_separator.")
+        if detect_grouping and _GROUP.fullmatch(token.lstrip("+-")):
+            raise invalid(
+                "Possible grouping. Specify decimal_separator or remove grouping."
+            )
+        decimal = separator
+    # Only a validated field can reach this substitution, never a row or header.
+    literal = token.replace(",", ".", 1)
+    nonzero = any(digit in "123456789" for digit in mantissa)
+    value = float(literal)
+    if not math.isfinite(value):
+        raise invalid("Value overflows float64")
+    if value == 0 and nonzero:
+        raise invalid("Nonzero value underflows to zero in float64")
+    if (
+        abs(value) >= 2**53
+        and token.lstrip("+-").isdigit()
+        and Decimal(token) != int(value)
+    ):
+        raise invalid("Integer loses precision in float64")
+    return value, decimal
+
+
+def _parse(
+    source: MeasurementSource, settings: ImportSettings, *, preview: bool
+) -> tuple[ImportPreview, tuple[array[float], ...]]:
+    """Share interpretation between a bounded sample and full validation."""
+    filename = source.filename
+    if isinstance(settings, ImportSettings):
+        settings = settings.explicit
+    validate_settings(filename, settings)
+    delimiter, header, rows = table(source, settings)
+    sample = tuple(islice(rows, _SAMPLE_SIZE))
+    count = len(header.fields if header else sample[0].fields)
+    resolved = replace(settings, delimiter=delimiter, header=header is not None)
+    decimal: DecimalSeparator | None = (
+        "." if delimiter == "," else settings.decimal_separator
+    )
+    diagnostic = None
+    values: tuple[array[float], ...] = ()
+    try:
+        if not sample:
+            raise MeasurementImportError(
+                "format",
+                filename,
+                "No measurement rows after header",
+                header.line if header else None,
+            )
+        kind = resolve_type(filename, settings, header)
+        resolved = replace(resolved, measurement_type=kind)
+        mapping = resolve_columns(filename, settings, header, sample[0], kind)
+        resolved = replace(resolved, columns=mapping)
+        indices = mapping.indices
+        values = tuple(array("d") for _ in indices)
+        conventional = Path(filename).suffix.lower() in (".frd", ".zma")
+        for row in chain(sample, () if preview else rows):
+            if len(row.fields) != count:
+                raise MeasurementImportError(
+                    "structure",
+                    filename,
+                    f"Expected {count} fields, found {len(row.fields)}. "
+                    "Check missing or extra fields.",
+                    row.line,
+                    min(count, len(row.fields)) + 1,
+                )
+            if (
+                settings.delimiter is None
+                and header is None
+                and delimiter in (",", "whitespace")
+                and mapping.frequency == 0
+                and re.fullmatch(r"[+-]?[1-9][0-9]{0,2}", row.fields[0])
+                and re.fullmatch(r"[0-9]{3}", row.fields[1])
+            ):
+                joiner = " " if delimiter == "whitespace" else ","
+                raise MeasurementImportError(
+                    "format",
+                    filename,
+                    "Possible grouped frequency. Confirm delimiter or remove grouping.",
+                    row.line,
+                    1,
+                    joiner.join(row.fields[:2]),
+                )
+            for index, data in zip(indices, values, strict=True):
+                value, decimal = _number(
+                    filename,
+                    row,
+                    index,
+                    decimal,
+                    detect_grouping=settings.decimal_separator is None
+                    and (not conventional or "," in row.fields[index]),
+                )
+                data.append(value)
+    except MeasurementImportError as error:
+        if not preview:
+            raise
+        diagnostic = error.diagnostic
+    # A sample of integers does not settle the decimal convention of later rows.
+    resolved = replace(
+        resolved, decimal_separator=decimal if preview else decimal or "."
+    )
+    resolved = settings._with_detection(resolved)
+    return ImportPreview(source, resolved, header, count, sample, diagnostic), values
+
+
+def preview_measurement(
+    source: Path | MeasurementSource, settings: ImportSettings = ImportSettings()
+) -> ImportPreview:
+    """Sample up to five rows. Reuse preview.source and preview.settings safely."""
+    if isinstance(source, Path):
+        source = MeasurementSource.from_path(source)
+    return _parse(source, settings, preview=True)[0]
+
+
+def _domain_error(
+    preview: ImportPreview,
+    values: tuple[array[float], ...],
+    error: ValueError | TypeError,
+) -> MeasurementImportError:
+    """Locate a domain rejection only on failure, without storing every row."""
+    settings = preview.settings
+    mapping = settings.columns
+    assert mapping is not None
+    source = preview.source
+    # Follow the validation order of the domain constructors, including files
+    # with more than one problem. Keep only the failing row's original token.
+    frequencies, magnitudes = values[:2]
+    index = mapping.frequency
+    offset = next((i for i, hz in enumerate(frequencies) if hz <= 0), None)
+    if offset is None:
+        offset = next(
+            (
+                i
+                for i in range(1, len(frequencies))
+                if frequencies[i] <= frequencies[i - 1]
+            ),
+            None,
+        )
+    if offset is None and settings.measurement_type is MeasurementType.IMPEDANCE:
+        index = mapping.magnitude
+        offset = next((i for i, z in enumerate(magnitudes) if z <= 0), None)
+    if offset is None:
+        # Numerical series have already been checked. The remaining input is
+        # the caller's acoustic direction, validated by AcousticMeasurement.
+        return MeasurementImportError("configuration", source.filename, str(error))
+    _, _, rows = table(source, settings)
+    row = next(islice(rows, offset, None))
+    return MeasurementImportError(
+        "domain",
+        source.filename,
+        str(error),
+        row.line,
+        index + 1,
+        row.fields[index],
+    )
+
+
+def import_measurement(
+    source: Path | MeasurementSource, settings: ImportSettings = ImportSettings()
+) -> MeasurementImport:
+    """Redetect unconfirmed choices and validate every row before returning."""
+    if isinstance(source, Path):
+        source = MeasurementSource.from_path(source)
+    preview, values = _parse(source, settings, preview=False)
+    resolved = preview.settings
+    metadata = resolved.metadata or MeasurementMetadata()
+    if metadata.original_filename is None:
+        metadata = replace(metadata, original_filename=source.filename)
+    frequency, magnitude = values[:2]
+    phase = values[2] if len(values) == 3 else None
+    measurement: AcousticMeasurement | ImpedanceMeasurement
+    try:
+        if resolved.measurement_type is MeasurementType.ACOUSTIC:
+            measurement = AcousticMeasurement(
+                frequency,
+                magnitude,
+                phase,
+                angle_deg=resolved.angle_deg,
+                plane=resolved.plane,
+                metadata=metadata,
+            )
+        else:
+            measurement = ImpedanceMeasurement(
+                frequency, magnitude, phase, metadata=metadata
+            )
+    except (ValueError, TypeError) as error:
+        raise _domain_error(preview, values, error) from error
+    return MeasurementImport(source, resolved, measurement)

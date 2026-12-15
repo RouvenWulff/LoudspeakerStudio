@@ -1,0 +1,168 @@
+"""Strict decoding, physical lines and delimited measurement rows."""
+
+import csv
+import re
+from collections.abc import Iterator
+from io import StringIO
+from itertools import chain
+
+from ._mapping import check_comment, is_declaration, is_header
+from ._types import (
+    Delimiter,
+    ImportSettings,
+    MeasurementImportError,
+    MeasurementSource,
+    SourceRow,
+)
+
+_PREFIX = re.compile(
+    r"(?i)^(data|columns?|units?|(?:measurement +)?type|quantity)\s*[:=]\s*"
+)
+
+
+def _lines(
+    source: MeasurementSource, settings: ImportSettings
+) -> Iterator[tuple[int, str | SourceRow]]:
+    """Decode strictly and retain original line numbers, including blank lines."""
+    encoding = "utf-8-sig" if settings.encoding == "utf-8" else settings.encoding
+    try:
+        text = source.content.decode(encoding)
+    except UnicodeDecodeError as error:
+        line = source.content.count(b"\n", 0, error.start) + 1
+        raise MeasurementImportError(
+            "encoding",
+            source.filename,
+            f"Invalid {settings.encoding} at byte {error.start + 1}. Check encoding.",
+            line,
+        ) from error
+    for number, raw in enumerate(StringIO(text, newline=None), 1):
+        value = raw.rstrip("\n")
+        stripped = value.lstrip()
+        if not stripped:
+            if "\t" in value:
+                raise MeasurementImportError(
+                    "structure",
+                    source.filename,
+                    "Empty tab-separated fields",
+                    number,
+                )
+            continue
+        if stripped.startswith(("*", "#", "//")):
+            # A marked header may use a different separator from its data.
+            labels = stripped.lstrip("*#/ \t").strip()
+            prefix = _PREFIX.match(labels)
+            if prefix:
+                labels = labels[prefix.end() :]
+            if not labels:
+                continue
+            delimiter = detect_delimiter(labels)
+            row = split_row(source.filename, number, labels, delimiter, first=True)
+            if is_declaration(row, delimited=delimiter != "whitespace"):
+                yield number, row
+            else:
+                check_comment(
+                    source.filename,
+                    settings,
+                    row,
+                    labels,
+                    declaration=prefix is not None and prefix[1].lower() != "data",
+                )
+            continue
+        yield number, value
+
+
+def detect_delimiter(value: str) -> Delimiter:
+    """Prefer explicit separators. Embedded commas may belong to space fields."""
+    if "\t" in value:
+        return "\t"
+    if ";" in value:
+        return ";"
+    if "," in value:
+        if len(value.split()) == 1 or re.search(r",\s|\s,|[\"']", value):
+            return ","
+        if re.search(r"[a-zA-Z)\]°Ω],|,[a-zA-Z(\[|°Ω]", value):
+            return ","
+    return "whitespace"
+
+
+def split_row(
+    filename: str, line: int, value: str, delimiter: Delimiter, *, first: bool
+) -> SourceRow:
+    """Preserve empty delimited fields. Only spaces collapse in whitespace mode."""
+    if delimiter == "whitespace":
+        if "\t" in value:
+            raise MeasurementImportError(
+                "structure", filename, "Unexpected tab. Check delimiter.", line
+            )
+        if first and re.match(r"[a-zA-ZΩ°|μµ(\[]", value.lstrip()):
+            # Attach bracketed units to their names only on a potential label row.
+            value = re.sub(r"(?<=[a-zA-Z|]) +(?=[(\[])", "", value)
+            value = re.sub(
+                r"\([^()]*\)|\[[^\[\]]*\]", lambda m: m[0].replace(" ", ""), value
+            )
+            value = re.sub(r"(?i)db +spl\b", "dBSPL", value)
+        fields = tuple(re.split(" +", value.strip(" ")))
+    else:
+        try:
+            fields = tuple(
+                field.strip()
+                for field in next(
+                    csv.reader(
+                        [value], delimiter=delimiter, skipinitialspace=True, strict=True
+                    )
+                )
+            )
+        except csv.Error as error:
+            raise MeasurementImportError(
+                "structure", filename, f"Invalid delimited row: {error}", line
+            ) from error
+    return SourceRow(line, fields)
+
+
+def _data_rows(
+    filename: str, records: Iterator[tuple[int, str | SourceRow]], delimiter: Delimiter
+) -> Iterator[SourceRow]:
+    for line, text in records:
+        if isinstance(text, SourceRow):
+            raise MeasurementImportError(
+                "structure", filename, "Unexpected additional column header", line
+            )
+        yield split_row(filename, line, text, delimiter, first=False)
+
+
+def table(
+    source: MeasurementSource, settings: ImportSettings
+) -> tuple[Delimiter, SourceRow | None, Iterator[SourceRow]]:
+    """Identify a single optional header and stream the remaining data rows."""
+    filename = source.filename
+    records = _lines(source, settings)
+    first = next(records, None)
+    header = None
+    if first and isinstance(first[1], SourceRow):
+        header = first[1]
+        first = next(records, None)
+    if first is None:
+        raise MeasurementImportError("format", filename, "No measurement rows")
+    if isinstance(first[1], SourceRow):
+        raise MeasurementImportError(
+            "structure", filename, "Multiple column declarations", first[0]
+        )
+    delimiter = settings.delimiter or detect_delimiter(first[1])
+    if delimiter == settings.decimal_separator == ",":
+        raise MeasurementImportError(
+            "format",
+            filename,
+            "Comma cannot be both delimiter and decimal separator",
+            first[0],
+        )
+    initial = split_row(
+        filename,
+        first[0],
+        first[1],
+        delimiter,
+        first=header is None and settings.header is not False,
+    )
+    rest = _data_rows(filename, records, delimiter)
+    if header is None and is_header(initial, settings):
+        return delimiter, initial, rest
+    return delimiter, header, chain((initial,), rest)

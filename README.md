@@ -115,7 +115,11 @@ layout reset and light or dark theme.
 Starting a new project or quitting discards the current project after a
 confirmation for unsaved changes. The schematic and six empty diagrams
 show the initial workspace. Circuit editing, measurement import and simulation
-are still in development.
+are unavailable in the desktop interface.
+
+The [single-file measurement importer](docs/measurement-import.md) is available
+through the Python API. It reads supported FRD, ZMA, TXT and CSV files into
+immutable measurement models and retains the original bytes.
 
 ## Continuous integration
 
