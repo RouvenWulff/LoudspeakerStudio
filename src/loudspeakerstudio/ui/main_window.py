@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QSizePolicy,
     QSplitter,
+    QStackedWidget,
     QToolBar,
     QToolButton,
     QWidget,
@@ -43,6 +44,7 @@ from .appearance import (
 )
 from .crossover import CrossoverWorkspace
 from .diagrams import DiagramWorkspace
+from .drivers import DriversWorkspace
 
 
 def _text_label() -> QLabel:
@@ -76,7 +78,16 @@ class MainWindow(QMainWindow):
         self.diagrams = DiagramWorkspace()
         self.splitter.addWidget(self.crossover)
         self.splitter.addWidget(self.diagrams)
-        self.setCentralWidget(self.splitter)
+        self.pages = QStackedWidget()
+        self.pages.addWidget(self.splitter)
+        self.drivers = DriversWorkspace(self.session)
+        self.drivers.changed.connect(self._refresh)
+        self.drivers.editor.rejected.connect(
+            lambda message: self.statusBar().showMessage(message, 8000)
+        )
+        self.pages.addWidget(self.drivers)
+        self._drivers_initialized = False
+        self.setCentralWidget(self.pages)
 
         self.state = QLabel()
         self.active = _text_label()
@@ -157,9 +168,20 @@ class MainWindow(QMainWindow):
         self.brand.setFont(title_font(brand=True))
         bar.addWidget(self.brand)
         bar.addSeparator()
-        self.workspace = QLabel("Crossover")
-        self.workspace.setFont(title_font())
-        bar.addWidget(self.workspace)
+        self.workspace = QToolButton()
+        self.drivers_button = QToolButton()
+        for button, label in (
+            (self.workspace, "Crossover"),
+            (self.drivers_button, "Drivers"),
+        ):
+            button.setText(label)
+            button.setCheckable(True)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            button.setFont(title_font())
+            bar.addWidget(button)
+        self.workspace.setChecked(True)
+        self.workspace.clicked.connect(lambda: self._navigate(self.splitter))
+        self.drivers_button.clicked.connect(lambda: self._navigate(self.drivers))
         bar.addSeparator()
         self.project_name = _text_label()
         self.project_name.setContentsMargins(10, 0, 3, 0)
@@ -196,7 +218,23 @@ class MainWindow(QMainWindow):
         self.splitter.setSizes([left, width - left])
         self.crossover.reset_split()
 
+    def _navigate(self, page: QWidget) -> None:
+        self.drivers.editor.finish()
+        self.workspace.setChecked(page is self.splitter)
+        self.drivers_button.setChecked(page is self.drivers)
+        self.properties_action.setEnabled(page is self.splitter)
+        if page is self.drivers and not self._drivers_initialized:
+            self.drivers.refresh()
+            self.pages.setCurrentWidget(page)
+            self.drivers.reset_split()
+            self._drivers_initialized = True
+        else:
+            self.pages.setCurrentWidget(page)
+
     def _reset_layout(self) -> None:
+        if self.pages.currentWidget() is self.drivers:
+            self.drivers.reset_split()
+            return
         self.properties_action.setChecked(True)
         self._default_split()
 
@@ -228,10 +266,12 @@ class MainWindow(QMainWindow):
             f"QToolBar::separator {{background: {theme.border}; width: 1px;"
             "margin: 6px 3px;}" + theme.button_style()
         )
-        self.workspace.setStyleSheet(
-            f"padding: 6px 12px; background: {theme.header};"
-            f"border-bottom: 2px solid {theme.accent}"
-        )
+        for button in (self.workspace, self.drivers_button):
+            button.setStyleSheet(
+                "QToolButton {padding: 6px 10px; border-bottom: 2px solid transparent;}"
+                f"QToolButton:checked {{background: {theme.header};"
+                f"border-bottom-color: {theme.accent};}}"
+            )
         self.splitter.setStyleSheet(
             f"QSplitter::handle {{background: {theme.border}}}"
             f"QSplitter::handle:hover:enabled {{background: {theme.accent_hover}}}"
@@ -243,6 +283,7 @@ class MainWindow(QMainWindow):
         self.counts.setStyleSheet(f"color: {theme.muted}; padding: 2px 6px")
         self.crossover.apply_theme(theme)
         self.diagrams.apply_theme(theme)
+        self.drivers.apply_theme(theme)
 
     def _refresh(self) -> None:
         project = self.session.project
@@ -321,6 +362,7 @@ class MainWindow(QMainWindow):
             self._edit(self.session.delete_version)
 
     def _can_discard(self) -> bool:
+        self.drivers.editor.finish()
         return not self.session.modified or self._confirm(
             "Unsaved Changes",
             f"Discard changes to “{self.session.project.name}”?",
@@ -330,6 +372,8 @@ class MainWindow(QMainWindow):
     def _new_project(self) -> None:
         if self._can_discard():
             self._edit(self.session.new_project)
+            self.drivers.refresh()
+            self.drivers.measurements.tabs.setCurrentIndex(0)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         """Protect unsaved edits for window close and Quit alike."""

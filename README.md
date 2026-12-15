@@ -108,8 +108,15 @@ The development launch does not require changes to the interpreter.
 The application starts with an empty project and Version 1. Use **File**
 to start or rename a project. Use the version selector and **Version** menu
 to switch, create, duplicate, rename or delete crossover versions. Drag the
-divider to resize the workspace. **View** controls the properties area,
-layout reset and light or dark theme.
+dividers to resize panels. **View** controls Crossover's properties area,
+the active workspace's layout reset and the light or dark theme.
+
+Open **Drivers** and use **+** to add an empty project driver. Edit its
+name, manufacturer, model, classification, Thiele-Small parameters,
+project adjustments and notes. Leave a field to apply an edit in memory.
+Return also completes a single-line edit. Escape cancels the current input. See the
+[Drivers workspace guide](docs/ui-design-guidelines.md#drivers-workspace)
+for units, validation and removal rules.
 
 **Projects exist only in memory.** Saving and opening files are unavailable.
 Starting a new project or quitting discards the current project after a

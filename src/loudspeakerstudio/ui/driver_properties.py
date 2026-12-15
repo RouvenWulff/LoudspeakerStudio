@@ -1,0 +1,292 @@
+"""Scrollable editor for the selected project driver."""
+
+from functools import partial
+from uuid import UUID
+
+from PySide6.QtCore import QEvent, QObject, QSignalBlocker, Qt, Signal
+from PySide6.QtGui import QKeyEvent, QResizeEvent
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFrame,
+    QGridLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QPushButton,
+    QScrollArea,
+    QSizePolicy,
+    QVBoxLayout,
+    QWidget,
+)
+
+from loudspeakerstudio.application.driver_fields import (
+    ADJUSTMENTS,
+    INFORMATION,
+    PARAMETERS,
+    NumericField,
+    display_fields,
+)
+from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.models import ProjectDriver
+
+from .appearance import DARK, Theme, header_height, symbol, title_font
+
+_CLASSIFICATIONS = (
+    "Tweeter",
+    "Midrange",
+    "Midwoofer",
+    "Woofer",
+    "Subwoofer",
+    "Full Range",
+    "Coaxial",
+    "Passive Radiator",
+)
+_COLUMN_GAP = 12
+
+
+class DriverProperties(QScrollArea):
+    """Keep edits bound to the displayed UUID until the editing boundary."""
+
+    edited = Signal()
+    rejected = Signal(str)
+
+    def __init__(self, session: ProjectSession) -> None:
+        super().__init__()
+        self.session = session
+        self._theme = DARK
+        self.driver_id: UUID | None = None
+        self._shown: dict[str, str] = {}
+        self.notes = QPlainTextEdit()
+        self.fields: dict[str, QLineEdit] = {}
+        self.setWidgetResizable(True)
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        body = QWidget()
+        layout = QVBoxLayout(body)
+        layout.setContentsMargins(12, 8, 12, 12)
+        layout.setSpacing(6)
+
+        def section(title: str) -> QGridLayout:
+            heading = QLabel(title)
+            heading.setObjectName("driverSection")
+            heading.setFont(title_font())
+            heading.setWordWrap(True)
+            layout.addWidget(heading)
+            grid = QGridLayout()
+            grid.setHorizontalSpacing(7)
+            grid.setVerticalSpacing(4)
+            grid.setColumnStretch(1, 1)
+            layout.addLayout(grid)
+            return grid
+
+        info = section("Driver Information")
+        for row, (key, label) in enumerate(INFORMATION.items()):
+            info.addWidget(QLabel(label), row, 0)
+            line = self._line(key, label)
+            if key == "classification":
+                self.classification = self._classification(line)
+                info.addWidget(self.classification, row, 1)
+            else:
+                info.addWidget(line, row, 1)
+
+        self._grid = section("Thiele-Small Parameters")
+        self._columns = 0
+        self._cells = [self._numeric(field) for field in PARAMETERS]
+        self._arrange(1)
+        settings = section("Project Adjustments")
+        for row, field in enumerate(ADJUSTMENTS):
+            for column, widget in enumerate(self._numeric(field)):
+                settings.addWidget(widget, row, column)
+        distance = self.fields["target_distance_m"]
+        distance.setToolTip(
+            "Optional target across versions. Original distances stay unchanged."
+        )
+        self.notes_toggle = QPushButton("Notes")
+        self.notes_toggle.setAccessibleName("Notes")
+        self.notes_toggle.setCheckable(True)
+        self.notes_toggle.setChecked(True)
+        self.notes_toggle.setFixedHeight(header_height())
+        self.notes_toggle.setFont(title_font())
+        # A click must not finish an in-progress edit before the section folds.
+        self.notes_toggle.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.notes_toggle.toggled.connect(self._show_notes)
+        layout.addWidget(self.notes_toggle)
+        self.notes.setAccessibleName("Notes")
+        self.notes.setTabChangesFocus(True)
+        self.notes.setFixedHeight(5 * self.notes.fontMetrics().lineSpacing() + 16)
+        self.notes.installEventFilter(self)
+        layout.addWidget(self.notes)
+        layout.addStretch()
+        self._show_notes(True)
+        self.setWidget(body)
+        self.setMinimumWidth(
+            max(
+                210,
+                body.minimumSizeHint().width()
+                + self.verticalScrollBar().sizeHint().width(),
+            )
+        )
+
+    def _line(self, key: str, label: str) -> QLineEdit:
+        line = QLineEdit()
+        line.setAccessibleName(label)
+        line.setMinimumHeight(header_height())
+        line.setMinimumWidth(64)
+        line.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        line.setMaxLength(2**31 - 1)
+        line.installEventFilter(self)
+        line.editingFinished.connect(partial(self._finish_field, key))
+        self.fields[key] = line
+        return line
+
+    def _classification(self, line: QLineEdit) -> QComboBox:
+        combo = QComboBox()
+        combo.setAccessibleName(line.accessibleName())
+        combo.setEditable(True)
+        line.setMinimumHeight(0)
+        combo.setLineEdit(line)
+        combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        # Qt accepts a null completer to keep partial and custom text verbatim.
+        combo.setCompleter(None)  # type: ignore[arg-type]
+        combo.addItems(_CLASSIFICATIONS)
+        combo.setCurrentIndex(-1)
+        combo.setMinimumHeight(header_height())
+        combo.setMinimumWidth(84)
+        combo.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        combo.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        combo.installEventFilter(self)
+        combo.activated.connect(lambda: self._finish_field("classification"))
+        return combo
+
+    def _show_notes(self, expanded: bool) -> None:
+        self.notes_toggle.setIcon(symbol("down" if expanded else "right", self._theme))
+        self.notes_toggle.setToolTip("Collapse notes" if expanded else "Expand notes")
+        if not expanded and self.notes.hasFocus():
+            self.notes_toggle.setFocus()
+        self.notes.setVisible(expanded)
+
+    def apply_theme(self, theme: Theme) -> None:
+        """Match the collapsible header and editable selector to the workspace."""
+        self._theme = theme
+        self.notes_toggle.setIcon(
+            symbol("down" if self.notes_toggle.isChecked() else "right", theme)
+        )
+        self.notes_toggle.setStyleSheet(
+            f"QPushButton {{text-align: left; background: {theme.header};"
+            f"color: {theme.text}; padding-left: 6px; border: 1px solid transparent;"
+            f"border-bottom-color: {theme.border};}}"
+            f"QPushButton:hover {{background: {theme.hover};}}"
+            f"QPushButton:pressed {{background: {theme.border};}}"
+            f"QPushButton:focus {{border-color: {theme.accent};}}"
+            f"QPushButton:focus:hover {{border-color: {theme.accent_hover};}}"
+        )
+        self.classification.setStyleSheet(
+            f"QComboBox {{background: {theme.canvas}; color: {theme.text};"
+            f"border: 1px solid {theme.border}; padding: 0 5px;}}"
+            f"QComboBox:hover {{border-color: {theme.accent_hover};}}"
+            f"QComboBox:focus {{border-color: {theme.accent};}}"
+            "QComboBox QLineEdit {border: none; padding: 0;}"
+        )
+
+    def _numeric(self, field: NumericField) -> tuple[QLabel, QLineEdit, QLabel]:
+        line = self._line(field.key, f"{field.label} {field.unit}".strip())
+        line.setAlignment(Qt.AlignmentFlag.AlignRight)
+        unit = QLabel(field.unit)
+        unit.setObjectName("driverUnit")
+        return QLabel(field.label), line, unit
+
+    def _arrange(self, columns: int) -> None:
+        if columns == self._columns:
+            return
+        self._columns = columns
+        self._grid.setColumnStretch(4, int(columns == 2))
+        for index, cell in enumerate(self._cells):
+            row, column = divmod(index, columns)
+            cell[0].setContentsMargins(_COLUMN_GAP if column else 0, 0, 0, 0)
+            for offset, widget in enumerate(cell):
+                self._grid.addWidget(widget, row, 3 * column + offset)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        # Reflow whole label/value/unit groups without rebuilding the editors.
+        pair = self.fontMetrics().horizontalAdvance("Xmax  mm/N") + 96
+        self._arrange(
+            2 if self.viewport().width() >= 2 * pair + 24 + _COLUMN_GAP else 1
+        )
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.Wheel and watched is self.classification:
+            # Scroll the properties panel without selecting a classification.
+            event.ignore()
+            return True
+        if isinstance(event, QKeyEvent) and event.type() == QEvent.Type.KeyPress:
+            if event.key() == Qt.Key.Key_Escape and self.driver_id is not None:
+                for key, line in self.fields.items():
+                    if watched is line or (
+                        watched is self.classification and key == "classification"
+                    ):
+                        self._set(key, self._shown[key])
+                        return True
+                self._set("notes", self._shown["notes"])
+                return True
+        if watched is self.notes:
+            if event.type() == QEvent.Type.FocusIn:
+                # The scroll area's default focus handling reveals only the caret.
+                self.ensureVisible(self.notes.x(), self.notes.geometry().bottom(), 0, 6)
+            elif event.type() == QEvent.Type.FocusOut and self.notes_toggle.isChecked():
+                self._finish_field("notes")
+        return super().eventFilter(watched, event)
+
+    def _text(self, key: str) -> str:
+        return self.notes.toPlainText() if key == "notes" else self.fields[key].text()
+
+    def _set(self, key: str, text: str) -> None:
+        if key == "notes":
+            self.notes.setPlainText(text)
+        elif key == "classification":
+            with QSignalBlocker(self.classification):
+                self.classification.setCurrentIndex(self.classification.findText(text))
+                self.classification.setEditText(text)
+                self.fields[key].setCursorPosition(0)
+        else:
+            self.fields[key].setText(text)
+            self.fields[key].setCursorPosition(0)
+        # Qt can normalize line endings in the notes editor.
+        self._shown[key] = self._text(key)
+
+    def show_driver(self, driver: ProjectDriver | None) -> None:
+        """Replace all displayed values together after finishing the old edit."""
+        self.driver_id = None
+        self.classification.hidePopup()
+        self._shown.clear()
+        values = display_fields(driver) if driver else {}
+        for key in (*self.fields, "notes"):
+            self._set(key, values.get(key, ""))
+        self.driver_id = driver.driver_id if driver else None
+        self.verticalScrollBar().setValue(0)
+
+    def finish(self) -> None:
+        """Finish all drafts, including folded notes, before changing context."""
+        for key in self._shown:
+            self._finish_field(key)
+
+    def _finish_field(self, key: str) -> None:
+        """Only the field leaving focus may complete its own edit."""
+        driver_id = self.driver_id
+        if driver_id is None:
+            return
+        previous = self._shown[key]
+        text = self._text(key)
+        if text == previous:
+            return
+        try:
+            self.session.edit_driver_field(driver_id, key, text)
+        except ValueError as error:
+            self._set(key, previous)
+            label = self.fields[key].accessibleName()
+            reason = str(error).removeprefix(f"{key} ").rstrip(".")
+            self.rejected.emit(f"{label} — {reason}. Previous value restored.")
+        else:
+            current = self.session.project.get_driver(driver_id)
+            self._set(key, display_fields(current)[key])
+            self.edited.emit()

@@ -50,7 +50,31 @@ names repeat. The UI confirms version deletion separately and defaults to
 Cancel when asking to discard unsaved changes before New Project or Quit.
 There is no saving, loading or preference storage.
 
-### Initial engineering workspace
+### Workspace navigation and driver editing
+
+The main window keeps Crossover and Drivers mounted in a stack. They share
+one `ProjectSession`. The current workspace, selected driver UUID, measurement
+tab and splitter positions belong to the UI. **View → Reset Workspace Layout**
+affects only the visible workspace.
+
+`ProjectSession.add_driver()` and `duplicate_driver(driver_id)` return the
+new project driver UUID for selection. A duplicate receives a new definition
+UUID and shares immutable measurement objects and initial settings. Its
+subsequent edits are independent. Neither operation creates circuit elements
+or polarity entries. The UI lists blocking versions before removal and
+`Project.remove_driver` enforces the reference checks at the point of change.
+
+`ui.driver_properties` tracks the displayed UUID and field text. On completion
+it submits only changed fields to `ProjectSession.edit_driver_field`. Each edit
+uses the latest project driver. The Qt-independent `application.driver_fields`
+module handles [display units](ui-design-guidelines.md#drivers-workspace)
+and decimal input. It shifts the decimal exponent before converting to
+float64 and rejects non-finite results and nonzero inputs that become zero.
+Display starts from a round-trip decimal representation. The existing model
+constructors enforce the physical constraints. No calculations are applied
+to measurements.
+
+### Crossover workspace
 
 The main splitter starts at about 35% crossover and 65% diagrams after the
 first layout. Resizing preserves the user's split subject to minimum sizes.

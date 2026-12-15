@@ -1,8 +1,11 @@
 """Manage one in-memory project without any presentation dependencies."""
 
-from uuid import UUID
+from dataclasses import replace
+from uuid import UUID, uuid4
 
-from loudspeakerstudio.models import Project
+from loudspeakerstudio.models import DriverDefinition, Project, ProjectDriver
+
+from .driver_fields import edit_field
 
 
 class ProjectSession:
@@ -62,3 +65,47 @@ class ProjectSession:
     def delete_version(self) -> None:
         """Delete the active design after confirmation by the caller."""
         self._apply(self.project.delete_version(self.project.active_version.version_id))
+
+    def _available_name(self, base: str, number: int) -> str:
+        names = {driver.name for driver in self.project.drivers}
+        while f"{base} {number}" in names:
+            number += 1
+        return f"{base} {number}"
+
+    def add_driver(self) -> UUID:
+        """Append an empty project driver and return its selection ID."""
+        driver = ProjectDriver(
+            name=self._available_name("Driver", 1), definition=DriverDefinition()
+        )
+        self._apply(self.project.add_driver(driver))
+        return driver.driver_id
+
+    def duplicate_driver(self, driver_id: UUID) -> UUID:
+        """Copy original data and settings without copying circuit assignments."""
+        source = self.project.get_driver(driver_id)
+        name = f"{source.name} copy"
+        if any(driver.name == name for driver in self.project.drivers):
+            name = self._available_name(name, 2)
+        copy = ProjectDriver(
+            name=name,
+            definition=replace(source.definition, definition_id=uuid4()),
+            settings=source.settings,
+        )
+        self._apply(self.project.add_driver(copy))
+        return copy.driver_id
+
+    def rename_driver(self, driver_id: UUID, name: str) -> None:
+        """Preserve the project driver's identity and all version references."""
+        self._apply(self.project.rename_driver(driver_id, name))
+
+    def edit_driver_field(self, driver_id: UUID, key: str, text: str) -> None:
+        """Apply one completed field edit to the latest driver snapshot."""
+        if key == "name":
+            self.rename_driver(driver_id, text)
+            return
+        updated = edit_field(self.project.get_driver(driver_id), key, text)
+        self._apply(self.project.update_driver(updated))
+
+    def remove_driver(self, driver_id: UUID) -> None:
+        """Remove a confirmed driver subject to the project's reference checks."""
+        self._apply(self.project.remove_driver(driver_id))

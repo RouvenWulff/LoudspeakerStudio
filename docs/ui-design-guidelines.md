@@ -12,7 +12,7 @@ visual defaults, which can change after native desktop review.
 - Prioritize space for the schematic and diagrams. Use restrained separators,
   flat controls and clear typography. Avoid gradients, bevels, oversized cards
   and decorative animations.
-- Let users resize the two workspaces and adjust the schematic and properties
+- Let users resize panels in each workspace and adjust the schematic and properties
   independently. Keep the properties header accessible when collapsed.
   Theme changes preserve the layout, project, active version and modified flag.
 - Use English labels and explicit physical units. Keep unknown data distinct
@@ -103,7 +103,7 @@ spacing across both themes. Scope styling to avoid changing native dialogs.
 
 ### Splitters and properties
 
-Apply the initial 35% left / 65% right split after the first window layout.
+In Crossover, apply the initial 35% left / 65% right split after the first window layout.
 Within the left workspace, allocate 65% of the remaining height to the
 schematic and 35% to Component Properties, including its header. Use
 6-pixel handles with directional cursors and hover feedback. Respect minimum
@@ -115,6 +115,73 @@ and a down chevron when expanded. Release the content space to the schematic,
 disable the vertical handle while collapsed and restore the previous proportion
 when expanded. **View → Reset Workspace Layout** expands the panel and resets
 both proportions. The scroll area currently displays **No component selected**.
+
+### Drivers workspace
+
+Use the **Crossover** and **Drivers** buttons in the header to switch views.
+Underline the active view. Keep the active crossover version, driver selection
+and both layouts across navigation and theme changes. **View → Reset Workspace
+Layout** applies to the visible workspace only.
+
+Start with three resizable columns at 20%, 35% and 45% of the available
+width. Keep the headers and both plots visible at the minimum window size.
+
+- **Project Drivers** shows driver names with manufacturer and model when
+  supplied. The toolbar offers Add, Duplicate and Remove in that order.
+  Edit **Driver name** directly or double-click a driver to focus that
+  field. Names can repeat. Selection follows the
+  project driver UUID. New drivers and copies become selected immediately.
+  Block removal for circuit assignments and explicit polarity entries,
+  including normal polarity in inactive versions. List each affected version
+  by number and name. Confirm unreferenced removal with Cancel as the default.
+- **Driver Properties** scrolls independently. Keep the project driver name
+  separate from model. Start **Classification** blank for an unclassified
+  driver. Allow custom text or an explicit selection of Tweeter, Midrange,
+  Midwoofer, Woofer, Subwoofer, Full Range, Coaxial or Passive Radiator.
+  Scrolling over the field must leave its value unchanged. Keep Thiele-Small
+  parameters in their existing row order with a wider gap between the two
+  columns than between each value and its unit. Use one column in narrow
+  panels. Align numbers to the right.
+- **Notes** starts expanded with room for about five lines at the system
+  font size. Scroll longer notes within the editor. Click the header or
+  press Space on it to fold or expand. The toggle preserves unfinished
+  text without committing it. Leaving another field completes only that
+  field. Switching drivers or workspaces also completes folded notes.
+- **Measurements** starts with equal Frequency Response and Impedance
+  plots at about 35% each and a read-only inventory at 30%. Drag the
+  horizontal divider to resize both plots together. Keep the split across
+  driver, workspace and theme changes. Reset Workspace Layout in Drivers
+  restores both the column widths and the measurement split. Use the panel
+  header color across the full tab bar and underline the active tab in red.
+  Horizontal and Vertical show recorded angles, source
+  filenames and phase availability. Impedance omits angle. Show **Unknown
+  plane** only for acoustic records without a plane. Preserve missing
+  information and distinguish unavailable curves from absent data. The
+  desktop interface cannot import files or draw measurement curves yet.
+
+| Display | Stored value |
+| --- | --- |
+| Fs (Hz), Re (Ω), Qms, Qes, Qts, Rms (kg/s), Bl (Tm) | Same number, with Bl in N/A |
+| Le (mH), Vas (l), Mms (g), Cms (mm/N), Xmax (mm) | Multiply by 10⁻³ for H, m³, kg, m/N and m |
+| Sd (cm²) | Multiply by 10⁻⁴ for m² |
+| Level adjustment (dB), time offset (ms), target distance (m) | dB, seconds (multiply by 10⁻³), meters |
+
+Use a decimal point or comma without grouping. Scientific notation is
+accepted. Blank optional quantities mean unknown. Le and Xmax also allow
+explicit zero. Enter Qts independently. The signed level and time offset
+start at zero. The optional target distance is separate from original
+measurement distances. Adjustments belong to this driver across versions
+and have no effect on samples. Polarity remains version-specific.
+
+Return completes a single-line edit. In Notes it inserts a line break.
+Tab moves to the next control. Leaving a field completes the edit. Escape
+restores the previous text. Before changing drivers or workspaces, starting
+a new project or closing the window, finish pending input against its
+original driver. Restore the last accepted value for invalid or incomplete
+input and explain the rejection in the status bar. Only accepted changes
+mark the project as modified. Check for unsaved changes after this step.
+Removing the last driver leaves the project modified. New Project clears
+the modified flag, driver selection, editor and inventory.
 
 ### Engineering grids and empty plots
 
@@ -151,8 +218,8 @@ establish native appearance, OS menu behavior or display scaling.
 
 ## Future capabilities
 
-Component editing, scrollable property fields, schematic interaction, data
-import, simulation and diagram configuration are outside the current shell.
+Component editing, schematic interaction, graphical data import, simulation
+and diagram configuration are outside the current shell.
 Future fields may include reference, type, nominal value, DCR or ESR, tolerance
 and adjustment mode. Add them only with functional model-backed editing.
 Keep native plot interaction disabled until the approved viewport behavior
