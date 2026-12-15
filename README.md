@@ -1,21 +1,21 @@
 <p align="center">
-  <img src="assets/logo.png" alt="SonicForge Logo" width="420">
+  <img src="assets/logo.png" alt="LoudspeakerStudio Logo" width="420">
 </p>
 
-# SonicForge
+# LoudspeakerStudio
 
-### Loudspeaker Engineering Studio
+### Loudspeaker Engineering Software
 
-SonicForge is a cross-platform desktop application for
+LoudspeakerStudio is a cross-platform desktop application for
 loudspeaker design, simulation and optimization.
 
 ## About the Project
 
-SonicForge is a personal passion project, developed primarily
+LoudspeakerStudio is a personal passion project, developed primarily
 for my own use and driven by my interest in loudspeaker
 engineering, acoustics and technology.
 
-In the interest of full transparency, SonicForge is a vibe
+In the interest of full transparency, LoudspeakerStudio is a vibe
 coding project. With no formal software development background,
 I am building this application using AI-assisted development,
 primarily with OpenAI Codex.
@@ -43,7 +43,9 @@ development tools.
 ## Local development
 
 The initial environment was verified on Intel macOS 15.5 (x86_64) with
-CPython 3.13.3 and pip 25.1.1. From the repository root on macOS, run
+CPython 3.13.3 and pip 25.1.1. From the root of the
+[LoudspeakerStudio repository](https://github.com/RouvenWulff/LoudspeakerStudio)
+on macOS, run
 
 ```sh
 python3.13 -m venv .venv
@@ -58,8 +60,8 @@ python -m pytest
 require pip 25.1 or later. If needed, run `python -m pip install --upgrade pip`
 inside the activated environment before installing the group.
 The `dev` group includes `runtime`. Use `--group runtime` alone to omit
-development tools. The editable install links the environment to
-[`src/sonicforge/`](src/sonicforge/) so Python source changes take effect
+development tools. The editable install links the `loudspeakerstudio` distribution to
+[`src/loudspeakerstudio/`](src/loudspeakerstudio/) so Python source changes take effect
 without reinstalling. Install the dependency group separately as shown above.
 Git ignores `.venv/`.
 
@@ -85,16 +87,23 @@ the repository with the Microsoft Python extension enabled. Press
 
 ## Launch the development application
 
-After the editable installation above, run these commands from the repository
+After the editable installation above, run this command from the repository
 root on macOS or Linux.
 
 ```sh
-source .venv/bin/activate
-python -m sonicforge
+.venv/bin/python -m loudspeakerstudio
 ```
 
-In Windows PowerShell, run `.\.venv\Scripts\python.exe -m sonicforge`.
+In Windows PowerShell, run `.\.venv\Scripts\python.exe -m loudspeakerstudio`.
 Keep the repository's `assets/logo.png` in place.
+
+On macOS, the development command can show **Python** in the native
+application menu. The interpreter runs inside `Python.app`, and
+[Qt reads the menu name from the host bundle](https://github.com/qt/qtbase/blob/v6.12.1/src/plugins/platforms/cocoa/qcocoahelpers.mm#L168-L183).
+The [About action](https://doc.qt.io/qt-6/qaction.html#MenuRole-enum)
+remains in that menu and opens LoudspeakerStudio's build information.
+Reliable native naming requires a dedicated LoudspeakerStudio app bundle.
+The development launch does not require changes to the interpreter.
 
 The application starts with an empty project and Version 1. Use **File**
 to start or rename a project. Use the version selector and **Version** menu
@@ -125,7 +134,7 @@ Each run starts four independent jobs on
 | Ubuntu 24.04, x86_64 | `ubuntu-24.04` |
 
 Each job creates a fresh Python 3.13 virtual environment, installs the `dev`
-group from `pyproject.toml` using prebuilt wheels and installs SonicForge in
+group from `pyproject.toml` using prebuilt wheels and installs LoudspeakerStudio in
 editable mode. To investigate a failure, open the affected job in **Actions**
 and expand the first failing step. An installation error can indicate a missing
 wheel for that platform. Later steps in that job are skipped on failure.
@@ -147,7 +156,7 @@ window behavior, display scaling or other OS versions.
 
 ## Development Status
 
-SonicForge is currently in early development.
+LoudspeakerStudio is currently in early development.
 
 As a personal project, it has no fixed roadmap or release
 schedule. Functionality, architecture and design may evolve
@@ -158,7 +167,7 @@ being relied upon for loudspeaker design decisions.
 
 ## Open Source
 
-SonicForge is an open-source project licensed under the
+LoudspeakerStudio is an open-source project licensed under the
 GNU General Public License v3.0 (GPL-3.0).
 
 Community contributions, feedback, bug reports and

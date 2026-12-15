@@ -1,4 +1,4 @@
-# SonicForge UI design guidelines
+# LoudspeakerStudio UI design guidelines
 
 The [product requirements](product-requirements.md) define the intended
 workflow. These guidelines distinguish those requirements from the current
@@ -32,7 +32,7 @@ visual defaults, which can change after native desktop review.
 
 Start in dark mode. Offer light mode in the header and **View → Theme**.
 Theme selection is local to the session. Define colors in
-[`ui/appearance.py`](../src/sonicforge/ui/appearance.py). Use the Qt palette
+[`ui/appearance.py`](../src/loudspeakerstudio/ui/appearance.py). Use the Qt palette
 for standard widgets and scoped styles for workspace controls. Apply the
 same colors to custom painting and PyQtGraph.
 
@@ -46,16 +46,32 @@ same colors to custom painting and PyQtGraph.
 | Minor grid | `#252C34` | `#EDF0F3` |
 | Primary text | `#E4E8ED` | `#25313D` |
 | Secondary text and axes | `#9DAAB8` | `#647487` |
-| Brand accent and focus | `#F29A38` | `#C96B16` |
+| Brand color | `#B30505` | `#B30505` |
+| Interactive accent and keyboard focus | `#E34B4B` | `#B30505` |
+| Accent hover | `#F06464` | `#D10B0B` |
+| Header wordmark, “Studio” | `#F06464` | `#B30505` |
 | Hover and selection background | `#3A4654` | `#D7E0EA` |
 | Disabled control | `#707E8F` | `#8592A0` |
 | Schematic dots | `#475463` | `#ADB9C6` |
 
-Use orange sparingly for the wordmark, active workspace underline, focus
-and splitter hover. Keep the complete approved artwork in About and the
-window icon at its original proportions. The current asset includes text
-and a background. Use the compact wordmark in the header until a standalone
-symbol is available.
+The LoudspeakerStudio brand color is fixed at RGB (179, 5, 5). Use the
+interactive accent for the active workspace underline and focus outlines.
+Use the hover accent for splitter handles, the version selector border and
+focused buttons under the pointer. Keep neutral button fills and use separate
+cues for warnings, errors and destructive actions.
+
+Use the compact LoudspeakerStudio wordmark in the header. In dark mode,
+the lighter red keeps “Studio” legible against the application background.
+Show the full product name and subtitle, **Loudspeaker Engineering Software**,
+in the window title. Use the original
+[`assets/logo.png`](../assets/logo.png) for About and the window icon.
+
+In About, show the complete artwork at up to 400 logical pixels wide on a
+dark background in both themes. Preserve its proportions and use the artwork
+as the only visible heading. Show the installed version, development build
+designation when applicable, description and license below it. Use the active
+theme for the dialog body, repository link and Close button. Open the external
+browser only when the user activates the link. Support Tab, Return and Escape.
 
 ### Typography, spacing and controls
 

@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 from numpy.testing import assert_array_equal
 
-from sonicforge.models import (
+from loudspeakerstudio.models import (
     AcousticMeasurement,
     Circuit,
     CircuitNode,
@@ -538,7 +538,7 @@ def test_external_inputs_and_derived_values_cannot_mutate_project() -> None:
 def test_project_operations_are_independent_of_qt_and_services() -> None:
     program = """
 import sys
-from sonicforge.models import Project, ProjectDriver, DriverDefinition, Polarity
+from loudspeakerstudio.models import Project, ProjectDriver, DriverDefinition, Polarity
 driver = ProjectDriver(name="Left", definition=DriverDefinition())
 project = Project().add_driver(driver)
 key = project.active_version.version_id
@@ -557,10 +557,10 @@ print(*sys.modules, sep="\\n")
         "PySide6",
         "pyqtgraph",
         "sqlite3",
-        "sonicforge.application",
-        "sonicforge.io",
-        "sonicforge.persistence",
-        "sonicforge.simulation",
-        "sonicforge.ui",
+        "loudspeakerstudio.application",
+        "loudspeakerstudio.io",
+        "loudspeakerstudio.persistence",
+        "loudspeakerstudio.simulation",
+        "loudspeakerstudio.ui",
     }
     assert not forbidden.intersection(result.stdout.splitlines())

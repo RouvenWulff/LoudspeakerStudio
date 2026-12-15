@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from sonicforge.models import CrossoverVersions
+from loudspeakerstudio.models import CrossoverVersions
 
 from .appearance import (
     DARK,
@@ -238,8 +238,8 @@ class CrossoverWorkspace(QWidget):
             f"border: 1px solid {theme.border}; padding: 0 7px;}}"
             "QComboBox::drop-down {width: 22px; border: none;}"
             "QComboBox::down-arrow {image: none; width: 0; height: 0;}"
-            f"QComboBox:hover {{border-color: {theme.muted};}}"
-            f"QComboBox:focus {{border-color: {theme.accent};}}"
+            f"QComboBox:hover:enabled {{border-color: {theme.accent_hover};}}"
+            f"QComboBox:focus:enabled {{border-color: {theme.accent};}}"
             f"QComboBox:disabled {{color: {theme.disabled};}}"
         )
         self.toggle.setIcon(
@@ -252,6 +252,7 @@ class CrossoverWorkspace(QWidget):
             f"QPushButton:hover {{background: {theme.hover};}}"
             f"QPushButton:pressed {{background: {theme.border};}}"
             f"QPushButton:focus {{border-color: {theme.accent};}}"
+            f"QPushButton:focus:hover {{border-color: {theme.accent_hover};}}"
         )
         self.canvas.apply_theme(theme)
         self.properties.setStyleSheet(

@@ -1,4 +1,4 @@
-# SonicForge product requirements
+# LoudspeakerStudio product requirements
 
 This document describes intended behavior. The [architecture guide](architecture.md)
 assigns responsibilities to the existing packages. The [project guidelines](../AGENTS.md)
@@ -11,7 +11,7 @@ outside this release. The requirements describe planned functionality.
 
 ## Product scope
 
-SonicForge is an open-source desktop application for professional loudspeaker
+LoudspeakerStudio is an open-source desktop application for professional loudspeaker
 design, simulation and optimization. Target platforms are macOS on Intel and
 Apple Silicon, Windows and Linux.
 
@@ -34,7 +34,7 @@ reproducibility, responsiveness and efficient engineering workflows.
 
 ## Main window
 
-Use the general workflow familiar to VituixCAD users while giving SonicForge
+Use the general workflow familiar to VituixCAD users while giving LoudspeakerStudio
 its own visual design. Do not copy proprietary assets or implementation details.
 
 - Place the schematic editor on the left and simulation diagrams on the right.
@@ -48,7 +48,8 @@ its own visual design. Do not copy proprietary assets or implementation details.
   interface that can support additional languages later.
 - Support high-DPI displays, light and dark themes, accessible colors and
   controls, and consistent typography, spacing and terminology. Use the
-  SonicForge orange accent sparingly.
+  [theme-specific red accents](ui-design-guidelines.md#color-and-branding)
+  sparingly.
 - Keep the interface responsive during simulations. Provide interactive
   diagrams with clearly labeled physical quantities and units.
 
@@ -83,7 +84,7 @@ never affect existing projects. Project adjustments must never change the
 library entry. Thiele-Small data does not enable enclosure simulation in
 this release.
 
-SonicForge must not ship a predefined driver database, provide a centrally
+LoudspeakerStudio must not ship a predefined driver database, provide a centrally
 maintained online database, scrape manufacturer websites automatically or
 require cloud services. The project assumes no responsibility for maintaining
 manufacturers' driver specifications.

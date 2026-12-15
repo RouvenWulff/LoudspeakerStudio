@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 import pytest
 from numpy.testing import assert_array_equal
 
-from sonicforge.models import (
+from loudspeakerstudio.models import (
     AcousticMeasurement,
     Circuit,
     CircuitNode,
@@ -431,7 +431,7 @@ def test_version_management_is_independent_of_qt_and_application_services() -> N
     program = """
 import sys
 from uuid import uuid4
-from sonicforge.models import CrossoverVersions, Polarity
+from loudspeakerstudio.models import CrossoverVersions, Polarity
 state = CrossoverVersions.initial()
 state = state.set_polarity(state.active_version_id, uuid4(), Polarity.INVERTED)
 state = state.duplicate(state.active_version_id)
@@ -448,10 +448,10 @@ print(*sys.modules, sep="\\n")
         "PySide6",
         "pyqtgraph",
         "sqlite3",
-        "sonicforge.application",
-        "sonicforge.io",
-        "sonicforge.persistence",
-        "sonicforge.simulation",
-        "sonicforge.ui",
+        "loudspeakerstudio.application",
+        "loudspeakerstudio.io",
+        "loudspeakerstudio.persistence",
+        "loudspeakerstudio.simulation",
+        "loudspeakerstudio.ui",
     }
     assert not forbidden.intersection(result.stdout.splitlines())

@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from sonicforge.models import Project
+from loudspeakerstudio.models import Project
 
 
 class ProjectSession:

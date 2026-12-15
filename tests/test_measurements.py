@@ -9,7 +9,7 @@ import pytest
 from numpy.testing import assert_array_equal
 from numpy.typing import ArrayLike
 
-from sonicforge.models import (
+from loudspeakerstudio.models import (
     AcousticMeasurement,
     ImpedanceMeasurement,
     MeasurementMetadata,
@@ -335,7 +335,7 @@ def test_models_are_independent() -> None:
     # pytest-qt may have imported Qt before test collection.
     program = """
 import sys
-from sonicforge.models import AcousticMeasurement, ImpedanceMeasurement
+from loudspeakerstudio.models import AcousticMeasurement, ImpedanceMeasurement
 AcousticMeasurement([50], [80])
 ImpedanceMeasurement([50], [8])
 print(*sys.modules, sep="\\n")
@@ -350,10 +350,10 @@ print(*sys.modules, sep="\\n")
         "PySide6",
         "pyqtgraph",
         "sqlite3",
-        "sonicforge.application",
-        "sonicforge.io",
-        "sonicforge.persistence",
-        "sonicforge.simulation",
-        "sonicforge.ui",
+        "loudspeakerstudio.application",
+        "loudspeakerstudio.io",
+        "loudspeakerstudio.persistence",
+        "loudspeakerstudio.simulation",
+        "loudspeakerstudio.ui",
     }
     assert not forbidden.intersection(result.stdout.splitlines())

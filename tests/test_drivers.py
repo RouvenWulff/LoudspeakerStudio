@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_array_equal
 
-from sonicforge.models import (
+from loudspeakerstudio.models import (
     AcousticMeasurement,
     DriverDefinition,
     DriverPolarity,
@@ -375,11 +375,13 @@ def test_reject_incompatible_field_types() -> None:
         DriverSimulationSettings(level_adjustment_db="3")  # type: ignore[arg-type]
 
 
-def test_driver_construction_without_qt_or_other_sonicforge_packages() -> None:
+def test_driver_construction_without_qt_or_other_loudspeakerstudio_packages() -> None:
     # Use a fresh interpreter because pytest-qt can load Qt during collection.
     program = """
 import sys
-from sonicforge.models import DriverDefinition, ProjectDriver, ThieleSmallParameters
+from loudspeakerstudio.models import (
+    DriverDefinition, ProjectDriver, ThieleSmallParameters
+)
 definition = DriverDefinition(thiele_small=ThieleSmallParameters(re_ohm=6.8))
 ProjectDriver(name="Example", definition=definition)
 print(*sys.modules, sep="\\n")
@@ -394,10 +396,10 @@ print(*sys.modules, sep="\\n")
         "PySide6",
         "pyqtgraph",
         "sqlite3",
-        "sonicforge.application",
-        "sonicforge.io",
-        "sonicforge.persistence",
-        "sonicforge.simulation",
-        "sonicforge.ui",
+        "loudspeakerstudio.application",
+        "loudspeakerstudio.io",
+        "loudspeakerstudio.persistence",
+        "loudspeakerstudio.simulation",
+        "loudspeakerstudio.ui",
     }
     assert not forbidden.intersection(result.stdout.splitlines())

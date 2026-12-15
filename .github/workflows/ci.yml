@@ -43,7 +43,7 @@ jobs:
           python -m pip install "pip>=25.1"
           python -m pip install --only-binary=:all: --group dev
 
-      - name: Install SonicForge
+      - name: Install LoudspeakerStudio
         run: python -m pip install --editable .
 
       - name: Check installed dependencies

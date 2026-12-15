@@ -6,8 +6,8 @@ from uuid import uuid4
 
 import pytest
 
-from sonicforge.application.session import ProjectSession
-from sonicforge.models import Project
+from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.models import Project
 
 
 def test_new_session_and_noop_edits_are_clean() -> None:
@@ -78,7 +78,7 @@ def test_failed_operations_leave_session_and_modified_state_intact() -> None:
 def test_project_workflow_does_not_import_qt() -> None:
     program = """
 import sys
-from sonicforge.application.session import ProjectSession
+from loudspeakerstudio.application.session import ProjectSession
 session = ProjectSession()
 session.create_version()
 session.delete_version()
@@ -91,6 +91,6 @@ print(*sys.modules, sep="\\n")
         text=True,
         timeout=30,
     )
-    assert not {"PySide6", "pyqtgraph", "sonicforge.ui"}.intersection(
+    assert not {"PySide6", "pyqtgraph", "loudspeakerstudio.ui"}.intersection(
         result.stdout.splitlines()
     )

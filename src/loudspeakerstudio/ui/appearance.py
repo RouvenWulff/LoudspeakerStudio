@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Final
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import (
@@ -17,7 +18,10 @@ from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
 LOGO = Path(__file__).resolve().parents[3] / "assets" / "logo.png"
-PRODUCT = "SonicForge – Loudspeaker Engineering Studio"
+APP_NAME = "LoudspeakerStudio"
+PRODUCT = f"{APP_NAME} – Loudspeaker Engineering Software"
+BRAND_COLOR: Final = "#B30505"
+_DARK_ACCENT_HOVER = "#F06464"
 ICON_SIZE = 18
 HANDLE_WIDTH = 6
 
@@ -48,7 +52,9 @@ class Theme:
     minor: str
     text: str
     muted: str
+    wordmark: str
     accent: str
+    accent_hover: str
     hover: str
     disabled: str
     dots: str
@@ -74,6 +80,7 @@ class Theme:
             role.ToolTipText: self.text,
             role.Highlight: self.hover,
             role.HighlightedText: self.text,
+            role.Accent: self.accent,
             role.Link: self.accent,
             role.PlaceholderText: self.muted,
         }.items():
@@ -89,6 +96,7 @@ class Theme:
             f"QToolButton:hover:enabled {{background: {self.hover};}}"
             f"QToolButton:pressed {{background: {self.border};}}"
             f"QToolButton:focus {{border-color: {self.accent};}}"
+            f"QToolButton:focus:hover {{border-color: {self.accent_hover};}}"
         )
 
 
@@ -101,7 +109,9 @@ DARK = Theme(
     minor="#252C34",
     text="#E4E8ED",
     muted="#9DAAB8",
-    accent="#F29A38",
+    wordmark=_DARK_ACCENT_HOVER,
+    accent="#E34B4B",
+    accent_hover=_DARK_ACCENT_HOVER,
     hover="#3A4654",
     disabled="#707E8F",
     dots="#475463",
@@ -115,7 +125,9 @@ LIGHT = Theme(
     minor="#EDF0F3",
     text="#25313D",
     muted="#647487",
-    accent="#C96B16",
+    wordmark=BRAND_COLOR,
+    accent=BRAND_COLOR,
+    accent_hover="#D10B0B",
     hover="#D7E0EA",
     disabled="#8592A0",
     dots="#ADB9C6",

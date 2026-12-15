@@ -1,12 +1,12 @@
-# SonicForge – Agent Instructions
+# LoudspeakerStudio – Agent Instructions
 
 ## 1. Project Vision
 
-SonicForge is an open-source, cross-platform desktop application for professional loudspeaker design, simulation and optimization.
+LoudspeakerStudio is an open-source, cross-platform desktop application for professional loudspeaker design, simulation and optimization.
 
 It is a personal passion project developed through AI-assisted development (vibe coding).
 
-VituixCAD, BoxSim and XOver serve as functional references, but SonicForge should develop its own identity, architecture and user experience.
+VituixCAD, BoxSim and XOver serve as functional references, but LoudspeakerStudio should develop its own identity, architecture and user experience.
 
 Prioritize scientific accuracy, reliability, usability, maintainability and performance over rapid feature development.
 
@@ -42,7 +42,7 @@ Rust or other compiled languages may be considered later for demonstrated perfor
 
 ## 4. Cross-Platform Compatibility
 
-SonicForge must support:
+LoudspeakerStudio must support:
 
 - macOS (Intel and Apple Silicon)
 - Windows
@@ -119,7 +119,7 @@ Run relevant tests before reporting a task as completed.
 
 ## 9. User Interface and User Experience
 
-SonicForge should provide a modern, professional desktop user experience.
+LoudspeakerStudio should provide a modern, professional desktop user experience.
 
 - Support high-DPI displays.
 - Maintain consistent typography, spacing, colors and terminology.
@@ -148,7 +148,7 @@ Major UI and workflow decisions require approval from the project owner.
 
 ## 11. Open Source and Licensing
 
-SonicForge is licensed under GNU GPL v3.0.
+LoudspeakerStudio is licensed under GNU GPL v3.0.
 
 - Use dependencies compatible with the project's license.
 - Verify dependency licenses before introducing them.
@@ -159,7 +159,7 @@ SonicForge is licensed under GNU GPL v3.0.
 
 ## 12. Security and Privacy
 
-SonicForge is an offline-first desktop application.
+LoudspeakerStudio is an offline-first desktop application.
 
 - Do not introduce mandatory cloud services.
 - Do not introduce telemetry or analytics without explicit approval.

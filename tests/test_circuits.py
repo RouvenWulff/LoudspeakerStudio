@@ -8,7 +8,7 @@ from uuid import UUID, uuid4
 import numpy as np
 import pytest
 
-from sonicforge.models import (
+from loudspeakerstudio.models import (
     ACVoltageSource,
     Capacitor,
     Circuit,
@@ -349,7 +349,7 @@ def test_invalid_circuit_collections_and_entries() -> None:
 def test_circuit_construction_is_independent() -> None:
     program = """
 import sys
-from sonicforge.models import Circuit, CircuitNode, Resistor
+from loudspeakerstudio.models import Circuit, CircuitNode, Resistor
 node = CircuitNode()
 part = Resistor(reference="R1", resistance_ohm=8, tolerance_percent=5,
                 positive_node_id=node.node_id)
@@ -366,11 +366,11 @@ print(*sys.modules, sep="\\n")
         "PySide6",
         "pyqtgraph",
         "sqlite3",
-        "sonicforge.application",
-        "sonicforge.io",
-        "sonicforge.persistence",
-        "sonicforge.simulation",
-        "sonicforge.ui",
+        "loudspeakerstudio.application",
+        "loudspeakerstudio.io",
+        "loudspeakerstudio.persistence",
+        "loudspeakerstudio.simulation",
+        "loudspeakerstudio.ui",
     }
     assert not forbidden.intersection(result.stdout.splitlines())
 

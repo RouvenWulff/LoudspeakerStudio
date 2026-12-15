@@ -1,7 +1,7 @@
-# SonicForge architecture
+# LoudspeakerStudio architecture
 
-The packages under [`src/sonicforge/`](../src/sonicforge/) establish the
-dependency boundaries for SonicForge.
+The packages under [`src/loudspeakerstudio/`](../src/loudspeakerstudio/) establish the
+dependency boundaries for LoudspeakerStudio.
 Keep package imports free of startup work such as creating a Qt application,
 opening a database or loading a project.
 
@@ -11,8 +11,8 @@ added. Avoid abstractions or placeholder implementations for deferred features.
 
 ## Responsibilities and dependency direction
 
-The last column lists the other SonicForge packages each package may import.
-Read each row from left to right. Each name is relative to `sonicforge`.
+The last column lists the other LoudspeakerStudio packages each package may import.
+Read each row from left to right. Each name is relative to `loudspeakerstudio`.
 
 | Package | Responsibility | Allowed internal imports |
 | --- | --- | --- |
@@ -29,8 +29,10 @@ of these models. The application coordinates operations that span packages.
 
 ### Desktop entry point and project session
 
-With the editable development installation, `python -m sonicforge` enters
-`sonicforge.__main__.main`. Only the entry point creates a `QApplication`
+With the editable development installation, running
+`.venv/bin/python -m loudspeakerstudio` from the repository root on macOS or
+Linux calls `loudspeakerstudio.__main__.main`. Only the entry point creates
+a `QApplication`
 when needed, sets the Fusion style and opens `ui.main_window.MainWindow`.
 Importing modules starts no event loop. The original logo is located relative
 to the UI module in the source checkout, independently of the working directory.
@@ -74,7 +76,7 @@ are disabled pending the specified viewport controls, including SPL scrolling.
 
 ### Original measurements
 
-`sonicforge.models` exposes `AcousticMeasurement` and `ImpedanceMeasurement`.
+`loudspeakerstudio.models` exposes `AcousticMeasurement` and `ImpedanceMeasurement`.
 Each stores its own frequency grid in Hz, levels in dB SPL or impedance
 magnitudes in ohms, and optional phase in degrees. These units preserve the
 measurement representation before any conversion for simulation. Frozen
@@ -262,7 +264,7 @@ editable circuit data while preserving access to shared project measurements.
 
 ### Project interface
 
-`sonicforge.models.Project` is the authoritative in-memory project state.
+`loudspeakerstudio.models.Project` is the authoritative in-memory project state.
 `Project()` creates a fresh non-nil `project_id`, the name `"Untitled"`,
 `notes=None`, no drivers and an empty, active `Version 1`. No file is needed.
 Pass `name` and optional text `notes` at construction or use `rename(name)`
@@ -447,7 +449,7 @@ simulation-engine versions can reproduce saved projects.
 
 Follow the [local setup](../README.md#local-development) and run
 `python -m pytest` from the repository root. The initial tests import each
-package and check the modules loaded by importing `sonicforge.simulation`
+package and check the modules loaded by importing `loudspeakerstudio.simulation`
 in a fresh interpreter. This check covers startup imports only.
 
 As features are added, test each responsibility separately.

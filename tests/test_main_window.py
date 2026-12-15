@@ -8,14 +8,16 @@ from math import log10
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QAction
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QAction, QDesktopServices, QPalette, QTextDocumentFragment
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QInputDialog, QLabel, QMenu, QMessageBox
 from pytestqt.qtbot import QtBot
 
-from sonicforge.models import Project
-from sonicforge.ui.main_window import MainWindow
+from loudspeakerstudio.models import Project
+from loudspeakerstudio.ui.about import AboutDialog
+from loudspeakerstudio.ui.appearance import BRAND_COLOR, DARK, LIGHT, LOGO, Theme
+from loudspeakerstudio.ui.main_window import MainWindow
 
 
 @pytest.fixture
@@ -66,8 +68,8 @@ def _confirm(
 def test_importing_entry_point_does_not_start_application(tmp_path: Path) -> None:
     program = """
 from PySide6.QtWidgets import QApplication
-import sonicforge.__main__
-import sonicforge.ui.main_window
+import loudspeakerstudio.__main__
+import loudspeakerstudio.ui.main_window
 assert QApplication.instance() is None
 """
     subprocess.run(
@@ -79,19 +81,36 @@ def test_launch_from_another_directory_and_exit_cleanly(tmp_path: Path) -> None:
     # Drive the real entry point in a separate event loop with a hard timeout.
     program = """
 import runpy
+from importlib.metadata import version
 from PySide6.QtCore import QTimer
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication
 app = QApplication([])
 def verify():
-    from sonicforge.ui.main_window import MainWindow
+    from loudspeakerstudio.ui.about import AboutDialog
+    from loudspeakerstudio.ui.main_window import MainWindow
     window, = [w for w in app.topLevelWidgets() if isinstance(w, MainWindow)]
     assert window.isVisible() and not window.logo.isNull()
-    assert app.applicationName() == "SonicForge"
+    assert app.applicationName() == "LoudspeakerStudio"
+    assert app.applicationDisplayName() == "LoudspeakerStudio"
+    assert app.organizationName() == "LoudspeakerStudio"
+    assert app.applicationVersion() == version("loudspeakerstudio")
+    assert not app.windowIcon().isNull()
+    about, = [a for a in window.findChildren(QAction)
+              if a.menuRole() == QAction.MenuRole.AboutRole]
+    about.trigger()
+    dialog = window.findChild(AboutDialog)
+    assert dialog.isVisible()
+    assert app.applicationVersion() in dialog.version.text()
+    assert ("Development Build" in dialog.version.text()) == (
+        ".dev" in app.applicationVersion()
+    )
+    dialog.close()
     assert window.close()
     print("Closed cleanly")
 QTimer.singleShot(100, verify)
 QTimer.singleShot(10000, lambda: app.exit(1))
-runpy.run_module("sonicforge", run_name="__main__")
+runpy.run_module("loudspeakerstudio", run_name="__main__")
 """
     result = subprocess.run(
         [sys.executable, "-I", "-W", "error", "-c", program],
@@ -113,13 +132,178 @@ def test_initial_window_and_close(window: MainWindow) -> None:
     assert not project.active_version.circuit.components
     assert window.crossover.versions.currentText() == "Version 1"
     assert window.crossover.versions.currentData() == project.active_version.version_id
-    assert "Untitled" in window.windowTitle()
-    assert "SonicForge" in window.windowTitle()
+    assert window.windowTitle() == (
+        "Untitled[*] — LoudspeakerStudio – Loudspeaker Engineering Software"
+    )
     assert not window.windowIcon().isNull()
     assert not window.isWindowModified()
     assert not window.delete_action.isEnabled()
     assert window.close()
     assert not window.isVisible()
+
+
+def test_header_fits_with_long_project_name(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _answer(monkeypatch, "Long project name " * 10)
+    window.rename_action.trigger()
+    for size in (window.size(), window.minimumSize()):
+        window.resize(size)
+        QApplication.processEvents()
+        text = QTextDocumentFragment.fromHtml(window.brand.text()).toPlainText()
+        assert text == "LoudspeakerStudio"
+        assert window.brand.isVisible()
+        assert window.brand.width() >= window.brand.sizeHint().width()
+        assert window.workspace.isVisible()
+        assert window.toolbar.widgetForAction(window.theme_action).isVisible()
+
+
+def _open_about(window: MainWindow) -> AboutDialog:
+    _action(window, "About LoudspeakerStudio").trigger()
+    dialog = window.findChild(AboutDialog)
+    assert dialog is not None and dialog.isVisible() and dialog.isModal()
+    return dialog
+
+
+def test_about_uses_approved_logo(window: MainWindow) -> None:
+    assert LOGO == Path(__file__).resolve().parents[1] / "assets" / "logo.png"
+    dialog = _open_about(window)
+    assert dialog.logo.accessibleName() == (
+        "LoudspeakerStudio – Loudspeaker Engineering Software"
+    )
+    logo = dialog.logo.pixmap()
+    assert not logo.isNull()
+    expected_height = logo.width() * window.logo.height() / window.logo.width()
+    assert logo.height() == pytest.approx(expected_height, abs=1)
+    dialog.close()
+
+
+def test_about_menu_role_and_content(window: MainWindow) -> None:
+    # Check Qt's menu model. Native macOS menu titles depend on the host bundle.
+    action = _action(window, "About LoudspeakerStudio")
+    assert action.menuRole() == QAction.MenuRole.AboutRole
+    assert any(
+        isinstance(menu := item.menu(), QMenu) and action in menu.actions()
+        for item in window.menuBar().actions()
+    )
+    dialog = _open_about(window)
+    assert dialog.windowTitle() == "About LoudspeakerStudio"
+    labels = [label.text() for label in dialog.findChildren(QLabel)]
+    assert (
+        "An open-source loudspeaker engineering and simulation environment." in labels
+    )
+    assert "GNU General Public License v3.0" in labels
+    assert all("Loudspeaker Engineering Software" not in label for label in labels)
+    dialog.close()
+
+
+@pytest.mark.parametrize("theme", [DARK, LIGHT])
+def test_about_follows_theme(window: MainWindow, theme: Theme) -> None:
+    window.apply_theme(theme)
+    dialog = _open_about(window)
+    assert dialog.palette().window().color().name().upper() == theme.background
+    assert dialog.palette().windowText().color().name().upper() == theme.text
+    assert DARK.canvas in dialog.logo.styleSheet()
+    assert theme.accent in dialog.close_button.styleSheet()
+    assert theme.accent_hover in dialog.close_button.styleSheet()
+    dialog.close()
+
+
+def test_about_allows_wrapped_text_to_grow(window: MainWindow) -> None:
+    dialog = _open_about(window)
+    font = dialog.font()
+    font.setPointSizeF(font.pointSizeF() * 1.6)
+    dialog.setFont(font)
+    QApplication.processEvents()
+    for label in dialog.findChildren(QLabel):
+        if label.wordWrap():
+            assert label.height() >= label.heightForWidth(label.width())
+    dialog.close()
+
+
+@pytest.mark.parametrize("keyboard", [True, False])
+def test_about_repository_requires_activation(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch, keyboard: bool
+) -> None:
+    opened: list[QUrl] = []
+
+    def record(url: QUrl) -> bool:
+        opened.append(url)
+        return True
+
+    monkeypatch.setattr(QDesktopServices, "openUrl", record)
+    dialog = _open_about(window)
+    QApplication.processEvents()
+    link = dialog.repository
+    assert QTextDocumentFragment.fromHtml(link.text()).toPlainText() == (
+        "GitHub Repository"
+    )
+    assert not link.openExternalLinks()
+    QTest.keyClick(dialog.close_button, Qt.Key.Key_Tab)
+    assert link.hasFocus()
+    assert not opened
+    if keyboard:
+        QTest.keyClick(link, Qt.Key.Key_Return)
+    else:
+        QTest.mouseClick(link, Qt.MouseButton.LeftButton)
+    assert opened == [QUrl("https://github.com/RouvenWulff/LoudspeakerStudio")]
+    assert dialog.isVisible()
+    QTest.keyClick(link, Qt.Key.Key_Tab)
+    assert dialog.close_button.hasFocus()
+    QTest.keyClick(dialog.close_button, Qt.Key.Key_Return)
+    assert not dialog.isVisible()
+    assert len(opened) == 1
+
+
+def test_about_reports_browser_failure(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    messages: list[str] = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: False)
+    monkeypatch.setattr(
+        QMessageBox, "warning", lambda parent, title, text: messages.append(text)
+    )
+    dialog = _open_about(window)
+    QApplication.processEvents()
+    assert not messages
+    QTest.mouseClick(dialog.repository, Qt.MouseButton.LeftButton)
+    (message,) = messages
+    assert "https://github.com/RouvenWulff/LoudspeakerStudio" in message
+    assert dialog.isVisible()
+    dialog.close()
+
+
+@pytest.mark.parametrize("modified", [False, True])
+def test_about_close_preserves_project(window: MainWindow, modified: bool) -> None:
+    if modified:
+        _action(window, "Duplicate Version").trigger()
+    project = window.session.project
+    active = project.active_version.version_id
+    dialog = _open_about(window)
+    if modified:
+        QTest.keyClick(dialog, Qt.Key.Key_Escape)
+    else:
+        QTest.mouseClick(dialog.close_button, Qt.MouseButton.LeftButton)
+    assert not dialog.isVisible()
+    assert window.session.project is project
+    assert window.crossover.versions.currentData() == active
+    assert window.session.modified is modified
+    assert window.isWindowModified() is modified
+
+
+def test_brand_and_interaction_colors(window: MainWindow) -> None:
+    assert BRAND_COLOR == "#B30505"
+    for theme, accent, hover in (
+        (DARK, "#E34B4B", "#F06464"),
+        (LIGHT, "#B30505", "#D10B0B"),
+    ):
+        window.apply_theme(theme)
+        assert theme.accent == accent
+        assert theme.accent_hover == hover
+        palette = QApplication.palette()
+        assert palette.color(QPalette.ColorRole.Accent).name().upper() == accent
+        assert accent in window.workspace.styleSheet()
+        assert theme.wordmark in window.brand.text()
 
 
 def test_splitter_properties_and_explicit_reset(window: MainWindow) -> None:

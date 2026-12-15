@@ -1,4 +1,4 @@
-"""SonicForge's single-window desktop workspace."""
+"""LoudspeakerStudio's single-window desktop workspace."""
 
 from collections.abc import Callable
 from html import escape
@@ -26,9 +26,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from sonicforge.application.session import ProjectSession
+from loudspeakerstudio.application.session import ProjectSession
 
+from .about import AboutDialog
 from .appearance import (
+    APP_NAME,
     DARK,
     HANDLE_WIDTH,
     ICON_SIZE,
@@ -60,7 +62,7 @@ class MainWindow(QMainWindow):
         self._initial_layout = True
         self.logo = QPixmap(str(LOGO))
         if self.logo.isNull():
-            raise RuntimeError(f"Unable to load SonicForge logo from {LOGO}")
+            raise RuntimeError(f"Unable to load {APP_NAME} logo from {LOGO}")
         self.setWindowIcon(QIcon(self.logo))
         self._menus()
         self._header()
@@ -137,7 +139,7 @@ class MainWindow(QMainWindow):
             self.delete_action,
         ]
         versions.addActions(self.version_actions)
-        about = self._action("About SonicForge", self._about)
+        about = self._action(f"About {APP_NAME}", self._about)
         about.setMenuRole(QAction.MenuRole.AboutRole)
         self.menuBar().addMenu("&Help").addAction(about)
 
@@ -149,7 +151,8 @@ class MainWindow(QMainWindow):
         bar.setContextMenuPolicy(Qt.ContextMenuPolicy.PreventContextMenu)
         bar.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
         self.addToolBar(bar)
-        self.brand = QLabel("SonicForge")
+        self.brand = QLabel()
+        self.brand.setAccessibleName(APP_NAME)
         self.brand.setContentsMargins(9, 0, 12, 0)
         self.brand.setFont(title_font(brand=True))
         bar.addWidget(self.brand)
@@ -163,6 +166,8 @@ class MainWindow(QMainWindow):
         self.project_name.setSizePolicy(
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred
         )
+        # Allow long names to shrink before toolbar actions move into overflow.
+        self.project_name.setMinimumWidth(self.project_name.fontMetrics().height() * 4)
         self.project_name.setMaximumWidth(360)
         bar.addWidget(self.project_name)
         bar.addAction(self.rename_action)
@@ -200,6 +205,7 @@ class MainWindow(QMainWindow):
 
     def apply_theme(self, theme: Theme) -> None:
         """Update widgets in place without touching project data or layout."""
+        self._theme = theme
         QApplication.setPalette(theme.palette())
         self.dark_action.setChecked(theme == DARK)
         self.light_action.setChecked(theme == LIGHT)
@@ -213,7 +219,9 @@ class MainWindow(QMainWindow):
             self.version_actions, ("new", "duplicate", "rename", "delete"), strict=True
         ):
             action.setIcon(symbol(name, theme))
-        self.brand.setText(f'Sonic<span style="color:{theme.accent}">Forge</span>')
+        self.brand.setText(
+            f'Loudspeaker<span style="color:{theme.wordmark}">Studio</span>'
+        )
         self.toolbar.setStyleSheet(
             f"QToolBar {{background: {theme.background}; border: 0;"
             f"border-bottom: 1px solid {theme.border}; padding: 2px; spacing: 3px;}}"
@@ -226,7 +234,7 @@ class MainWindow(QMainWindow):
         )
         self.splitter.setStyleSheet(
             f"QSplitter::handle {{background: {theme.border}}}"
-            f"QSplitter::handle:hover:enabled {{background: {theme.accent}}}"
+            f"QSplitter::handle:hover:enabled {{background: {theme.accent_hover}}}"
         )
         self.statusBar().setStyleSheet(
             f"QStatusBar {{border-top: 1px solid {theme.border};}}"
@@ -331,18 +339,6 @@ class MainWindow(QMainWindow):
             event.ignore()
 
     def _about(self) -> None:
-        box = QMessageBox(self)
-        box.setWindowTitle("About SonicForge")
-        ratio = self.devicePixelRatioF()
-        logo = self.logo.scaledToWidth(
-            round(240 * ratio), Qt.TransformationMode.SmoothTransformation
-        )
-        logo.setDevicePixelRatio(ratio)
-        box.setIconPixmap(logo)
-        box.setText(PRODUCT)
-        box.setInformativeText(
-            "Development build\n\nProjects exist only in memory. Saving, "
-            "schematic editing and simulation are not available yet."
-        )
-        box.exec()
-        box.deleteLater()
+        dialog = AboutDialog(self, self.logo, self._theme)
+        dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dialog.open()

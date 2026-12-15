@@ -3,15 +3,21 @@
 import subprocess
 import sys
 from importlib import import_module
+from importlib.metadata import distribution
 
 import pytest
+
+
+def test_distribution_and_package_name() -> None:
+    assert distribution("loudspeakerstudio").name == "loudspeakerstudio"
+    assert import_module("loudspeakerstudio").__name__ == "loudspeakerstudio"
 
 
 @pytest.mark.parametrize(
     "name", ["application", "models", "simulation", "persistence", "io", "ui"]
 )
 def test_package_import(name: str) -> None:
-    import_module(f"sonicforge.{name}")
+    import_module(f"loudspeakerstudio.{name}")
 
 
 def test_simulation_import_is_independent() -> None:
@@ -21,7 +27,7 @@ def test_simulation_import_is_independent() -> None:
             sys.executable,
             "-I",
             "-c",
-            "import sys, sonicforge.simulation; print(*sys.modules, sep='\\n')",
+            "import sys, loudspeakerstudio.simulation; print(*sys.modules, sep='\\n')",
         ],
         check=True,
         stdout=subprocess.PIPE,
@@ -31,9 +37,9 @@ def test_simulation_import_is_independent() -> None:
         "PySide6",
         "pyqtgraph",
         "sqlite3",
-        "sonicforge.application",
-        "sonicforge.io",
-        "sonicforge.persistence",
-        "sonicforge.ui",
+        "loudspeakerstudio.application",
+        "loudspeakerstudio.io",
+        "loudspeakerstudio.persistence",
+        "loudspeakerstudio.ui",
     }
     assert not forbidden.intersection(result.stdout.splitlines())
