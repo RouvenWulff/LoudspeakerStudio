@@ -1,0 +1,436 @@
+"""Exercise the desktop shell using Qt's offscreen platform and real actions."""
+
+import os
+import subprocess
+import sys
+from collections.abc import Iterator
+from math import log10
+from pathlib import Path
+
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QAction
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
+from pytestqt.qtbot import QtBot
+
+from sonicforge.models import Project
+from sonicforge.ui.main_window import MainWindow
+
+
+@pytest.fixture
+def window(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> Iterator[MainWindow]:
+    # Never enter a modal loop, even if a test fails with a modified project.
+    monkeypatch.setattr(
+        QMessageBox, "exec", lambda self: int(QMessageBox.StandardButton.Cancel)
+    )
+    monkeypatch.setattr(QInputDialog, "getText", lambda *args, **kwargs: ("", False))
+    monkeypatch.setattr(
+        QMessageBox, "warning", lambda *args: pytest.fail("Unexpected warning")
+    )
+    previous = QApplication.palette()
+    widget = MainWindow()
+    qtbot.addWidget(widget, before_close_func=lambda _: widget.session.new_project())
+    widget.resize(1200, 780)
+    widget.show()
+    QApplication.processEvents()
+    try:
+        yield widget
+    finally:
+        QApplication.setPalette(previous)
+
+
+def _action(window: MainWindow, title: str) -> QAction:
+    (action,) = [a for a in window.findChildren(QAction) if a.text() == title]
+    return action
+
+
+def _answer(monkeypatch: pytest.MonkeyPatch, text: str) -> None:
+    monkeypatch.setattr(QInputDialog, "getText", lambda *args, **kwargs: (text, True))
+
+
+def _confirm(
+    monkeypatch: pytest.MonkeyPatch, answer: QMessageBox.StandardButton
+) -> None:
+    def respond(dialog: QMessageBox) -> int:
+        assert "saving is not available" in dialog.informativeText()
+        assert dialog.defaultButton() == dialog.button(
+            QMessageBox.StandardButton.Cancel
+        )
+        assert dialog.button(answer) is not None
+        return int(answer)
+
+    monkeypatch.setattr(QMessageBox, "exec", respond)
+
+
+def test_importing_entry_point_does_not_start_application(tmp_path: Path) -> None:
+    program = """
+from PySide6.QtWidgets import QApplication
+import sonicforge.__main__
+import sonicforge.ui.main_window
+assert QApplication.instance() is None
+"""
+    subprocess.run(
+        [sys.executable, "-I", "-c", program], check=True, cwd=tmp_path, timeout=30
+    )
+
+
+def test_launch_from_another_directory_and_exit_cleanly(tmp_path: Path) -> None:
+    # Drive the real entry point in a separate event loop with a hard timeout.
+    program = """
+import runpy
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import QApplication
+app = QApplication([])
+def verify():
+    from sonicforge.ui.main_window import MainWindow
+    window, = [w for w in app.topLevelWidgets() if isinstance(w, MainWindow)]
+    assert window.isVisible() and not window.logo.isNull()
+    assert app.applicationName() == "SonicForge"
+    assert window.close()
+    print("Closed cleanly")
+QTimer.singleShot(100, verify)
+QTimer.singleShot(10000, lambda: app.exit(1))
+runpy.run_module("sonicforge", run_name="__main__")
+"""
+    result = subprocess.run(
+        [sys.executable, "-I", "-W", "error", "-c", program],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=30,
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
+    )
+    assert "Closed cleanly" in result.stdout
+
+
+def test_initial_window_and_close(window: MainWindow) -> None:
+    project = window.session.project
+    assert isinstance(project, Project)
+    assert project.name == "Untitled"
+    assert project.drivers == ()
+    assert not project.active_version.circuit.components
+    assert window.crossover.versions.currentText() == "Version 1"
+    assert window.crossover.versions.currentData() == project.active_version.version_id
+    assert "Untitled" in window.windowTitle()
+    assert "SonicForge" in window.windowTitle()
+    assert not window.windowIcon().isNull()
+    assert not window.isWindowModified()
+    assert not window.delete_action.isEnabled()
+    assert window.close()
+    assert not window.isVisible()
+
+
+def test_splitter_properties_and_explicit_reset(window: MainWindow) -> None:
+    split = window.splitter
+    assert split.orientation() == Qt.Orientation.Horizontal
+    assert split.widget(0) is window.crossover
+    assert split.widget(1) is window.diagrams
+    assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(0.35, abs=0.03)
+    assert window.crossover.properties.isVisible()
+    window.crossover.toggle.click()
+    assert not window.crossover.properties.isVisible()
+    assert not window.properties_action.isChecked()
+    split.setSizes([600, 600])
+    window.resize(1300, 800)
+    QApplication.processEvents()
+    assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(0.5, abs=0.04)
+    _action(window, "Reset Workspace Layout").trigger()
+    assert window.crossover.properties.isVisible()
+    assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(0.35, abs=0.03)
+    assert not window.session.modified
+
+
+def test_six_empty_log_frequency_plots(window: MainWindow) -> None:
+    panels = window.diagrams.panels
+    assert [p.title.text() for p in panels] == [
+        "SPL",
+        "Power & DI",
+        "Impedance",
+        "Acoustic Phase",
+        "Horizontal Directivity",
+        "Vertical Directivity",
+    ]
+    assert [p.unit.text() for p in panels] == [
+        "dB SPL",
+        "",
+        "Ω",
+        "°",
+        "Angle (°)",
+        "Angle (°)",
+    ]
+    for panel in panels:
+        assert panel.isVisible() and panel.empty.isVisible()
+        assert panel.empty.text() == "No data"
+        assert not panel.plot.getPlotItem().listDataItems()
+        assert panel.frequency.logMode
+        assert panel.plot.viewRange()[0] == pytest.approx(
+            [log10(20), log10(20000)], abs=1e-10
+        )
+        assert not panel.plot.isInteractive()
+        assert not any(panel.plot.getViewBox().state["mouseEnabled"])
+
+
+def test_rename_cancel_invalid_and_new_project(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    original = window.session.project
+    window.rename_action.trigger()
+    assert window.session.project is original
+    assert not window.session.modified
+    warnings: list[str] = []
+    monkeypatch.setattr(
+        QMessageBox, "warning", lambda parent, title, text: warnings.append(text)
+    )
+    _answer(monkeypatch, "   ")
+    _action(window, "Rename Version…").trigger()
+    assert warnings and "name" in warnings[0]
+    assert window.session.project is original
+    assert not window.session.modified
+    _answer(monkeypatch, "Studio")
+    window.rename_action.trigger()
+    edited = window.session.project
+    assert edited.name == "Studio" and edited.project_id == original.project_id
+    assert window.project_name.text() == "Studio"
+    assert window.isWindowModified()
+    _confirm(monkeypatch, QMessageBox.StandardButton.Cancel)
+    window.new_action.trigger()
+    assert window.session.project is edited
+    assert not window.close()
+    assert window.isVisible()
+    _confirm(monkeypatch, QMessageBox.StandardButton.Discard)
+    window.new_action.trigger()
+    assert window.session.project.project_id != edited.project_id
+    assert window.session.project.name == "Untitled"
+    assert not window.session.modified
+    assert not window.isWindowModified()
+
+
+def test_version_actions_and_duplicate_names(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    combo = window.crossover.versions
+    first = combo.currentData()
+    _action(window, "Create Version").trigger()
+    second = combo.currentData()
+    assert first != second and combo.currentText() == "Version 2"
+    assert window.delete_action.isEnabled()
+    assert window.isWindowModified()
+    _answer(monkeypatch, "Version 1")
+    _action(window, "Rename Version…").trigger()
+    assert combo.itemText(0) != combo.itemText(1)
+    assert [v.name for v in window.session.project.crossover_versions.versions] == [
+        "Version 1",
+        "Version 1",
+    ]
+    assert combo.currentData() == second
+    combo.setCurrentIndex(0)
+    assert window.session.project.active_version.version_id == first
+    combo.setCurrentIndex(1)
+    assert window.session.project.active_version.version_id == second
+    before = window.session.project
+    _confirm(monkeypatch, QMessageBox.StandardButton.Cancel)
+    window.delete_action.trigger()
+    assert window.session.project is before
+    _confirm(monkeypatch, QMessageBox.StandardButton.Yes)
+    window.delete_action.trigger()
+    assert combo.count() == 1 and combo.currentData() == first
+    assert not window.delete_action.isEnabled()
+    _action(window, "Duplicate Version").trigger()
+    assert combo.currentText() == "Version 3"
+    assert combo.currentData() == window.session.project.active_version.version_id
+    assert combo.currentData() not in (first, second)
+    assert "Version 3" in window.active.text()
+
+
+def test_quit_requires_explicit_discard(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _action(window, "Create Version").trigger()
+    _confirm(monkeypatch, QMessageBox.StandardButton.Cancel)
+    _action(window, "Quit").trigger()
+    assert window.isVisible() and window.session.modified
+    _confirm(monkeypatch, QMessageBox.StandardButton.Discard)
+    _action(window, "Quit").trigger()
+    assert not window.isVisible()
+
+
+def test_theme_changes_preserve_session_and_split(window: MainWindow) -> None:
+    original = window.session.project
+    window.light_action.trigger()
+    assert window.session.project is original and not window.session.modified
+    _action(window, "Duplicate Version").trigger()
+    project = window.session.project
+    window.splitter.setSizes([570, 630])
+    sizes = window.splitter.sizes()
+    plots = [panel.plot for panel in window.diagrams.panels]
+    backgrounds = [plot.backgroundBrush().color() for plot in plots]
+    window.theme_action.trigger()
+    QApplication.processEvents()
+    assert window.dark_action.isChecked()
+    assert window.splitter.sizes() == sizes
+    assert window.session.project is project
+    assert window.crossover.versions.currentData() == project.active_version.version_id
+    for plot, previous in zip(plots, backgrounds, strict=True):
+        assert plot.isVisible()
+        assert plot.backgroundBrush().color() != previous
+        assert plot.getPlotItem().listDataItems() == []
+    window.light_action.trigger()
+    assert [plot.backgroundBrush().color() for plot in plots] == backgrounds
+
+
+def test_vertical_split_and_keyboard_collapse(window: MainWindow) -> None:
+    left = window.crossover
+    split = left.splitter
+    assert split.orientation() == Qt.Orientation.Vertical
+    assert split.widget(0) is left.canvas
+    assert split.widget(1) is left.panel
+    assert left.properties.isVisible() and left.toggle.isChecked()
+    assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(0.65, abs=0.03)
+    horizontal = window.splitter.sizes()
+    split.setSizes([400, 600])
+    before = split.sizes()
+    assert before[0] / sum(before) == pytest.approx(0.4, abs=0.03)
+    QTest.keyClick(left.toggle, Qt.Key.Key_Space)
+    QApplication.processEvents()
+    assert left.toggle.isVisible() and not left.properties.isVisible()
+    assert split.sizes()[0] > before[0]
+    assert not split.handle(1).isEnabled()
+    assert not window.properties_action.isChecked()
+    window.properties_action.trigger()
+    QApplication.processEvents()
+    assert left.properties.isVisible() and split.handle(1).isEnabled()
+    assert split.sizes() == pytest.approx(before, abs=2)
+    assert window.splitter.sizes() == horizontal
+    assert not window.session.modified
+
+
+def test_resize_while_collapsed_preserves_expanded_proportion(
+    window: MainWindow,
+) -> None:
+    left = window.crossover
+    left.splitter.setSizes([480, 520])
+    window.properties_action.trigger()
+    window.resize(980, 620)
+    window.light_action.trigger()
+    QApplication.processEvents()
+    assert not left.properties_area.isVisible()
+    assert left.toggle.isVisible() and not left.toggle.isChecked()
+    assert left.splitter.sizes()[1] == left.toggle.height()
+    left.toggle.click()
+    QApplication.processEvents()
+    sizes = left.splitter.sizes()
+    assert sizes[0] / sum(sizes) == pytest.approx(0.48, abs=0.03)
+    window.resize(1250, 900)
+    QApplication.processEvents()
+    sizes = left.splitter.sizes()
+    assert sizes[0] / sum(sizes) == pytest.approx(0.48, abs=0.03)
+
+
+def test_both_splits_survive_theme_change_and_reset_together(
+    window: MainWindow,
+) -> None:
+    _action(window, "Duplicate Version").trigger()
+    project = window.session.project
+    left = window.crossover
+    window.splitter.setSizes([500, 500])
+    left.splitter.setSizes([410, 590])
+    horizontal = window.splitter.sizes()
+    vertical = left.splitter.sizes()
+    for change in (window.light_action, window.dark_action):
+        change.trigger()
+        QApplication.processEvents()
+        assert window.splitter.sizes() == horizontal
+        assert left.splitter.sizes() == vertical
+        assert left.properties.isVisible()
+    left.toggle.click()
+    window.theme_action.trigger()
+    QApplication.processEvents()
+    assert window.splitter.sizes() == horizontal
+    assert not left.properties.isVisible()
+    _action(window, "Reset Workspace Layout").trigger()
+    QApplication.processEvents()
+    assert left.properties.isVisible() and window.properties_action.isChecked()
+    for split, expected in ((window.splitter, 0.35), (left.splitter, 0.65)):
+        assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(
+            expected, abs=0.03
+        )
+    assert window.session.project is project
+    assert window.session.modified
+    assert left.versions.currentData() == project.active_version.version_id
+
+
+def test_grid_coordinates_and_empty_plots_survive_resizing(window: MainWindow) -> None:
+    # Each path consists of independent line segments in ViewBox coordinates.
+    scales = {
+        "SPL": range(60, 111, 5),
+        "Power & DI": range(0),
+        "Impedance": range(0, 41, 5),
+        "Acoustic Phase": range(-180, 181, 45),
+        "Horizontal Directivity": range(-180, 181, 30),
+        "Vertical Directivity": range(-180, 181, 30),
+    }
+    for small in (False, True):
+        if small:
+            window.resize(window.minimumSize())
+            window.light_action.trigger()
+            QApplication.processEvents()
+        for panel in window.diagrams.panels:
+            expected = scales[panel.title.text()]
+            assert panel.frequency.logMode
+            assert panel.plot.viewRange()[0] == pytest.approx(
+                [log10(20), log10(20000)], abs=1e-10
+            )
+            if expected:
+                assert panel.plot.viewRange()[1] == pytest.approx(
+                    [expected[0], expected[-1]], abs=1e-10
+                )
+            assert (
+                panel.empty.isVisible() and not panel.plot.getPlotItem().listDataItems()
+            )
+            assert panel.major_grid.pen().color() != panel.minor_grid.pen().color()
+            for grid in (panel.major_grid, panel.minor_grid):
+                path = grid.path()
+                horizontal = []
+                vertical = []
+                for i in range(0, path.elementCount(), 2):
+                    a, b = path.elementAt(i), path.elementAt(i + 1)
+                    if a.x == b.x:
+                        vertical.append(10**a.x)
+                    else:
+                        assert a.y == b.y
+                        horizontal.append(a.y)
+                if grid is panel.major_grid:
+                    assert horizontal == list(expected)
+                    assert vertical == pytest.approx(
+                        [20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000],
+                        rel=1e-12,
+                    )
+                else:
+                    assert horizontal == [
+                        value + expected.step / 2 for value in expected[:-1]
+                    ]
+                    assert vertical == pytest.approx(
+                        [
+                            30,
+                            40,
+                            60,
+                            70,
+                            80,
+                            90,
+                            300,
+                            400,
+                            600,
+                            700,
+                            800,
+                            900,
+                            3000,
+                            4000,
+                            6000,
+                            7000,
+                            8000,
+                            9000,
+                        ],
+                        rel=1e-12,
+                    )

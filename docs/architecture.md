@@ -27,6 +27,51 @@ Keep shared domain data in `models` so results can travel back to callers
 without reverse imports. Keep Qt types, database records and file formats out
 of these models. The application coordinates operations that span packages.
 
+### Desktop entry point and project session
+
+With the editable development installation, `python -m sonicforge` enters
+`sonicforge.__main__.main`. Only the entry point creates a `QApplication`
+when needed, sets the Fusion style and opens `ui.main_window.MainWindow`.
+Importing modules starts no event loop. The original logo is located relative
+to the UI module in the source checkout, independently of the working directory.
+
+`application.session.ProjectSession` holds the single current `Project` and
+a modified flag. It delegates edits to the immutable model and adopts a new
+state only after successful validation. A change to the active version counts
+as an edit because its UUID belongs to project state. Identical names and
+reselecting the same version are no-ops. The flag stays set until a fresh
+project starts. Theme, layout and dialog cancellation leave it unchanged.
+
+The window refreshes labels, counts and actions from the session. Version
+selection uses UUIDs, with assigned numbers displayed alongside names if
+names repeat. The UI confirms version deletion separately and defaults to
+Cancel when asking to discard unsaved changes before New Project or Quit.
+There is no saving, loading or preference storage.
+
+### Initial engineering workspace
+
+The main splitter starts at about 35% crossover and 65% diagrams after the
+first layout. Resizing preserves the user's split subject to minimum sizes.
+Below the version controls, a separate vertical splitter starts at about
+65% schematic and 35% Component Properties. Collapsing keeps the header
+accessible and remembers the expanded proportion for the session.
+**View → Reset Workspace Layout** restores both splits and expands Component
+Properties. See the [UI design guidelines](ui-design-guidelines.md) for
+interaction requirements, current palette, typography and grid defaults.
+The schematic is a drafting grid with no placement or wiring
+tools. Its properties area reports that there is no selection. The dark
+initial theme and optional light theme are session-local presentation choices.
+
+`ui.diagrams.DiagramWorkspace` arranges six independent PyQtGraph panels
+in the [default order](product-requirements.md#simulation-diagrams). Each
+starts without data. Logarithmic frequency spans 20 Hz to 20 kHz as an initial
+viewport only. SPL uses dB SPL, impedance uses ohms and acoustic phase uses
+degrees. Power and DI have no shared vertical scale or assumed power reference.
+The two directivity views show frequency versus angle in degrees for their
+respective planes. Their visible bounds imply no measurement coverage.
+No curves, maps or simulation results are generated. Native plot interactions
+are disabled pending the specified viewport controls, including SPL scrolling.
+
 ### Original measurements
 
 `sonicforge.models` exposes `AcousticMeasurement` and `ImpedanceMeasurement`.

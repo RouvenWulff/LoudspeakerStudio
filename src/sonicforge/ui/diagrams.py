@@ -1,0 +1,207 @@
+"""Empty engineering viewports. Ranges and grid spacing describe the display only."""
+
+from math import log10
+
+import pyqtgraph as pg  # type: ignore[import-untyped]
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFontMetrics, QPainterPath, QPen
+from PySide6.QtWidgets import (
+    QFrame,
+    QGraphicsPathItem,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .appearance import Theme, header_height, title_font
+
+# Each scaled ordinate specifies its lower limit, upper limit and major step.
+# Power and DI have no common ordinate. Directivity uses frequency vs angle.
+_PANELS = (
+    ("SPL", "dB SPL", (60, 110, 5)),
+    ("Power & DI", "", None),
+    ("Impedance", "Ω", (0, 40, 5)),
+    ("Acoustic Phase", "°", (-180, 180, 45)),
+    ("Horizontal Directivity", "Angle (°)", (-180, 180, 30)),
+    ("Vertical Directivity", "Angle (°)", (-180, 180, 30)),
+)
+_MAJOR_HZ = (20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000)
+_MINOR_HZ = tuple(
+    factor * decade for decade in (10, 100, 1000) for factor in (3, 4, 6, 7, 8, 9)
+)
+_X_MIN, _X_MAX = log10(_MAJOR_HZ[0]), log10(_MAJOR_HZ[-1])
+
+
+def _grid(
+    frequencies: tuple[int, ...], levels: tuple[float, ...], low: int, high: int
+) -> QGraphicsPathItem:
+    """Draw grid geometry in ViewBox coordinates, outside the data series."""
+    path = QPainterPath()
+    for hz in frequencies:
+        x = log10(hz)
+        path.moveTo(x, low)
+        path.lineTo(x, high)
+    for level in levels:
+        path.moveTo(_X_MIN, level)
+        path.lineTo(_X_MAX, level)
+    grid = QGraphicsPathItem(path)
+    grid.setZValue(-10)
+    grid.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+    return grid
+
+
+class Diagram(QWidget):
+    """Reusable empty plot with a logarithmic frequency viewport in Hz."""
+
+    def __init__(
+        self, title: str, unit: str, scale: tuple[int, int, int] | None
+    ) -> None:
+        super().__init__()
+        self.setAccessibleName(title)
+        self.setToolTip("Simulation results are unavailable in this development build.")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.header = QFrame()
+        self.header.setObjectName("diagramHeader")
+        self.header.setFixedHeight(header_height())
+        header = QHBoxLayout(self.header)
+        header.setContentsMargins(10, 0, 10, 0)
+        header.setSpacing(6)
+        self.title = QLabel(title)
+        self.title.setFont(title_font())
+        header.addWidget(self.title)
+        self.unit = QLabel(unit)
+        header.addWidget(self.unit, 1, Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(self.header)
+
+        self.plot = pg.PlotWidget(enableMenu=False)
+        self.plot.setAccessibleName(f"{title} — no data")
+        self.plot.setMinimumSize(180, 90)
+        self.plot.setInteractive(False)
+        self.plot.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        item = self.plot.getPlotItem()
+        self.metrics = QFontMetrics(self.font())
+        overhang = self.metrics.horizontalAdvance("20k") // 2 + 5
+        item.layout.setContentsMargins(4, self.metrics.height() // 2 + 3, overhang, 2)
+        item.hideButtons()
+        item.setMouseEnabled(x=False, y=False)
+        item.setLogMode(x=True, y=False)
+        item.setXRange(_X_MIN, _X_MAX, padding=0)
+        self.frequency = item.getAxis("bottom")
+        self.frequency.enableAutoSIPrefix(False)
+        self.ordinate = item.getAxis("left")
+        for axis in (self.frequency, self.ordinate):
+            axis.setStyle(
+                tickLength=-3, tickFont=self.font(), hideOverlappingLabels=overhang
+            )
+        self.ordinate.setWidth(self.metrics.horizontalAdvance("-180") + 10)
+        self.levels: tuple[int, ...] = ()
+        if scale is None:
+            # Use the empty ViewBox's unit interval only to span the grid height.
+            low, high = 0, 1
+            self.ordinate.setTicks([])
+            self.setToolTip(
+                "Sound power and directivity index require separate results."
+            )
+        else:
+            low, high, step = scale
+            self.levels = tuple(range(low, high + 1, step))
+        item.setYRange(low, high, padding=0)
+        midpoints = tuple((a + b) / 2 for a, b in zip(self.levels, self.levels[1:]))
+        self.major_grid = _grid(_MAJOR_HZ, self.levels, low, high)
+        self.minor_grid = _grid(_MINOR_HZ, midpoints, low, high)
+        self.view = item.getViewBox()
+        for grid in (self.minor_grid, self.major_grid):
+            self.view.addItem(grid, ignoreBounds=True)
+        self.view.sigResized.connect(self._label_ticks)
+        self._label_ticks()
+
+        box = QGridLayout()
+        box.addWidget(self.plot, 0, 0)
+        self.empty = QLabel("No data")
+        self.empty.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        box.addWidget(self.empty, 0, 0, Qt.AlignmentFlag.AlignCenter)
+        layout.addLayout(box, 1)
+
+    def _label_ticks(self) -> None:
+        """Thin labels according to the actual plot area, retaining all grid lines."""
+        width = self.view.width()
+        # The shortest major interval is a factor of two on the log scale.
+        gap = width * log10(2) / (_X_MAX - _X_MIN)
+        ticks: tuple[int, ...] = _MAJOR_HZ
+        if gap < self.metrics.horizontalAdvance("20k") + 8:
+            ticks = (20, 100, 500, 2000, 20000)
+        if width < 7 * self.metrics.horizontalAdvance("20k"):
+            ticks = (20, 200, 2000, 20000)
+        frequency_ticks = []
+        for hz in _MAJOR_HZ:
+            label = str(hz) if hz < 1000 else f"{hz // 1000}k"
+            frequency_ticks.append((log10(hz), label if hz in ticks else ""))
+        self.frequency.setTicks([frequency_ticks])
+        if self.levels:
+            intervals = len(self.levels) - 1
+            available = max(1, int(self.view.height() / (self.metrics.height() + 2)))
+            # Use an integral divisor so both ends remain labeled.
+            stride = next(
+                n
+                for n in range(1, intervals + 1)
+                if intervals % n == 0 and intervals // n <= available
+            )
+            self.ordinate.setTicks(
+                [
+                    [
+                        (v, str(v) if i % stride == 0 else "")
+                        for i, v in enumerate(self.levels)
+                    ]
+                ]
+            )
+
+    def apply_theme(self, theme: Theme) -> None:
+        """Refresh plot and axis colors without replacing the view."""
+        self.header.setStyleSheet(
+            f"#diagramHeader {{background: {theme.header};"
+            f"border-bottom: 1px solid {theme.border};}}"
+        )
+        self.plot.setBackground(theme.canvas)
+        self.unit.setStyleSheet(f"color: {theme.muted}")
+        self.empty.setStyleSheet(
+            f"background: {theme.canvas}; color: {theme.muted};"
+            "padding: 3px 8px; margin: 0 0 32px 24px"
+        )
+        self.frequency.setLabel("Frequency (Hz)", color=theme.muted)
+        for axis in (self.frequency, self.ordinate):
+            axis.setPen(theme.muted)
+            axis.setTextPen(theme.muted)
+        for grid, color in (
+            (self.major_grid, theme.major),
+            (self.minor_grid, theme.minor),
+        ):
+            pen = QPen(QColor(color))
+            pen.setCosmetic(True)
+            grid.setPen(pen)
+
+
+class DiagramWorkspace(QWidget):
+    """Six independent diagram instances in the initial row-major order."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setObjectName("diagrams")
+        layout = QGridLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(1)
+        self.panels = [Diagram(*spec) for spec in _PANELS]
+        for index, panel in enumerate(self.panels):
+            row, column = divmod(index, 2)
+            layout.addWidget(panel, row, column)
+            layout.setRowStretch(row, 1)
+            layout.setColumnStretch(column, 1)
+
+    def apply_theme(self, theme: Theme) -> None:
+        """Apply the theme to each diagram and its surrounding separators."""
+        self.setStyleSheet(f"#diagrams {{background: {theme.border}}}")
+        for panel in self.panels:
+            panel.apply_theme(theme)

@@ -74,14 +74,39 @@ allowed imports and the testing strategy.
 [`pyproject.toml`](pyproject.toml) pins these eight versions and configures
 pytest, Ruff and mypy. Indirect dependency versions may change on reinstall.
 The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
-Local verification covered imports and a temporary offscreen Qt test on this
-Intel Mac. See [Continuous integration](#continuous-integration) for CI coverage.
+Local verification on this Intel Mac includes offscreen Qt tests.
+See [Continuous integration](#continuous-integration) for CI coverage.
 
 In [VS Code](https://code.visualstudio.com/docs/python/environments), open
 the repository with the Microsoft Python extension enabled. Press
 `Cmd+Shift+P`, run `Python: Select Interpreter` and choose
 `.venv/bin/python`. Open a new terminal and run
 `python -c "import sys; print(sys.executable)"` to confirm the path.
+
+## Launch the development application
+
+After the editable installation above, run these commands from the repository
+root on macOS or Linux.
+
+```sh
+source .venv/bin/activate
+python -m sonicforge
+```
+
+In Windows PowerShell, run `.\.venv\Scripts\python.exe -m sonicforge`.
+Keep the repository's `assets/logo.png` in place.
+
+The application starts with an empty project and Version 1. Use **File**
+to start or rename a project. Use the version selector and **Version** menu
+to switch, create, duplicate, rename or delete crossover versions. Drag the
+divider to resize the workspace. **View** controls the properties area,
+layout reset and light or dark theme.
+
+**Projects exist only in memory.** Saving and opening files are unavailable.
+Starting a new project or quitting discards the current project after a
+confirmation for unsaved changes. The schematic and six empty diagrams
+show the initial workspace. Circuit editing, measurement import and simulation
+are still in development.
 
 ## Continuous integration
 
@@ -115,8 +140,8 @@ The other platforms continue independently.
 | `python -m mypy src tests` | Type errors under the project's strict settings |
 
 The table of targets describes the configuration. Check the job results for
-the specific commit to see which platforms passed. The current tests cover
-package imports and the simulation package's startup dependencies. CI runs
+the specific commit to see which platforms passed. The tests cover package
+boundaries, domain models, project operations and the desktop shell. CI runs
 pytest with `QT_QPA_PLATFORM=offscreen`, so a pass does not verify native
 window behavior, display scaling or other OS versions.
 

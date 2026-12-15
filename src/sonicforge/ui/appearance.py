@@ -1,0 +1,156 @@
+"""Session-local colors and compact toolbar symbols for the engineering workspace."""
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QIcon,
+    QPainter,
+    QPalette,
+    QPixmap,
+)
+from PySide6.QtSvg import QSvgRenderer
+from PySide6.QtWidgets import QApplication
+
+LOGO = Path(__file__).resolve().parents[3] / "assets" / "logo.png"
+PRODUCT = "SonicForge – Loudspeaker Engineering Studio"
+ICON_SIZE = 18
+HANDLE_WIDTH = 6
+
+
+def title_font(*, brand: bool = False) -> QFont:
+    """Keep the system face and distinguish panel titles from branding."""
+    font = QApplication.font()
+    font.setBold(True)
+    if brand:
+        font.setPointSizeF(font.pointSizeF() + 2)
+    return font
+
+
+def header_height() -> int:
+    """Size the version controls and panel headers for the current system font."""
+    return max(28, QFontMetrics(title_font()).height() + 10)
+
+
+@dataclass(frozen=True)
+class Theme:
+    """Shared colors for Qt, the schematic canvas and PyQtGraph."""
+
+    background: str
+    canvas: str
+    header: str
+    border: str
+    major: str
+    minor: str
+    text: str
+    muted: str
+    accent: str
+    hover: str
+    disabled: str
+    dots: str
+
+    def palette(self) -> QPalette:
+        """Supply consistent foreground and background pairs for Fusion controls."""
+        palette = QPalette()
+        role = QPalette.ColorRole
+        for key, color in {
+            role.Window: self.background,
+            role.WindowText: self.text,
+            role.Base: self.canvas,
+            role.AlternateBase: self.header,
+            role.Text: self.text,
+            role.Button: self.header,
+            role.ButtonText: self.text,
+            role.Light: self.header,
+            role.Midlight: self.border,
+            role.Mid: self.border,
+            role.Dark: self.border,
+            role.Shadow: self.border,
+            role.ToolTipBase: self.header,
+            role.ToolTipText: self.text,
+            role.Highlight: self.hover,
+            role.HighlightedText: self.text,
+            role.Link: self.accent,
+            role.PlaceholderText: self.muted,
+        }.items():
+            palette.setColor(key, QColor(color))
+        for key in (role.WindowText, role.Text, role.ButtonText):
+            palette.setColor(QPalette.ColorGroup.Disabled, key, QColor(self.disabled))
+        return palette
+
+    def button_style(self) -> str:
+        """Scoped styles for the small action buttons in the workspace."""
+        return (
+            "QToolButton {background: transparent; border: 1px solid transparent;}"
+            f"QToolButton:hover:enabled {{background: {self.hover};}}"
+            f"QToolButton:pressed {{background: {self.border};}}"
+            f"QToolButton:focus {{border-color: {self.accent};}}"
+        )
+
+
+DARK = Theme(
+    background="#1C2128",
+    canvas="#151A20",
+    header="#242A32",
+    border="#303842",
+    major="#343D47",
+    minor="#252C34",
+    text="#E4E8ED",
+    muted="#9DAAB8",
+    accent="#F29A38",
+    hover="#3A4654",
+    disabled="#707E8F",
+    dots="#475463",
+)
+LIGHT = Theme(
+    background="#E9EDF1",
+    canvas="#FFFFFF",
+    header="#F0F2F5",
+    border="#CDD4DC",
+    major="#D2D8DF",
+    minor="#EDF0F3",
+    text="#25313D",
+    muted="#647487",
+    accent="#C96B16",
+    hover="#D7E0EA",
+    disabled="#8592A0",
+    dots="#ADB9C6",
+)
+
+# Original line symbols in a common 24-unit view box.
+_SYMBOLS = {
+    "down": "M6 9l6 6 6-6",
+    "right": "M9 6l6 6-6 6",
+    "new": "M5 12h14M12 5v14",
+    "duplicate": "M8 8h12v13H8z M15 5V3H3v13h2",
+    "rename": "M4 16L16 4l4 4L8 20l-5 1z M13 7l4 4",
+    "delete": "M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7M14 10v7",
+    "project": "M14 3H5v18h14V8z M14 3v5h5M9 14h6M12 11v6",
+    "light": "M16 12a4 4 0 1 1-8 0a4 4 0 1 1 8 0M12 2v2M12 20v2M2 12h2"
+    "M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5",
+    "dark": "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
+}
+
+
+def symbol(name: str, theme: Theme) -> QIcon:
+    """Render a small scalable line drawing in enabled and disabled colors."""
+    icon = QIcon()
+    for mode, color in (
+        (QIcon.Mode.Normal, theme.text),
+        (QIcon.Mode.Disabled, theme.disabled),
+    ):
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">'
+            f'<path d="{_SYMBOLS[name]}" stroke="{color}" stroke-width="1.8" '
+            'stroke-linecap="round" stroke-linejoin="round" fill="none"/></svg>'
+        )
+        pixmap = QPixmap(48, 48)
+        pixmap.fill(Qt.GlobalColor.transparent)
+        with QPainter(pixmap) as painter:
+            QSvgRenderer(svg.encode()).render(painter)
+        icon.addPixmap(pixmap, mode)
+    return icon
