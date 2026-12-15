@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="SonicForge Logo" width="220">
+  <img src="assets/logo.png" alt="SonicForge Logo" width="420">
 </p>
 
 # SonicForge
