@@ -1,10 +1,23 @@
 # Crossover results and development validation
 
 The normal application starts with a grounded source and no driver load.
-New symbols have open terminals and driver elements start unassigned.
+Ordinary placement leaves terminals open. Driver elements start unassigned.
 Placing a part can therefore invalidate a previously complete simulation.
-Moving or rotating a symbol preserves the electrical calculation. Interactive
-wiring and driver assignment are pending.
+Graphical moves, rotation and redundant junction cleanup preserve results
+when the circuit stays identical. [Direct attachment and wiring](schematic-editor.md),
+insertion, deletion and disconnected movement refresh results when the
+electrical inputs change. A free wire end adds no artificial load. Open
+terminals and incomplete circuits retain the existing diagnostics. Movement
+mode, selection and previews never enter the calculation. Driver assignment
+in the desktop remains pending.
+
+A completed wire with two free ends can have a node used only by the
+drawing. The workspace ignores those declarations when comparing
+simulation inputs and confirmation scopes. It reuses the computed
+electrical arrays and acoustic results, updating the electrical response's
+circuit snapshot for later consistency checks. Actual input changes still
+invoke the solver on the full validated circuit. Floating wire geometry
+cannot supply missing component connections or suppress diagnostics.
 
 To exercise a **development-only** circuit in a separate
 in-memory session, run the following command at the repository root with the
@@ -119,6 +132,17 @@ Neither inspection tool changes the axis limits. **Outside view** means
 samples are available outside the chosen bounds. **No data** indicates absent
 results. Undefined phase, infinite impedance and −∞ level leave gaps in lines.
 An all-silent response remains −∞ dB. No magnitude floor is applied.
+
+## Planned Phase 7 presentation
+
+The current six-panel arrangement remains fixed. The [approved diagram
+options](product-requirements.md#diagram-configuration) will let users
+choose one, two, four or six diagrams and the type in each position.
+Changing layout or maximizing a panel must preserve existing results and
+inspection settings. Global layout preferences must stay separate from
+measurements and project files. The current angular grids are empty
+views. Future sonograms require actual directional data and a valid
+reference for the selected level representation.
 
 ## Phase 4.4 — deferred validation
 

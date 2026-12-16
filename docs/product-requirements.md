@@ -225,15 +225,22 @@ placement. Keep view navigation and selection transient.
 | `D` | Loudspeaker driver |
 
 New resistors start at 1 Ω, inductors at 1 mH and capacitors at 10 µF.
-Tolerance, DCR and ESR remain unspecified. Drivers start unassigned.
+Tolerance, DCR and ESR remain unspecified. Drivers start unassigned in
+Phase 6.3.1. See the [approved Phase 6.4 workflow](#driver-assignment-in-phase-64).
 Use the first available positive suffix per type within the version.
-Create open terminals even over existing nodes. Ground symbols share the
-version reference, creating that node only if missing.
+Start with open terminals except for previewed direct attachments or
+series insertion. Ground symbols share the version reference, creating
+that node only if missing.
 
 Drag any of the five toolbar tools onto the schematic for immediate
-one-shot placement on release. Escape, an invalid destination or release
-outside the canvas cancels the operation. Do not split wires or join nodes
-on drop. Click and keyboard placement remain available as follows.
+one-shot placement on release. With the left button held, each right
+press toggles the displayed orientation. Update snapped pins, polarity
+and contact, branch or series feedback immediately. A manual turn overrides
+automatic alignment for the remaining placement. Only the left release
+commits the final preview. Escape, an invalid destination or release
+outside the canvas cancels the operation. Require a visible contact or
+insertion preview to split a wire on drop. Click and keyboard placement remain
+available as follows.
 
 1. Click a toolbar symbol or press the shortcut to attach a preview
    immediately to the mouse cursor.
@@ -249,11 +256,16 @@ Escape cancels placement without adding anything. Outside placement mode,
 right-click opens the normal context menu. Single-letter shortcuts must
 never intercept text or numeric input.
 
-Select one body to inspect it. Drag to move, use the context menu to toggle
-orientation or delete, or press Delete or Backspace. Removing a symbol removes
-its incident routes. Retain all other nodes, parts, project drivers and
-recordings. Validate affected routes and terminal roles together. Reject
-unsafe transformations without modifying the project.
+Select a body to inspect it. Drag to move, use the context menu to toggle
+orientation or delete, or press Delete or Backspace. Delete only explicitly
+selected wires. Preserve the paths, lengths and bends of unselected leads,
+even between two removed symbols. Leave amber ends at exposed contacts.
+Allow a replacement component to attach across a gap without bridging
+the gap automatically. A direct pin contact leaves no invented wire.
+Keep real branches and simplify obsolete junctions. Repartition affected
+nodes, preserve alternative paths and validate the entire selection as
+one edit. Invalidate affected simulation results. Reject unsafe changes
+without modifying the project.
 
 Allow existing sources to move and rotate. Protect every source from
 deletion. There is no source insertion tool, shortcut or automatic recovery
@@ -261,24 +273,99 @@ for loaded designs without a source. The solver retains multi-source support.
 The first Ground at a source's grounded negative anchor moves and turns with
 the source. It can also be moved, rotated or deleted separately. Moving it
 away ends the graphical association. The electrical reference is unchanged.
-Multiple selection, property editing and undo/redo remain future work.
+Property editing and undo/redo remain future work.
 
-### Direct wiring (planned for Phase 6.3)
+### Direct wiring
 
 Click an available terminal or explicit junction to start a connection
 directly. A body click selects the component. Use forgiving targets at
 every zoom level. No Wire tool or W shortcut is required.
 
-Show a grid-aligned orthogonal preview and highlight valid destinations.
-Click empty grid positions to add waypoints. Finish on a valid terminal
-or junction. An explicit click on a wire during routing may split it at
-a new junction to create a branch. Mere crossings and coincident terminals
-do not connect. Distinguish junctions with a visible dot.
+While idle, double-click an empty grid position to start a free wire.
+Show an amber origin and a grid-aligned orthogonal preview. Click empty
+grid positions for waypoints. Double-click empty space to finish a
+persistent free end. Require distinct endpoints and nonzero legs. Save,
+extend, move, select, branch, insert into and delete free wires like any
+other route. Unattached geometry must preserve calculations and diagnostic
+validity without introducing a ground, component or load.
+Click a terminal, Ground, junction, free end or clear wire to connect.
+A single click on a wire selects it. A double-click on a clear segment
+starts a branch. Commit the tap only on successful completion. Consume
+a double-click once. Escape cancels the entire operation. Previews and
+unconfirmed waypoints must never change a project or calculation.
 
-Complete the validated electrical and graphical update together and
-return to selection. Escape cancels the entire operation. Previews and
-unconfirmed waypoints must never change the project, affect simulation
-or enter a saved file.
+Use amber rings for open component pins and free wire ends, small points
+for connected terminals and larger dots for actual branches. Ordinary
+crossings, bends and joined ends have no dot. Connecting two ends preserves
+their complete path. Clean up obsolete anchors within the edit. Retain
+required attachments and alternative paths. Keep red for errors.
+
+### Series insertion and group editing
+
+Support the [editor workflows](schematic-editor.md) for toolbar clicks,
+drag placement, keyboard tools and moving one open component. Allow one
+or both pins to connect directly to unambiguous wires, junctions, free
+ends or terminals. Preserve each identity without zero-length wires.
+A tap preserves through continuity. Ground connects to the common reference.
+Body overlap and ambiguous crossings must never establish connections.
+
+Require a clear span for series insertion. Give it priority over direct
+attachment. Preserve orientation pairs and polarity. Replace only the
+intervening conductor. Allow the pins to span an entire straight section
+in either direction, horizontally or vertically. Accept unambiguous
+bends, terminals and junctions exactly at the pins. Preserve boundary
+branches and all remaining paths without creating zero-length leads.
+Reject insufficient length, interior branches and ambiguous crossings.
+Keep the two sides separate unless another
+conductive path connects them. Removing a part must leave the gap.
+
+Shift-click toggles membership. A rectangular drag on empty space encloses
+complete symbols independent of their captions and whole routes including
+bends. Shift adds the rectangle. Report counts for mixed selections.
+Delete, Backspace and the context menu remove eligible objects together.
+Protect voltage sources and retain project drivers and recordings.
+
+Group **Keep connections** (default) and **Disconnect on move** at the
+right of the toolbar. Alt (Option on macOS) temporarily reverses the mode.
+Apply both to symbols, wires and mixed groups. Preserve internal routes,
+relative positions, shared Ground and alternative paths. Adapt external
+leads locally in connected mode. Explicit detachment splits shared nodes
+as needed, leaves unselected external wires behind and opens separated
+ends. Move selected wires with the group. Keep groups and selected wires
+independent of incidental destination overlaps.
+
+Use shared snapped target rules for detached parts, individual wires,
+wire groups and mixed selections. Preview each unambiguous open pin or
+external wire end after resolving the proposed cuts. Preserve internal
+connections, wire lengths and bends, polarity, values, orientation and
+identities. Allow one or both ends to reconnect. Ignore overlapping bodies,
+interior crossings and ambiguous contacts. Allow a single part to enter a
+clear span in series when both pins align. Apply detachment, translation and attachment
+as one validated edit. Escape or an unsafe cut preserves the original
+version, including ambiguous unrouted legacy connections. Group rotation,
+duplication, clipboard and bulk property editing remain outside Phase 6.3.
+
+### Driver assignment in Phase 6.4
+
+Approved for the next phase. During placement, clearly show the first
+unused entry in **Project Drivers** in list order as the proposed driver.
+Use assignments in the active crossover version only. If one unused
+entry remains, propose it automatically. Allow later reassignment in
+**Component Properties**.
+
+If every entry is already assigned, offer a compact dialog with
+**Create new project driver**, **Assign existing project driver** and
+**Cancel**. For an empty list offer only creation and cancellation.
+Creation adds an empty definition using the existing project naming
+conventions to **Drivers** and assigns it to the new schematic element
+without leaving **Crossover**. Commit creation, placement and assignment
+together. Temporary previews and cancellation must leave no new entries.
+
+Allow explicit reuse of a project driver. Each schematic element retains
+its own electrical identity and references the shared measurement data.
+Keep all scientific safeguards and confirmation requirements for repeated
+use and independent acoustic sources. Removing the schematic element
+must preserve its project driver and original measurements.
 
 ### Circuit templates
 
@@ -304,8 +391,23 @@ controls, keyboard adjustment and direct interaction in the schematic.
 Switching series must leave the current value intact. The user decides whether
 to round it. Series selection and tolerance are independent.
 
-**Open decision.** Resolve any conflict between wheel adjustment of component
-values and canvas navigation before assigning a gesture.
+### Wheel navigation and value editing in Phase 6.4
+
+Approved for Phase 6.4. The current editor still uses the wheel for zoom
+and the current diagrams use Shift for range changes.
+
+| Input | Schematic | Magnitude diagrams |
+| --- | --- | --- |
+| Plain mouse wheel | Scroll vertically unless exactly one eligible part is selected. | Pan both limits together as today. |
+| Plain mouse wheel with one R, L or C selected | Step the selected value up or down in its selected E-series. | Keep ordinary vertical panning. |
+| Shift + wheel | Scroll horizontally. | Retire the Shift range shortcut. |
+| Cmd + wheel on macOS, Ctrl + wheel on Windows/Linux | Zoom at the pointer regardless of selection. | Change only the upper limit using the existing direction and range rules. |
+
+Preserve middle-button panning, two-finger trackpad panning and pinch
+zoom. Ordinary trackpad scrolling must never edit values. Synchronize
+Component Properties, schematic labels and simulation results after each
+value change. Preserve the diagram − and + buttons, 5 dB and 5 Ω steps,
+lower-limit constraints and unchanged frequency axis.
 
 ### Component tolerances
 
@@ -352,9 +454,10 @@ initial release. Create and activate `Version 1` with a new project.
   tolerances, adjustment modes, driver assignments and per-driver polarity.
   A duplicate retains those choices and can be edited independently. Empty
   and unfinished circuits are valid. Polarity defaults to normal.
-- Diagram configuration is generally project-wide. Let users choose comparison
-  versions separately for each compatible diagram. Make comparison curves
-  visually distinguishable from tolerance curves.
+- Keep the preferred diagram layout and the type in each position in
+  global user preferences. Choose project comparison versions separately
+  for each compatible diagram. Make comparison curves visually distinct
+  from tolerance curves.
 
 **Approved ownership.** The project driver owns the single level adjustment
 for measurement alignment, initially 0 dB. This supersedes the earlier proposal
@@ -445,7 +548,8 @@ before use.
 
 ## Simulation diagrams
 
-Start with six diagram instances in two columns and three rows.
+The current Crossover workspace starts with six diagram instances in
+two columns and three rows.
 
 | Left | Right |
 | --- | --- |
@@ -491,17 +595,52 @@ Keep direction and curve selection directly on the SPL diagram. See the
 
 ### Diagram configuration
 
-- Let users add, remove, rearrange, resize, maximize and restore diagrams.
-  Allow changing the type and displaying multiple instances of the same type.
-- Configure each instance independently, including applicable axes, curve
-  visibility and interactive legends. Reuse shared simulation results where
-  possible.
-- Allow users to restore the default layout and save a personal default.
-  Preserve the project's own layout when reopening it.
+**Approved for Phase 7.** Provide a compact layout selector that preserves
+plot space. The following arrangements are proposed defaults.
+
+| Diagram count | Arrangement |
+| ---: | --- |
+| 1 | One full-size view |
+| 2 | Two vertically stacked views |
+| 4 | Two columns by two rows |
+| 6 | Two columns by three rows |
+
+Let users select the type independently in each position, including
+multiple instances of one type. Offer only implemented views. Candidates
+include frequency response, impedance, acoustic and electrical phase,
+power response, directivity index, horizontal and vertical directivity,
+horizontal and vertical sonograms, electrical transfer functions and,
+once implemented, group delay. Never add a placeholder to fill the list.
+An implemented view with insufficient measurements must explain the gap.
+
+Support rearranging and resizing diagrams, independent axis settings,
+curve visibility and interactive legends. Double-clicking a diagram header
+or using a compact maximize/restore icon temporarily fills the diagram
+workspace with that diagram. Restore the prior arrangement, axis settings,
+visible curves and inspection tool settings. Reuse existing results.
+Presentation changes must leave the electrical and acoustic results intact.
+
+Store the preferred layout and the type in each position as global user
+preferences. Restore them at application startup and when opening another
+project. Allow a return to the default arrangement. Keep temporary
+maximization separate from the preferred layout. Neither a layout change
+nor a type selection may modify project data or original recordings.
+
+#### Directivity sonograms
+
+Provide horizontal and vertical frequency-angle views. Identify the plane,
+quantity, reference and units with a color scale and legend. Offer absolute
+levels only with suitable reference data. Offer on-axis normalization only
+where a compatible on-axis response exists at the corresponding frequencies.
+Show the distinction between measured values, supported interpolation
+and unavailable regions. Never invent missing angles or treat unavailable
+data as measured zero. See the [reuse assessment](architecture.md#phase-7-diagram-presentation).
 
 ### SPL mouse wheel
 
-Each wheel step changes only the SPL boundaries shown below. A positive
+The table gives the current gestures. [Phase 6.4](#wheel-navigation-and-value-editing-in-phase-64)
+will replace Shift with Cmd or Ctrl for range changes. Each wheel step
+changes only the SPL boundaries shown below. A positive
 change moves a boundary toward higher SPL values.
 
 | Gesture | Lower boundary | Upper boundary | Displayed SPL range |
@@ -595,12 +734,13 @@ following project data.
   driver assignments and polarities. Preserve all other applicable settings.
 - The active version identifier and next automatic number, even after deleting
   the highest-numbered version.
-- Diagram types and configuration, layout and sizes, frequency and SPL axes,
+- Future project-specific diagram settings such as frequency and SPL axes,
   smoothing, curve visibility and styles, tolerance display, comparison
   selections and both synchronization settings.
 
-Keep application-wide preferences, including personal layout defaults,
-separate from project settings. Support cross-platform portability and
+Keep the preferred diagram layout and per-position diagram types outside
+the project file as [global preferences](#diagram-configuration).
+Support cross-platform portability and
 reproducibility within documented compatible simulation-engine versions.
 
 Use a documented, portable data format with explicit format or schema versions

@@ -107,6 +107,23 @@ respective planes. Their visible bounds imply no measurement coverage.
 SPL and Impedance use the same interactive viewport as Drivers. Other
 Crossover panels remain inactive.
 
+### Phase 7 diagram presentation
+
+This assessment concerns future work. The existing `ui.diagrams.Diagram`
+panels provide reusable headers, theme handling, logarithmic frequency
+coordinates, angle axes, grid drawing and tick layout for both directivity
+planes. They currently render empty frames. A sonogram still needs
+validated level data indexed by frequency and measured angle, coverage
+and reference checks, a color layer, a scale and a legend. Preserve the
+distinction between measured samples, supported interpolation and gaps.
+The visible angular bounds provide no evidence of measured coverage.
+
+Keep the [layout and type preferences](product-requirements.md#diagram-configuration)
+outside the project model. The current fixed six-panel arrangement and
+the inspection link between SPL and Impedance will need to accommodate
+the selected instances. Maximization and restoration are view operations.
+Preserve the panel state and reuse numerical results across layout changes.
+
 ### Simulation workspace integration
 
 `ProjectSession` notifies the main window after adopting immutable updates.
@@ -392,23 +409,29 @@ The Qt-independent `application.schematic` operations construct an immutable
 replacement version from the current one. `ProjectSession` applies it once
 after circuit, layout and project validation. This gives future undo/redo a
 before and after snapshot without introducing a history stack. The simulation
-key includes the circuit and excludes layout. Adding a local Ground to an
-existing reference changes only the layout.
+key excludes positions and paths. It omits node declarations used solely
+by floating wire anchors. Component terminals, ground, other declarations
+and the existing measurement and drive inputs remain in the key. Adding
+a free Ground to an existing reference changes only the layout. Attaching it to a signal
+node changes the circuit.
 
 Keep existing route identities and targets. At a displaced endpoint, retain
 the adjacent fixed point and add one orthogonal elbow if needed. Absorb an
 adjacent bend when the endpoint lands on it. Reject collapsed segments,
 immediate reversals or invalid geometry atomically. No obstacle avoidance
-or general routing is attempted. Deletion drops only incident routes and
-the selected placement and component, retaining the shared reference and
-all other electrical nodes. Direct Ground attachment is resolved from the
-shared reference and negative anchor in placement order.
+or general routing is attempted. Deletion keeps unselected routes and
+resolves affected nets as described below. Direct Ground attachment is
+resolved from the shared reference and negative anchor in placement order.
 
 `ui.schematic_editor.EditorView` draws temporary foreground paths from
 symbol types, tracks the pointer offset and submits one edit on confirmation.
-No domain object is allocated for a preview. Focus loss and version changes
-discard gestures. Toolbar buttons keep Qt's implicit mouse grab and map
+Previews never enter the session. A move can validate a disposable candidate.
+Focus loss and version changes discard gestures. Toolbar buttons keep Qt's implicit mouse grab and map
 screen positions into viewport coordinates after the platform drag threshold.
+Secondary presses during the grab rotate the displayed preview through
+the same handler as canvas presses. Manual rotation takes precedence
+over automatic alignment until placement ends. Only a matching span
+can then authorize series insertion.
 A valid release and an ordinary placement click share the same confirmation
 path. The toolbar-only driver outline omits the leads and polarity mark.
 
@@ -429,6 +452,99 @@ anchors are two intervals left and right of the centre. Ground and junction
 positions are their anchors. A query returns all interaction targets within
 ten logical pixels by Manhattan distance, independent of zoom. No query
 changes a circuit. Selection, viewport and hit testing bypass the solver.
+
+#### Interactive wiring and editing transactions
+
+The [editor](schematic-editor.md) keeps tool, start target, waypoints,
+wire selection, movement mode, marquee and drag state in the view. Foreground painting
+uses layout anchors and shared application geometry. A preview never calls
+the session to adopt a project. Selection, navigation and cancelled work
+cannot invalidate the simulation. The session adopts one complete replacement
+through the existing project validation path. This preserves a single
+before/after boundary for future undo. There is no history stack.
+
+`application.wiring` joins explicitly identified targets. A tap consumes
+one unambiguous segment or bend, retaining the first route identity and
+creating the junction, continuation and branch together. Joining existing
+nodes rewrites all affected terminal and junction assignments. Ground wins
+a merge. The electrical solver continues to read only the circuit.
+
+Double-clicking a clear wire or empty space records the snapped origin
+and whether it is a free start in the view. Commit the tap or free anchor
+only with a complete nonzero route. Discard the provisional waypoint from
+the first press of a double-click. A free end is an ordinary junction with
+one incident leg. Two free ends on a new wire share one distinct node.
+Attaching a floating wire to an existing circuit preserves the live node
+identity. No extra electrical component or impedance is introduced.
+
+Resolve direct placement from transformed terminal positions. A clear
+series insertion has priority. Otherwise accept only unambiguous contacts
+on the grid. A direct contact retains both owners and explicitly assigns
+the same node at their shared anchor. A segment hit splits the route at
+that anchor. For series insertion, the straight section must reach both
+pins. Validate the interior separately from the boundary contacts. At
+each pin allow a unique continuation, a bend or a contact whose incident
+legs all terminate there. Reject unrelated crossings and interior branches.
+Retain only nonempty paths outside the pins. A bend at a pin becomes the
+end of the remaining path. Reuse the route ID on the first surviving
+path. Add direct pin contacts to the post-cut graph before repartitioning
+the node. A consumed free end leaves an open pin. There is no ideal edge
+through a component.
+
+`application.contacts` groups anchors only within one declared non-null
+node at one position. Coincidence alone cannot join nodes. Count incident
+wire legs and physical terminals together for branch display. A free end
+has one leg, a continuation has two and a visible branch has at least
+three contacts. The degree of an electrical node across the whole drawing
+does not determine the marker. When previously touching pins move apart
+in connected mode, preserve continuity with a real orthogonal route where
+needed. The directly grounded source retains its independent reference.
+
+For a cut, check that the old node is explained by explicit routes, direct
+contacts and reference connections. Treat Ground placements as contacts
+on one reference, including directly grounded source returns. Reject
+ambiguous legacy cuts. Traverse the surviving graph separately for each
+affected node. Preserve alternative paths and prefer the old identity
+for the fixed group. Assign a new node to separated connected groups as
+needed and open isolated component pins. Retire emptied affected nodes
+except the reference.
+
+`application.schematic` identifies internal junctions by trimming outside
+branches from the selected route graph. It translates internal bends and
+adjusts moving ends of external routes. Selected wires can move without
+symbols by returning orthogonally to fixed contacts. For detachment,
+partition the contacts at the original positions before translating the
+moving side. Supply free anchors on the appropriate side for cut leads.
+Selected and internal wires travel with the group. Stationary arms retain
+their paths, even when a shared contact splits into two independent nodes.
+
+After translation and local cleanup, count contacts within the moved
+selection. Only exposed pins and single-leg wire ends qualify. Resolve
+their snapped positions against the stationary drawing with the same
+destination checks as component placement. Exclude protected sources,
+coincident moving contacts, internal links and ambiguous crossings.
+An arriving wire must have a clear approach to the contact. Decide all
+targets before merging any nodes. A single aligned part can still replace
+a clear span in series.
+
+For a wire landing on a segment, split that stationary route at the tap.
+Redirect each arriving leg to the resolved target, remove its temporary
+end anchor and normalize touched continuations. Pins retain their own
+identities at shared contacts. The movement function supplies cut and
+contact positions for the preview and builds the complete version on
+release. Only the final validated version enters the session.
+
+Deletion processes all eligible owners and explicitly selected routes in
+one candidate. Before partitioning, redirect each surviving route at a
+removed pin to a surviving contact at the same position on the same node.
+Otherwise create a junction at that position, shared by the remaining
+legs. Retain distinct targets for a loop returning to the same contact.
+An unwired direct contact needs no new route or junction.
+Normalize only touched anchors in that same transaction. Remove orphans,
+keep one-leg ends and required contacts, and combine redundant two-leg
+sections in traversal order with their bends and one existing route ID.
+Retain an anchor if merging would create a self-loop or exceed format
+limits. The schema and solver remain unchanged.
 
 #### Component data
 
@@ -768,7 +884,10 @@ Represent these distinctions in `models` independently of the storage schema.
 | Project | Stable project UUID, name, optional notes, driver instances, shared definitions, original measurements, metadata and Thiele-Small parameters, ordered crossover versions, active UUID and next number |
 | Crossover version | Stable UUID, assigned number, name, circuit including connectivity, values, tolerances, adjustment modes and driver assignments, per-driver polarity |
 | Project driver instance | Level adjustment and manual time offset shared across versions, provisionally also target distance |
-| Future diagram instance | Project display configuration, including type, axes, smoothing, visible curves and comparison version selections |
+| Future diagram instance | Applicable axes, smoothing, visible curves and project comparison version selections |
+
+Phase 7 stores the preferred diagram layout and the type assigned to each
+position globally for the user, outside the project and crossover versions.
 
 Keep electrical connectivity independent of drawing coordinates. The solver
 must be able to use the connections without interpreting wire crossings,
@@ -907,8 +1026,9 @@ with `python -m pytest tests/test_project.py -k test_integration_`.
 ## From import to display
 
 The desktop supports import, review and display of original measurements.
-Library integration, desktop invocation of the network solver and simulated
-curves are future work.
+The application invokes the network solver for the active version and
+provides system impedance and supported acoustic curves to the desktop.
+Library integration remains future work.
 
 1. The UI supplies the file selection and measurement plane. `application`
    asks `io` to parse and validate external data. Present the interpretation

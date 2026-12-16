@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 
 from loudspeakerstudio import models as m
 
-from .appearance import BRAND_COLOR, Theme
+from .appearance import Theme
 from .inspection_overlay import number
 
 GRID = 15
@@ -182,9 +182,9 @@ class SymbolItem(QGraphicsPathItem):
         highlighted = bool(option.state & QStyle.StateFlag.State_MouseOver)
         selected = self.isSelected()
         color = (
-            BRAND_COLOR
+            self.theme.drafting
             if selected
-            else self.theme.accent_hover
+            else self.theme.drafting
             if highlighted
             else self.theme.text
         )

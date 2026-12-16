@@ -4,18 +4,22 @@ from uuid import UUID
 
 from PySide6.QtCore import QPoint, QPointF, Qt, Signal
 from PySide6.QtGui import QColor, QPainterPath, QPen
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QGraphicsPathItem,
+    QHBoxLayout,
+    QLabel,
+    QVBoxLayout,
+    QWidget,
+)
 
+from loudspeakerstudio.application.contacts import degrees, locally_open
 from loudspeakerstudio.models import ACVoltageSource, Project
-from loudspeakerstudio.models.schematic import Layout, Point, Target
+from loudspeakerstudio.models.schematic import Anchors, Layout, Point, Target
 
 from .appearance import DARK, Theme
 from .schematic_editor import ComponentBar, EditorView
+from .schematic_preview import scene_point as scene_point
 from .schematic_symbols import GRID, SymbolItem
-
-
-def scene_point(point: Point) -> QPointF:
-    return QPointF(point[0] * GRID, point[1] * GRID)
 
 
 class SchematicCanvas(QWidget):
@@ -41,7 +45,10 @@ class SchematicCanvas(QWidget):
         self.hint.setMinimumWidth(0)
         self.footer.addWidget(self.hint, 1)
         layout.addLayout(self.footer)
+        self.lines: dict[UUID, QGraphicsPathItem] = {}
         self.symbols: dict[UUID, SymbolItem] = {}
+        self.layout_data = Layout()
+        self.anchors: Anchors = {}
         self.targets: dict[Target, QPointF] = {}
         self._project: Project | None = None
         self._key: tuple[object, ...] = ()
@@ -51,7 +58,23 @@ class SchematicCanvas(QWidget):
         selected = [
             s for s in self.view.scene().selectedItems() if isinstance(s, SymbolItem)
         ]
-        if len(selected) == 1:
+        # Paint selection underneath the terminal and junction markers.
+        for uid, line in self.lines.items():
+            active = uid in self.view.wires
+            line.setPen(
+                QPen(
+                    QColor(self.theme.drafting if active else self.theme.text),
+                    3.2 if active else 1.3,
+                )
+            )
+        wires = len(self.view.wires)
+        if wires and selected:
+            symbols = "1 symbol" if len(selected) == 1 else f"{len(selected)} symbols"
+            lines = "1 wire" if wires == 1 else f"{wires} wires"
+            text = f"{symbols} · {lines}"
+        elif wires:
+            text = "Wire selected" if wires == 1 else f"{wires} wires selected"
+        elif len(selected) == 1:
             item = selected[0]
             text = f"{item.label}\n{item.value}".strip()
         elif selected:
@@ -87,14 +110,20 @@ class SchematicCanvas(QWidget):
         same = not reset and self._key and self._key[0] == v.version_id
         selected = {uid for uid, s in self.symbols.items() if same and s.isSelected()}
         self.view.cancel()
+        if not same:
+            self.view.wires.clear()
         self.view.menu.close()
         self._key = key
         scene = self.view.scene()
+        self.lines.clear()
         self.symbols.clear()
         scene.clear()
         layout = v.layout or Layout.inventory(v.circuit)
         parts = {c.component_id: c for c in v.circuit.components}
         anchors = layout.anchors(v.circuit)
+        self.view.wires.intersection_update(r.route_id for r in layout.routes)
+        self.layout_data = layout
+        self.anchors = anchors
         self.targets = {t: scene_point(p) for t, (p, _) in anchors.items()}
         for route in layout.routes:
             path = QPainterPath(self.targets[route.start])
@@ -103,6 +132,7 @@ class SchematicCanvas(QWidget):
             path.lineTo(self.targets[route.end])
             line = scene.addPath(path, QPen(QColor(self.theme.text), 1.3))
             line.setData(0, str(route.route_id))
+            self.lines[route.route_id] = line
         for placement in (*layout.parts, *layout.grounds):
             uid = placement.owner
             symbol = SymbolItem(parts.get(uid), project, placement.rotation, self.theme)
@@ -127,7 +157,7 @@ class SchematicCanvas(QWidget):
             ):
                 direct.add(anchor)
                 self.symbols[t.owner].position_voltage(bottoms[anchor])
-        # Earlier layouts used a one-grid return below the negative pin.
+        # Keep the voltage clear of short vertical returns, including legacy ones.
         for route in layout.routes:
             pin, ground = route.start, route.end
             if pin.role == "ground":
@@ -137,23 +167,35 @@ class SchematicCanvas(QWidget):
                 and ground.role == "ground"
                 and isinstance(parts[pin.owner], ACVoltageSource)
                 and not route.bends
-                and self.targets[ground] - self.targets[pin] == QPointF(0, GRID)
+                and self.targets[ground].x() == self.targets[pin].x()
+                and 0 < self.targets[ground].y() - self.targets[pin].y() <= 3 * GRID
             ):
                 self.symbols[pin.owner].position_voltage(bottoms[anchors[ground]])
+        counts = degrees(layout, anchors)
+        drawn = set()
         for t, point in self.targets.items():
-            if t.role in ("negative", "ground") and anchors[t] in direct:
+            if anchors[t] in drawn:
                 continue
-            junction = t.role == "junction"
-            connected = anchors[t][1] is not None
+            if counts[t] == 2 and anchors[t] in direct:
+                continue
+            if t.role == "junction" and counts[t] in (0, 2):
+                continue
+            drawn.add(anchors[t])
+            junction = counts[t] >= 3
+            connected = not locally_open(t, anchors[t][1], counts[t])
             radius = 2.7 if junction else 1.2 if connected else 2.1
             marker = scene.addEllipse(
                 -radius,
                 -radius,
                 2 * radius,
                 2 * radius,
-                QPen(QColor(self.theme.text), 1.2),
+                QPen(
+                    QColor(self.theme.text if connected else self.theme.open_pin),
+                    1.2 if connected else 1.8,
+                ),
                 QColor(self.theme.text if connected else self.theme.canvas),
             )
+            marker.setData(0, t.role)
             marker.setPos(point)
             marker.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
         if not same:

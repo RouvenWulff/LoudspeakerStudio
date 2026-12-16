@@ -6,6 +6,9 @@ its measurement reference state on every save. The active crossover
 version is project data. Selecting another version marks the file modified.
 File association, recent paths, current workspace, global preferences and
 calculation caches remain outside the project file.
+This separation also applies to the [Phase 7 diagram layout and type
+preferences](product-requirements.md#diagram-configuration). They are
+planned user preferences and add no fields to schema 2.
 
 ## Application interface
 
@@ -101,8 +104,23 @@ source-to-Ground routes remain valid. Fresh designs use separate placements
 at a shared terminal position with an explicit electrical reference and
 no zero-length route. Neither representation requires a schema change.
 
-Placement and manipulation save the validated version-local layout in
-schema 2. A first edit of an older unrouted design materializes its displayed
+[Editor transactions](schematic-editor.md) use the existing schema 2
+fields. A branch splits a route at an explicit junction. A series insertion
+removes the span between the pins. Zero, one or two routes can remain
+depending on whether either pin reaches a route endpoint. Direct contacts
+at the boundaries need no zero-length route. Electrical
+membership is stored on the components and junctions. No geometric inference
+is needed on load. Directly touching terminals keep distinct owners and
+store the same non-null node and coincident anchor positions. A single
+leg at a junction without a pin represents a persistent open wire end.
+A free wire uses two such endpoints on the same declared node. An
+unattached wire network has no component membership or implicit ground.
+The existing route ID, bends and anchor IDs survive save and reopen.
+Joining ends can replace two routes with one bent route. A branch dot
+is a display decision based on local connections, never a stored flag.
+A cut with ambiguous unrouted membership is rejected. Movement mode,
+marquees, wiring previews, provisional cuts and pending bends stay in the view.
+A first edit of an older unrouted design materializes its displayed
 inventory without synthesizing wires or adding a source. Pending tools,
 previews, selection, unfinished drags and navigation stay outside the file.
 Moving a directly attached Ground separately preserves the reference node.

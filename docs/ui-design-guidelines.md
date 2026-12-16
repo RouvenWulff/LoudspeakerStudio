@@ -52,6 +52,8 @@ same colors to custom painting and PyQtGraph.
 | Header wordmark, “Studio” | `#F06464` | `#B30505` |
 | Hover and selection background | `#3A4654` | `#D7E0EA` |
 | Disabled control | `#707E8F` | `#8592A0` |
+| Open terminal ring | `#E8A94F` | `#A15A06` |
+| Schematic selection and editing | `#65CCE3` | `#006D89` |
 | Schematic dots | `#475463` | `#ADB9C6` |
 
 The LoudspeakerStudio brand color is fixed at RGB (179, 5, 5). Use the
@@ -239,22 +241,88 @@ negative in the preview and drawing. Right-click toggles between
 the initial orientation and its clockwise quarter turn. The context menu
 uses the same two positions. Preserve all [stored orientations](architecture.md#schematic-geometry-and-rendering).
 Left-click places one symbol and selects it. Escape cancels. Keep text
-editing and navigation independent. Reserve lead ends for future wiring.
+editing and navigation independent. Reserve lead ends for direct wiring.
 
 Alternatively, hold the primary button on a toolbar icon and drag into
 the canvas. Use Qt's platform drag distance to distinguish a click from
-a drag. Show the same snapped preview in the viewport. Release inside to
-place and select exactly one part. Escape, an invalid drop or release
+a drag. Show the same snapped preview in the viewport. While the primary
+button stays down, each secondary press toggles the visible orientation.
+Refresh pin positions, contact rings and placement feedback immediately.
+Keep the chosen angle even over a wire. Suppress context menus and ignore
+secondary releases. Release the primary button inside to place and select
+exactly one part. Escape, an invalid drop or release
 outside the viewport cancels the drag. Suppress the subsequent click
-even if the pointer returns to the original button. Dropping over a wire
-or terminal never changes connectivity.
+even if the pointer returns to the original button. Only the **Insert in wire**
+preview authorizes a series connection. Ring each proposed attachment.
+Distinguish **Connect terminals**, **Branch on wire**, **Connect ground**,
+**Place open** and **Place ground**. Body overlap alone keeps pins open.
+
+Resolve attachment and insertion from the final snapped position,
+orientation, terminal locations and existing contacts and conductors.
+Use the same geometry for preview and confirmation across all placement
+gestures. Once snapped, pointer distance must have no further effect.
+Allow an exact fit between two boundaries, including a terminal and a
+bend. Keep the interior clear and reject ambiguous targets.
 
 Drag a body with its original pointer offset. Keep the saved drawing visible
 under the preview until release. Escape or release outside cancels the move.
-Use right-click or Shift+F10 on a selection for rotation and, except for
-sources, deletion. Delete and Backspace also remove the selected symbol.
+Use right-click or Shift+F10 on a single selection for **Rotate** and,
+except for sources, deletion. Delete and Backspace also remove the selected symbol.
 Report unsafe wire changes in the status bar. Allow access to overhanging
 artwork while keeping placement centres within the initial drawing limits.
+
+### Driver placement in Phase 6.4
+
+This approved workflow is pending. Show the proposed driver name in the
+preview using the active version's first unused **Project Drivers** entry.
+Allow changes in **Component Properties**. When all entries are in use,
+offer **Create new project driver**, **Assign existing project driver**
+and **Cancel** in a compact dialog. Omit assignment for an empty list.
+Keep the user in **Crossover**. Follow the [assignment and confirmation
+rules](product-requirements.md#driver-assignment-in-phase-64).
+
+### Wiring and multiple selection
+
+Use the [schematic gestures](schematic-editor.md). A dashed path and rings
+show a pending wire and its targets. Show a solid interrupted conductor,
+the oriented symbol and rings at both pins for series insertion. Show
+amber at a pin that consumes a free end and remains open. Keep the
+mode label on the opposite half of the viewport from the pointer. Reject
+ambiguous hits with a message. Show a selected wire with a heavier stroke.
+
+Single-click selects a wire. Double-click starts a provisional branch
+on a clear wire. While idle, double-click empty space to start at a snapped
+amber ring. Preserve single-click clearing and drag selection. During
+wiring a click on empty space adds a waypoint and a double-click there
+finishes an amber free end. Click that end to extend
+it. Joining ends removes both amber rings. Preserve actual branches and
+remove obsolete dots during the edit.
+
+Use a translucent rectangle with a dashed outline for enclosure selection.
+Include complete symbols without captions and entire routes with bends in
+either drag direction. Shift adds an enclosure or toggles one item. Draw
+selected routes below contact markers. Show mixed counts in Component
+Properties. Delete, Backspace or the context menu acts on the entire
+eligible selection. Keep unselected leads at their original positions.
+Mark newly open ends with amber rings, including both ends of a wire
+between deleted parts. Keep branch dots only for actual branches.
+Use **Connect terminals** for a replacement spanning the gap.
+
+Keep the five component tools on the left in order. Let the gap after
+Driver expand and keep the two link buttons together at the right edge.
+Use 16-pixel icons in 28 × 28 logical pixel targets on the existing row.
+Distinguish the active mode with a muted fill and a one-pixel underline.
+Give both buttons accessible labels and tooltips. Start with **Keep connections**.
+**Disconnect on move** stays selected until changed. Alt (Option on macOS)
+temporarily reverses the mode. Name the effective action during the drag.
+Preview translated symbols and dashed paths over the original drawing.
+Use dashed amber rings at cuts and amber rings at newly open ends. Keep
+unselected external leads in place on detachment, even at shared branches.
+Show **Reconnect** and highlight each eligible pin or wire end that
+will attach, including exposed contacts in mixed selections. Keep the
+remaining open ends amber. Only a single aligned component can show
+**Insert in wire**. Keep the movement mode visible alongside the action.
+Use red only for actual editing errors.
 
 ### Engineering grids and plot ranges
 
@@ -262,21 +330,22 @@ Use 15 logical pixels per grid interval and 60 between terminals at 100%.
 The paths, leads, Ground and junctions are 25% smaller than the initial
 20-pixel design. Keep the initial view transform at unity. Double the
 visible interval until dots remain at least 11 pixels apart when zooming
-out. Keep snapping on the original grid and terminal hit distances in
-logical screen pixels. Leave the workspace proportions unchanged.
+out. Keep snapping on the original grid. Measure hit distances for
+clicking wiring targets in logical screen pixels. Leave the workspace
+proportions unchanged.
 
 Start a blank schematic with the source centre 45 pixels from the left
 and 75 from the top. Leave three free grid intervals above the positive
 terminal. Align the Ground anchor with the connected negative
 terminal without a wire or marker. Centre the voltage below the source
 and its directly attached Ground with six logical pixels of clearance.
-Include the legacy one-grid return immediately below the source. Keep
+Include straight returns up to three grid steps below the negative terminal. Keep
 the label with the source if Ground moves away. Display the localized
 value followed immediately by V (2,83V or 2.83V). Omit the reference
 and RMS suffix on the drawing. The electrical value remains RMS.
 Preserve existing placements and routes. Never zoom to fit automatically.
 
-Zoom at the pointer with the wheel or native pinch from 25% to 500%.
+In Phase 6.3.1 zoom at the pointer with the wheel or native pinch from 25% to 500%.
 Pan with the middle button, two-finger scrolling in both axes or Space
 and primary-button drag. Use a closed hand while dragging. Keep the view
 through workspace and theme changes. Keep the simulation hint and
@@ -303,19 +372,34 @@ Suppress wheel input during a native gesture sequence and for 50 ms
 after a pinch update to filter overlapping events. A separate scroll
 within that short interval may also be ignored.
 
+**Approved for Phase 6.4 only.** Use Cmd on macOS and Ctrl on Windows
+and Linux for modified wheel gestures throughout the application.
+Zoom at the pointer with this modifier regardless of selection. Use
+Shift for horizontal schematic scrolling. A plain wheel scrolls vertically
+unless a single R, L or C is selected, when it steps that part through
+the selected E-series. Refresh properties, value labels and simulation
+together. Preserve middle-button and two-finger panning and pinch zoom.
+Keep trackpad scrolling independent of value editing. Follow the
+[wheel conventions](product-requirements.md#wheel-navigation-and-value-editing-in-phase-64).
+
 Draw a rectangular resistor, coil, parallel capacitor plates, circular
 sine source, loudspeaker cone and three-line Ground with scalable strokes.
-Mark source and driver polarity. Use theme text for normal symbols, hover
-accent for active targets and brand red (#B30505) for selection. Draw open
-terminals as rings and connected anchors as small filled points. Larger
-dots mark explicit junctions. Plain wire crossings have no dot.
+Mark source and driver polarity. Use theme text for normal symbols and
+the schematic editing color for selection and active targets. Draw open
+terminals as amber rings and connected anchors as small filled points.
+Use the same amber for open wire ends and locally unattached Ground
+terminals, including after disconnection. The shared electrical reference
+alone cannot close a Ground ring. An attached Ground uses the usual
+contact marker, with the direct source return exception described above.
+Larger dots mark actual branches. Bends, joined wire ends and plain
+crossings have no dot.
 
 Keep displayed references and localized engineering values upright on every quarter
 turn. Put them above and below horizontal parts or beside vertical parts.
 Show the assigned driver name where known. Selection updates Component
-Properties. Detailed editing is deferred. Future direct wiring starts at
+Properties. Detailed editing is deferred. Direct wiring starts at
 a terminal or junction without a mode switch. See the [interaction
-requirements](product-requirements.md#direct-wiring-planned-for-phase-63).
+requirements](product-requirements.md#direct-wiring).
 
 Use logarithmic frequency coordinates from 20 Hz to 20 kHz initially. Place
 major lines at 1, 2 and 5 times each power of ten and minor lines at the other
@@ -333,7 +417,8 @@ more distinct than grids and leave higher contrast available for future curves.
 | Vertical Directivity | −180° to +180° | 30° |
 
 These are display defaults only. Keep the numerical grid fixed while thinning
-tick labels for limited space. Preserve the two-column, three-row order above.
+tick labels for limited space. The current workspace uses two columns
+and three rows.
 All six Crossover plots start with **No data**. Empty angular axes imply no measured
 coverage. Keep project status independent of plot availability.
 
@@ -347,10 +432,36 @@ establish native appearance, OS menu behavior or display scaling.
 
 ## Future capabilities
 
-Component property editing, interactive wiring and arbitrary diagram layouts remain future work.
+Component property editing and configurable diagram layouts remain future work.
 Future fields may include reference, type, nominal value, DCR or ESR, tolerance
 and adjustment mode. Add them only with functional model-backed editing.
 Keep unimplemented plots inactive.
+
+### Configurable diagrams in Phase 7
+
+These are approved future interactions. Use a compact layout selector
+that leaves the plotting area available. Offer one full-size view, two
+stacked vertically, four in a 2 × 2 grid or six in two columns and three
+rows as proposed defaults. Let each position select its own working type.
+Include frequency response, impedance, acoustic and electrical phase,
+power response, directivity index, horizontal and vertical directivity
+and sonograms, electrical transfer functions and group delay as each
+becomes functional. Omit unsupported types from the selector.
+
+Double-click a diagram header or use its compact maximize/restore icon
+to fill the diagram workspace temporarily. Both actions must also restore
+the previous layout. Preserve each diagram's axes, visible curves and
+inspection tools. Layout changes leave simulation results unchanged.
+Restore the preferred layout and type arrangement across restarts and
+project changes from global user preferences. Keep these choices separate
+from project data and original measurements.
+
+For horizontal and vertical sonograms, retain the logarithmic frequency
+axis and identify the angle plane. Label the color scale and legend with
+units and the active reference. Offer absolute and on-axis-normalized
+views only with suitable data. Distinguish measured regions, supported
+interpolation and missing coverage in both themes. Do not fill missing
+angles with assumed data. See [diagram configuration](product-requirements.md#diagram-configuration).
 
 ## Drivers and Crossover diagram interactions
 
@@ -372,7 +483,8 @@ Let minimum window dimensions grow with larger system
 fonts to keep room for axis labels and header controls.
 
 Place compact − and + controls in the magnitude headers beside the unit.
-Match Shift + wheel by moving only the upper limit. Pan vertically with the
+Match Shift + wheel by moving only the upper limit. In Phase 6.4 replace
+Shift with Cmd or Ctrl and retain both buttons. Pan vertically with the
 ordinary wheel in 5 dB or 5 Ω steps. Test with native macOS mice and trackpads.
 See [viewport requirements](product-requirements.md#spl-mouse-wheel).
 

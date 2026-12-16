@@ -1,0 +1,239 @@
+"""Transient geometry painted above the stored scene, never serialized."""
+
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QTransform
+
+from loudspeakerstudio import models as m
+from loudspeakerstudio.application import wiring
+from loudspeakerstudio.application.contacts import degrees, locally_open
+from loudspeakerstudio.application.schematic import MoveFeedback, move
+from loudspeakerstudio.models.schematic import Layout, Point
+
+from .schematic_symbols import GRID, symbol_path
+
+if TYPE_CHECKING:
+    from .schematic_editor import EditorView
+
+
+def scene_point(point: Point) -> QPointF:
+    return QPointF(point[0] * GRID, point[1] * GRID)
+
+
+def line(painter: QPainter, path: tuple[Point, ...]) -> None:
+    stroke = QPainterPath(scene_point(path[0]))
+    for p in path[1:]:
+        stroke.lineTo(scene_point(p))
+    painter.drawPath(stroke)
+
+
+class Preview:
+    """Draw the prospective change and mark removed paths separately."""
+
+    def __init__(self, view: "EditorView", painter: QPainter):
+        self.view = view
+        self.paint = painter
+        self.theme = view.theme
+        self.scale = view.transform().m11()
+        self.color = QColor(self.theme.drafting)
+        self.canvas = view.canvas
+
+    def pen(self, width: float = 2.1, *, dashed: bool = False) -> None:
+        pen = QPen(self.color, max(width, 1.6 / self.scale))
+        if dashed:
+            pen.setStyle(Qt.PenStyle.DashLine)
+        self.paint.setPen(pen)
+
+    def ring(self, pos: Point) -> None:
+        radius = max(4.0, 4.5 / self.scale)
+        self.paint.drawEllipse(scene_point(pos), radius, radius)
+
+    def badge(self, message: str, *, error: bool = False) -> None:
+        """Pin feedback to the viewport without resizing the editor."""
+        p = self.paint
+        p.save()
+        p.setWorldTransform(self.view.viewportTransform().inverted()[0], True)
+        viewport = self.view.viewport()
+        message = p.fontMetrics().elidedText(
+            message, Qt.TextElideMode.ElideRight, viewport.width() - 24
+        )
+        bounds = QRectF(p.fontMetrics().boundingRect(message))
+        y = (
+            viewport.height() - bounds.height() - 9
+            if self.view.pointer.y() < viewport.height() / 2
+            else 9
+        )
+        bounds.moveTopLeft(QPointF(12, y))
+        p.fillRect(bounds.adjusted(-6, -3, 6, 3), QColor(self.theme.header))
+        p.setPen(QColor(self.theme.accent_hover) if error else self.color)
+        p.drawText(bounds, Qt.AlignmentFlag.AlignCenter, message)
+        p.restore()
+
+    def place(
+        self,
+        kind: type[m.Component] | None,
+        point: Point,
+        angle: int,
+        slot: wiring.Insertion | None,
+    ) -> None:
+        self.pen()
+        prefix = "Keep connections · " if self.view.moving else ""
+        if slot:
+            a, b = wiring.points(slot.route, self.canvas.anchors)[
+                slot.index : slot.index + 2
+            ]
+            if a != slot.first:
+                line(self.paint, (a, slot.first))
+            if b != slot.last:
+                line(self.paint, (slot.last, b))
+            self.paint.setPen(QPen(QColor(self.theme.canvas), max(4.0, 3 / self.scale)))
+            line(self.paint, (slot.first, slot.last))
+            self.pen()
+            for end in (slot.first, slot.last):
+                if end in slot.open_ends:
+                    self.paint.setPen(QPen(QColor(self.theme.open_pin), 1.8))
+                self.ring(end)
+                self.pen()
+            self.badge(prefix + "Insert in wire")
+            angle = slot.rotation
+        elif hits := self.view.hits():
+            for hit in hits:
+                self.ring(hit.point)
+            if kind is None:
+                self.badge(prefix + "Connect ground")
+            elif any(isinstance(h.destination, tuple) for h in hits):
+                self.badge(prefix + "Branch on wire")
+            else:
+                self.badge(prefix + "Connect terminals")
+        else:
+            if kind is None:
+                self.paint.setPen(QPen(QColor(self.theme.open_pin), 1.8))
+                self.ring(point)
+                self.pen()
+            self.badge("Place ground" if kind is None else "Place open")
+        transform = QTransform.fromTranslate(point[0] * GRID, point[1] * GRID).rotate(
+            angle
+        )
+        self.paint.drawPath(transform.map(symbol_path(kind)))
+
+    def movement(
+        self,
+        version: m.CrossoverVersion,
+        owners: set[UUID],
+        disconnect: bool,
+        feedback: MoveFeedback,
+    ) -> None:
+        layout = version.layout or Layout.inventory(version.circuit)
+        original = self.canvas.layout_data
+        anchors = layout.anchors(version.circuit)
+        previous = self.canvas.anchors
+        routes = {r.route_id: r for r in layout.routes}
+        self.pen(dashed=True)
+        old = {r.route_id: r for r in original.routes}
+        counts = degrees(layout, anchors)
+        prior_counts = degrees(original, previous)
+        for uid, r in routes.items():
+            path = wiring.points(r, anchors)
+            if uid not in old or path != wiring.points(old[uid], previous):
+                line(self.paint, path)
+            elif disconnect and (r.start, r.end) != (old[uid].start, old[uid].end):
+                self.paint.setPen(
+                    QPen(QColor(self.theme.open_pin), 2, Qt.PenStyle.DashLine)
+                )
+                line(self.paint, path)
+                self.pen(dashed=True)
+        if slot := feedback.insertion:
+            self.paint.setPen(QPen(QColor(self.theme.canvas), max(4.0, 3 / self.scale)))
+            line(self.paint, (slot.first, slot.last))
+        self.pen()
+        for part in (*layout.parts, *layout.grounds):
+            item = self.canvas.symbols[part.owner]
+            dest = scene_point(part.position)
+            if part.owner in owners or dest != item.pos():
+                self.paint.drawPath(item.path().translated(dest))
+        for t, (pos, node) in anchors.items():
+            if (pos, node) == previous.get(t) and counts[t] == prior_counts.get(t):
+                continue
+            if locally_open(t, node, counts[t]):
+                self.paint.setPen(QPen(QColor(self.theme.open_pin), 1.8))
+                self.ring(pos)
+                self.pen()
+            elif counts[t] >= 3:
+                self.paint.setBrush(self.color)
+                self.paint.drawEllipse(scene_point(pos), 2.7, 2.7)
+                self.paint.setBrush(Qt.BrushStyle.NoBrush)
+        if feedback.cuts:
+            self.paint.setPen(
+                QPen(QColor(self.theme.open_pin), 1.8, Qt.PenStyle.DashLine)
+            )
+            for point in feedback.cuts:
+                self.ring(point)
+        label = "Disconnect on move" if disconnect else "Keep connections"
+        if feedback.contacts:
+            self.pen()
+            for point in feedback.contacts:
+                self.ring(point)
+                # Cover the stored amber end under the pending connection.
+                self.paint.setBrush(self.color)
+                self.paint.drawEllipse(scene_point(point), 2.0, 2.0)
+                self.paint.setBrush(Qt.BrushStyle.NoBrush)
+        if feedback.insertion:
+            label += " · Insert in wire"
+        elif feedback.contacts:
+            label += " · Reconnect"
+        self.badge(label)
+
+    def draw(self) -> None:
+        v = self.view
+        self.pen()
+        if v.marquee is not None:
+            fill = QColor(self.color)
+            fill.setAlpha(30)
+            self.paint.setBrush(fill)
+            self.pen(1, dashed=True)
+            self.paint.drawRect(v.rectangle())
+            return
+        if not v.viewport().rect().contains(v.pointer):
+            return
+        if v.tool:
+            self.place(v.tool.value, v._grid(), v.angle, v.slot())
+        elif v.dragging and v.moving and v.session:
+            slot = v.slot()
+            if slot or v.hits():
+                self.place(v.moving_kind(), v._grid(), v.moving_angle(), slot)
+            else:
+                try:
+                    feedback = MoveFeedback()
+                    candidate = move(
+                        v.session.project.active_version,
+                        v.selected(),
+                        v.delta(),
+                        disconnect=v.detaching,
+                        wire_ids=v.wires,
+                        feedback=feedback,
+                    )
+                except ValueError as exc:
+                    self.badge(str(exc), error=True)
+                else:
+                    self.movement(candidate, v.selected(), v.detaching, feedback)
+        elif v.start:
+            start = v.origin_point()
+            if v.open_start:
+                self.paint.setPen(
+                    QPen(QColor(self.theme.open_pin), max(1.8, 1.6 / self.scale))
+                )
+            self.ring(start)
+            self.pen()
+            try:
+                point, end = v.destination()
+                path = wiring.orthogonal((start, *v.via, point))
+                if end is not None and end != v.start:
+                    self.ring(point)
+                self.pen(dashed=True)
+                line(self.paint, path)
+            except ValueError as exc:
+                self.badge(str(exc), error=True)
+        elif v.hover:
+            self.ring(self.canvas.anchors[v.hover][0])

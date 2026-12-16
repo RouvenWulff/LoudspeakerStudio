@@ -1,4 +1,4 @@
-"""One-shot placement and symbol manipulation on the navigable canvas."""
+"""Route pin clicks, group gestures and one-shot placement on the canvas."""
 
 from math import ceil
 from typing import TYPE_CHECKING
@@ -21,13 +21,28 @@ from PySide6.QtGui import (
     QTransform,
     QWheelEvent,
 )
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QMenu, QToolButton, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QButtonGroup,
+    QHBoxLayout,
+    QMenu,
+    QToolButton,
+    QWidget,
+)
 
-from loudspeakerstudio.application.schematic import Tool, default_angle, toggle_angle
+from loudspeakerstudio import models as m
+from loudspeakerstudio.application import wiring
+from loudspeakerstudio.application.schematic import (
+    Tool,
+    default_angle,
+    series_slot,
+    toggle_angle,
+)
 from loudspeakerstudio.application.session import ProjectSession
-from loudspeakerstudio.models.schematic import Point
+from loudspeakerstudio.models.schematic import Point, Target
 
 from .appearance import Theme
+from .schematic_preview import Preview, scene_point
 from .schematic_symbols import GRID, SymbolItem, symbol_path
 from .schematic_view import SchematicView
 
@@ -62,10 +77,29 @@ class _PlacementButton(QToolButton):
         self.clicked.connect(lambda: view.begin(tool))
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
+        # The toolbar button owns the mouse grab, including secondary clicks.
+        if self.dragged and event.button() == Qt.MouseButton.RightButton:
+            if self.view.from_drag:
+                self._track(event)
+                self.view.rotate_preview()
+            event.accept()
+            return
         if event.button() == Qt.MouseButton.LeftButton:
             self.press = event.position().toPoint()
             self.dragged = False
         super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
+        if self.dragged and event.button() == Qt.MouseButton.RightButton:
+            self.mousePressEvent(event)
+            return
+        super().mouseDoubleClickEvent(event)
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
+        if self.dragged:
+            event.accept()
+            return
+        super().contextMenuEvent(event)
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self.press is None or not event.buttons() & Qt.MouseButton.LeftButton:
@@ -88,6 +122,9 @@ class _PlacementButton(QToolButton):
         viewport.update()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
+        if self.dragged and event.button() == Qt.MouseButton.RightButton:
+            event.accept()
+            return
         if event.button() == Qt.MouseButton.LeftButton:
             self.press = None
             if self.dragged:
@@ -104,7 +141,7 @@ class _PlacementButton(QToolButton):
 
 
 class ComponentBar(QWidget):
-    """Five keyboard-accessible insertion tools drawn from the scene paths."""
+    """Insertion tools and a persistent, editor-local movement choice."""
 
     def __init__(self, view: "EditorView") -> None:
         super().__init__()
@@ -120,11 +157,29 @@ class ComponentBar(QWidget):
             button.setToolTip(f"{name} ({tool.name})")
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
             button.setIconSize(QSize(32, 22))
-            button.setFixedSize(40, 28)
+            button.setFixedSize(36, 28)
             button.setCheckable(True)
             row.addWidget(button)
             self.buttons[tool] = button
-        row.addStretch()
+        row.addStretch(1)
+        self.modes: dict[bool, QToolButton] = {}
+        group = QButtonGroup(self)
+        for detach, label in (
+            (False, "Keep connections"),
+            (True, "Disconnect on move"),
+        ):
+            mode = QToolButton()
+            mode.setObjectName("movementMode")
+            mode.setFixedSize(28, 28)
+            mode.setIconSize(QSize(16, 16))
+            mode.setCheckable(True)
+            mode.setAccessibleName(label)
+            mode.setToolTip(label + " · Alt/Option temporarily reverses the mode")
+            group.addButton(mode)
+            self.modes[detach] = mode
+            row.addWidget(mode)
+        self.modes[False].setChecked(True)
+        self.modes[True].toggled.connect(view.set_mode)
         view.active.connect(self._check)
 
     def _check(self, key: str) -> None:
@@ -134,7 +189,9 @@ class ComponentBar(QWidget):
     def apply_theme(self, theme: Theme) -> None:
         self.setStyleSheet(
             theme.button_style() + f"QToolButton:checked {{background: {theme.hover};"
-            f"border-bottom: 2px solid {theme.accent};}}"
+            f"border-bottom: 2px solid {theme.drafting};}}"
+            f"QToolButton#movementMode:checked {{background: {theme.hover};"
+            f"border-bottom: 1px solid {theme.drafting};}}"
         )
         for tool, button in self.buttons.items():
             path = _toolbar_path(tool)
@@ -151,6 +208,32 @@ class ComponentBar(QWidget):
                 painter.setPen(QPen(QColor(theme.text), 1.6 / scale))
                 painter.drawPath(path)
             button.setIcon(QIcon(icon))
+        for broken, mode in self.modes.items():
+            pix = QPixmap(66, 66)
+            pix.setDevicePixelRatio(3)
+            pix.fill(Qt.GlobalColor.transparent)
+            with QPainter(pix) as painter:
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                painter.translate(11, 11)
+                painter.rotate(-38)
+                pen = QPen(QColor(theme.text), 1.8)
+                pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+                painter.setPen(pen)
+                for side in (-1, 1):
+                    painter.save()
+                    painter.scale(side, 1)
+                    path = QPainterPath(QPointF(3, -3))
+                    path.lineTo(7, -3)
+                    path.arcTo(QRectF(4, -3, 6, 6), 90, -180)
+                    path.lineTo(3, 3)
+                    painter.drawPath(path)
+                    painter.restore()
+                if broken:
+                    painter.drawLine(1, -6, -1, -3)
+                    painter.drawLine(1, 3, -1, 6)
+                else:
+                    painter.drawLine(-5, 0, 5, 0)
+            mode.setIcon(QIcon(pix))
 
 
 class EditorView(SchematicView):
@@ -166,6 +249,7 @@ class EditorView(SchematicView):
         self.tool: Tool | None = None
         self.from_drag = False
         self.angle = 0
+        self.manual_angle = False
         self.origin = QPointF()
         self.pointer = QPoint()
         self.moving: UUID | None = None
@@ -173,12 +257,41 @@ class EditorView(SchematicView):
         self.offset = QPointF()
         self.dragging = False
         self.menu = QMenu(self)
+        self.wires: set[UUID] = set()
+        self.completed_click: QPoint | None = None
+        self.before_waypoint: tuple[QPoint, tuple[Point, ...]] | None = None
+        self.disconnect_mode = False
+        self.start: Target | Point | None = None
+        self.open_start = False
+        self.hover: Target | None = None
+        self.via: tuple[Point, ...] = ()
+        self.marquee: QPointF | None = None
+        self.additive = False
+        self.detaching = False
+
+    @property
+    def wire_id(self) -> UUID | None:
+        return next(iter(self.wires)) if len(self.wires) == 1 else None
+
+    def set_mode(self, disconnect: bool) -> None:
+        self.disconnect_mode = disconnect
+        self.setFocus()
+
+    def origin_point(self) -> Point:
+        assert self.start is not None
+        return (
+            self.start
+            if isinstance(self.start, tuple)
+            else self.canvas.anchors[self.start][0]
+        )
 
     def begin(self, tool: Tool, *, from_drag: bool = False) -> None:
         """Replace a pending preview without allocating a component."""
         self.cancel()
         self.setFocus()
         self.pointer = self.viewport().mapFromGlobal(QCursor.pos())
+        self.wires.clear()
+        self.canvas._selection()
         self.tool = tool
         self.from_drag = from_drag
         self.angle = default_angle(tool.value)
@@ -186,9 +299,17 @@ class EditorView(SchematicView):
         self.viewport().update()
 
     def cancel(self) -> None:
+        self.start = None
+        self.open_start = False
+        self.hover = None
+        self.marquee = None
+        self.detaching = False
+        self.via = ()
+        self.before_waypoint = None
         self.tool = None
         self.from_drag = False
         self.angle = 0
+        self.manual_angle = False
         self.moving = None
         self.dragging = False
         self.active.emit("")
@@ -212,108 +333,288 @@ class EditorView(SchematicView):
         )
 
     def drawForeground(self, painter: QPainter, rect: QRectF | QRect) -> None:
-        path: QPainterPath
-        if self.tool and self.viewport().rect().contains(self.pointer):
-            path = QTransform().rotate(self.angle).map(symbol_path(self.tool.value))
-        elif self.dragging and self.moving:
-            path = self.canvas.symbols[self.moving].path()
-        else:
-            return
-        x, y = self._grid()
         painter.save()
-        painter.translate(x * GRID, y * GRID)
-        painter.setPen(QPen(QColor(self.theme.accent_hover), 2.1))
-        painter.drawPath(path)
-        painter.restore()
+        try:
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            Preview(self, painter).draw()
+        finally:
+            painter.restore()
+
+    def selected(self) -> set[UUID]:
+        return {uid for uid, item in self.canvas.symbols.items() if item.isSelected()}
+
+    def clear_selection(self) -> None:
+        self.wires.clear()
+        self.canvas._selection()
+        self.scene().clearSelection()
+        self.viewport().update()
+
+    def moving_kind(self) -> type[m.Component] | None:
+        if self.session:
+            for c in self.session.project.active_version.circuit.components:
+                if c.component_id == self.moving:
+                    return type(c)
+        return None
+
+    def delta(self) -> Point:
+        assert self.moving is not None
+        if self.moving in self.wires:
+            shift = self.mapToScene(self.pointer) - self.mapToScene(self.press)
+            return round(shift.x() / GRID), round(shift.y() / GRID)
+        x, y = self._grid()
+        p = self.canvas.symbols[self.moving].pos()
+        return x - round(p.x() / GRID), y - round(p.y() / GRID)
+
+    def _single_drag(self) -> bool:
+        return bool(
+            self.moving
+            and not self.wires
+            and len(self.selected()) == 1
+            and self.delta() != (0, 0)
+        )
+
+    def moving_angle(self) -> int:
+        return next(
+            p.rotation
+            for p in (*self.canvas.layout_data.parts, *self.canvas.layout_data.grounds)
+            if p.owner == self.moving
+        )
+
+    def hits(self) -> tuple[wiring.Attachment, ...]:
+        """Resolve the same snapped terminal positions for preview and release."""
+        # A detached drag resolves contacts inside move(), after the cut.
+        if not self.session or self.detaching:
+            return ()
+        if self.tool:
+            ground, angle = self.tool == Tool.G, self.angle
+        elif self._single_drag() and self.moving_kind() is not m.ACVoltageSource:
+            ground, angle = self.moving_kind() is None, self.moving_angle()
+        else:
+            return ()
+        point = self._grid()
+        if max(map(abs, point)) > 90_000:
+            return ()
+        return wiring.attachments(
+            self.session.project.active_version,
+            point,
+            angle,
+            ground,
+            self.moving,
+        )
+
+    def slot(self) -> wiring.Insertion | None:
+        """Resolve a clear series span using the snapped placement and orientation."""
+        if not self.session or self.detaching:
+            return None
+        if self.tool:
+            kind, angle = self.tool.value, self.angle
+        elif self._single_drag():
+            kind = self.moving_kind()
+            angle = self.moving_angle()
+        else:
+            return None
+        slot = series_slot(
+            self.session.project.active_version, kind, self._grid(), angle, self.moving
+        )
+        if self.tool and self.manual_angle and slot and slot.rotation != angle:
+            return None
+        return slot
+
+    def rotate_preview(self) -> None:
+        """Turn the displayed orientation, including an auto-aligned series preview."""
+        if self.tool is None:
+            return
+        slot = self.slot()
+        self.angle = toggle_angle(
+            self.tool.value, slot.rotation if slot else self.angle
+        )
+        self.manual_angle = True
+        self.viewport().update()
 
     def place(self) -> None:
-        """Confirm the current snapped preview through one session edit."""
+        """Click, keyboard and drag placement share this one transaction."""
         if self.tool is None or self.session is None:
             return
         try:
-            uid = self.session.place_symbol(self.tool, self._grid(), self.angle)
+            uid = self.session.place_symbol(
+                self.tool,
+                self._grid(),
+                self.angle,
+                series=self.slot() is not None,
+                direct=bool(self.hits()),
+            )
         except ValueError as exc:
             self.rejected.emit(str(exc))
             return
         self.cancel()
-        self.scene().clearSelection()
+        self.clear_selection()
         self.canvas.symbols[uid].setSelected(True)
 
-    def _selected(self) -> UUID | None:
-        return next(
-            (uid for uid, item in self.canvas.symbols.items() if item.isSelected()),
-            None,
-        )
+    def _pin(self) -> Target | None:
+        distances = {}
+        scale = self.transform().m11()
+        for t in self.canvas.targets_at(self.pointer):
+            d = (
+                self.mapFromScene(self.canvas.targets[t]) - self.pointer
+            ).manhattanLength()
+            radius = 6 if t.role == "ground" else 10
+            if d <= min(radius, (8 if t.role == "ground" else 14) * scale):
+                distances[t] = d
+        if not distances:
+            return None
+        nearest = [t for t, d in distances.items() if d == min(distances.values())]
+        # Refuse a pin or junction sitting on a different conductor.
+        p = self.canvas.anchors[nearest[0]][0]
+        if any(
+            r.start not in nearest and r.end not in nearest
+            for r, _ in wiring.segments(self.canvas.layout_data, self.canvas.anchors, p)
+        ):
+            raise ValueError("Overlapping connections. Choose a separate point.")
+        if len(nearest) > 1:
+            if (
+                len({self.canvas.anchors[t] for t in nearest}) == 1
+                and self.canvas.anchors[nearest[0]][1] is not None
+            ):
+                return next((t for t in nearest if t.role == "junction"), nearest[0])
+            raise ValueError("Overlapping connections. Choose a separate point.")
+        return nearest[0]
 
-    def _select(self, pos: QPoint) -> UUID | None:
-        self.scene().clearSelection()
-        for item in self.items(pos):
-            if isinstance(item, SymbolItem):
-                uid = UUID(str(item.data(0)))
-                # Leave exact lead ends available for direct wiring.
-                if any(
-                    t.owner == uid
-                    and (self.mapFromScene(p) - pos).manhattanLength()
-                    <= min(6, 12 * self.transform().m11())
-                    for t, p in self.canvas.targets.items()
-                ):
-                    return None
-                item.setSelected(True)
-                return uid
+    def _wire(self, point: Point) -> UUID | None:
+        hits = wiring.segments(self.canvas.layout_data, self.canvas.anchors, point)
+        if len(hits) > 1:
+            raise ValueError("Choose one wire away from the crossing.")
+        if hits:
+            route, i = hits[0]
+            a, b = wiring.points(route, self.canvas.anchors)[i : i + 2]
+            gap = self.mapFromScene(scene_point(point)) - self.pointer
+            if abs(gap.x() if a[0] == b[0] else gap.y()) <= 5:
+                return route.route_id
         return None
 
-    def _edit(
-        self, uid: UUID, *, delete: bool = False, point: Point | None = None
-    ) -> None:
-        if self.session is None or uid not in self.canvas.symbols:
+    def destination(self) -> tuple[Point, Target | Point | None]:
+        pin = self._pin()
+        if pin:
+            return self.canvas.anchors[pin][0], pin
+        p = self.canvas.snapped(self.pointer)
+        return p, p if self._wire(p) else None
+
+    def _route(self) -> None:
+        assert self.start is not None
+        if not self.session:
             return
+        point, end = self.destination()
+        if end is None:
+            path = wiring.orthogonal((self.origin_point(), *self.via, point))
+            self.before_waypoint = self.pointer, self.via
+            self.via = path[1:]
+        else:
+            self.session.connect_wire(
+                self.start, end, self.via, open_start=self.open_start
+            )
+            self.cancel()
+
+    def _delete(self) -> None:
+        if not self.session:
+            return
+        selection = self.selected()
         try:
-            if delete:
-                if not self.canvas.symbols[uid].protected:
-                    self.session.delete_symbol(uid)
-            else:
-                self.session.transform_symbol(uid, point)
+            if selection or self.wires:
+                self.session.delete_selection(selection, self.wires)
         except ValueError as exc:
             self.rejected.emit(str(exc))
 
-    def _menu(self, uid: UUID, pos: QPoint) -> None:
+    def _rotate(self, uid: UUID) -> None:
+        if self.session:
+            try:
+                self.session.transform_symbol(uid)
+            except ValueError as exc:
+                self.rejected.emit(str(exc))
+
+    def _move_start(self, uid: UUID, modifiers: Qt.KeyboardModifier) -> None:
+        self.moving = uid
+        self.press = self.pointer
+        self.offset = (
+            QPointF()
+            if uid in self.wires
+            else self.mapToScene(self.press) - self.canvas.symbols[uid].pos()
+        )
+        self.detaching = self.disconnect_mode ^ bool(
+            modifiers & Qt.KeyboardModifier.AltModifier
+        )
+        self.setFocus()
+        self.viewport().update()
+
+    def _finish_move(self) -> None:
+        try:
+            if (
+                self.session
+                and self.dragging
+                and self.viewport().rect().contains(self.pointer)
+            ):
+                self.session.move_symbols(
+                    self.selected(),
+                    self.delta(),
+                    disconnect=self.detaching,
+                    wire_ids=self.wires,
+                    direct=bool(self.hits()),
+                    series=self.slot() is not None,
+                )
+        except ValueError as exc:
+            self.rejected.emit(str(exc))
+        self.cancel()
+
+    def _menu(self, uid: UUID | None, pos: QPoint) -> None:
         self.menu.clear()
-        self.menu.addAction("Rotate 90°", lambda: self._edit(uid))
-        if not self.canvas.symbols[uid].protected:
-            self.menu.addAction("Delete", lambda: self._edit(uid, delete=True))
+        selected = self.selected()
+        if self.wires:
+            self.menu.addAction(
+                "Delete wire" if not selected and len(self.wires) == 1 else "Delete",
+                self._delete,
+            )
+        elif uid:
+            if len(selected) == 1:
+                self.menu.addAction("Rotate", lambda: self._rotate(uid))
+            if any(not self.canvas.symbols[t].protected for t in selected):
+                self.menu.addAction("Delete", self._delete)
+        else:
+            return
         self.menu.popup(self.viewport().mapToGlobal(pos))
 
+    def _keyboard_menu(self) -> None:
+        if self.tool or self.start or self.moving or self.marquee is not None:
+            return
+        uid = next(iter(self.selected()), None)
+        self._menu(
+            uid,
+            self.mapFromScene(self.canvas.symbols[uid].pos()) if uid else self.pointer,
+        )
+
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
-        # Mouse secondary presses are handled once, including preview rotation.
-        if event.reason() == QContextMenuEvent.Reason.Keyboard and not self.tool:
-            uid = self._selected()
-            if uid:
-                self._menu(uid, self.mapFromScene(self.canvas.symbols[uid].pos()))
+        if event.reason() == QContextMenuEvent.Reason.Keyboard:
+            self._keyboard_menu()
         event.accept()
 
     def keyPressEvent(self, event: QKeyEvent) -> None:
         key = event.key()
-        if key == Qt.Key.Key_Space and self.moving:
-            self.cancel()
         if key == Qt.Key.Key_Escape:
+            if not (self.tool or self.moving or self.start or self.marquee is not None):
+                self.clear_selection()
             self.cancel()
             return
         if self.from_drag:
             return
-        if self._drag is None and not self._space and not self.moving:
-            uid = self._selected()
-            if (
-                uid
-                and not self.tool
-                and (
-                    key == Qt.Key.Key_Menu
-                    or (
-                        key == Qt.Key.Key_F10
-                        and event.modifiers() == Qt.KeyboardModifier.ShiftModifier
-                    )
-                )
+        if key == Qt.Key.Key_Space and (self.moving or self.marquee is not None):
+            self.cancel()
+        if key == Qt.Key.Key_Alt and self.moving:
+            self.detaching = not self.disconnect_mode
+            self.viewport().update()
+            return
+        if self._drag is None and not self._space:
+            if key == Qt.Key.Key_Menu or (
+                key == Qt.Key.Key_F10
+                and event.modifiers() == Qt.KeyboardModifier.ShiftModifier
             ):
-                self._menu(uid, self.mapFromScene(self.canvas.symbols[uid].pos()))
+                self._keyboard_menu()
                 return
             if event.modifiers() == Qt.KeyboardModifier.NoModifier:
                 for tool in Tool:
@@ -321,89 +622,234 @@ class EditorView(SchematicView):
                         if not event.isAutoRepeat():
                             self.begin(tool)
                         return
-                if (
-                    uid
-                    and not self.tool
-                    and key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace)
-                ):
-                    if not event.isAutoRepeat():
-                        self._edit(uid, delete=True)
+                if key in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+                    if not (
+                        event.isAutoRepeat()
+                        or self.tool
+                        or self.moving
+                        or self.start
+                        or self.marquee is not None
+                    ):
+                        self._delete()
                     return
         super().keyPressEvent(event)
 
+    def keyReleaseEvent(self, event: QKeyEvent) -> None:
+        if event.key() == Qt.Key.Key_Alt and self.moving:
+            self.detaching = self.disconnect_mode
+            self.viewport().update()
+        super().keyReleaseEvent(event)
+
+    def rectangle(self) -> QRectF:
+        assert self.marquee is not None
+        return QRectF(self.marquee, self.mapToScene(self.pointer)).normalized()
+
+    def _press(self, event: QMouseEvent) -> None:
+        right = event.button() == Qt.MouseButton.RightButton
+        if self.moving or self.marquee is not None:
+            return
+        if self.tool:
+            if right:
+                self.rotate_preview()
+            else:
+                self.place()
+            return
+        if self.start:
+            if not right:
+                self._route()
+            return
+        pin = self._pin() if not right else None
+        if pin:
+            self.clear_selection()
+            self.start = pin
+            return
+        shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
+        for item in self.items(self.pointer):
+            if isinstance(item, SymbolItem):
+                uid = UUID(str(item.data(0)))
+                if shift and not right:
+                    item.setSelected(not item.isSelected())
+                    return
+                if not item.isSelected():
+                    self.clear_selection()
+                    item.setSelected(True)
+                if right:
+                    self._menu(uid, self.pointer)
+                else:
+                    self._move_start(uid, event.modifiers())
+                return
+        wire = self._wire(self.canvas.snapped(self.pointer))
+        if wire:
+            if shift and not right:
+                self.wires.symmetric_difference_update({wire})
+            else:
+                if wire not in self.wires:
+                    self.clear_selection()
+                    self.wires.add(wire)
+                if right:
+                    self._menu(None, self.pointer)
+                else:
+                    self._move_start(wire, event.modifiers())
+            self.canvas._selection()
+        elif not right:
+            self.marquee = self.mapToScene(self.pointer)
+            self.additive = shift
+
     def mousePressEvent(self, event: QMouseEvent) -> None:
-        button = event.button()
         self.pointer = event.position().toPoint()
         if (
             self._drag is not None
             or self._space
-            or button == Qt.MouseButton.MiddleButton
+            or event.button() == Qt.MouseButton.MiddleButton
         ):
-            if self.moving:
+            if self.moving or self.marquee is not None:
                 self.cancel()
             super().mousePressEvent(event)
             return
-        if self._gesture or self.moving:
+        if self.from_drag:
+            if event.button() == Qt.MouseButton.RightButton:
+                self.rotate_preview()
             return
-        if self.tool:
-            if button == Qt.MouseButton.RightButton:
-                self.angle = toggle_angle(self.tool.value, self.angle)
-                self.viewport().update()
-            elif button == Qt.MouseButton.LeftButton:
-                self.place()
+        if self._gesture or event.button() not in (
+            Qt.MouseButton.LeftButton,
+            Qt.MouseButton.RightButton,
+        ):
             return
-        if button not in (Qt.MouseButton.LeftButton, Qt.MouseButton.RightButton):
-            return
-        selected = self._select(self.pointer)
-        if selected:
-            if button == Qt.MouseButton.RightButton:
-                self._menu(selected, self.pointer)
-            else:
-                self.moving = selected
-                self.press = self.pointer
-                self.offset = (
-                    self.mapToScene(self.press) - self.canvas.symbols[selected].pos()
-                )
+        self.hover = None
+        try:
+            completing = self.tool is not None or self.start is not None
+            self.completed_click = None
+            self.before_waypoint = None
+            self._press(event)
+            if completing and self.tool is None and self.start is None:
+                self.completed_click = self.pointer
+        except ValueError as exc:
+            self.rejected.emit(str(exc))
+        self.viewport().update()
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
-        # Keep rapid secondary clicks in the same quarter-turn workflow.
-        self.mousePressEvent(event)
+        if event.button() == Qt.MouseButton.RightButton:
+            self.mousePressEvent(event)
+            return
+        if (
+            event.button() != Qt.MouseButton.LeftButton
+            or self._space
+            or self._drag is not None
+            or self._gesture
+            or self.tool
+            or self.moving
+            or self.marquee is not None
+        ):
+            return
+        self.pointer = event.position().toPoint()
+        try:
+            # The first press of a native double-click may already have
+            # committed a tap or placement. Never restart on that same click.
+            if (
+                self.completed_click is not None
+                and (self.completed_click - self.pointer).manhattanLength()
+                <= QApplication.styleHints().mouseDoubleClickDistance()
+            ):
+                self.completed_click = None
+                return
+            point, end = self.destination()
+            if end is None:
+                # A miss just outside a pin's hit radius can still snap to
+                # that occupied grid point, especially when zoomed in.
+                if not wiring.empty_point(
+                    self.canvas.layout_data, self.canvas.anchors, point
+                ) or any(
+                    isinstance(i, SymbolItem) or isinstance(i.parentItem(), SymbolItem)
+                    for i in self.items(self.pointer)
+                ):
+                    raise ValueError("Choose an empty grid point.")
+            if self.start is not None:
+                if end is None and self.session:
+                    # Qt delivers a first press before the double-click. It
+                    # may snap across a grid boundary from the second press.
+                    via = self.via
+                    if self.before_waypoint:
+                        first, previous = self.before_waypoint
+                        if (
+                            (first - self.pointer).manhattanLength()
+                            <= QApplication.styleHints().mouseDoubleClickDistance()
+                        ):
+                            via = previous
+                    self.session.connect_wire(
+                        self.start,
+                        point,
+                        via,
+                        open_start=self.open_start,
+                        open_end=True,
+                    )
+                    self.cancel()
+                    self.completed_click = self.pointer
+            elif self.session and (end is None or isinstance(end, tuple)):
+                self.clear_selection()
+                self.open_start = end is None
+                self.start = point
+        except ValueError as exc:
+            self.rejected.emit(str(exc))
+        self.viewport().update()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         self.pointer = event.position().toPoint()
         if self.moving:
+            if event.modifiers() & Qt.KeyboardModifier.AltModifier:
+                self.detaching = not self.disconnect_mode
             if (
                 self.pointer - self.press
             ).manhattanLength() >= QApplication.startDragDistance():
                 self.dragging = True
-        else:
+        elif self.marquee is None:
             super().mouseMoveEvent(event)
-        if self.tool or self.moving:
-            self.viewport().update()
+            if not (self.start or self.tool or self._drag or self._space):
+                try:
+                    self.hover = self._pin()
+                except ValueError:
+                    self.hover = None
+        self.viewport().update()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
-        if self.moving and event.button() == Qt.MouseButton.LeftButton:
-            self.pointer = event.position().toPoint()
-            uid, point, commit = self.moving, self._grid(), self.dragging
-            self.cancel()
-            if commit and self.viewport().rect().contains(self.pointer):
-                self._edit(uid, point=point)
-        else:
-            super().mouseReleaseEvent(event)
+        self.pointer = event.position().toPoint()
+        if event.button() == Qt.MouseButton.LeftButton and self._drag is None:
+            if self.moving:
+                self._finish_move()
+            elif self.marquee is not None:
+                rect = self.rectangle()
+                if not self.additive:
+                    self.clear_selection()
+                for route in self.canvas.layout_data.routes:
+                    if all(
+                        rect.contains(scene_point(p))
+                        for p in wiring.points(route, self.canvas.anchors)
+                    ):
+                        self.wires.add(route.route_id)
+                self.canvas._selection()
+                for item in self.canvas.symbols.values():
+                    if rect.contains(item.sceneBoundingRect()):
+                        item.setSelected(True)
+                self.cancel()
+            return
+        super().mouseReleaseEvent(event)
 
     def wheelEvent(self, event: QWheelEvent) -> None:
-        if self.moving:
+        if self.moving or self.marquee is not None:
             self.cancel()
+        self.hover = None
         self.pointer = event.position().toPoint()
         super().wheelEvent(event)
-        if self.tool:
-            self.viewport().update()
+        self.viewport().update()
 
     def viewportEvent(self, event: QEvent) -> bool:
-        if isinstance(event, QNativeGestureEvent) and self.moving:
+        if isinstance(event, QNativeGestureEvent) and (
+            self.moving or self.marquee is not None
+        ):
             self.cancel()
-        if event.type() == QEvent.Type.Leave and self.tool:
-            self.pointer = QPoint(-1, -1)
+        if event.type() == QEvent.Type.Leave:
+            self.hover = None
+            if self.tool or self.start:
+                self.pointer = QPoint(-1, -1)
             self.viewport().update()
         return super().viewportEvent(event)
 

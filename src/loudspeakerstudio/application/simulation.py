@@ -7,6 +7,7 @@ from uuid import UUID
 from loudspeakerstudio.models import (
     AcousticMeasurement,
     Circuit,
+    CrossoverVersion,
     DriverElement,
     ImpedanceMeasurement,
     MeasurementPlane,
@@ -75,6 +76,29 @@ class Context:
     loads: tuple[ImpedanceMeasurement | None, ...]
 
 
+def _simulation_circuit(version: CrossoverVersion) -> Circuit:
+    """Ignore nodes belonging exclusively to free artwork in the cache key.
+
+    Preserve every component, open terminal, reference and legacy declaration.
+    The solver still receives the complete validated circuit on a cache miss.
+    """
+    circuit = version.circuit
+    if not version.layout or not version.layout.junctions:
+        return circuit
+    floating = {j.node for j in version.layout.junctions}
+    if circuit.ground_node_id is not None:
+        floating.discard(circuit.ground_node_id)
+    for c in circuit.components:
+        for node in (c.positive_node_id, c.negative_node_id):
+            if node is not None:
+                floating.discard(node)
+    if not floating:
+        return circuit
+    return replace(
+        circuit, nodes=tuple(n for n in circuit.nodes if n.node_id not in floating)
+    )
+
+
 def scope(project: Project, direction: Direction | None) -> Context:
     """Tie declarations to exact participating recordings, assignments and drive."""
     v = project.active_version
@@ -87,7 +111,7 @@ def scope(project: Project, direction: Direction | None) -> Context:
     return Context(
         project.project_id,
         v.version_id,
-        v.circuit,
+        _simulation_circuit(v),
         direction,
         tuple(records.items()),
         loads,
@@ -248,7 +272,7 @@ class WorkspaceSimulation:
         impedances = {d.definition.impedance_measurement for d in project.drivers}
         self.metadata = {m: r for m, r in self.metadata.items() if m in valid}
         versions = {
-            version.version_id: version.circuit
+            version.version_id: _simulation_circuit(version)
             for version in project.crossover_versions.versions
         }
         self.context_choices = {
@@ -277,6 +301,13 @@ class WorkspaceSimulation:
             tuple((d.settings, v.polarity_for(d.driver_id)) for d in drivers),
         )
         if self._last == key:
+            # Keep the exact snapshot required by later acoustic comparisons
+            # while retaining the computed electrical arrays and acoustic result.
+            e = self.current.electrical
+            if e is not None and e.circuit != v.circuit:
+                self.current = replace(
+                    self.current, electrical=replace(e, circuit=v.circuit)
+                )
             return self.current
         group = ReferenceGroup("confirmed", "assumed")
         refs = {}

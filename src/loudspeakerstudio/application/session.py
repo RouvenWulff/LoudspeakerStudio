@@ -14,9 +14,9 @@ from loudspeakerstudio.models import (
     Project,
     ProjectDriver,
 )
-from loudspeakerstudio.models.schematic import Layout, Placement, Point
+from loudspeakerstudio.models.schematic import Layout, Placement, Point, Target
 
-from . import schematic
+from . import schematic, wiring
 from .driver_fields import edit_field
 from .measurement_target import MeasurementTarget
 from .project_files import load_project, save_project
@@ -147,14 +147,77 @@ class ProjectSession:
         self._apply(_start(self.project.create_version()))
 
     def place_symbol(
-        self, tool: schematic.Tool, point: Point, angle: int | None = None
+        self,
+        tool: schematic.Tool,
+        point: Point,
+        angle: int | None = None,
+        *,
+        series: bool = False,
+        direct: bool = False,
     ) -> UUID:
-        """Insert one open component or local Ground."""
+        """Place one symbol, optionally splicing an eligible wire."""
         version, owner = schematic.insert(
-            self.project.active_version, tool, point, angle
+            self.project.active_version,
+            tool,
+            point,
+            angle,
+            series=series,
+            direct=direct,
         )
         self._apply(self.project.update_version(version))
         return owner
+
+    def connect_wire(
+        self,
+        start: Target | Point,
+        end: Target | Point,
+        via: tuple[Point, ...] = (),
+        *,
+        open_start: bool = False,
+        open_end: bool = False,
+    ) -> None:
+        """Commit a route between pins, taps or new free ends in one edit."""
+        v = wiring.connect(
+            self.project.active_version,
+            start,
+            end,
+            via,
+            open_start=open_start,
+            open_end=open_end,
+        )
+        self._apply(self.project.update_version(v))
+
+    def delete_wire(self, route_id: UUID) -> None:
+        """Remove one path and resolve its former electrical node."""
+        v = wiring.cut(self.project.active_version, {route_id})
+        self._apply(self.project.update_version(v))
+
+    def delete_selection(self, owners: set[UUID], wire_ids: set[UUID]) -> None:
+        """Remove all eligible selected objects as one edit."""
+        v = wiring.cut(self.project.active_version, wire_ids, owners=owners)
+        self._apply(self.project.update_version(v))
+
+    def move_symbols(
+        self,
+        owners: set[UUID],
+        delta: Point,
+        *,
+        disconnect: bool = False,
+        wire_ids: set[UUID] | None = None,
+        series: bool = False,
+        direct: bool = False,
+    ) -> None:
+        """Validate and publish a single movement transaction."""
+        v = schematic.move(
+            self.project.active_version,
+            owners,
+            delta,
+            disconnect=disconnect,
+            wire_ids=wire_ids,
+            direct=direct,
+            series=series,
+        )
+        self._apply(self.project.update_version(v))
 
     def transform_symbol(self, owner: UUID, point: Point | None = None) -> None:
         """Move once, or rotate one quarter turn when point is omitted."""
@@ -162,7 +225,7 @@ class ProjectSession:
         self._apply(self.project.update_version(version))
 
     def delete_symbol(self, owner: UUID) -> None:
-        """Remove one symbol and dependent routes in one edit."""
+        """Remove one symbol and retain its wiring in one edit."""
         version = schematic.remove(self.project.active_version, owner)
         self._apply(self.project.update_version(version))
 

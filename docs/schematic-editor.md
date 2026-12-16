@@ -1,0 +1,227 @@
+# Schematic editor
+
+Open **Crossover**. A new design starts with a 2.83 V RMS source and an
+attached Ground. Work in the active version. A duplicate starts with the
+same circuit and drawing and can be edited independently.
+
+## Draw and correct a wire
+
+| Gesture | Result |
+| --- | --- |
+| Double-click an empty grid position while idle | Start a free wire at an amber ring. |
+| Click a terminal, Ground, branch dot or amber wire end | Start a wire or continue an existing one. |
+| Click a wire between contacts | Select the entire route, including its bends. |
+| Double-click a clear point on a wire | Start a temporary branch. The origin ring and dashed wire show the proposal. |
+| Click empty space while wiring | Add a waypoint on the grid. |
+| Double-click empty space while wiring | Finish with a free end. It stays in the project when saved. |
+| Click a terminal, Ground, branch, free end or clear wire while wiring | Complete the connection. |
+| Escape | Cancel the entire preview, including its waypoints and any proposed branch. |
+
+No Wire tool or shortcut is needed. Each leg goes horizontally first, then
+vertically if needed. Steer around obstacles with waypoints. If a leg would
+immediately reverse, choose a different waypoint. An intersection alone has
+no electrical effect. At an ambiguous crossing, choose a clear point along
+one wire. To draw a connected crossing, start at a branch dot and extend
+the branch through the point in the opposite direction.
+
+An **amber ring** marks an open component pin, a free wire end or a
+Ground symbol without a local connection. All Ground symbols share the
+same electrical reference. Each Ground keeps its own ring until attached
+to a wire or terminal. The ring returns if that local contact is broken.
+A small filled point marks a connected terminal. A larger dot marks a
+branch with at least three connected pins or wire legs. The attached
+source return has no redundant dot. Joining two free ends makes a
+continuous wire, even around a bend. After a branch is deleted the editor
+combines the remaining wire sections where possible, retaining the bends.
+A single remaining leg ends in an amber ring. The editor removes orphaned
+branch anchors and keeps required contacts.
+
+A free wire end can already belong to a live electrical node. The ring
+describes the local end only. Driver assignment, measurements and the
+validity of the simulated network are separate checks.
+
+## Draw wires before placing components
+
+Double-click an empty grid point. A temporary amber ring marks the free
+start. Move to see the orthogonal preview. Single-click to steer the wire
+or double-click another empty point to finish with two open ends. To leave
+only the starting end open, finish with one click on a clear target. The
+first and last points must be distinct. Press Escape at any time before
+completion to discard the entire draft. A single click on empty space still
+clears selection and dragging there still draws a selection rectangle.
+
+A completed wire belongs to the active version. Save and reopen it like
+any other route. Click either end to extend it, double-click its line to
+start a branch, or place a terminal or Ground directly on it. For example,
+draw a long horizontal wire and insert an inductor in its middle. The
+remaining leads can then receive a source and a driver.
+
+A wire with no component or Ground connection is electrically independent.
+It adds no load and leaves existing results available. Once components
+are attached, their actual connections determine the calculation and any
+diagnostics. An open end on a wired branch can still share a live node.
+
+## Place a component
+
+Click a toolbar button or focus the canvas and press R, L, C, G or D.
+Right-click the preview to toggle orientation. Click once to place.
+Alternatively, hold down the left mouse button on a toolbar tool and drag
+it onto the canvas. While holding the left button, right-click as often
+as needed to switch between the two orientations. Check the rings and
+the placement message after each turn. Release the left button to place
+one component. Escape or release outside the canvas cancels the drag.
+
+In **Keep connections** mode you can also drag a single fully open part
+or an unattached Ground to a target. Check the rings and label first.
+
+| Preview | Electrical effect |
+| --- | --- |
+| **Place open** | No pin attaches. Overlapping bodies or captions have no effect. |
+| **Place ground** | Add another local symbol for the common reference. |
+| **Connect terminals** | Attach one or both aligned pins to terminals, junctions or free ends. |
+| **Branch on wire** | Attach at a new tap while keeping the original conductor continuous. |
+| **Connect ground** | Join the indicated target to the common reference. |
+| **Insert in wire** | Replace the span between the pins and keep the remaining wire. |
+
+For a shunt capacitor on a horizontal wire, press C, right-click once and
+put the center two grid steps below the wire. Look for a ring at the upper
+pin and **Branch on wire**. Click to attach it. The lower pin stays open
+unless it also has a clear destination. Press G and place its anchor on
+the lower pin to ground it. No extra wire is needed.
+
+Use the snapped preview to line up the terminals. Once they are aligned,
+the pointer can be off the wire. The same geometry determines the preview
+and the confirmed connection for toolbar clicks, shortcuts, drops and
+moves of a single open part. Ambiguous targets do not authorize a
+connection. Move to a clear position if necessary.
+
+## Place a series component
+
+Center R, L, C or D directly on a single straight span. **Insert in wire**
+takes priority. The preview initially aligns with the wire. Right-click
+to turn it across the wire. **Place open** leaves that wire intact.
+Right-click again to restore **Insert in wire**. A manual turn keeps the
+chosen orientation for the rest of this placement.
+The straight section must reach both pins, two grid steps on either side
+of the snapped center. Either pin can land exactly on a bend, a terminal
+or a branch. Branches at the pins stay connected. A pin that uses up a
+free wire end stays open and amber. A shorter section, an interior tap,
+an overlapping component center or an ambiguous crossing prevents insertion.
+Ground, connected parts in **Keep connections** and groups cannot be inserted.
+
+For example, start at the right pin of C1. Draw four steps to the right,
+then turn upward and finish with an open end. Center C2 two steps to the
+right of the C1 pin. Check **Insert in wire** and both rings. After
+placement C1 touches C2 directly, the vertical wire starts at the right
+pin of C2 and its upper end remains amber. The horizontal wire under C2
+is gone. The same rule works on a vertical section.
+
+A separate conductive path can still bypass an inserted component. Removing
+a redundant wire may leave the circuit unchanged. Check the surrounding
+network before interpreting simulation results.
+
+## Select and move
+
+Click a body or wire to select it. Shift-click toggles membership. Drag
+from empty space in either direction to enclose symbols and whole routes.
+Include leads and all bends. Labels may lie outside the rectangle. Partly
+enclosed wires remain intact and unselected. Shift-drag adds an enclosure.
+Component Properties shows selection counts. Click empty space or press
+Escape while idle to clear.
+
+The two link buttons on the right of the toolbar set the movement mode.
+Drag a selected body or wire. The original drawing stays visible under the
+preview until release. **Alt** (**Option** on macOS) temporarily reverses
+the selected mode. The preview names the effective action. The button
+choice persists between gestures and stays outside the saved project.
+
+- **Keep connections** is the default. Internal routes travel with the group.
+  External wires adjust locally. Separating directly attached pins can
+  produce a real wire. Drag a wire across its direction to offset it between
+  fixed ends. A straight wire with both ends fixed cannot slide lengthwise.
+- **Disconnect on move** keeps internal connections and moves explicitly
+  selected wires. Unselected external wires stay behind at their original
+  length. Dashed amber rings identify cuts. Open ends and pins receive amber
+  rings. Shared branches split as needed. Remaining paths on each side stay
+  connected. All Ground symbols still share the reference. The attached
+  Ground follows its source.
+
+## Reconnect a detached part
+
+1. Choose **Disconnect on move**. Drag one part away from its wires and
+   release it on empty space. The wires keep their original endpoints.
+2. Keep the same mode. Drag the part back between the amber ends. Look
+   for **Reconnect** and a highlighted ring at each intended connection.
+   The snapped terminals determine the targets even with an offset grip.
+3. Release to reconnect both sides. If only one pin has a clear target,
+   only that pin attaches. Escape cancels the whole current drag.
+
+You can also move a connected part directly to a different pair of ends,
+other terminals, a branch or a wire. The editor previews the old cuts and
+new contacts together. Releasing performs one edit. A single Ground can
+attach at a new destination. A detached part keeps its orientation.
+**Insert in wire** is available when both leads already align with a clear
+span. A body crossing a wire cannot turn the part or connect it by itself.
+If an open end lies on another conductor, route the other wire clear of
+that contact first. The editor cannot choose between overlapping targets.
+
+## Reconnect wires and mixed selections
+
+In **Disconnect on move**, grab a wire between its contacts and drag the
+whole route. Its bends and length travel with it. For example, move the
+wire between two capacitors away and release it. Drag the wire back until
+both ends line up with the capacitor pins. Check both **Reconnect** rings
+before releasing. The pointer can be anywhere along the selected wire.
+
+Each exposed wire end or open component pin in a selection can land on
+a terminal, Ground, free wire end, junction or clear wire segment. Internal
+connections travel intact. An end without a clear destination stays amber.
+Joined ends become a continuous wire. A side tap creates a branch dot.
+Crossing a wire with the middle of a route, a body or a label has no effect.
+Avoid laying the arriving lead back over an occupied length of wire.
+Protected sources keep their existing movement and Ground rules.
+
+The preview shows every proposed cut and attachment. Release to accept
+the whole edit or press Escape to cancel. **Keep connections** continues
+to adapt fixed leads when moving a wire.
+
+## Delete, rotate and navigate
+
+Press Delete or Backspace or use **Delete** from right-click or Shift+F10
+(**Delete wire** for a single wire). The complete selection is processed
+in one edit. Only selected wires are deleted. Even a wire between two
+deleted components stays in place with two free ends. A direct contact
+without a wire can leave the other pin open. A through wire remains
+continuous when its last branch disappears.
+
+To replace a series capacitor, select just its body and press Delete.
+The leads stop at the two former pins. The editor leaves the gap open.
+Drag a resistor, inductor or capacitor into the gap. Turn it if needed.
+Look for **Connect terminals** and rings at both amber ends before
+releasing the left button.
+
+Sources are protected, including their attached Ground when both are
+selected. You can delete Ground separately. Other Ground symbols keep
+their shared reference and unselected leads remain in place. Removing
+a driver symbol preserves the project driver and recordings. **Rotate**
+toggles the two orientations of one symbol.
+
+Use the wheel or pinch to zoom. Pan with the middle button, two fingers
+or Space and primary drag. Navigation adds no waypoints. It can cancel
+a symbol drag or selection rectangle. Changing versions or leaving the
+editor cancels unfinished work. The status bar explains rejected edits.
+See the [transaction rules](architecture.md#interactive-wiring-and-editing-transactions).
+
+## Limits and review
+
+No obstacle avoidance, automatic label layout, wire reshaping handles,
+group rotation, history, clipboard, value editing or driver assignment is
+provided here. Leave room for annotations. Older projects can contain valid
+electrical nodes with incomplete drawings. Explicitly route missing connections
+before attempting an ambiguous cut. Back up important versions before editing.
+
+For native review, run `python -m loudspeakerstudio.dev_schematic` in the
+project environment. Inspect **Two-way** and **Symbols** in both themes.
+Try a series insertion on the long upper source wire, then try a branch
+and a group drag. Use a fresh project to check the default Ground.
+These examples include no measured driver responses.

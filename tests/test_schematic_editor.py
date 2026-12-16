@@ -35,7 +35,16 @@ def test_toolbar(window: MainWindow, theme: Theme) -> None:
     canvas = window.crossover.canvas
     buttons = canvas.tools.buttons
     view = canvas.view
-    assert len(canvas.tools.findChildren(QToolButton)) == 5
+    assert len(canvas.tools.findChildren(QToolButton)) == 7
+    assert [b.accessibleName() for b in canvas.tools.modes.values()] == [
+        "Keep connections",
+        "Disconnect on move",
+    ]
+    for detach, b in canvas.tools.modes.items():
+        assert b.isChecked() != detach
+        assert b.isVisible() and not b.icon().isNull()
+        assert canvas.tools.rect().contains(b.geometry())
+        assert b.accessibleName() in b.toolTip()
     assert [b.accessibleName() for b in buttons.values()] == [
         "Resistor",
         "Inductor",
@@ -440,7 +449,8 @@ def test_cancel_drop(window: MainWindow, mode: str) -> None:
         assert "grid point" in window.statusBar().currentMessage()
 
 
-def test_drop_on_wire_does_not_split_or_connect(qtbot: QtBot) -> None:
+@pytest.mark.parametrize("x", [-12, -10, -9])
+def test_zoomed_drop_respects_clearance(qtbot: QtBot, x: int) -> None:
     from loudspeakerstudio.dev_schematic import example
     from loudspeakerstudio.ui.schematic import scene_point
 
@@ -459,13 +469,31 @@ def test_drop_on_wire_does_not_split_or_connect(qtbot: QtBot) -> None:
     pos = view.mapFromScene(scene_point((-12, -6)))
     view.zoom(pos, 0.75)
     view.centerOn(scene_point((-12, -6)))
-    target = view.mapFromScene(scene_point((-12, -6))) + QPoint(2, 1)
+    # Four pixels of offset still snap onto the wire. At -10 the right pin
+    # lands on the junction. At -9 the junction would be inside the body.
+    target = view.mapFromScene(scene_point((x, -6))) + QPoint(2, 4)
     local = button.mapFromGlobal(view.viewport().mapToGlobal(target))
     QTest.mousePress(button, LEFT)
     QTest.mouseMove(button, local)
+    assert view._grid() == (x, -6)
+    slot = view.slot()
+    assert (slot is not None) == (x in (-12, -10))
+    assert not view.hits() and s.project.active_version is before
     QTest.mouseRelease(button, LEFT, pos=local)
     after = s.project.active_version
-    assert after.layout and after.layout.parts[-1].position == (-12, -6)
+    assert after.layout and after.layout.parts[-1].position == (x, -6)
+    if slot:
+        placed = after.layout.parts[-1]
+        assert (placed.anchor(True), placed.anchor(False)) == (slot.first, slot.last)
+        assert len(after.layout.routes) == len(before.layout.routes) + int(x == -12)
+        part = after.circuit.components[-1]
+        assert None not in (part.positive_node_id, part.negative_node_id)
+        assert part.positive_node_id != part.negative_node_id
+        if x == -10:
+            assert after.layout.routes[1:] == before.layout.routes[1:]
+            assert after.layout.junctions[0].node == part.negative_node_id
+            assert after.layout.routes[0].end.owner == placed.owner
+        return
     assert after.layout.routes == before.layout.routes
     assert after.layout.junctions == before.layout.junctions
     assert after.circuit.nodes == before.circuit.nodes

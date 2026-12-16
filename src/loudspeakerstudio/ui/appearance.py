@@ -58,6 +58,8 @@ class Theme:
     hover: str
     disabled: str
     dots: str
+    open_pin: str
+    drafting: str
 
     def palette(self) -> QPalette:
         """Supply consistent foreground and background pairs for Fusion controls."""
@@ -115,6 +117,8 @@ DARK = Theme(
     hover="#3A4654",
     disabled="#707E8F",
     dots="#475463",
+    open_pin="#E8A94F",
+    drafting="#65CCE3",
 )
 LIGHT = Theme(
     background="#E9EDF1",
@@ -131,6 +135,8 @@ LIGHT = Theme(
     hover="#D7E0EA",
     disabled="#8592A0",
     dots="#ADB9C6",
+    open_pin="#A15A06",
+    drafting="#006D89",
 )
 
 # Original line symbols in a common 24-unit view box.

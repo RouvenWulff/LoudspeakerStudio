@@ -1,12 +1,16 @@
 """Atomic schematic edits. Validate a complete replacement before session adoption."""
 
-from dataclasses import replace
+from collections import defaultdict, deque
+from dataclasses import dataclass, field, replace
 from enum import Enum
 from itertools import pairwise
 from uuid import UUID, uuid4
 
 from loudspeakerstudio import models as m
 from loudspeakerstudio.models.schematic import Layout, Placement, Point, Route, Target
+
+from . import wiring
+from .contacts import contacts, keep_contacts, normalize
 
 
 class Tool(Enum):
@@ -48,15 +52,24 @@ def _part(tool: Tool, circuit: m.Circuit) -> m.Component:
 
 
 def insert(
-    v: m.CrossoverVersion, tool: Tool, point: Point, angle: int | None
+    v: m.CrossoverVersion,
+    tool: Tool,
+    point: Point,
+    angle: int | None,
+    *,
+    series: bool = False,
+    direct: bool = False,
 ) -> tuple[m.CrossoverVersion, UUID]:
-    """Allocate identities only on confirmation. Coincidence never joins nodes."""
+    """Allocate identities on confirmation. Series insertion is opt-in."""
     if not isinstance(tool, Tool):
         raise ValueError("Unsupported placement tool.")
     c = v.circuit
     layout = v.layout or Layout.inventory(c)
     if angle is None:
         angle = default_angle(tool.value)
+    slot = series_slot(v, tool.value, point, angle) if series else None
+    if slot:
+        angle = slot.rotation
     if tool is Tool.G:
         if c.ground_node_id is None:
             ground = m.CircuitNode()
@@ -72,29 +85,38 @@ def insert(
         layout = replace(layout, parts=(*layout.parts, Placement(owner, point, angle)))
     if max(len(layout.parts), len(layout.grounds), len(c.nodes)) > 8192:
         raise ValueError("Project file capacity reached.")
-    return replace(v, circuit=c, layout=layout), owner
+    placed = replace(v, circuit=c, layout=layout)
+    if slot:
+        placed = wiring.splice(placed, owner, slot)
+    elif direct:
+        hits = wiring.attachments(v, point, angle, tool is Tool.G)
+        placed = wiring.attach(placed, owner, hits)
+    return placed, owner
+
+
+def series_slot(
+    v: m.CrossoverVersion,
+    kind: type[m.Component] | None,
+    point: Point,
+    angle: int,
+    owner: UUID | None = None,
+) -> wiring.Insertion | None:
+    """Shared eligibility and orientation for preview and confirmation."""
+    if kind not in (m.Resistor, m.Inductor, m.Capacitor, m.DriverElement):
+        return None
+    return wiring.insertion(v, point, angle, toggle_angle(kind, angle), owner)
 
 
 def remove(v: m.CrossoverVersion, owner: UUID) -> m.CrossoverVersion:
-    """Drop dependent artwork, retaining all nodes, drivers and unrelated routes."""
+    """Remove a symbol while preserving adjacent wires and project drivers."""
     c = v.circuit
     layout = v.layout or Layout.inventory(c)
     part = next((p for p in c.components if p.component_id == owner), None)
     if isinstance(part, m.ACVoltageSource):
         raise ValueError("Voltage sources cannot be deleted.")
-    if part is not None:
-        c = replace(c, components=tuple(p for p in c.components if p is not part))
-    elif not any(g.owner == owner for g in layout.grounds):
+    if part is None and not any(g.owner == owner for g in layout.grounds):
         raise ValueError("Unknown symbol.")
-    layout = replace(
-        layout,
-        parts=tuple(p for p in layout.parts if p.owner != owner),
-        grounds=tuple(g for g in layout.grounds if g.owner != owner),
-        routes=tuple(
-            r for r in layout.routes if owner not in (r.start.owner, r.end.owner)
-        ),
-    )
-    return replace(v, circuit=c, layout=layout)
+    return wiring.cut(v, set(), owners={owner})
 
 
 def _adjust(
@@ -173,4 +195,208 @@ def transform(
         grounds=tuple(changes.get(g.owner, g) for g in layout.grounds),
         routes=tuple(_adjust(r, moved, original) for r in layout.routes),
     )
-    return replace(v, layout=updated)
+    return _keep(v, layout, updated)
+
+
+def _keep(v: m.CrossoverVersion, layout: Layout, updated: Layout) -> m.CrossoverVersion:
+    connected = keep_contacts(v, layout.anchors(v.circuit), updated)
+    extended = {
+        t for r in connected.routes[len(updated.routes) :] for t in (r.start, r.end)
+    }
+    return normalize(replace(v, layout=connected), extended)
+
+
+def _translate(p: Point, delta: Point) -> Point:
+    return p[0] + delta[0], p[1] + delta[1]
+
+
+def _internal(layout: Layout, owners: set[UUID], c: m.Circuit) -> set[UUID]:
+    """Keep junctions on paths between selected symbols, trimming outside twigs."""
+
+    selected = owners.copy()
+    links: dict[Target, set[Target]] = defaultdict(set)
+    for r in layout.routes:
+        if all(t.role == "junction" or t.owner in owners for t in (r.start, r.end)):
+            links[r.start].add(r.end)
+            links[r.end].add(r.start)
+    for group in contacts(layout.anchors(c)):
+        for t in group:
+            if t.role == "junction":
+                for other in group:
+                    if other.owner in owners:
+                        links[t].add(other)
+                        links[other].add(t)
+    queue = deque(t for t in links if t.role == "junction" and len(links[t]) < 2)
+    while queue:
+        leaf = queue.popleft()
+        for other in links.pop(leaf):
+            links[other].remove(leaf)
+            if other.role == "junction" and len(links[other]) == 1:
+                queue.append(other)
+    # A separate closed loop without selected terminals stays fixed.
+    stack = [t for t in links if t.owner in owners]
+    while stack:
+        for t in links[stack.pop()]:
+            if t.role == "junction" and t.owner not in selected:
+                selected.add(t.owner)
+                stack.append(t)
+    return selected
+
+
+@dataclass
+class MoveFeedback:
+    """Grid positions from the movement transaction for transient painting."""
+
+    cuts: set[Point] = field(default_factory=set)
+    contacts: tuple[Point, ...] = ()
+    insertion: wiring.Insertion | None = None
+
+
+def move(
+    v: m.CrossoverVersion,
+    owners: set[UUID],
+    delta: Point,
+    *,
+    disconnect: bool = False,
+    wire_ids: set[UUID] | None = None,
+    series: bool = False,
+    direct: bool = False,
+    feedback: MoveFeedback | None = None,
+) -> m.CrossoverVersion:
+    """Return one candidate for a connected drag, explicit cut or solo splice."""
+    layout = v.layout or Layout.inventory(v.circuit)
+    placements = {p.owner: p for p in (*layout.parts, *layout.grounds)}
+    wires = wire_ids or set()
+    if not wires <= {r.route_id for r in layout.routes}:
+        raise ValueError("Unknown wire.")
+    if not (owners or wires) or not owners <= placements.keys():
+        raise ValueError("Select existing symbols to move.")
+    if delta == (0, 0):
+        return v
+    moving = owners.copy()
+    c = v.circuit
+    for part in c.components:
+        if (
+            part.component_id in owners
+            and isinstance(part, m.ACVoltageSource)
+            and part.negative_node_id == c.ground_node_id
+        ):
+            for ground in layout.grounds:
+                if ground.position == placements[part.component_id].anchor(False):
+                    moving.add(ground.owner)
+                    break
+    if len(moving) > 1:
+        moving = _internal(layout, moving, c)
+    # A fully selected free endpoint or junction travels with its wires.
+    incident: dict[Target, set[UUID]] = defaultdict(set)
+    for r in layout.routes:
+        incident[r.start].add(r.route_id)
+        incident[r.end].add(r.route_id)
+    for t, ids in incident.items():
+        if t.role == "junction" and ids <= wires:
+            moving.add(t.owner)
+    changed: set[Target] = set()
+    if disconnect:
+        v, changed = wiring.detach(v, moving, wires)
+        if feedback is not None and changed:
+            before = layout.anchors(c)
+            feedback.cuts.update(before[t][0] for t in changed if t in before)
+        layout = v.layout or layout
+    solo = len(owners) == 1 and len(moving) == 1 and not wires
+    if solo and not disconnect:
+        owner = next(iter(owners))
+        old = placements[owner]
+        point = _translate(old.position, delta)
+        kind = next((type(p) for p in c.components if p.component_id == owner), None)
+        slot = series_slot(v, kind, point, old.rotation, owner) if series else None
+        if slot:
+            placed = replace(old, position=point, rotation=slot.rotation)
+            parts = tuple(placed if p.owner == owner else p for p in layout.parts)
+            return wiring.splice(
+                replace(v, layout=replace(layout, parts=parts)), owner, slot
+            )
+        if direct and kind is not m.ACVoltageSource:
+            hits = wiring.attachments(v, point, old.rotation, kind is None, owner)
+            if hits:
+                return wiring.attach(transform(v, owner, point), owner, hits)
+    original = {t: p for t, (p, _) in layout.anchors(v.circuit).items()}
+    moved = {t: _translate(p, delta) for t, p in original.items() if t.owner in moving}
+
+    def shift(p: Placement) -> Placement:
+        return (
+            replace(p, position=_translate(p.position, delta))
+            if p.owner in moving
+            else p
+        )
+
+    def adjust(r: Route) -> Route:
+        if r.start in moved and r.end in moved:
+            return replace(r, bends=tuple(_translate(p, delta) for p in r.bends))
+        if r.route_id in wires:
+            return _drag_wire(r, original, moved, delta)
+        return _adjust(r, moved, original)
+
+    updated = replace(
+        layout,
+        parts=tuple(map(shift, layout.parts)),
+        grounds=tuple(map(shift, layout.grounds)),
+        junctions=tuple(
+            replace(j, position=_translate(j.position, delta))
+            if j.owner in moving
+            else j
+            for j in layout.junctions
+        ),
+        routes=tuple(map(adjust, layout.routes)),
+    )
+    if not disconnect:
+        if wires and not owners and layout == updated:
+            raise ValueError("Drag across the wire to shift it between fixed ends.")
+        return _keep(v, layout, updated)
+    detached = normalize(replace(v, layout=updated), changed)
+    if solo:
+        owner = next(iter(owners))
+        kind = next((type(p) for p in c.components if p.component_id == owner), None)
+        placement = shift(placements[owner])
+        slot = series_slot(
+            detached, kind, placement.position, placement.rotation, owner
+        )
+        # Keep orientation on a detached drag. Never splice a body crossing.
+        if slot and slot.rotation == placement.rotation:
+            inserted = wiring.splice(detached, owner, slot)
+            if feedback is not None:
+                feedback.insertion = slot
+                feedback.contacts = tuple(
+                    p for p in (slot.first, slot.last) if p not in slot.open_ends
+                )
+            return inserted
+    attached, points = wiring.reconnect(detached, moving)
+    if feedback is not None:
+        feedback.contacts = points
+    return attached
+
+
+def _drag_wire(
+    r: Route, original: dict[Target, Point], moved: dict[Target, Point], delta: Point
+) -> Route:
+    """Translate a selected path with short orthogonal returns at fixed ends."""
+    old = (original[r.start], *r.bends, original[r.end])
+    shifted = [_translate(p, delta) for p in old]
+    for reverse, t in ((False, r.start), (True, r.end)):
+        if t in moved:
+            continue
+        if reverse:
+            shifted.reverse()
+        (x, y), (a, b) = shifted[:2]
+        u, w = original[t]
+        if y == b:
+            shifted[0] = (u, y)
+        else:
+            shifted[0] = (x, w)
+        if shifted[0] != (u, w):
+            shifted.insert(0, (u, w))
+        if reverse:
+            shifted.reverse()
+    path = wiring.orthogonal(shifted)
+    if len(path) < 2 or len(path) > 8194:
+        raise ValueError("Choose a different wire position.")
+    return replace(r, bends=path[1:-1])

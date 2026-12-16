@@ -1,11 +1,13 @@
 """Application transactions and independent checks of connected crossover edits."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from test_acoustic import crossover
 
 from loudspeakerstudio import models as m
+from loudspeakerstudio.application import wiring
 from loudspeakerstudio.application.schematic import Tool
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.application.simulation import Confirmation
@@ -120,9 +122,16 @@ def test_connected_moves_and_removal() -> None:
     assert rotated.circuit is v.circuit
     s.delete_symbol(part)
     after = s.project.active_version
-    assert after.layout and after.layout.routes == tuple(
-        r for r in v.layout.routes if part not in {r.start.owner, r.end.owner}
-    )
+    # Both three-way taps still feed the preserved leads to the former L1.
+    assert after.layout
+    before = rotated.layout.anchors(rotated.circuit)
+    anchors = after.layout.anchors(after.circuit)
+    for old, new in zip(rotated.layout.routes, after.layout.routes, strict=True):
+        assert old.route_id == new.route_id
+        assert wiring.points(old, before) == wiring.points(new, anchors)
+        assert part not in (new.start.owner, new.end.owner)
+    assert after.layout.junctions[:-2] == v.layout.junctions
+    assert {j.position for j in after.layout.junctions[-2:]} == {(-4, -10), (-4, -6)}
     assert after.circuit.nodes == v.circuit.nodes
 
 
@@ -162,8 +171,14 @@ def test_wired_ground_deletion_preserves_return() -> None:
     after = s.project.active_version
     assert after.circuit is before.circuit
     assert after.layout and after.layout.grounds == before.layout.grounds[1:]
-    assert len(after.layout.routes) == len(before.layout.routes) - 1
-    assert after.layout.junctions == before.layout.junctions
+    assert after.layout.junctions[:-1] == before.layout.junctions
+    end = after.layout.junctions[-1]
+    assert end.position == ground.position and end.node == before.circuit.ground_node_id
+    assert after.layout.routes[1].end.owner == end.owner
+    assert after.layout.routes[1] == replace(
+        before.layout.routes[1], end=after.layout.routes[1].end
+    )
+    assert after.layout.routes[2:] == before.layout.routes[2:]
 
 
 @pytest.mark.parametrize(

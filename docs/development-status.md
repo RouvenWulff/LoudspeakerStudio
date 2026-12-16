@@ -2,9 +2,18 @@
 
 ## Handover to the Intel iMac
 
-Phase 6.2 is complete and approved. The next development session will
-continue on the Intel iMac (macOS x86_64, Python 3.13.3). Phase 6.3 —
-Interactive Wiring is next and has not started.
+**Phases 6.3 and 6.3.1 are complete and approved.** The owner completed
+the final native visual and functional review of the combined schematic
+editor on the Intel iMac. Phase 6.4 is next. Neither Phase 6.4 nor Phase 7
+has started. Preserve the local iMac backup stash.
+
+The final combined validation on Intel macOS 15.5 (x86_64), Python 3.13.3,
+PySide6 6.12.1 and NumPy 2.5.5 passed all 1,550 tests in 160.20 s with Qt
+offscreen and warnings as errors. No failures or skips. All eight extended
+precision cases ran. Dependency, Ruff lint and format, strict mypy, Git
+whitespace and documentation checks passed. The closing review reused
+that run because only documentation changed afterward. The smaller
+test counts below describe earlier stages of development.
 
 Read [AGENTS.md](../AGENTS.md) and check `git status --short --branch`.
 On clean local `main`, run `git pull --ff-only origin main` and re-read
@@ -13,13 +22,281 @@ skip the pull if dirty. Stop on unexpected divergence or conflicts.
 Use the iMac clone's own `.venv`. The ARM64 results below apply to the
 MacBook Air. No full rerun is needed just to resume work.
 
-For [Phase 6.3](product-requirements.md#direct-wiring-planned-for-phase-63),
-start wiring directly from a terminal or junction without W or a Wire tool.
-Keep body selection and placement separate. Crossings and coincident
-terminals alone never create connections. See the [architecture](architecture.md)
-and [UI guidelines](ui-design-guidelines.md). Phase 4.4 comparison with
-VituixCAD and measured loudspeakers remains pending and does not block
-schematic editor development.
+The [Phase 4.4 comparison](simulation-workspace.md#phase-44--deferred-validation)
+with VituixCAD and measured loudspeakers remains deferred. The combined
+editor still needs validation on Apple Silicon, Windows and Linux.
+Keep physical wheel and Shift-wheel checks on both measurement plots,
+trackpad, display scaling and native focus checks separate from the
+Intel schematic approval.
+
+### Approved Phase 6.4 navigation and value editing
+
+Implement [interactive value editing](product-requirements.md#component-values)
+with Free value, E6, E12 and E24, using published preferred values.
+Changing series must preserve the current value until the user edits it.
+The current wheel and trackpad behavior is unchanged.
+In Phase 6.4 use Cmd on macOS and Ctrl on Windows/Linux with the wheel
+for pointer-anchored schematic zoom regardless of selection. Shift scrolls
+horizontally. A plain wheel scrolls vertically or, with exactly one R, L
+or C selected, adjusts its value in the selected E-series. Synchronize
+properties, labels and simulation. Preserve middle-button panning,
+two-finger scrolling and pinch zoom. Trackpad scrolling must never edit
+values. In diagrams move the Shift range gesture to Cmd/Ctrl, preserving
+vertical scrolling, upper-limit rules, 5 dB and 5 Ω steps and −/+ buttons.
+See the [approved wheel behavior](product-requirements.md#wheel-navigation-and-value-editing-in-phase-64).
+
+### Approved Phase 6.4 driver assignment workflow
+
+Documentation only. Keep new driver symbols unassigned until Phase 6.4.
+Then propose the first unused Project Drivers entry in list order for
+the active version, show it in the preview and allow later changes in
+Component Properties. If none are unused, offer creation, intentional
+reuse or cancellation. Omit reuse if the list is empty. Create a named
+empty definition in Drivers and assign it in one placement transaction
+without leaving Crossover. Never create entries for previews or cancelled
+placements. Preserve distinct electrical identities, shared measurements
+and independent-source confirmations. See the [approved requirements](product-requirements.md#driver-assignment-in-phase-64).
+
+### Approved Phase 7 diagram presentation
+
+Future work only. Offer a compact selector for one, two, four or six
+diagrams. Proposed arrangements are full size, a vertical pair, 2 × 2
+and two columns by three rows. Let each position show a working diagram
+type. Restore the user's global layout and type choices at startup and
+across projects. Double-clicking a header or using a compact icon should
+maximize or restore that diagram without losing axes, curves or inspection
+settings or changing any calculation.
+
+Plan horizontal and vertical frequency-angle sonograms with a color scale
+and legend. Use absolute or on-axis-normalized levels only where supported.
+Distinguish measurements, interpolation and gaps. Never invent angular data.
+The current directivity panels supply axes and grids. Data preparation,
+coverage handling and color rendering remain future work. See the
+[Phase 7 requirements](product-requirements.md#diagram-configuration)
+and [reuse assessment](architecture.md#phase-7-diagram-presentation).
+
+## Phase 6.3.1 — Schematic editing refinements
+
+The [editor guide](schematic-editor.md) covers direct terminal, wire,
+branch and Ground attachments, including placing one fully open part
+by dragging it. Clear series insertion has priority. Double-click empty
+space while wiring for a persistent free end. Click it to continue.
+Double-click a clear wire to start a provisional branch. Dots identify
+actual branches. Local cleanup preserves necessary bends and anchors.
+
+The link tools choose **Keep connections** or **Disconnect on move**.
+Alt/Option temporarily reverses the mode. Explicit disconnection can
+split a shared contact and leave the external wire in place. Enclose
+complete symbols and wires, Shift-add and move or delete the selection
+in one transaction. Schema 2, schema 1 reading, dependencies and the
+scientific solver are unchanged. Legacy cuts with unexplained connections
+and unsafe wire geometry still require a different edit.
+
+### Phase 6.3.1 series insertion at segment boundaries
+
+The previous three-step clearance on each side rejected an exact fit
+from C1 to a bend. A clear span now needs two steps from the snapped
+center to each pin. Validate both boundary contacts separately. Retain
+outside bends and branches, and keep only nonempty leads. Junctions
+inside the span and ambiguous crossings still prevent insertion. The
+two former clearance tests now allow a pin at a junction or terminal
+and check rejection one step beyond the boundary.
+
+The full Intel Qt offscreen run with warnings as errors passed 1,550
+tests in 160.20 s with no skips or failures, including all eight precision
+cases. All 1,516 previous cases remain, with 34 additional cases.
+Dependency, Ruff lint and formatting, strict typing, documentation and
+Git whitespace checks passed.
+
+The two-capacitor circuit matched an independently wired reference for
+input impedance and load voltage at five frequencies. The impedance
+also matched the analytical series sum. Separate checks of 256 combinations
+of tool, direction, axis and residual length verified each remaining
+grid edge and terminal polarity. Offscreen review covered 32 states in
+both themes at 1× and 2×. The owner subsequently approved the final
+combined implementation. See the [two-capacitor example](schematic-editor.md#place-a-series-component).
+
+### Previous Phase 6.3.1 toolbar rotation and component deletion
+
+Right-click while holding the left button during toolbar placement to
+toggle the displayed orientation. A manual turn overrides automatic
+alignment. Check the contact rings and series preview before releasing.
+Delete removes only selected wires. Unselected leads keep their paths
+and end at surviving contacts or amber free ends. Deleting a series part
+leaves a gap for a replacement. Mixed deletions still protect sources,
+shared references and project driver data.
+
+The full Intel Qt offscreen run with warnings as errors passed 1,516 tests
+in 154.08 s with no skips or failures, including all eight precision cases.
+All 1,483 prior cases remain. Fourteen cases in seven test functions now
+expect preserved leads. Added 19 placement and 14 deletion cases.
+An independent check of 231 single, pair and triple symbol selections
+on the two-way example preserved all 61 grid steps of unselected wiring
+and the reference node. Dependency, lint, formatting, strict typing,
+documentation and Git whitespace checks passed.
+
+Offscreen review covered 32 states across both themes at 1× and 2×.
+Checks included repeated secondary clicks during a toolbar drag, Escape,
+series insertion, deletion and replacement across the amber ends.
+
+### Previous Phase 6.3.1 wire reconnection and free wires
+
+The owner confirmed single-component reconnection on the iMac. In
+**Disconnect on move**, wires, groups and mixed selections now use the
+same snapped destination checks for exposed terminals and wire ends.
+Preview and release evaluate the same edit. Internal connections remain
+intact. Crossings and ambiguous targets do not create contacts.
+
+Double-click empty grid space to start a wire, click to add bends and
+double-click empty space to finish with an open end. A click on a valid
+contact connects it. Escape discards the preview. Schema 2 stores free
+wires using the existing junctions and routes. A wire network without
+any component or reference connection leaves simulation results and
+confirmation choices intact. Changes to circuit connectivity still
+invalidate results.
+
+The full Intel Qt offscreen run with warnings as errors passed 1,483
+tests in 146.09 s with no skips or failures, including all eight precision
+cases. All 1,419 previous cases remain. Four expectations now account for
+valid destination contacts. The 64 additional cases cover reconnection,
+free wires, cancellation, persistence, version isolation and simulation.
+A low-pass wired before component placement matched analytical impedance
+and load voltage at five frequencies. Synthetic two- and three-way
+networks retained their results with electrically irrelevant wiring.
+
+Offscreen checks covered 32 states across both themes at 1× and 2×.
+Dependency, Ruff lint and formatting, strict mypy, documentation and Git
+whitespace checks passed. Regression cases cover drawing a free wire,
+moving both ends onto two capacitor terminals, detaching and returning
+it, branching and cancelling a move.
+
+### Previous Phase 6.3.1 reconnection and movement controls
+
+In **Disconnect on move**, a single detached part can reconnect at the
+original or a different pair of free ends. Other clear contacts include
+terminals, junctions and wire segments. A single Ground can reconnect.
+Aligned leads can replace a clear wire span in series. The preview shows
+cuts and new contacts together. Escape cancels the gesture and release
+publishes one validated change. Group, wire selection and protected source
+rules are unchanged. The two movement modes now share a compact switch at
+the right of the component toolbar.
+
+The full Intel Qt offscreen run with warnings as errors passed 1,419 tests
+in 172.03 s with no skips or failures, including all eight precision cases.
+All previous 1,400 cases remain, with 19 new cases. Reconnecting a driver
+twice restored the original circuit, complex impedance and acoustic sum.
+Separate checks covered 16 unambiguous returns across four component types
+and four orientations and a move between parallel paths. A conductor passing
+through the other open end makes the target ambiguous. Route it clear first.
+
+Verified 28 offscreen canvas states in both themes at 1× and 2× and checked
+the toolbar at 820 and 1500 logical pixels of window width. The 16-pixel
+icons retain 28 × 28 targets and a single 31-pixel toolbar row. The gap
+from Driver to the mode controls grew from 25 to 263 logical pixels.
+Dependency, Ruff lint and formatting, strict typing, Git whitespace and
+documentation checks passed.
+
+### Previous Phase 6.3.1 connection refinements
+
+Following native review, placement and single open-part movement now use
+the snapped geometry for both preview and confirmation. The previous
+three- and five-pixel pointer checks no longer apply. Series clearance,
+contact ambiguity and alternative path checks remain. Ground rings show
+local attachment independently of the global reference. The directly
+attached source return keeps its seamless appearance.
+
+On the Intel iMac the full Qt offscreen run with warnings as errors passed
+1,400 tests in 161.32 s with zero failures or skips. All eight precision
+cases ran. The 1,378 previous cases remain, with 22 additional cases.
+The zoomed four-pixel offset now confirms insertion on a clear span.
+A separate drop near the junction retains the insufficient-clearance
+check. Dependency, Ruff lint and formatting, strict mypy, documentation
+and Git whitespace checks passed.
+
+Offscreen review covered 32 states across both themes at 1× and 2×.
+Checked a capacitor on a horizontal wire, a Ground on a separate return,
+open rings before attachment and after disconnection, and the source
+return. Additional checks covered Ground on a pin, junction and free end.
+
+### Earlier Phase 6.3.1 validation
+
+The full Intel Qt offscreen run with warnings as errors passed 1,378
+tests in 144.71 s. Zero failures or skips. All eight precision cases ran.
+The original 1,328 cases remain. Expectations now cover two extra toolbar
+buttons, toolbar detachment, retained free ends and removal of redundant
+taps after cutting or deleting a branch. The 50 new tests cover contact
+and gesture sequences, drawing and version round trips, selection and
+transaction boundaries. Dependency, lint, formatting, strict typing,
+Git whitespace and local documentation checks passed.
+
+A directly assembled second-order low-pass matched its analytical voltage
+and complex impedance at five frequencies. Adding a direct shunt and Ground
+to synthetic two-way and three-way designs matched independent circuits for
+driver transfer, complex input impedance, individual acoustic responses
+and coherent totals. The comparison used the existing tolerances of
+3 × 10⁻¹² relative and 10⁻¹² absolute. Editing an open spur on an existing
+node preserved the current result. Disconnecting the shunt invalidated it.
+
+Offscreen checks covered 12 visual states per theme at 1× and 2×, with
+enlarged fonts at 2×. The toolbar stayed one row of 31 logical pixels at
+the respective minimum window sizes (820 × 600 and 1104 × 840). Checked
+attachment and branch previews, open and joined paths, bends, crossings,
+both movement modes, shared contacts, marquee selection, deletion and
+cleanup. Labels near the viewport edge may require panning or zooming.
+
+## Phase 6.3 — Interactive Wiring and Advanced Schematic Editing
+
+The [editor guide](schematic-editor.md) covers direct wiring, orthogonal
+waypoints, explicit taps, wire deletion, series insertion, multiple selection,
+marquee and connected or disconnected movement. Open pins have amber rings.
+The single-symbol rotation command is **Rotate**. The [transaction rules](architecture.md#interactive-wiring-and-editing-transactions)
+preserve schema 2 with schema 1 reading. Ambiguous unrouted cuts are refused.
+Dense layouts may need manual spacing. No general router or undo stack.
+
+### Intel baseline and review
+
+Before Phase 6.3, the local offscreen suite at `8243ab0` on macOS 15.5
+x86_64, CPython 3.13.3, PySide6 6.12.1 and NumPy 2.5.5 passed all 1,273
+cases in 126.68 s with warnings as errors. Zero skipped or failed. All eight
+extended-precision cases skipped on ARM64 passed on Intel. Dependency,
+Ruff, formatting, strict mypy and Git checks passed. The owner confirmed
+startup, placement, movement, physical wheel zoom and middle-button
+panning in the Phase 6.2 schematic editor. The later combined editor
+approval includes toolbar placement. Normal and Shift-wheel input on
+both measurement plots still requires separate physical checks.
+
+### Phase 6.3 validation
+
+On the same Intel environment, the final full Qt offscreen run with
+warnings as errors passed 1,328 cases in 157.97 s, zero skipped or failed.
+All eight precision cases ran. The 1,273 existing cases include the
+zoomed drop regression, now offset four pixels from the wire for open
+placement. One of the 55 additional cases checks series insertion at the
+original one-pixel offset. Four initial preview failures depended on
+offscreen cursor delivery. Those tests now send button-free Qt movement
+events directly to the viewport and check the delivered coordinates.
+Dependency, Ruff lint and formatting, strict mypy, Git whitespace and
+local documentation link checks passed.
+
+Offscreen review covered both themes at minimum size, 1× and 2× scaling,
+enlarged text, pin states, routing, clear and blocked insertion targets,
+crossings, junctions, selected wires, marquee, both group previews and
+synthetic two-way and three-way drawings. Voltage labels now clear short
+vertical returns of up to three grid steps. Check spacing in dense drawings.
+
+An independent check of 192 single-edge deletions across all 64 graphs of
+four contacts matched the remaining conductive paths. Wired low-pass and
+high-pass filters, a series notch branch, impedance compensation and a
+balanced bridge matched analytical references. Synthetic two-way and
+three-way networks built from open pins agreed with directly constructed
+ones for complex impedance, individual responses and coherent totals at
+958 frequencies and 0°, 15° and 30° horizontally. Maximum absolute impedance
+difference was below 2 × 10⁻¹³ Ω. Reopening and resaving preserved the
+archive member contents. These checks do not replace Phase 4.4.
+
+The first native review led to Phase 6.3.1 above. The owner approved both
+phases together on the Intel iMac. Further platform validation on
+Apple Silicon, Windows and Linux remains outstanding for this phase.
 
 ## Committed milestones
 
@@ -42,6 +319,8 @@ schematic editor development.
 | [Portable project persistence foundation](project-format.md) (5.1) | `e9fb22f` |
 | Desktop file management and compact measurement import dialogs (5.2) | `c420287` |
 | Schematic editor foundation and version-specific graphical layouts (6.1) | `584e3b9` |
+| Interactive placement and manipulation (6.2) | `8243ab0` |
+| [Interactive wiring and advanced schematic editing](schematic-editor.md) (6.3 and 6.3.1) | `feat: implement interactive schematic wiring and advanced component editing` |
 
 ## Phase 6.2 — Interactive Component Placement (completed and approved)
 
@@ -65,7 +344,7 @@ Dense layouts may need manual spacing between values and nearby symbols.
 Only local wire ends are adjusted. Unsafe bends reject the edit. There is
 no obstacle avoidance, value editing, driver assignment, source insertion
 or undo history. Loaded source-less versions remain source-less. Direct
-terminal wiring without W or a Wire tool remains planned for Phase 6.3.
+terminal wiring without W or a Wire tool followed in Phase 6.3.
 
 Full macOS ARM64 offscreen validation with Python 3.13.18 and warnings as
 errors covered 1,273 cases (1,263 retained and 10 new). 1,265 passed,
@@ -80,9 +359,7 @@ also have a regression test. The toolbar and driver drag preview were
 inspected in both themes at 1× and 2×. A zoomed drop over a wire preserved
 the existing routes, junctions and electrical nodes.
 
-Outstanding platform checks include physical mouse wheel zoom,
-middle-button panning and toolbar drag placement on the Intel iMac.
-Phase 6.2 validation on Intel macOS, Windows and Linux remains open.
+See the Intel handover above for later results and remaining platform checks.
 Use `python -m loudspeakerstudio` for the workspace and
 `python -m loudspeakerstudio.dev_schematic` for connected examples.
 
@@ -115,7 +392,7 @@ and wheel zoom, negative coordinates and workspace changes.
 Run `python -m loudspeakerstudio.dev_schematic` and switch between Two-way
 and Symbols for native inspection. Zoom out for the full sheets. Phase 6.2
 adds placement and movement. Property editing and undo/redo remain pending.
-Direct wiring without a Wire tool is planned for Phase 6.3.
+Phase 6.3 added direct wiring without a Wire tool.
 
 Full offscreen validation on macOS ARM64, Python 3.13.18, with warnings as
 errors covered 1,232 cases (1,227 retained and five new). 1,224 passed,
@@ -129,10 +406,10 @@ Offscreen review covered both themes, all rotations, the minimum window,
 enlarged fonts, 2× scaling and synthetic two-way and three-way drawings.
 Synthetic Qt tests covered pointer-anchored wheel and pinch zoom, middle
 and Space drag, two-axis scrolling, gesture overlap and view preservation.
-Physical mouse wheel zoom and middle-button dragging on the Intel iMac
-still need verification. Qt may report ambiguous scroll events
+The owner later confirmed physical wheel zoom and middle-button dragging
+on the Intel iMac. Qt may report ambiguous scroll events
 as described in the [UI guidelines](ui-design-guidelines.md#engineering-grids-and-plot-ranges).
-Phase 6.1 validation on Intel macOS, Windows and Linux remains outstanding.
+Further platform validation remains outstanding.
 
 ## Phase 5.2 — Project File Management and UI Integration (completed and approved)
 
@@ -527,7 +804,7 @@ No new platform results for Intel, Windows or Linux.
 
 - Driver library
   integration, its schema, storage details and user interface remain open.
-- Interactive wiring remains pending. Drivers plots show original
+- Drivers plots show original
   measurements with adjustable views and no project corrections. Import validation
   cannot establish compatible measurement references or angular coverage.
 - Circuit assignments identify the required measurements.
@@ -553,12 +830,12 @@ large fonts and import errors. Other platforms have no new results here.
 
 ## Historical local validation
 
-Each computer uses its own clone, local `.venv` and authenticated GitHub SSH
+Each computer uses its own clone, local `.venv` and authenticated GitHub
 access. The records below do not establish results for a specific commit.
 
 - **iMac, macOS Intel x86_64, Python 3.13.3.** The README documents initial
   environment verification on macOS 15.5 and local offscreen Qt testing.
-  No current suite totals or native Qt result are recorded for this machine.
+  See the Phase 6.3 handover above for later Intel results.
 - **MacBook Air, macOS Apple Silicon ARM64, Python 3.13.18, PySide6 6.12.1.**
   The owner reported successful application startup and `pip check`.
 

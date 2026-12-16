@@ -76,7 +76,11 @@ allowed imports and the testing strategy.
 [`pyproject.toml`](pyproject.toml) pins these eight versions and configures
 pytest, Ruff and mypy. Indirect dependency versions may change on reinstall.
 The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
-Local verification on this Intel Mac includes offscreen Qt tests.
+The full suite for Phases 6.3 and 6.3.1 passed all 1,550 tests on Intel
+macOS with Qt offscreen and no skips. The project owner approved the
+schematic editor after a native visual and functional review on the iMac.
+See [development status](docs/development-status.md) for the remaining
+platform checks and deferred real-world comparison.
 See [Continuous integration](#continuous-integration) for CI coverage.
 
 In [VS Code](https://code.visualstudio.com/docs/python/environments), open
@@ -137,13 +141,38 @@ forget them. Startup never reopens a file automatically.
 
 Click a symbol to inspect it. Zoom at the pointer with the wheel or a
 supported trackpad pinch. Pan with a middle-button drag, two-finger scroll
-or Space and primary-button drag. In Crossover, drag a tool onto the canvas
-and release to place it immediately.
+or Space and primary-button drag. In Crossover, drag a tool onto the canvas.
+Keep the left button down and right-click to rotate. Release the left
+button to place the previewed component.
 Alternatively, click a tool or focus the canvas and press R, L, C, G or D.
 Right-click to rotate the preview, click once to place or press Escape to cancel. Drag a symbol to
 move it. Right-click a placed symbol for rotation or deletion. Sources
-are protected from deletion. Wiring and value editing remain pending.
-See the [placement guide](docs/product-requirements.md#single-shot-placement).
+are protected from deletion. Value editing and driver assignment remain pending.
+
+Click a pin, Ground, branch dot or amber wire end to start wiring.
+To draw before placing components, double-click an empty grid point.
+Click empty positions for optional bends. Double-click empty space
+to finish with a free end. Click another terminal, end or clear wire to
+connect. Double-click a wire to start a branch. Ordinary crossings and
+bends have no dot. Removing a branch cleans up redundant junctions.
+
+Look for contact rings when placing pins on a wire, terminal, junction
+or free end. **Branch on wire** keeps the conductor continuous.
+**Insert in wire** replaces a clear span with the part. It can cover the
+whole straight section, even from a pin to a bend. The same previews
+apply when moving one open component. Shift-click or drag an enclosure
+to select whole symbols and wires. Delete or Backspace removes the
+eligible selection. Unselected wires stay in place when you delete a part.
+Align a replacement with the amber ends to reconnect it.
+The link buttons at the right of the toolbar select
+**Keep connections** or **Disconnect on move**. Alt (Option on macOS)
+temporarily reverses the mode. To reconnect a detached wire or part,
+align its free ends or pins with their destinations. The same applies
+to exposed contacts of a mixed selection. Check for **Reconnect** and
+a ring at each intended contact before release. Escape cancels the gesture.
+See the [editor guide](docs/schematic-editor.md)
+and [placement guide](docs/product-requirements.md#single-shot-placement).
+
 To inspect a routed example and a symbol sheet, run
 `python -m loudspeakerstudio.dev_schematic` in the activated environment.
 Switch versions and zoom out to inspect the full drawings. This separate
