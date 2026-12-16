@@ -620,6 +620,15 @@ results. `simulation._mna` assembles and solves bounded batches with
 independent voltage-source constraints and numerical checks. The caller
 retains measurement selection, coverage and interpolation diagnostics.
 
+## Single-input electrical response
+
+[Phase 3.4](electrical-response.md) consumes a validated `NetworkResult`
+through `simulation.electrical_response`. The solver carries driver component
+UUIDs alongside branch data. Post-processing uses the solved differential
+voltages and source current directly and publishes immutable driver voltage
+ratios and system input impedance. It requires no topology or project lookup.
+Acoustic processing remains separate.
+
 ## Project data and ownership
 
 Represent these distinctions in `models` independently of the storage schema.

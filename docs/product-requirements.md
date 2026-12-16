@@ -493,9 +493,6 @@ of the format chosen.
 
 ## Deferred features
 
-Before defining enclosure simulation requirements, explicitly ask the project
-owner about the additional requirement they intend to propose.
-
 - Enclosure simulation, including closed boxes, bass reflex, passive
   radiators, transmission lines, horns and bandpass systems. Enclosure-based
   cone excursion and port velocity analysis are also deferred.
@@ -507,3 +504,35 @@ owner about the additional requirement they intend to propose.
 - Active crossovers, DSP and automatic crossover optimization.
 - Multi-component worst-case and Monte Carlo tolerance analysis.
 - Separate immutable simulation snapshots.
+
+### Bass-reflex port end corrections
+
+Future vented enclosure simulation must support geometry-dependent port
+end corrections. Distinguish the physical port length from the effective
+acoustic length. Support both calculation directions in each mode. Given
+the physical port length, calculate the tuning frequency. Given a target
+tuning frequency, calculate the required physical port length.
+
+| Mode | Treatment of acoustic length |
+| --- | --- |
+| Standard | Use a conventional bass-reflex calculation with inner and outer end corrections. |
+| Geometry corrected | Account for the port and cabinet geometry when calculating the acoustic length correction. |
+| Manual correction | Apply an acoustic length correction specified by the user. |
+
+Investigate and account for the following influences during model development.
+
+- Conventional corrections at the inner and outer openings.
+- Distances from each opening to adjacent cabinet walls.
+- Ports that share one or more walls with the cabinet.
+- Round and rectangular cross-sections, including slot ports.
+- Clearance between the port opening and an opposing cabinet wall.
+- Flares and rounded openings where supported by scientific evidence.
+
+Evaluate published analytical approaches. Where necessary, assess numerical
+acoustic methods or validated precomputed correction tables. Exclude
+unsupported empirical factors. Validation against measurements of real
+enclosures is essential. Document the validated range of geometries and
+conditions and limit accuracy claims to that evidence.
+
+The final mathematical approach and UI design remain open until the
+enclosure simulation phase.

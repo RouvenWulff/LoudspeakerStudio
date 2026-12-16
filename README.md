@@ -131,6 +131,8 @@ with phase independently of the desktop. The
 checks measurement coverage and evaluates complex electrical impedance
 within measured limits. The [electrical network solver](docs/network-solver.md)
 computes RMS node and branch voltages and currents for in-memory circuits.
+For one amplifier source, [electrical response analysis](docs/electrical-response.md)
+returns complex driver voltage ratios and complete system input impedance.
 
 In **Drivers**, select a driver and a measurement tab. Use the toolbar or
 drop local files onto the inventory to [review measurements](docs/measurement-import.md).

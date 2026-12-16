@@ -67,8 +67,10 @@ extrapolation or nominal fallback occurs. The caller owns provenance and
 must supply unsmoothed complex data with measured phase. An already resolved
 vector alone cannot establish provenance.
 
-`NetworkResult.frequency_hz` holds the input grid. The following read-only
-mappings expose complex128 RMS vectors in the same order. Immutable byte
+`NetworkResult.frequency_hz` holds the input grid. The tuple
+`driver_component_ids` identifies driver branches in ascending UUID order for
+[single-input response analysis](electrical-response.md). The following
+read-only mappings expose complex128 RMS vectors in frequency grid order. Immutable byte
 snapshots separate the results from caller-owned arrays.
 
 | Property | UUID key | Quantity |

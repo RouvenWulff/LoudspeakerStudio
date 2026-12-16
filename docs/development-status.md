@@ -2,7 +2,7 @@
 
 ## Committed milestones
 
-Phase 3.3 builds on Phase 3.2 (`05751ae`). See the [architecture](architecture.md)
+Phase 3.4 builds on Phase 3.3 (`0c1dc41`). See the [architecture](architecture.md)
 for module boundaries and the [README](../README.md) for setup and launch.
 
 | Completed work | Git reference |
@@ -16,6 +16,36 @@ for module boundaries and the [README](../README.md) for setup and launch.
 | Drivers refinements and interactive measurement diagrams (2.5.1 and 2.6) | `8e727cc` |
 | Complex impedance and passive electrical component foundations (3.1) | `8a2d510` |
 | Frequency grids, common coverage and complex impedance interpolation (3.2) | `05751ae` |
+| Electrical network solver using modified nodal analysis (3.3) | `0c1dc41` |
+
+## Phase 3.4 — completed and reviewed
+
+[Electrical response analysis](electrical-response.md) derives complex driver
+voltage ratios, RMS terminal voltages, gain, phase and complete input
+impedance from a single-source network result. The API preserves driver
+component UUIDs and diagnostics. Zero input voltage prevents normalization.
+Zero transfer yields −∞ dB and undefined phase. A solved zero current
+gives infinite impedance magnitude with invalid complex value and phase.
+Multiple sources remain supported by the solver alone.
+
+On macOS 15.3.2 ARM64 with Python 3.13.18, the full offscreen suite with
+warnings as errors collected 1,000 tests (973 existing and 27 new).
+992 passed and eight existing extended-precision cases were skipped.
+Dependency consistency, Ruff lint and formatting, and mypy passed.
+An isolated Python process ran the calculation without Qt. Independent
+series/parallel references verified both benchmark circuits on all 958
+frequencies. Median complete runtime was 6.12 ms (two-way) and 10.69 ms
+(three-way). No new results for other platforms or native GUI execution.
+
+The final review confirmed the unchanged 1,000-case suite. Additional
+two-way and three-way examples combined woofer impedance compensation
+with a tweeter notch. Driver ratios, terminal voltages, input current
+and impedance agreed with independent series/parallel calculations at
+0.2, 2.83 and 15 V RMS across all 958 frequencies.
+
+Validation with explicitly supplied real driver measurements remains
+pending. The examples use synthetic data. No acoustic processing or
+desktop integration was added. Phase 4.1 has not started.
 
 ## Phase 3.3 — completed and reviewed
 
@@ -63,7 +93,7 @@ This check used synthetic data and did not verify physical driver measurements.
 The dense solver can reject extreme but solvable networks. Precision lost
 in float64 node potentials cannot be restored by subtracting them.
 Project-level measurement selection, desktop wiring, transfer functions
-and acoustic calculations remain outside this phase. Phase 3.4 has not started.
+and acoustic calculations were outside Phase 3.3.
 
 ## Phase 3.2 — completed and reviewed
 
@@ -133,8 +163,10 @@ or other-platform results for this numerical phase.
 
 - [Show Min/Max](product-requirements.md#show-minmax-for-impedance-future)
   is a future global preference for measured and simulated impedance.
-- Before defining enclosure simulation requirements, ask the owner about
-  their intended additional requirement.
+- [Bass-reflex port end corrections](product-requirements.md#bass-reflex-port-end-corrections)
+  are approved for future enclosure simulation. Both tuning directions
+  and three correction modes are required. Model selection, UI design
+  and essential validation against real enclosures belong to that phase.
 - Revisit optional classification-specific icons with the owner during
   personal driver library development. No design decision has been made.
 

@@ -106,6 +106,7 @@ class NetworkResult:
     _currents: _Records = field(repr=False)
     _sources: _Records = field(repr=False)
     diagnostics: tuple[SimulationDiagnostic, ...]
+    driver_component_ids: tuple[UUID, ...]
 
     @property
     def frequency_hz(self) -> Real:
@@ -290,9 +291,8 @@ def solve_network(
     drivers = {} if driver_impedances is None else driver_impedances
     if not isinstance(drivers, Mapping):
         raise TypeError("Expected resolved impedances by component UUID")
-    extra = drivers.keys() - {
-        p.component_id for p in loads if isinstance(p, DriverElement)
-    }
+    driver_ids = {p.component_id for p in loads if isinstance(p, DriverElement)}
+    extra = drivers.keys() - driver_ids
     if extra:
         raise NetworkError("unexpected_impedance", components=tuple(extra))
     index = {node: i for i, node in enumerate(nodes)}
@@ -365,4 +365,5 @@ def solve_network(
         branches,
         MappingProxyType({s.component_id: branches[s.component_id] for s in sources}),
         tuple(diagnostics),
+        tuple(sorted(driver_ids)),
     )
