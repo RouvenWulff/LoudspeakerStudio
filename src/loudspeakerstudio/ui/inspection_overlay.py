@@ -1,0 +1,359 @@
+"""Mouse-transparent annotations in logical pixels, outside the plot layout."""
+
+from math import isfinite, isnan, log10
+from typing import TYPE_CHECKING
+
+import numpy as np
+import pyqtgraph as pg  # type: ignore[import-untyped]
+from numpy.typing import NDArray
+from PySide6.QtCore import QLocale, QPointF, QRectF, Qt
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetrics,
+    QImage,
+    QPainter,
+    QPaintEvent,
+    QPen,
+)
+from PySide6.QtWidgets import QWidget
+
+from .appearance import DARK
+
+if TYPE_CHECKING:
+    from .interactive_diagram import InteractiveDiagram
+
+
+def _regional(locale: QLocale | None = None) -> QLocale:
+    """Use regional punctuation without changing application or input defaults."""
+    regional = QLocale.system() if locale is None else QLocale(locale)
+    regional.setNumberOptions(
+        regional.numberOptions() & ~QLocale.NumberOption.OmitGroupSeparator
+    )
+    return regional
+
+
+def number(value: float, *, significant: int | None = None) -> str:
+    """Use two fixed decimals for magnitudes and significant digits for angles."""
+    if isnan(value):
+        return "—"
+    if not isfinite(value):
+        return "∞" if value > 0 else "−∞"
+    if significant is not None:
+        return _regional().toString(float(value), "g", significant)
+    return _regional().toString(float(value), "f", 2)
+
+
+def frequency(hz: float, locale: QLocale | None = None) -> str:
+    """Format display text only, independent of the UI language."""
+    return _regional(locale).toString(float(hz), "f", 1) + " Hz"
+
+
+def _free_label(
+    mask: NDArray[np.uint8],
+    bounds: QRectF,
+    width: int,
+    height: int,
+    marker: QPointF | None,
+    right: bool,
+) -> QRectF:
+    """Search clear rows near the marker or the preferred upper corner."""
+    area = bounds.toRect()
+    xmax, ymax = area.width() - width, area.height() - height
+    if min(xmax, ymax) < 0:
+        return QRectF()
+    x = xmax if right else 0
+    y = 0
+    if marker is not None:
+        x = max(0, min(xmax, round(marker.x() - area.left() - width / 2)))
+        y = max(0, min(ymax, round(marker.y() - area.top() - height - 12)))
+    region = mask[area.top() : area.bottom() + 1, area.left() : area.right() + 1]
+    # One cumulative count per column makes each candidate row independent
+    # of the number of samples in the plotted curves.
+    rows = np.cumsum(region != 0, axis=0, dtype=np.int32)
+    rows[height:] -= rows[:-height]
+    best = QRectF()
+    cost = float("inf")
+    for row in sorted(range(ymax + 1), key=lambda j: abs(j - y)):
+        if abs(row - y) >= cost:
+            break
+        counts = np.cumsum(rows[row + height - 1] != 0, dtype=np.int32)
+        counts[width:] -= counts[:-width]
+        free = np.flatnonzero(counts[width - 1 :] == 0)
+        if not free.size:
+            continue
+        col = int(free[np.argmin(abs(free - x))])
+        score = abs(row - y) + abs(col - x)
+        if score < cost:
+            cost = score
+            best = QRectF(area.left() + col, area.top() + row, width, height)
+    return best
+
+
+def _place(
+    bounds: QRectF, anchor: QPointF, width: int, height: int, occupied: list[QRectF]
+) -> QRectF:
+    """Try nearby quadrants first, then free corners for coincident points."""
+    choices = []
+    for x in (
+        anchor.x() + 10,
+        anchor.x() - width - 10,
+        bounds.left(),
+        bounds.right() - width,
+    ):
+        for y in (
+            anchor.y() - height - 9,
+            anchor.y() + 9,
+            bounds.top(),
+            bounds.bottom() - height,
+            *(other.bottom() + 1 for other in occupied if other.width() > 14),
+        ):
+            rect = QRectF(
+                max(bounds.left(), min(x, bounds.right() - width)),
+                max(bounds.top(), min(y, bounds.bottom() - height)),
+                width,
+                height,
+            )
+            area = 0.0
+            for other in occupied:
+                overlap = other.intersected(rect)
+                area += (
+                    overlap.width()
+                    * overlap.height()
+                    * (5 if other.width() < 14 else 1)
+                )
+            distance = (rect.center() - anchor).manhattanLength()
+            choices.append((area, distance, rect))
+    return min(choices, key=lambda c: c[:2])[2]
+
+
+class Overlay(QWidget):
+    """Project cached values on each paint so resize cannot displace markers."""
+
+    def __init__(self, diagram: "InteractiveDiagram") -> None:
+        super().__init__(diagram)
+        self.diagram = diagram
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.theme = DARK
+        self.extrema: list[tuple[str, float, float, QColor]] = []
+        self._layout_key: tuple[object, ...] | None = None
+        self.labels: list[tuple[str, QRectF, QPointF | None]] = []
+        self.hz: float | None = None
+        self.dot: tuple[float, QColor] | None = None
+        self.text = ""
+        self.pointer = (0.0, 0.0)
+        self.panel = QRectF()
+        diagram.view.sigResized.connect(self.update)
+
+    def clear_cursor(self) -> None:
+        self.hz = self.dot = None
+        self.text = ""
+        self.setAccessibleName("")
+        self.panel = QRectF()
+        self.update()
+
+    def point(self, x: float, y: float) -> QPointF:
+        d = self.diagram
+        return QPointF(d.plot.mapFromScene(d.view.mapViewToScene(QPointF(x, y))))
+
+    def in_view(self, hz: float, value: float) -> bool:
+        state = self.diagram.state
+        return (
+            state.frequency[0] <= hz <= state.frequency[1]
+            and state.magnitude[0] <= value <= state.magnitude[1]
+        )
+
+    def invalidate_labels(self) -> None:
+        self.labels.clear()
+        self._layout_key = None
+        self.update()
+
+    def _layout_labels(
+        self, bounds: QRectF, metrics: QFontMetrics, positions: list[QPointF | None]
+    ) -> None:
+        """Reserve the rendered traces once per plot change, never per mouse move."""
+        key = (
+            bounds,
+            metrics.height(),
+            metrics.horizontalAdvance("0"),
+            tuple(positions),
+        )
+        if self._layout_key == key:
+            return
+        self._layout_key = key
+        self.labels.clear()
+        # Rasterize open paths without filling them. A wide pen reserves
+        # clearance around segments, including the spaces in dashed phase.
+        image = QImage(self.size(), QImage.Format.Format_Grayscale8)
+        image.fill(0)
+        with QPainter(image) as p:
+            p.setPen(QPen(Qt.GlobalColor.white, 9))
+            for view in (self.diagram.view, self.diagram.phase_view):
+                for item in view.childGroup.childItems():
+                    if not isinstance(item, pg.PlotDataItem) or not item.isVisible():
+                        continue
+                    if item.opts["pen"] is not None:
+                        curve = item.curve
+                        p.drawPath(curve.sceneTransform().map(curve.getPath()))
+                    if item.scatter.isVisible():
+                        # Isolated samples and points-only plots have no line.
+                        xs, ys = item.getData()
+                        size = np.broadcast_to(item.opts["symbolSize"], xs.shape)
+                        visible = np.isfinite(ys) & (size > 0)
+                        transform = item.sceneTransform()
+                        for x, y in zip(xs[visible], ys[visible], strict=True):
+                            p.drawPoint(transform.map(QPointF(x, y)))
+            for pos in positions:
+                if pos is not None:
+                    p.drawEllipse(pos, 3, 3)
+        mask = np.frombuffer(image.bits(), dtype=np.uint8).reshape(
+            image.height(), image.bytesPerLine()
+        )
+        # If one label consumes the only space for its neighbor, retry
+        # with the other one first, then try opposite corners on narrow plots.
+        for order, corners in (((0, 1), False), ((1, 0), False), ((0, 1), True)):
+            blocked = mask.copy()
+            placed = []
+            for index in order:
+                label, hz, value, _ = self.extrema[index]
+                pos = positions[index]
+                text = f"{label}: {number(value)} Ω\n{frequency(hz)}"
+                if pos is None:
+                    text += "\nOutside view"
+                lines = text.splitlines()
+                width = max(map(metrics.horizontalAdvance, lines)) + 10
+                height = metrics.height() * len(lines) + 6
+                right = index == 1
+                if corners and pos is not None:
+                    right = pos.x() > bounds.center().x()
+                box = _free_label(
+                    blocked, bounds, width, height, None if corners else pos, right
+                )
+                if not box.isEmpty():
+                    reserved = (
+                        box.adjusted(-3, -3, 3, 3).toRect().intersected(image.rect())
+                    )
+                    blocked[
+                        reserved.top() : reserved.bottom() + 1,
+                        reserved.left() : reserved.right() + 1,
+                    ] = 255
+                placed.append((text, box, pos))
+            complete = all(not box.isEmpty() for _, box, _ in placed)
+            if not self.labels or complete:
+                self.labels = [placed[i] for i in order]
+            if complete:
+                break
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        if not self.extrema and self.hz is None:
+            return
+        state = self.diagram.state
+        left, right = state.log_frequency
+        low, high = state.magnitude
+        view = QRectF(self.point(left, high), self.point(right, low))
+        bounds = view.intersected(QRectF(self.rect())).adjusted(2, 2, -2, -2)
+        if bounds.width() < 40 or bounds.height() < 20:
+            return
+        with QPainter(self) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            font = QFont(self.font())
+            font.setPixelSize(max(10, round(self.fontMetrics().height() * 0.68)))
+            painter.setFont(font)
+            metrics = painter.fontMetrics()
+            occupied: list[QRectF] = []
+
+            def dot(pos: QPointF, color: QColor) -> None:
+                painter.setPen(QPen(QColor(self.theme.canvas), 1.2))
+                painter.setBrush(color)
+                painter.drawEllipse(pos, 3.8, 3.8)
+                occupied.append(QRectF(pos.x() - 5, pos.y() - 5, 10, 10))
+
+            cursor_dot = None
+            if self.hz is not None:
+                x = log10(self.hz)
+                painter.setPen(QPen(QColor(self.theme.muted), 1, Qt.PenStyle.DashLine))
+                painter.drawLine(self.point(x, low), self.point(x, high))
+                if self.dot:
+                    cursor_dot = self.point(x, self.dot[0])
+            positions = []
+            for label, hz, value, color in self.extrema:
+                pos = None
+                if self.in_view(hz, value):
+                    pos = self.point(log10(hz), value)
+                    dot(pos, color)
+                positions.append(pos)
+            if positions:
+                self._layout_labels(bounds, metrics, positions)
+            for (_, rect, pos), (_, _, _, color) in zip(
+                self.labels, self.extrema, strict=True
+            ):
+                if rect.isEmpty():
+                    continue
+                if pos is not None:
+                    end = QPointF(
+                        max(rect.left(), min(pos.x(), rect.right())),
+                        max(rect.top(), min(pos.y(), rect.bottom())),
+                    )
+                    ink = QColor(color)
+                    ink.setAlpha(155)
+                    painter.setPen(QPen(ink, 1))
+                    painter.drawLine(pos, end)
+                occupied.append(rect.adjusted(-3, -3, 3, 3))
+            for text, rect, _ in self.labels:
+                if not rect.isEmpty():
+                    self._draw(painter, text, rect)
+            if cursor_dot is not None and self.dot:
+                dot(cursor_dot, self.dot[1])
+            if self.text:
+                mouse = self.point(*self.pointer)
+                occupied.append(QRectF(mouse.x() - 7, mouse.y() - 7, 14, 14))
+                self.panel = self._box(self.text, metrics, bounds, mouse, occupied)
+                self._draw(painter, self.text, self.panel)
+
+    @staticmethod
+    def _box(
+        text: str,
+        metrics: QFontMetrics,
+        bounds: QRectF,
+        anchor: QPointF,
+        occupied: list[QRectF],
+    ) -> QRectF:
+        lines = text.splitlines()
+        width = max(map(metrics.horizontalAdvance, lines)) + 10
+        height = metrics.height() * len(lines) + 6
+        return _place(
+            bounds,
+            anchor,
+            min(width, int(bounds.width())),
+            min(height, int(bounds.height())),
+            occupied,
+        )
+
+    def _draw(self, painter: QPainter, text: str, rect: QRectF) -> None:
+        painter.setBrush(QColor(self.theme.header))
+        painter.setPen(QPen(QColor(self.theme.border), 1))
+        painter.drawRoundedRect(rect, 4, 4)
+        painter.setPen(QColor(self.theme.text))
+        lines = text.splitlines()
+        step = (rect.height() - 4) / len(lines)
+        for i, line in enumerate(lines):
+            row = QRectF(
+                rect.left() + 4, rect.top() + 2 + step * i, rect.width() - 8, step
+            )
+            # Fit units and phase even when the right axis leaves little
+            # horizontal room. Only long names may be elided.
+            painter.save()
+            metrics = painter.fontMetrics()
+            if " · " not in line and metrics.horizontalAdvance(line) > row.width():
+                font = painter.font()
+                font.setStretch(
+                    max(1, int(99 * row.width() / metrics.horizontalAdvance(line)))
+                )
+                painter.setFont(font)
+            short = painter.fontMetrics().elidedText(
+                line, Qt.TextElideMode.ElideRight, int(row.width())
+            )
+            painter.drawText(
+                row, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, short
+            )
+            painter.restore()

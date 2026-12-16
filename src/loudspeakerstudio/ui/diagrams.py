@@ -193,7 +193,15 @@ class DiagramWorkspace(QWidget):
         layout = QGridLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(1)
-        self.panels = [Diagram(*spec) for spec in _PANELS]
+        from .result_plots import ResultDiagram
+
+        self.response = ResultDiagram("SPL", "dB SPL", (60, 110, 5))
+        self.impedance = ResultDiagram("Impedance", "Ω", (0, 40, 5))
+        self.response.inspection.link(self.impedance.inspection)
+        self.panels = [
+            self.response if i == 0 else self.impedance if i == 2 else Diagram(*spec)
+            for i, spec in enumerate(_PANELS)
+        ]
         for index, panel in enumerate(self.panels):
             row, column = divmod(index, 2)
             layout.addWidget(panel, row, column)

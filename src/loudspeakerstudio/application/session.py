@@ -1,5 +1,6 @@
 """Manage one in-memory project without any presentation dependencies."""
 
+from collections.abc import Callable
 from dataclasses import replace
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
@@ -20,8 +21,14 @@ class ProjectSession:
     different version counts as an edit because the active ID is project data.
     """
 
-    def __init__(self) -> None:
-        self.new_project()
+    def __init__(self, project: Project | None = None) -> None:
+        self._project = project if project is not None else Project()
+        self._modified = False
+        self.on_change: Callable[[], None] | None = None
+
+    def _notify(self) -> None:
+        if self.on_change:
+            self.on_change()
 
     @property
     def project(self) -> Project:
@@ -37,11 +44,13 @@ class ProjectSession:
         """Start a fresh session after the caller has checked for unsaved edits."""
         self._project = Project()
         self._modified = False
+        self._notify()
 
     def _apply(self, updated: Project) -> None:
         if updated != self._project:
             self._project = updated
             self._modified = True
+            self._notify()
 
     def rename_project(self, name: str) -> None:
         """Change the project's display name."""

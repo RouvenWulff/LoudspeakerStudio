@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from math import isclose, isfinite, log10, ulp
-from sys import float_info
+from math import isclose, isfinite, log10
 
 import numpy as np
 from numpy.typing import NDArray
@@ -13,7 +12,6 @@ from numpy.typing import NDArray
 type Limits = tuple[float, float]
 type Samples = NDArray[np.float64]
 _GRAPHICS_MAX = float(np.finfo(np.float32).max)
-_MIN_HZ = ulp(0.0)
 
 
 def _check(label: str, bounds: Limits) -> None:
@@ -88,7 +86,7 @@ def _padded(bounds: Limits, minimum: float) -> Limits:
 
 def phase_limits(series: Iterable[Samples]) -> Limits:
     """Keep the conventional scale for wrapped phase and extend for real samples."""
-    data = list(series)
+    data = [p[np.isfinite(p)] for p in series if np.isfinite(p).any()]
     if not data:
         return -180, 180
     low, high = _bounds(data)
@@ -96,29 +94,3 @@ def phase_limits(series: Iterable[Samples]) -> Limits:
         return -180, 180
     low, high = _padded((low, high), 5)
     return min(-180, low), max(180, high)
-
-
-def fit_view(
-    view: DiagramView, series: Iterable[tuple[Samples, Samples, Samples | None]]
-) -> DiagramView:
-    """Fit the selected records, including samples outside the current viewport."""
-    rows = list(series)
-    first, last = _bounds(row[0] for row in rows)
-    # Pad in decades without exponentiating past the float64 endpoints.
-    margin = max(0.05, (log10(last) - log10(first)) * 0.05)
-    scale = 10**margin
-    frequency = max(_MIN_HZ, first / scale), min(float_info.max, last * scale)
-    if frequency[0] == frequency[1]:
-        frequency = first, first * 2
-    low, high = _padded(_bounds(row[1] for row in rows), 5)
-    phase = view.phase
-    phases = [p for _, _, p in rows if p is not None]
-    if view.show_phase and phases:
-        phase = _padded(_bounds(phases), 5)
-    return replace(
-        view,
-        frequency=frequency,
-        magnitude=(max(0, low) if view.impedance else low, high),
-        phase=phase,
-        auto_phase=False if view.show_phase and phases else view.auto_phase,
-    )

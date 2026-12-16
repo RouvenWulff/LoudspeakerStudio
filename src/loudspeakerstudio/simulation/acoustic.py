@@ -84,7 +84,14 @@ class AcousticReference:
     voltage_rms_v: float | None = None
     phase_mode: Literal["wrapped", "unwrapped", "unknown"] = "unknown"
 
+    # Relative crossover design keeps measured levels even if voltage is known.
+    preserve_level: bool = False
+
     def __post_init__(self) -> None:
+        if not isinstance(self.preserve_level, bool):
+            raise TypeError("Expected a boolean level policy")
+        if self.preserve_level and self.absolute:
+            raise ValueError("Calibrated pressure requires voltage scaling")
         if self.calibration not in ("absolute", "relative", "unknown"):
             raise ValueError("Invalid acoustic calibration")
         if self.phase_mode not in ("wrapped", "unwrapped", "unknown"):
@@ -230,7 +237,7 @@ def acoustic_response(
             level += float(settings.level_adjustment_db)
             if reference.voltage_rms_v is None:
                 issues.append("unknown_voltage")
-            else:
+            elif not reference.preserve_level:
                 level += 20 * (
                     np.log10(np.abs(electrical.input_voltage_v))
                     - np.log10(reference.voltage_rms_v)

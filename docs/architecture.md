@@ -95,8 +95,41 @@ viewport only. SPL uses dB SPL, impedance uses ohms and acoustic phase uses
 degrees. Power and DI have no shared vertical scale or assumed power reference.
 The two directivity views show frequency versus angle in degrees for their
 respective planes. Their visible bounds imply no measurement coverage.
-Crossover generates no curves, maps or simulation results. Native plot interactions
-are disabled pending the specified viewport controls, including SPL scrolling.
+SPL and Impedance use the same interactive viewport as Drivers. Other
+Crossover panels remain inactive.
+
+### Simulation workspace integration
+
+`ProjectSession` notifies the main window after adopting immutable updates.
+`application.simulation.WorkspaceSimulation` synchronously calculates a single
+current result. Its input key includes project and active version identity,
+the circuit, participating recordings, impedance data, active direction,
+recording settings, reference decisions, polarity and driver settings.
+A changed key replaces the result, including on failure. Names, UI selection,
+curve visibility, inspection, themes and axes do not trigger numerical work.
+Typical passive networks are measured in milliseconds. Reassess worker
+scheduling if interactive loads grow.
+
+Select actual impedance recordings by assigned driver and resolve them by
+component on the common grid. Require explicit range reduction. If acoustic
+coverage is insufficient, retain the available electrical calculation.
+`ui.results` consumes the application result and never reapplies transfer
+or adjustments. Render linear Hz once through PyQtGraph logarithmic mode.
+Break lines at invalid values and principal phase jumps over 180°. Keep
+original results available to the cursor and extrema inspection. Map
+infinite and undefined ordinates to gaps only in graphics arrays.
+
+`ui.inspection` shares a single QSettings preference for impedance extrema.
+Recording declarations live in the session's workspace model, keyed by
+immutable recording identity. One project confirmation covers the set of
+current acoustic recordings. Reuse it for unchanged subsets across directions
+and versions. Revoke membership on removal or changed metadata. Replacement
+objects start unconfirmed. Map the decision to explicit assumed timing,
+amplitude and applicable excitation evidence. For an unspecified format the
+disclosed short-arc assumption applies only to the calculation. Store
+distinct-radiator and reduced-range decisions separately by version, circuit,
+direction, recordings and loads. See the [workspace guide](simulation-workspace.md)
+for the isolated developer launcher and Phase 4.4 validation plan.
 
 ### Driver measurement plots
 
@@ -121,7 +154,7 @@ measurement objects.
 `ui.diagram_view.DiagramView` is a frozen, Qt-independent presentation
 value with frequency bounds in linear Hz, magnitude and phase bounds,
 impedance constraints, phase visibility and automatic phase scaling.
-It contains no widgets or measurement references. Each Drivers diagram
+It contains no widgets or measurement references. Each interactive diagram
 owns one instance. A validated replacement updates the whole view.
 No project session command or persistence mechanism participates.
 

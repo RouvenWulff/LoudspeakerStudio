@@ -79,6 +79,13 @@ again would count the filter twice.
 | Relative or unknown calibration and known voltage | Relative amplitude 10^(L/20), including the voltage ratio |
 | Any calibration and unknown voltage | Relative amplitude 10^(L/20), omit the excitation ratio entirely and retain H and adjustments |
 
+The table describes the default numerical API. The standard relative
+crossover workspace sets `preserve_level=True` for uncalibrated or
+incompletely referenced recordings. This keeps imported levels even when
+voltage alone is known. The magnitude change is 20 log10(|H|) plus the
+project driver level adjustment. Voltage declarations remain available for
+compatibility checks. The option cannot bypass calibrated voltage scaling.
+
 Inspect `reference.absolute` before interpreting `level_db`, `magnitude`
 and complex `values`. Only absolute results expose `pressure_pa`.
 Unknown phase leaves the level and magnitude available but produces NaN

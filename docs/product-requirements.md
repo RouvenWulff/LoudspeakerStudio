@@ -53,6 +53,16 @@ its own visual design. Do not copy proprietary assets or implementation details.
 - Keep the interface responsive during simulations. Provide interactive
   diagrams with clearly labeled physical quantities and units.
 
+### Phase 5.2 project navigation and import dialogs
+
+These approved requirements are pending implementation in Phase 5.2.
+
+- Open new empty projects in Drivers and existing projects in Crossover.
+- Keep the current workspace active after Save or Save As.
+- Size acoustic and impedance measurement import dialogs to their content.
+  Keep small imports compact, scroll larger batches and adjust the height
+  when advanced settings expand or collapse.
+
 ## Project drivers and measurements
 
 Users must be able to define drivers directly within a project. A project
@@ -381,6 +391,34 @@ transfer functions, listening window, polar plots, group delay, early
 reflections and predicted in-room response. Which are available at launch
 depends on implemented methods and suitable measurements.
 
+### Recording settings and reference confirmation
+
+Conventional passive crossover design must work with ordinary FRD and
+ZMA files including phase. No per-recording setup, measurement voltage or
+SPL calibration is required. In relative mode use imported acoustic levels
+and the electrical voltage ratio, with project adjustments applied once.
+Label the result as relative. Reserve absolute pressure at the simulated
+excitation for calibrated recordings with known RMS measurement voltage.
+
+Obtain one explicit project confirmation of compatible excitation, amplitude
+and timing for the current acoustic recordings. Reuse it across directions,
+versions and component edits. New, replaced or requalified recordings require
+fresh evidence. Never override known conflicts or invent missing phase.
+For unspecified phase formats the same confirmation must explicitly cover
+the shortest-arc assumption. Keep distinct-radiator and reduced-range
+approvals separate where applicable.
+
+Defer manual configuration of calibration, measurement voltage and phase
+representation. Retain the scientific model for known recording metadata
+and future absolute predictions. Future manual controls should support
+series defaults and individual overrides. Keep the existing import dialog's
+advanced parsing and column settings separate. Use References in Crossover
+for the explicit project confirmation. Keep it in memory for now. Future
+project persistence must include recording metadata and applicable
+project-specific confirmations.
+Keep direction and curve selection directly on the SPL diagram. See the
+[workspace guide and deferred Phase 4.4 comparison](simulation-workspace.md).
+
 ### Diagram configuration
 
 - Let users add, remove, rearrange, resize, maximize and restore diagrams.
@@ -417,15 +455,15 @@ both limits together, while Shift + wheel and the buttons change only the
 upper limit. Keep the frequency axis and underlying values unchanged.
 Verify native macOS mouse wheels and trackpads, including fine scrolling.
 
-For Drivers, provide independent diagram menus for atomic axis settings,
-fit to selected data, reset and optional measured phase. Keep frequency
+For Drivers and Crossover magnitude diagrams, provide independent menus
+for atomic axis settings, reset and optional phase. Omit automatic fitting. Keep frequency
 logarithmic and impedance magnitude non-negative. Display original phase
 on a separate degree axis using dashed lines in the matching curve color.
 Preserve manual limits through normal data and layout changes. View
 changes must leave the project and source measurements untouched.
 See [diagram controls](measurement-import.md#diagram-controls).
 
-### Show Min/Max for impedance (future)
+### Show Min/Max for impedance
 
 Offer **Show Min/Max** for measured driver impedance and simulated system
 impedance. For each curve, display the minimum and maximum impedance magnitude
@@ -437,11 +475,12 @@ Use one application-wide visibility preference for both contexts. Restore it
 across application restarts. Keep it out of project files and leave the
 project's modified state unchanged when toggled.
 
-### Optional measurement cursor (future)
+### Optional measurement cursor
 
 Reuse the same inspection feature in Drivers and Crossover. Show frequency,
-SPL or impedance and available phase with units. Identify original samples
-and distinguish interpolated or calculated values explicitly. Never invent
+SPL or impedance and available phase with units. Identify simulated curves. Retain the
+distinction between exact samples and interpolated display values internally.
+Use the same visible format for both to avoid cursor flicker. Never invent
 missing phase. Keep the readout clear of the curves wherever possible.
 
 ### Synchronization

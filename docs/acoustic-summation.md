@@ -52,7 +52,11 @@ reference = SummationReference(
     timing=ReferenceGroup("common trigger", "known"),
 )
 result = coherent_sum(
-    project, version_id, electrical, plane, 0.0,
+    project,
+    version_id,
+    electrical,
+    plane,
+    0.0,
     {recording: reference for recording in on_axis_recordings},
 )
 ```
@@ -73,6 +77,13 @@ result = coherent_sum(
   separate radiators are recorded in structured diagnostics. Individual
   results retain their original reference, recording and acoustic issues.
   Electrical diagnostics are retained once on the combined result.
+
+In the [relative workspace](simulation-workspace.md), one confirmation
+covers compatible excitation, amplitude and timing across the current
+project recordings. The application supplies the individual declarations
+above. Differing known drive voltages block summation of unscaled levels.
+A blanket confirmation cannot override this conflict or mix calibrated
+pressure with relative amplitudes.
 
 ## Calculation
 

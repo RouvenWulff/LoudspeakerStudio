@@ -123,7 +123,11 @@ for units, validation and removal rules.
 **Projects exist only in memory.** Saving and reopening projects are unavailable.
 Starting a new project or quitting discards the current project after a
 confirmation for unsaved changes. The schematic and six empty diagrams
-show the initial workspace. The desktop does not yet support circuit editing or simulation.
+show the initial workspace. Free circuit editing is pending. The [results workspace guide](docs/simulation-workspace.md)
+explains the separate two-way development entry point. For conventional
+FRD and ZMA measurements with phase, confirm compatible references once
+in Crossover. Relative design requires no calibration or voltage entry.
+Manual calibration and measurement voltage controls are deferred.
 The [Python impedance API](docs/architecture.md#complex-impedance-foundations)
 evaluates individual passive components and converts measured impedance
 with phase independently of the desktop. The
@@ -149,7 +153,7 @@ visible across tabs. The plots apply no project corrections.
 
 Scroll over either plot to pan vertically. Use Shift + scroll or the header
 − and + buttons to change its upper limit. Right-click or press Shift + F10
-on the focused plot for [axis settings, fit, reset and phase](docs/measurement-import.md#diagram-controls).
+on the focused plot for [axis settings, reset, phase and inspection](docs/measurement-import.md#diagram-controls).
 View changes are local to the diagram and leave the project unchanged.
 
 ## Continuous integration

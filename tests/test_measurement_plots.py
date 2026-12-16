@@ -24,7 +24,7 @@ from loudspeakerstudio.models import (
     ProjectDriver,
 )
 from loudspeakerstudio.ui.diagram_controls import AxisDialog
-from loudspeakerstudio.ui.diagram_view import DiagramView, fit_view
+from loudspeakerstudio.ui.diagram_view import DiagramView
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.measurement_plots import MeasurementDiagram
 
@@ -383,7 +383,9 @@ def test_secondary_click_and_keyboard_menu(window: MainWindow) -> None:
     viewport = d.plot.viewport()
     pos = viewport.rect().center()
     QTest.mouseClick(viewport, Qt.MouseButton.RightButton, pos=pos)
-    assert menu.isVisible() and not d.controls.fit.isEnabled()
+    assert menu.isVisible() and not any(
+        a.text() == "Fit to Data" for a in menu.actions()
+    )
     event = QContextMenuEvent(
         QContextMenuEvent.Reason.Mouse, pos, viewport.mapToGlobal(pos)
     )
@@ -403,9 +405,10 @@ def test_secondary_click_and_keyboard_menu(window: MainWindow) -> None:
     menu.close()
     assert [a.text() for a in menu.actions() if not a.isSeparator()] == [
         "Axis Settings…",
-        "Fit to Data",
         "Reset View",
         "Show Phase",
+        "Measurement Cursor",
+        "Show Min/Max",
     ]
 
 
@@ -510,7 +513,7 @@ def test_phase_layers_preserve_samples_and_selection(window: MainWindow) -> None
     assert window.session.project is original and not window.session.modified
 
 
-def test_fit_visible_series_and_reset(window: MainWindow) -> None:
+def test_manual_view_selection_and_reset(window: MainWindow) -> None:
     _load(
         window,
         [
@@ -521,32 +524,31 @@ def test_fit_visible_series_and_reset(window: MainWindow) -> None:
     area = window.drivers.measurements
     d = area.response
     assert len(_levels(d)) == 1
-    d.controls.fit.trigger()
+    d.apply_view(DiagramView((9, 141), frequency=(0.5, 90000)))
     assert len(_levels(d)) == 2
     assert d.state.magnitude == (9, 141)
     assert d.state.frequency[0] < 1 and d.state.frequency[1] > 80000
     area.pages[0].table.setCurrentCell(1, 0)
     assert area.pages[0].selected() == {1}
-    d.fit()
+    assert d.state.magnitude == (9, 141)
+    d.apply_view(DiagramView((80, 90), frequency=(25, 35)))
     assert d.state.magnitude == (80, 90)
     assert 20 < d.state.frequency[0] < 30 < d.state.frequency[1] < 40
-    d.controls.menu.actions()[2].trigger()
+    d.controls.menu.actions()[1].trigger()
     assert d.state == d.defaults and area.impedance.state == area.impedance.defaults
 
 
-def test_fit_extremes_and_empty(window: MainWindow) -> None:
+def test_manual_extremes_and_no_automatic_fit(window: MainWindow) -> None:
     _load(window, [AcousticMeasurement([1e-320, 1e308], [-1e308, 1e308], plane=H)])
     d = window.drivers.measurements.response
-    d.fit()
-    assert d.state == d.defaults and d.feedback.isVisible()
-    with pytest.raises(ValueError):
-        fit_view(d.state, [])
+    assert d.state == d.defaults and d.empty.text() == "Outside view"
+    assert not hasattr(d, "fit")
     with pytest.raises(ValueError):
         DiagramView((-1, 10), impedance=True)
     large = DiagramView((0, 1e16))
     assert large.adjusted(1, True) is None
     for hz in (5e-324, 1e308):
-        view = fit_view(d.state, [(np.array([hz]), np.array([80.0]), None)])
+        view = DiagramView((75, 85), frequency=(hz, hz * 2) if hz < 1 else (hz / 2, hz))
         assert 0 < view.frequency[0] <= hz <= view.frequency[1] < float("inf")
         d.apply_view(view)
         assert d.view.viewRange()[0] == list(view.log_frequency)

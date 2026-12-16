@@ -380,6 +380,22 @@ def _compatible(
     if len({r.reference.absolute for r in individuals.values()}) != 1:
         notes.append(SummationDiagnostic("mixed_scales", tuple(individuals)))
         valid = False
+    # A common gain cannot reconcile recordings made at different known
+    # drives when their imported levels are deliberately left unscaled.
+    if valid and any(r.reference.preserve_level for r in individuals.values()):
+        drives = {
+            r.reference.voltage_rms_v
+            for r in individuals.values()
+            if r.reference.voltage_rms_v is not None
+        }
+        if len(drives) > 1 or any(
+            not r.reference.preserve_level and r.reference.voltage_rms_v is not None
+            for r in individuals.values()
+        ):
+            notes.append(
+                SummationDiagnostic("incompatible_excitation", tuple(individuals))
+            )
+            valid = False
     for key, response in individuals.items():
         assignments.setdefault(response.driver_id, []).append(key)
         ref = evidence[key]

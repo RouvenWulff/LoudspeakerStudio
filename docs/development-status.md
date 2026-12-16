@@ -2,8 +2,11 @@
 
 ## Committed milestones
 
-Phase 4.2 builds on Phase 4.1 (`ad868d6`). See the [architecture](architecture.md)
-for module boundaries and the [README](../README.md) for setup and launch.
+Phases 4.3 and 4.3.1 are complete. **Phase 5.1 — Project Persistence
+Foundation** is next and has not started. The Phase 4.4 real-world comparison
+remains pending and does not block project persistence or schematic editor
+development. See the [architecture](architecture.md) for module boundaries
+and the [README](../README.md) for setup and launch.
 
 | Completed work | Git reference |
 | --- | --- |
@@ -19,6 +22,93 @@ for module boundaries and the [README](../README.md) for setup and launch.
 | Electrical network solver using modified nodal analysis (3.3) | `0c1dc41` |
 | Electrical transfer functions and system input impedance (3.4) | `9da0b3b` |
 | Individual acoustic driver transfer functions (4.1) | `ad868d6` |
+| Coherent acoustic summation (4.2) | `ae8fa58` |
+
+## Phases 4.3 and 4.3.1 — completed and approved
+
+The owner approved the combined native visual and functional review,
+including the final diagram refinements and removal of the Advanced
+acoustic settings button and dialog. The separate import settings remain
+available.
+
+[Simulation results workspace](simulation-workspace.md) connects the active
+project snapshot to interactive SPL and system impedance plots. Ordinary
+FRD and ZMA recordings with phase need no individual configuration. One
+project confirmation covers compatible excitation, level, timing and the
+shortest-arc assumption for unspecified phase formats. It follows unchanged
+recordings across versions and directions. New or changed recordings need
+fresh confirmation. Relative design preserves imported levels and applies
+the electrical ratio. Manual calibration, voltage and phase representation
+controls are deferred. The scientific API retains recording declarations
+and known metadata. The import dialog retains advanced parsing and column
+settings. Crossover → References handles the explicit phase assumption.
+Confirmations remain in memory until project persistence. The SPL header
+selects measured direction and visible curves. Show Min/Max is the one
+persistent global preference. Automatic fitting has been removed.
+
+Phase 4.3.1 links cursor frequency within each workspace. The floating
+readout uses a consistent format for original and interpolated values.
+Global impedance extrema appear directly in the plot, including labels for off-screen values. Both tools
+are independent of layout, session edits and simulation. In very small
+plots the cursor takes priority over static labels. See the
+[inspection rules](simulation-workspace.md#inspecting-a-curve).
+
+Use `python -m loudspeakerstudio.dev_crossover` in the project environment
+for the isolated two-way development circuit. No measurements are bundled.
+The normal application still starts empty.
+
+Extrema annotations stay in the plot, including Outside view labels.
+When space runs out, hovering over Ω provides the values. Regional
+readouts show one decimal place for Hz, two for dB and Ω and up to four
+significant digits for phase. Interpolation retains its internal flag
+without a visible prefix.
+
+[Phase 5.2 requirements](product-requirements.md#phase-52-project-navigation-and-import-dialogs)
+are documented only. New empty projects will open in Drivers, loaded
+projects in Crossover. Save and Save As will retain the workspace.
+Measurement import dialogs will adapt to content and advanced settings
+with scrolling for large batches.
+
+Full combined offscreen validation on macOS ARM64 with Python 3.13.18
+and warnings as errors collected 1,084 cases. All 1,081 previous cases
+remain, with manual declaration coverage moved to the model. Three new
+import-to-References cases cover cancellation, relative simulation and
+rejection of missing or ambiguous phase. 1,076 passed, eight
+platform-dependent extended-precision cases skipped and none failed.
+Dependency consistency, Ruff lint and formatting, strict mypy and Git
+whitespace checks passed. The application calculation imports without Qt.
+Offscreen checks covered both workspaces and themes, 820 × 600 and
+normal sizes, 150% scaling, simultaneous cursor and extrema, and clipped
+extrema. Earlier placement checks also covered larger fonts. Automated
+GUI validation ran offscreen. The owner performed the native review.
+
+The final review reused the unchanged full test run. A separate Qt-free
+comparison of the application results for synthetic two-way and three-way
+networks checked individual complex responses, their coherent sum and
+input impedance against analytical voltage dividers and parallel branches.
+All six combinations of network and horizontal direction (0°, 15°, 30°)
+agreed across 958 frequencies. Maximum absolute impedance error was below
+4 × 10⁻¹³ Ω.
+
+Before the project confirmation simplification, median times in ms for one direction at 958 frequencies with synthetic loads,
+phase display off, 1,200 × 780 offscreen, 30 level changes after five warmups.
+
+| Network | Application calculation | Plot update | Event processing and diagram capture | End to end |
+| --- | ---: | ---: | ---: | ---: |
+| Two-way | 6.60 | 5.94 | 8.48 | 21.01 |
+| Three-way | 10.76 | 7.19 | 9.10 | 27.12 |
+
+Calculation includes grid, impedance interpolation, solve and acoustic results.
+Plot update uses the current result. Capture includes the entire six-panel
+widget and is not a native frame-time measurement. Medians are independent.
+
+### Phase 4.4 — deferred real-world validation
+
+Follow the [comparison plan](simulation-workspace.md#phase-44--deferred-validation).
+Use identical files and configurations in LoudspeakerStudio and VituixCAD.
+Investigate differences in references, interpolation and settings. Compare
+with measured finished loudspeakers where possible. Private measurements
+require explicit approval before publication. This work has not started.
 
 ## Phase 4.2 — completed and reviewed
 
@@ -27,9 +117,9 @@ driver components at one exact plane and angle. Missing contributions block
 the total. Absolute and relative scales cannot be mixed. Explicit declarations
 distinguish known and assumed references. Unknown excitation requires separate
 confirmation. Repeated project driver assignments require confirmation of
-distinct radiators. No angular integration or UI changes. Phase 4.3 has not started.
+distinct radiators. No angular integration or UI changes in Phase 4.2.
 
-On macOS 15.3.2 ARM64 with Python 3.13.18, full offscreen validation with
+Full offscreen validation on macOS 15.3.2 ARM64 with Python 3.13.18 with
 warnings as errors collected 1,043 cases (1,022 existing and 21 new).
 1,035 passed and eight platform-dependent extended-precision cases were skipped.
 Dependency consistency, Ruff lint and formatting and strict mypy passed.
@@ -236,8 +326,9 @@ or other-platform results for this numerical phase.
 
 ## Pending items
 
-- [Show Min/Max](product-requirements.md#show-minmax-for-impedance-future)
-  is a future global preference for measured and simulated impedance.
+- [Fractional-octave smoothing](product-requirements.md#display-smoothing)
+  remains a display-only requirement. Keep measurements and calculations
+  unsmoothed.
 - [Bass-reflex port end corrections](product-requirements.md#bass-reflex-port-end-corrections)
   are approved for future enclosure simulation. Both tuning directions
   and three correction modes are required. Model selection, UI design
@@ -245,14 +336,10 @@ or other-platform results for this numerical phase.
 - Revisit optional classification-specific icons with the owner during
   personal driver library development. No design decision has been made.
 
-- Remove **Fit to Data** during the next relevant diagram refinement.
-  It remains available in the approved Phase 2.6 implementation.
 - Verify physical mouse wheel behavior on the Intel iMac, including
   ordinary scrolling and Shift + scrolling on both measurement diagrams.
 - Previously observed sporadic native Qt focus failures remain unresolved.
   See the Phase 2.5.1 and 2.6 validation notes below.
-
-The measurement cursor remains future work.
 
 ## Phase 2.6 validation
 
@@ -280,10 +367,10 @@ No new platform results for Intel, Windows or Linux.
 - Projects live in memory only. Saving, reopening and driver library integration
   are unavailable. The ZIP-based `.sfp` format remains a proposal. Decide the
   project format and the library schema, storage details and user interface.
-- The desktop cannot edit or simulate circuits. Drivers plots show original
+- Free schematic editing remains pending. Drivers plots show original
   measurements with adjustable views and no project corrections. Import validation
   cannot establish compatible measurement references or angular coverage.
-- Project integration must identify required measurements for each circuit.
+- Circuit assignments identify the required measurements.
   Zero driver impedance currently prevents solving. Distance correction and
   derived metrics remain open. Reference evidence requires caller input.
   See [product requirements](product-requirements.md) for open

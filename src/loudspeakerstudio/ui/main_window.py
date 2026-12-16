@@ -46,6 +46,7 @@ from .appearance import (
 from .crossover import CrossoverWorkspace
 from .diagrams import DiagramWorkspace
 from .drivers import DriversWorkspace
+from .results import ResultsController
 
 
 def _text_label() -> QLabel:
@@ -91,9 +92,9 @@ class _ProjectName(QLabel):
 class MainWindow(QMainWindow):
     """Project commands, presentation state and confirmation of destructive edits."""
 
-    def __init__(self) -> None:
+    def __init__(self, session: ProjectSession | None = None) -> None:
         super().__init__()
-        self.session = ProjectSession()
+        self.session = session or ProjectSession()
         self._initial_layout = True
         self.logo = QPixmap(str(LOGO))
         if self.logo.isNull():
@@ -114,6 +115,10 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.pages.addWidget(self.splitter)
         self.drivers = DriversWorkspace(self.session)
+        self.results = ResultsController(
+            self.session, self.diagrams, self.crossover, self.drivers.measurements
+        )
+        self.session.on_change = self._refresh
         self.drivers.changed.connect(self._refresh)
         self.drivers.editor.rejected.connect(
             lambda message: self.statusBar().showMessage(message, 8000)
@@ -128,7 +133,9 @@ class MainWindow(QMainWindow):
         self.statusBar().addWidget(self.state)
         self.statusBar().addWidget(self.active, 1)
         self.statusBar().addPermanentWidget(self.counts)
-        self.setMinimumSize(820, 600)
+        # Reserve space for all three plot rows at larger system font sizes.
+        line = self.fontMetrics().height()
+        self.setMinimumSize(max(820, 46 * line), max(600, 35 * line))
         available = self.screen().availableGeometry()
         self.resize(
             min(1560, int(available.width() * 0.92)),
@@ -326,6 +333,7 @@ class MainWindow(QMainWindow):
         self.setWindowModified(self.session.modified)
         self.project_name.set_name(project.name)
         self.crossover.show_versions(project.crossover_versions)
+        self.results.refresh()
         self.delete_action.setEnabled(len(project.crossover_versions.versions) > 1)
         self.state.setText(
             "Unsaved changes" if self.session.modified else "Session only"

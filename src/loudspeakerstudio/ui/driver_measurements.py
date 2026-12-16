@@ -268,6 +268,7 @@ class DriverMeasurements(QWidget):
         layout.setSpacing(1)
         self.response = MeasurementDiagram("Frequency Response", "dB SPL", (60, 110, 5))
         self.impedance = MeasurementDiagram("Impedance", "Ω", (0, 40, 5))
+        self.response.inspection.link(self.impedance.inspection)
         self.show_all = QToolButton()
         self.show_all.setText("Show All")
         self.show_all.setAccessibleName("Show all acoustic curves")

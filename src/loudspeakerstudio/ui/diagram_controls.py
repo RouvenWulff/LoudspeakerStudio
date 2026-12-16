@@ -82,7 +82,11 @@ class AxisDialog(QDialog):
     """Validate a complete draft before applying any axis change."""
 
     def __init__(
-        self, parent: QWidget, state: DiagramView, apply: Callable[[DiagramView], None]
+        self,
+        parent: QWidget,
+        state: DiagramView,
+        apply: Callable[[DiagramView], None],
+        unit: str = "dB SPL",
     ) -> None:
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -93,7 +97,7 @@ class AxisDialog(QDialog):
         layout.addWidget(QLabel("Minimum"), 0, 1)
         layout.addWidget(QLabel("Maximum"), 0, 2)
         self.fields: list[QLineEdit] = []
-        unit = "Ω" if state.impedance else "dB SPL"
+        unit = "Ω" if state.impedance else unit
         rows = [
             ("Frequency (Hz)", state.frequency),
             (f"Magnitude ({unit})", state.magnitude),
@@ -153,7 +157,6 @@ class DiagramControls(QObject):
         viewport: QWidget,
         adjust: Callable[[int, bool], None],
         settings: Callable[[], None],
-        fit: Callable[[], None],
         reset: Callable[[], None],
         toggle: Callable[[bool], None],
         unit: str,
@@ -164,8 +167,6 @@ class DiagramControls(QObject):
         self.wheel = WheelSteps()
         self.menu = QMenu(plot)
         self.menu.addAction("Axis Settings…").triggered.connect(settings)
-        self.fit = self.menu.addAction("Fit to Data")
-        self.fit.triggered.connect(fit)
         self.menu.addAction("Reset View").triggered.connect(reset)
         self.menu.addSeparator()
         self.phase = self.menu.addAction("Show Phase")
@@ -189,11 +190,10 @@ class DiagramControls(QObject):
         button.clicked.connect(lambda: self.adjust(step, True))
         return button
 
-    def sync(self, state: DiagramView, has_data: bool) -> None:
+    def sync(self, state: DiagramView) -> None:
         self.minus.setEnabled(state.adjusted(-1, True) is not None)
         self.plus.setEnabled(state.adjusted(1, True) is not None)
         self.phase.setChecked(state.show_phase)
-        self.fit.setEnabled(has_data)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if isinstance(event, QWheelEvent):

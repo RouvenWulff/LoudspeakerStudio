@@ -5,13 +5,15 @@ from dataclasses import replace
 
 import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QLabel
 
 from .appearance import Theme, header_height
 from .diagram_axes import frequency_grid, grid_path, linear_grid, ticks
 from .diagram_controls import AxisDialog, DiagramControls
-from .diagram_view import DiagramView, Samples, fit_view, phase_limits
+from .diagram_view import DiagramView, Samples, phase_limits
 from .diagrams import Diagram
+from .inspection import Inspection
 
 
 class InteractiveDiagram(Diagram):
@@ -39,7 +41,6 @@ class InteractiveDiagram(Diagram):
             self.plot.viewport(),
             self.adjust,
             self.settings,
-            self.fit,
             self.reset,
             self.toggle_phase,
             unit,
@@ -59,11 +60,16 @@ class InteractiveDiagram(Diagram):
             button.setFixedSize(header_height() - 4, header_height() - 4)
             header.addWidget(button)
         self._axes()
+        self.inspection = Inspection(self)
 
     def _sync_geometry(self) -> None:
         # sceneBoundingRect includes half a pixel of pen padding. The two
         # transforms must span exactly the same data rectangle.
         self.phase_view.setGeometry(self.view.mapRectToScene(self.view.rect()))
+
+    def inspection_keys(self) -> Iterable[tuple[str, QColor, bool]]:
+        """Yield public labels, colors and preferred status in sample order."""
+        raise NotImplementedError
 
     def samples(self) -> Iterable[tuple[Samples, Samples, Samples | None]]:
         """Yield displayed source series, including out-of-view samples."""
@@ -74,7 +80,7 @@ class InteractiveDiagram(Diagram):
         raise NotImplementedError
 
     def settings(self) -> None:
-        AxisDialog(self, self.state, self.apply_view).open()
+        AxisDialog(self, self.state, self.apply_view, self.unit.text()).open()
 
     def adjust(self, steps: int, upper_only: bool) -> None:
         proposed = self.state.adjusted(steps, upper_only)
@@ -97,15 +103,6 @@ class InteractiveDiagram(Diagram):
     def reset(self) -> None:
         self.apply_view(replace(self.defaults, show_phase=self.state.show_phase))
 
-    def fit(self) -> None:
-        try:
-            proposed = fit_view(self.state, self.samples())
-        except ValueError as exc:
-            self.feedback.setText(str(exc))
-            self.feedback.show()
-            return
-        self.apply_view(proposed)
-
     def apply_view(self, state: DiagramView) -> None:
         self.state = state
         self.update_display()
@@ -121,7 +118,8 @@ class InteractiveDiagram(Diagram):
                 self.feedback.show()
         self._axes()
         self.refresh_curves()
-        self.controls.sync(self.state, any(True for _ in self.samples()))
+        self.controls.sync(self.state)
+        self.inspection.refresh()
 
     def _axes(self) -> None:
         state = self.state
@@ -168,6 +166,7 @@ class InteractiveDiagram(Diagram):
 
     def apply_theme(self, theme: Theme) -> None:
         super().apply_theme(theme)
+        self.inspection.apply_theme(theme)
         self.right.setPen(theme.muted)
         self.right.setTextPen(theme.muted)
         self.feedback.setStyleSheet(f"color: {theme.text};background:{theme.header};")

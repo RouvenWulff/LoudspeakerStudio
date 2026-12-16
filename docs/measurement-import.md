@@ -100,7 +100,7 @@ This display safeguard imposes no measurement-domain limit.
 Frequency Response and Impedance have independent session views. Selection,
 driver changes, imports, replacements, removals, themes, window resizing and
 workspace changes preserve manually chosen limits. View changes do not mark
-the project as modified. Settings are not saved to disk.
+the project as modified. Only the shared impedance extrema preference survives a restart.
 
 - Scroll vertically over the plot to move both magnitude limits by 5 dB or
   5 Ω per step. Up increases and down decreases the displayed values.
@@ -113,20 +113,17 @@ the project as modified. Settings are not saved to disk.
   decimal point or comma. Press OK to apply all fields together. Cancel
   retains the prior view. Frequency must be positive and each maximum
   must exceed its minimum. Unrenderable ranges are rejected.
-- **Fit to Data** uses all samples of the currently included curves,
-  including points outside the prior view, on each record's own grid.
-  It adds 5% on each side in log frequency (at least 0.05 decades) and
-  linear magnitude or visible phase (at least 5 in the displayed unit).
-  Margins accommodate constant and single-point series and floating-point
-  resolution. Impedance stops at zero. Fit is disabled with no records.
-  If values exceed the renderer's graphics range, fit reports the issue
-  and retains the view.
+- **Measurement Cursor** pairs both plots at one frequency. Cursor values
+  may be interpolated between samples for display only. **Show Min/Max** on
+  impedance uses all samples, including those outside the viewport.
+  See [diagram inspection](simulation-workspace.md#inspecting-a-curve).
+  No action automatically fits the data.
 - **Reset View** restores 20 Hz to 20 kHz and 60–110 dB SPL or 0–40 Ω
   on the targeted plot. It keeps phase visibility and restores automatic
   phase limits.
 - **Show Phase** starts off for each diagram. Dashed lines use the matching
   magnitude color and the right-hand degree scale. Automatic scaling starts
-  at −180° to +180° and expands for unwrapped data. Fit or a manual change
+  at −180° to +180° and expands for unwrapped data. A manual change
   to phase limits holds the chosen range until reset. Missing phase leaves
   the magnitude visible without a phase curve. No wrapping, unwrapping,
   reconstruction or change to the original samples occurs.

@@ -5,11 +5,12 @@ from importlib.metadata import version
 
 from PySide6.QtWidgets import QApplication
 
+from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.ui.appearance import APP_NAME
 from loudspeakerstudio.ui.main_window import MainWindow
 
 
-def main() -> int:
+def main(session: ProjectSession | None = None) -> int:
     """Start the desktop application and keep the window alive until exit."""
     app = QApplication.instance() or QApplication(sys.argv)
     if not isinstance(app, QApplication):
@@ -19,7 +20,7 @@ def main() -> int:
     app.setApplicationVersion(version("loudspeakerstudio"))
     app.setOrganizationName(APP_NAME)
     app.setStyle("Fusion")
-    window = MainWindow()
+    window = MainWindow(session)
     app.setWindowIcon(window.windowIcon())
     window.show()
     return app.exec()

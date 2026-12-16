@@ -15,6 +15,7 @@ from loudspeakerstudio.models import AcousticMeasurement
 
 from .appearance import DARK, Theme
 from .diagram_view import Samples
+from .inspection_overlay import number
 from .interactive_diagram import InteractiveDiagram
 
 
@@ -137,6 +138,14 @@ class MeasurementDiagram(InteractiveDiagram):
             else record.magnitude_ohm
         )
 
+    def inspection_keys(self) -> Iterator[tuple[str, QColor, bool]]:
+        for trace in self._traces.values():
+            record = trace.record
+            label = "Unknown angle"
+            if isinstance(record, AcousticMeasurement) and record.angle_deg is not None:
+                label = f"{number(record.angle_deg, significant=6)}°"
+            yield label, _color(record, trace.rank, self._theme), _on_axis(record)
+
     def samples(self) -> Iterator[tuple[Samples, Samples, Samples | None]]:
         for trace in self._traces.values():
             record = trace.record
@@ -246,8 +255,8 @@ class MeasurementDiagram(InteractiveDiagram):
         self.plot.setAccessibleName(f"{self.title.text()} — {detail}")
 
     def apply_theme(self, theme: Theme) -> None:
-        super().apply_theme(theme)
         self._theme = theme
+        super().apply_theme(theme)
         self.caption.setStyleSheet(f"color: {theme.muted}")
         for trace in self._traces.values():
             trace.style(theme)

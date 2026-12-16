@@ -245,7 +245,7 @@ more distinct than grids and leave higher contrast available for future curves.
 
 These are display defaults only. Keep the numerical grid fixed while thinning
 tick labels for limited space. Preserve the two-column, three-row order above.
-All six Crossover plots currently show **No data**. Empty angular axes imply no measured
+All six Crossover plots start with **No data**. Empty angular axes imply no measured
 coverage. Keep project status independent of plot availability.
 
 ### Verification
@@ -258,13 +258,29 @@ establish native appearance, OS menu behavior or display scaling.
 
 ## Future capabilities
 
-Component editing, schematic interaction, simulation
-and diagram configuration are outside the current shell.
+Component editing, schematic interaction and arbitrary diagram layouts remain future work.
 Future fields may include reference, type, nominal value, DCR or ESR, tolerance
 and adjustment mode. Add them only with functional model-backed editing.
-Keep Crossover plot interaction disabled. No workspace preferences or projects are persisted yet.
+Keep unimplemented plots inactive. Projects remain in memory.
 
-### Drivers diagram interactions
+## Drivers and Crossover diagram interactions
+
+Keep direction and Curves in the SPL header. Use a heavier amber line
+for the total and consistent driver colors across directions. Preserve the
+two splitters. Use the empty drafting surface for simulation feedback and
+References. Ordinary FRD and ZMA imports must need no metadata forms.
+Provide one project checkbox for compatible excitation, level and time
+references. Explain the phase assumption when applicable and reuse the
+decision across versions and directions. Do not prompt on routine edits.
+Keep the measurement toolbar focused on import and removal. Defer manual
+calibration, voltage and phase representation controls. Use **References…**
+for the explicit phase interpolation assumption. Preserve **Advanced
+settings** in the import dialog for file parsing and column selection.
+Use **dB rel.** for uncalibrated predictions. Only calibrated results with
+known excitation may claim dB SPL at a specified voltage.
+
+Let minimum window dimensions grow with larger system
+fonts to keep room for axis labels and header controls.
 
 Place compact − and + controls in the magnitude headers beside the unit.
 Match Shift + wheel by moving only the upper limit. Pan vertically with the
@@ -272,11 +288,59 @@ ordinary wheel in 5 dB or 5 Ω steps. Test with native macOS mice and trackpads.
 See [viewport requirements](product-requirements.md#spl-mouse-wheel).
 
 Keep Show All in Frequency Response. Provide a themed secondary-click
-menu and keyboard access to axis settings, fit, reset and phase visibility.
+menu and keyboard access to axis settings, reset and phase visibility.
 Use a right-hand degree scale and matching dashed curves when phase is on.
 See [diagram controls](measurement-import.md#diagram-controls) for limits.
 
-Keep the future optional measurement cursor reusable across Drivers and
-Crossover. Position the frequency, SPL, impedance and available phase readout
-away from the inspected curves. Label interpolation explicitly and distinguish
-it from original samples. The cursor is not implemented.
+### Diagram inspection
+
+In Drivers and Crossover, toggle **Measurement Cursor** from either plot.
+Synchronize one frequency in Hz within the workspace. Project the dashed
+vertical line independently onto each logarithmic axis and hide it beyond
+that view. Mark the magnitude with a small curve-colored circle. Omit
+horizontal crosshairs. Select the nearest visible acoustic level and retain
+it across plots. On impedance entry prefer Total or 0° if no selection
+applies, then the first available visible curve.
+
+Float a compact theme-matched readout beside the pointer, inside the plot.
+Show frequency, angle or driver name or Total, qualified dB and Ω, and
+only enabled, valid phase in degrees. Mark simulated values with Sim.
+Cursor values may be interpolated between available samples. Keep exact
+and interpolated readings visually consistent without a changing prefix.
+Omit filenames and internal identifiers.
+Never extrapolate. Keep the overlay transparent to pointer input.
+
+Use exactly one decimal place for Hz and two for dB SPL, relative dB
+and Ω in inspection readouts. Retain four significant digits for phase,
+omitting unnecessary trailing zeros. Apply
+the operating system's regional decimal and thousands separators even
+when the interface is English. For example, display 1486.88 Hz as
+1.486,9 Hz in German and 1,486.9 Hz in US English. Keep full precision
+for selection, interpolation, synchronization, extrema and positioning.
+Keep abbreviated logarithmic axis ticks such as 1k and 10k.
+
+**Show Min/Max** marks global unsmoothed impedance extrema with matching
+circles and compact two-line labels showing value and frequency. Prefer
+placing each above its point with a thin leader. Check the visible magnitude
+and phase paths in screen coordinates and leave clearance for both. Use
+free space elsewhere if needed. Keep static labels steady during pointer
+movement. Prefer a free upper corner for a clipped extremum and add
+**Outside view** without a boundary marker. Restore the marker on re-entry.
+When no label fits, retain any visible marker and make both values available
+through the Ω header tooltip and accessible description. Keep this preference
+global across restarts.
+
+Reposition overlays on resize and view changes. Avoid collisions with
+points and labels, drawing the cursor panel last when space runs out.
+Neither tool may add layout rows, resize diagrams, move splitters, adjust
+axes, recalculate results or modify the project. Preserve the standard
+workspace when both are off.
+
+
+### Phase 5.2 workflow (planned)
+
+Start new empty projects in Drivers and open saved projects in Crossover.
+Save and Save As must leave the workspace unchanged. Both acoustic and
+impedance import dialogs should fit their content, scroll large batches
+and resize vertically as advanced settings open and close. See the
+[approved requirements](product-requirements.md#phase-52-project-navigation-and-import-dialogs).
