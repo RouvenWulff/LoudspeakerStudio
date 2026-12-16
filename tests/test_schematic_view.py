@@ -96,7 +96,7 @@ def test_vector_library(qtbot: QtBot, theme: Theme, angle: int) -> None:
         Resistor(reference="R1", resistance_ohm=4.7),
         None,
     ]
-    for part, unit in zip(parts, ("V RMS", "mH", "µF", "Woofer", "Ω", ""), strict=True):
+    for part, unit in zip(parts, ("V", "mH", "µF", "Woofer", "Ω", ""), strict=True):
         item = SymbolItem(part, p, angle, theme)
         view.scene().addItem(item)
         assert not item.path().isEmpty()
@@ -135,7 +135,9 @@ def test_workspace_isolation(qtbot: QtBot) -> None:
     assert view.viewport().rect().contains(pos)
     QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=pos)
     assert item.isSelected() and item.value == w.crossover.properties.text()
-    assert "V1" not in item.value and "V RMS" in item.value
+    assert (
+        "V1" not in item.value and item.value.endswith("V") and "RMS" not in item.value
+    )
     view.zoom(pos, 1.3)
     w.apply_theme(LIGHT)
     assert canvas.symbols[uid].isSelected()
@@ -338,9 +340,7 @@ def test_unphased_pixel_scroll_with_live_results(qtbot: QtBot) -> None:
     assert s.simulation.current is result and s.project is p
 
 
-@pytest.mark.parametrize(
-    "locale,expected", [("de_DE", "2,83 V RMS"), ("en_US", "2.83 V RMS")]
-)
+@pytest.mark.parametrize("locale,expected", [("de_DE", "2,83V"), ("en_US", "2.83V")])
 def test_source_caption(
     qtbot: QtBot, monkeypatch: pytest.MonkeyPatch, locale: str, expected: str
 ) -> None:

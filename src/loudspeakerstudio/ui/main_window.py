@@ -109,6 +109,10 @@ class MainWindow(QMainWindow):
         self.crossover = CrossoverWorkspace(
             self.version_actions, self.properties_action
         )
+        self.crossover.canvas.view.session = self.session
+        self.crossover.canvas.view.rejected.connect(
+            lambda message: self.statusBar().showMessage(message, 8000)
+        )
         self.crossover.versions.currentIndexChanged.connect(self._activate)
         self.diagrams = DiagramWorkspace()
         self.splitter.addWidget(self.crossover)
@@ -298,6 +302,8 @@ class MainWindow(QMainWindow):
             self._drivers_initialized = True
         else:
             self.pages.setCurrentWidget(page)
+            if page is self.splitter:
+                self.crossover.canvas.view.setFocus()
             if first:
                 self._crossover_initialized = True
                 self._default_split()

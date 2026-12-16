@@ -388,13 +388,37 @@ state yields an open-terminal diagnostic. Raw model constructors
 still support empty circuits. Loading and duplication bypass initialization.
 
 `ProjectSession.set_layout` adopts a validated replacement as one edit.
-The simulation input key excludes layout. Future move, rotation, deletion
-and direct wiring commands should build and validate one replacement version
-with both circuit and layout before adoption. Retain prior and next immutable
-states for undo and redo. Revalidate affected routes and preserve terminal
-roles when rotating. Delete local Ground artwork and affected routes without
-deleting the shared reference or unrelated connections. Previews and
-cancelled gestures stay in the view. No command history is implemented yet.
+The Qt-independent `application.schematic` operations construct an immutable
+replacement version from the current one. `ProjectSession` applies it once
+after circuit, layout and project validation. This gives future undo/redo a
+before and after snapshot without introducing a history stack. The simulation
+key includes the circuit and excludes layout. Adding a local Ground to an
+existing reference changes only the layout.
+
+Keep existing route identities and targets. At a displaced endpoint, retain
+the adjacent fixed point and add one orthogonal elbow if needed. Absorb an
+adjacent bend when the endpoint lands on it. Reject collapsed segments,
+immediate reversals or invalid geometry atomically. No obstacle avoidance
+or general routing is attempted. Deletion drops only incident routes and
+the selected placement and component, retaining the shared reference and
+all other electrical nodes. Direct Ground attachment is resolved from the
+shared reference and negative anchor in placement order.
+
+`ui.schematic_editor.EditorView` draws temporary foreground paths from
+symbol types, tracks the pointer offset and submits one edit on confirmation.
+No domain object is allocated for a preview. Focus loss and version changes
+discard gestures. Toolbar buttons keep Qt's implicit mouse grab and map
+screen positions into viewport coordinates after the platform drag threshold.
+A valid release and an ordinary placement click share the same confirmation
+path. The toolbar-only driver outline omits the leads and polarity mark.
+
+Interactive rotation uses reversible pairs of stored angles. For sources
+and drivers, 90° ↔ 180° is the default pair and 270° ↔ 0° the legacy pair.
+For passive parts and Ground the pairs are 0° ↔ 90° and 180° ↔ 270°.
+Explicit rotation stays within the current pair. The attached Ground follows
+the source by the same signed turn. Loading, duplication, translation and
+saving preserve all four angles. Terminal roles and electrical polarity
+remain fixed. No format migration is required.
 
 `ui.schematic.SchematicCanvas` projects the active version onto a disposable
 Qt graphics scene. `schematic_symbols` draws vector paths and upright labels.

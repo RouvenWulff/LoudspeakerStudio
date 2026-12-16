@@ -21,8 +21,8 @@ visual defaults, which can change after native desktop review.
 - Identify versions by UUID. When names repeat, show assigned numbers to
   distinguish them. Keep deletion of the last version unavailable. Confirm
   destructive edits and make cancellation safe.
-- Respect platform keyboard conventions and reserve R, L, C, G, D and V for future
-  placement tools. Keep controls keyboard accessible, with a visible focus
+- Respect platform keyboard conventions. Scope R, L, C, G and D to the
+  focused schematic. Keep controls keyboard accessible, with a visible focus
   indicator, meaningful names and tooltips for icon-only actions. Use text or
   shape as well as color to communicate selection and expanded state.
 
@@ -223,6 +223,39 @@ mark the project as modified. Check for unsaved changes after this step.
 Removing the last driver leaves the project modified. New Project clears
 the modified flag, driver selection, editor and inventory.
 
+### Schematic placement
+
+Below the version controls, show Resistor (R), Inductor (L), Capacitor (C),
+Ground (G) and Driver (D). Use the canvas paths for the passive parts
+and Ground. Give the toolbar driver a large right-facing body and cone
+outline without leads or polarity marks. Keep the same line weight and
+contrast as the other tools. Use the complete schematic symbol in every
+preview and in the drawing.
+
+Underline the active button and draw a grid-snapped foreground preview.
+Changing tools replaces it. Start R/L/C horizontally and Ground upright.
+Use a right-facing cone and vertical driver terminals with positive above
+negative in the preview and drawing. Right-click toggles between
+the initial orientation and its clockwise quarter turn. The context menu
+uses the same two positions. Preserve all [stored orientations](architecture.md#schematic-geometry-and-rendering).
+Left-click places one symbol and selects it. Escape cancels. Keep text
+editing and navigation independent. Reserve lead ends for future wiring.
+
+Alternatively, hold the primary button on a toolbar icon and drag into
+the canvas. Use Qt's platform drag distance to distinguish a click from
+a drag. Show the same snapped preview in the viewport. Release inside to
+place and select exactly one part. Escape, an invalid drop or release
+outside the viewport cancels the drag. Suppress the subsequent click
+even if the pointer returns to the original button. Dropping over a wire
+or terminal never changes connectivity.
+
+Drag a body with its original pointer offset. Keep the saved drawing visible
+under the preview until release. Escape or release outside cancels the move.
+Use right-click or Shift+F10 on a selection for rotation and, except for
+sources, deletion. Delete and Backspace also remove the selected symbol.
+Report unsafe wire changes in the status bar. Allow access to overhanging
+artwork while keeping placement centres within the initial drawing limits.
+
 ### Engineering grids and plot ranges
 
 Use 15 logical pixels per grid interval and 60 between terminals at 100%.
@@ -234,8 +267,13 @@ logical screen pixels. Leave the workspace proportions unchanged.
 
 Start a blank schematic with the source centre 45 pixels from the left
 and 75 from the top. Leave three free grid intervals above the positive
-terminal. Show only the regional voltage and V RMS unit. Align the Ground
-anchor with the connected negative terminal without a wire or marker.
+terminal. Align the Ground anchor with the connected negative
+terminal without a wire or marker. Centre the voltage below the source
+and its directly attached Ground with six logical pixels of clearance.
+Include the legacy one-grid return immediately below the source. Keep
+the label with the source if Ground moves away. Display the localized
+value followed immediately by V (2,83V or 2.83V). Omit the reference
+and RMS suffix on the drawing. The electrical value remains RMS.
 Preserve existing placements and routes. Never zoom to fit automatically.
 
 Zoom at the pointer with the wheel or native pinch from 25% to 500%.
@@ -309,7 +347,7 @@ establish native appearance, OS menu behavior or display scaling.
 
 ## Future capabilities
 
-Component editing, placement, interactive wiring and arbitrary diagram layouts remain future work.
+Component property editing, interactive wiring and arbitrary diagram layouts remain future work.
 Future fields may include reference, type, nominal value, DCR or ESR, tolerance
 and adjustment mode. Add them only with functional model-backed editing.
 Keep unimplemented plots inactive.

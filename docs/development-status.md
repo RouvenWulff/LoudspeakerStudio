@@ -1,12 +1,27 @@
 # Development status
 
-## Committed milestones
+## Handover to the Intel iMac
 
-Phase 6.1 is complete and approved. Phase 6.2 — Interactive Component
-Placement is next and has not started. The Phase 4.4 comparison with VituixCAD and
-measured loudspeakers remains pending and does not block schematic editor
-development. See the [architecture](architecture.md) for module boundaries
-and the [README](../README.md) for setup and launch.
+Phase 6.2 is complete and approved. The next development session will
+continue on the Intel iMac (macOS x86_64, Python 3.13.3). Phase 6.3 —
+Interactive Wiring is next and has not started.
+
+Read [AGENTS.md](../AGENTS.md) and check `git status --short --branch`.
+On clean local `main`, run `git pull --ff-only origin main` and re-read
+any updated instructions and handover notes. Preserve local changes and
+skip the pull if dirty. Stop on unexpected divergence or conflicts.
+Use the iMac clone's own `.venv`. The ARM64 results below apply to the
+MacBook Air. No full rerun is needed just to resume work.
+
+For [Phase 6.3](product-requirements.md#direct-wiring-planned-for-phase-63),
+start wiring directly from a terminal or junction without W or a Wire tool.
+Keep body selection and placement separate. Crossings and coincident
+terminals alone never create connections. See the [architecture](architecture.md)
+and [UI guidelines](ui-design-guidelines.md). Phase 4.4 comparison with
+VituixCAD and measured loudspeakers remains pending and does not block
+schematic editor development.
+
+## Committed milestones
 
 | Completed work | Git reference |
 | --- | --- |
@@ -26,6 +41,50 @@ and the [README](../README.md) for setup and launch.
 | Simulation results and synchronized diagram tools (4.3 and 4.3.1) | `32aeb3c` |
 | [Portable project persistence foundation](project-format.md) (5.1) | `e9fb22f` |
 | Desktop file management and compact measurement import dialogs (5.2) | `c420287` |
+| Schematic editor foundation and version-specific graphical layouts (6.1) | `584e3b9` |
+
+## Phase 6.2 — Interactive Component Placement (completed and approved)
+
+The [five placement tools](product-requirements.md#single-shot-placement)
+support one-shot insertion, snapped previews, selection, movement, two-state
+rotation and deletion. The approved defaults are 1 Ω, 1 mH and 10 µF.
+Sources are protected. A directly attached Ground follows its source
+and remains separately editable. New parts are open and drivers unassigned.
+[Session transactions](architecture.md#schematic-geometry-and-rendering)
+validate the version and preserve schema 2 and schema 1 reading.
+
+The owner completed native visual and functional review and approved
+Phase 6.2 including all refinements. Toolbar clicks, shortcuts and direct
+drag placement share one confirmation path. The R/L/C/G/D toolbar uses
+a simplified driver icon. Previews retain the full symbol. New drivers
+face right with positive above negative. Rotation preserves
+[legacy angle pairs](architecture.md#schematic-geometry-and-rendering).
+The localized voltage (e.g. 2,83V) appears below the attached Ground.
+Dense layouts may need manual spacing between values and nearby symbols.
+
+Only local wire ends are adjusted. Unsafe bends reject the edit. There is
+no obstacle avoidance, value editing, driver assignment, source insertion
+or undo history. Loaded source-less versions remain source-less. Direct
+terminal wiring without W or a Wire tool remains planned for Phase 6.3.
+
+Full macOS ARM64 offscreen validation with Python 3.13.18 and warnings as
+errors covered 1,273 cases (1,263 retained and 10 new). 1,265 passed,
+eight existing extended-precision cases skipped and none failed. Ruff,
+formatting, strict mypy, dependency and Git whitespace checks passed.
+Synthetic two-way and three-way edits preserved cached results on graphical
+changes and invalidated them for open parts. Both themes were inspected at
+minimum size with enlarged text and 2× offscreen scaling. With a series
+inductor or capacitor connected directly at the positive terminal, its
+value and the source voltage remained separate. Legacy short Ground returns
+also have a regression test. The toolbar and driver drag preview were
+inspected in both themes at 1× and 2×. A zoomed drop over a wire preserved
+the existing routes, junctions and electrical nodes.
+
+Outstanding platform checks include physical mouse wheel zoom,
+middle-button panning and toolbar drag placement on the Intel iMac.
+Phase 6.2 validation on Intel macOS, Windows and Linux remains open.
+Use `python -m loudspeakerstudio` for the workspace and
+`python -m loudspeakerstudio.dev_schematic` for connected examples.
 
 ## Phase 6.1 — Schematic Editor Foundation (completed and approved)
 
@@ -54,8 +113,8 @@ size and 2× scaling, immediate drag reversal, diagonal scrolling, pinch
 and wheel zoom, negative coordinates and workspace changes.
 
 Run `python -m loudspeakerstudio.dev_schematic` and switch between Two-way
-and Symbols for native inspection. Zoom out for the full sheets. Interactive
-placement, movement, property editing and undo/redo remain future work.
+and Symbols for native inspection. Zoom out for the full sheets. Phase 6.2
+adds placement and movement. Property editing and undo/redo remain pending.
 Direct wiring without a Wire tool is planned for Phase 6.3.
 
 Full offscreen validation on macOS ARM64, Python 3.13.18, with warnings as
@@ -468,7 +527,7 @@ No new platform results for Intel, Windows or Linux.
 
 - Driver library
   integration, its schema, storage details and user interface remain open.
-- Free schematic editing remains pending. Drivers plots show original
+- Interactive wiring remains pending. Drivers plots show original
   measurements with adjustable views and no project corrections. Import validation
   cannot establish compatible measurement references or angular coverage.
 - Circuit assignments identify the required measurements.

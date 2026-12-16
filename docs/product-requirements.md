@@ -203,8 +203,9 @@ Start each new desktop project and new blank version with one ideal V1
 at 2.83 V RMS and zero phase. Connect its negative terminal to the version's
 reference and attach an independent Ground symbol at the negative terminal
 without a separate wire. Start at the upper left with free space above the
-open positive terminal. Show the regional RMS value only on the source
-and retain its internal designator. This incomplete design has no simulation result. Do not initialize
+open positive terminal. Show the localized voltage with a V suffix below the
+source and attached Ground. Retain the RMS interpretation and internal
+designator. This incomplete design has no simulation result. Do not initialize
 copies or loaded designs again.
 
 Each version owns independent graphical positions, quarter turns, routes
@@ -213,7 +214,7 @@ Ground symbols may share the same reference node and coexist with continuous
 ground wiring. Preserve electrical identities regardless of graphical
 placement. Keep view navigation and selection transient.
 
-### Single-shot placement (planned)
+### Single-shot placement
 
 | Key | Pending element |
 | --- | --- |
@@ -222,12 +223,25 @@ placement. Keep view navigation and selection transient.
 | `C` | Capacitor |
 | `G` | Ground |
 | `D` | Loudspeaker driver |
-| `V` | RMS AC voltage source |
 
-1. Press the shortcut to attach a preview immediately to the mouse cursor.
+New resistors start at 1 Ω, inductors at 1 mH and capacitors at 10 µF.
+Tolerance, DCR and ESR remain unspecified. Drivers start unassigned.
+Use the first available positive suffix per type within the version.
+Create open terminals even over existing nodes. Ground symbols share the
+version reference, creating that node only if missing.
+
+Drag any of the five toolbar tools onto the schematic for immediate
+one-shot placement on release. Escape, an invalid destination or release
+outside the canvas cancels the operation. Do not split wires or join nodes
+on drop. Click and keyboard placement remain available as follows.
+
+1. Click a toolbar symbol or press the shortcut to attach a preview
+   immediately to the mouse cursor.
 2. Move the cursor to position the preview. It follows the cursor and snaps
    to the grid.
-3. Each right-click rotates the pending element clockwise by 90°.
+3. Right-click to toggle between the starting orientation and its 90°
+   clockwise alternative. Start drivers facing right with positive above
+   negative, passives horizontal and Ground upright.
 4. Left-click to place exactly one element and immediately return to selection
    mode. Each additional placement requires a new explicit action.
 
@@ -235,12 +249,19 @@ Escape cancels placement without adding anything. Outside placement mode,
 right-click opens the normal context menu. Single-letter shortcuts must
 never intercept text or numeric input.
 
-Placement, drag movement, multiple selection, Delete and Backspace, undo
-and redo are planned interactions. Keep terminal identities attached to the
-same electrical roles through rotations. Moving a connected symbol should
-preserve its connections. Validate related route and endpoint changes
-together before committing an edit. Removing a local Ground instance must
-leave unrelated connections to the common reference intact.
+Select one body to inspect it. Drag to move, use the context menu to toggle
+orientation or delete, or press Delete or Backspace. Removing a symbol removes
+its incident routes. Retain all other nodes, parts, project drivers and
+recordings. Validate affected routes and terminal roles together. Reject
+unsafe transformations without modifying the project.
+
+Allow existing sources to move and rotate. Protect every source from
+deletion. There is no source insertion tool, shortcut or automatic recovery
+for loaded designs without a source. The solver retains multi-source support.
+The first Ground at a source's grounded negative anchor moves and turns with
+the source. It can also be moved, rotated or deleted separately. Moving it
+away ends the graphical association. The electrical reference is unchanged.
+Multiple selection, property editing and undo/redo remain future work.
 
 ### Direct wiring (planned for Phase 6.3)
 

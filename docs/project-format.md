@@ -101,6 +101,12 @@ source-to-Ground routes remain valid. Fresh designs use separate placements
 at a shared terminal position with an explicit electrical reference and
 no zero-length route. Neither representation requires a schema change.
 
+Placement and manipulation save the validated version-local layout in
+schema 2. A first edit of an older unrouted design materializes its displayed
+inventory without synthesizing wires or adding a source. Pending tools,
+previews, selection, unfinished drags and navigation stay outside the file.
+Moving a directly attached Ground separately preserves the reference node.
+
 ### Graph and measurements
 
 `project.json` holds `id`, `name`, `notes`, `drivers`, `definitions`,

@@ -1,7 +1,12 @@
 # Crossover results and development validation
 
-The normal application starts with a grounded source and no driver load. Free schematic editing
-is still pending. To exercise a **development-only** circuit in a separate
+The normal application starts with a grounded source and no driver load.
+New symbols have open terminals and driver elements start unassigned.
+Placing a part can therefore invalidate a previously complete simulation.
+Moving or rotating a symbol preserves the electrical calculation. Interactive
+wiring and driver assignment are pending.
+
+To exercise a **development-only** circuit in a separate
 in-memory session, run the following command at the repository root with the
 development environment activated.
 

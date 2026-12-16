@@ -10,8 +10,8 @@ from loudspeakerstudio.models import ACVoltageSource, Project
 from loudspeakerstudio.models.schematic import Layout, Point, Target
 
 from .appearance import DARK, Theme
+from .schematic_editor import ComponentBar, EditorView
 from .schematic_symbols import GRID, SymbolItem
-from .schematic_view import SchematicView
 
 
 def scene_point(point: Point) -> QPointF:
@@ -26,10 +26,12 @@ class SchematicCanvas(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.theme = DARK
-        self.view = SchematicView()
+        self.view = EditorView(self)
+        self.tools = ComponentBar(self.view)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
+        layout.addWidget(self.tools)
         layout.addWidget(self.view, 1)
         self.footer = QHBoxLayout()
         self.footer.setContentsMargins(8, 3, 8, 3)
@@ -84,6 +86,8 @@ class SchematicCanvas(QWidget):
             return
         same = not reset and self._key and self._key[0] == v.version_id
         selected = {uid for uid, s in self.symbols.items() if same and s.isSelected()}
+        self.view.cancel()
+        self.view.menu.close()
         self._key = key
         scene = self.view.scene()
         self.symbols.clear()
@@ -102,20 +106,40 @@ class SchematicCanvas(QWidget):
         for placement in (*layout.parts, *layout.grounds):
             uid = placement.owner
             symbol = SymbolItem(parts.get(uid), project, placement.rotation, self.theme)
+            symbol.setData(0, str(uid))
             symbol.setPos(scene_point(placement.position))
             self.symbols[uid] = symbol
             scene.addItem(symbol)
             symbol.setSelected(uid in selected)
         # Suppress the seam only for a Ground already sharing the source node.
         # Both interaction targets survive. Position alone conveys no connection.
-        grounds = {anchors[t] for t in anchors if t.role == "ground"}
-        direct = {
-            anchor
-            for t, anchor in anchors.items()
-            if t.role == "negative"
-            and isinstance(parts[t.owner], ACVoltageSource)
-            and anchor in grounds
-        }
+        bottoms: dict[tuple[Point, UUID | None], float] = {}
+        for g in layout.grounds:
+            anchor = anchors[Target(g.owner, "ground")]
+            bottom = self.symbols[g.owner].sceneBoundingRect().bottom()
+            bottoms[anchor] = max(bottoms.get(anchor, bottom), bottom)
+        direct = set()
+        for t, anchor in anchors.items():
+            if (
+                t.role == "negative"
+                and isinstance(parts[t.owner], ACVoltageSource)
+                and anchor in bottoms
+            ):
+                direct.add(anchor)
+                self.symbols[t.owner].position_voltage(bottoms[anchor])
+        # Earlier layouts used a one-grid return below the negative pin.
+        for route in layout.routes:
+            pin, ground = route.start, route.end
+            if pin.role == "ground":
+                pin, ground = ground, pin
+            if (
+                pin.role == "negative"
+                and ground.role == "ground"
+                and isinstance(parts[pin.owner], ACVoltageSource)
+                and not route.bends
+                and self.targets[ground] - self.targets[pin] == QPointF(0, GRID)
+            ):
+                self.symbols[pin.owner].position_voltage(bottoms[anchors[ground]])
         for t, point in self.targets.items():
             if t.role in ("negative", "ground") and anchors[t] in direct:
                 continue
@@ -136,17 +160,27 @@ class SchematicCanvas(QWidget):
             if (
                 direct
                 and len(parts) == 1
-                and len(grounds) == 1
+                and len(bottoms) == 1
                 and not layout.routes
                 and not layout.junctions
             ):
                 self.view.start_layout(scene_point(layout.parts[0].position))
             else:
                 self.view.start_layout()
+        else:
+            # Edits at the fixed origin can put a rotated lead or caption
+            # beyond it. Make only that excess reachable without recentering.
+            bounds = scene.itemsBoundingRect()
+            area = self.view.sceneRect()
+            if bounds.left() < area.left() or bounds.top() < area.top():
+                area.setLeft(min(area.left(), bounds.left() - GRID))
+                area.setTop(min(area.top(), bounds.top() - GRID))
+                self.view.setSceneRect(area)
         self._selection()
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
+        self.tools.apply_theme(theme)
         self.view.apply_theme(theme)
         self.hint.setStyleSheet(f"color: {theme.muted}")
         if self._project:

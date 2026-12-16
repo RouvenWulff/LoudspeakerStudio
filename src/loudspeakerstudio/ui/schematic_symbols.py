@@ -25,7 +25,7 @@ GRID = 15
 _ART_GRID = 20
 
 
-def symbol_path(part: m.Component | None) -> QPainterPath:
+def symbol_path(kind: type[m.Component] | None) -> QPainterPath:
     """Draw positive on the left. A ground's single anchor is at the origin."""
     path = QPainterPath()
     units = QTransform.fromScale(GRID / _ART_GRID, GRID / _ART_GRID)
@@ -34,24 +34,24 @@ def symbol_path(part: m.Component | None) -> QPainterPath:
         path.moveTo(x, y)
         path.lineTo(x2, y2)
 
-    if part is None:
+    if kind is None:
         line(0, 0, 0, 12)
         for width, y in ((13, 12), (8, 17), (3, 22)):
             line(-width, y, width, y)
         return units.map(path)
-    if isinstance(part, m.Resistor):
+    if kind is m.Resistor:
         lead = 20
         path.addRect(-20, -7, 40, 14)
-    elif isinstance(part, m.Inductor):
+    elif kind is m.Inductor:
         lead = 20
         path.moveTo(-20, 0)
         for x in range(-20, 20, 10):
             path.cubicTo(x, -13, x + 10, -13, x + 10, 0)
-    elif isinstance(part, m.Capacitor):
+    elif kind is m.Capacitor:
         lead = 4
         for x in (-4, 4):
             line(x, -14, x, 14)
-    elif isinstance(part, m.ACVoltageSource):
+    elif kind is m.ACVoltageSource:
         lead = 17
         path.addEllipse(-17, -17, 34, 34)
         path.moveTo(0, 11)
@@ -66,7 +66,7 @@ def symbol_path(part: m.Component | None) -> QPainterPath:
         path.lineTo(6, -5)
     line(-2 * _ART_GRID, 0, -lead, 0)
     line(lead, 0, 2 * _ART_GRID, 0)
-    if isinstance(part, (m.ACVoltageSource, m.DriverElement)):
+    if kind in (m.ACVoltageSource, m.DriverElement):
         line(-28, -8, -20, -8)
         line(-24, -12, -24, -4)
     return units.map(path)
@@ -79,7 +79,7 @@ def value_label(part: m.Component, project: m.Project) -> str:
             project.get_driver(part.driver_id).name if part.driver_id else "Unassigned"
         )
     if isinstance(part, m.ACVoltageSource):
-        return number(float(part.voltage_rms_v), significant=6) + " V RMS"
+        return number(float(part.voltage_rms_v), significant=6) + "V"
     if isinstance(part, m.Resistor):
         value, unit = float(part.resistance_ohm), "Ω"
     elif isinstance(part, m.Capacitor):
@@ -106,8 +106,11 @@ class SymbolItem(QGraphicsPathItem):
     def __init__(
         self, part: m.Component | None, project: m.Project, rotation: int, theme: Theme
     ) -> None:
-        super().__init__(QTransform().rotate(rotation).map(symbol_path(part)))
+        super().__init__(
+            QTransform().rotate(rotation).map(symbol_path(type(part) if part else None))
+        )
         self.theme = theme
+        self.protected = isinstance(part, m.ACVoltageSource)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
         self.setAcceptHoverEvents(True)
         self.setPen(QPen(QColor(theme.text), 1.5))
@@ -141,10 +144,13 @@ class SymbolItem(QGraphicsPathItem):
                     if caption.boundingRect().width() > limit:
                         caption.setScale(limit / caption.boundingRect().width())
                 bounds = caption.mapRectToParent(caption.boundingRect())
-                if vertical:
+                if source:
+                    self.voltage = caption
+                    self.position_voltage()
+                elif vertical:
                     caption.setPos(
                         22 if isinstance(part, m.DriverElement) else 18,
-                        (-0.5 if source else i - 1) * bounds.height(),
+                        (i - 1) * bounds.height(),
                     )
                 else:
                     distance = 21 if isinstance(part, m.DriverElement) else 18
@@ -152,6 +158,14 @@ class SymbolItem(QGraphicsPathItem):
                         -bounds.width() / 2,
                         distance if i else -distance - bounds.height(),
                     )
+
+    def position_voltage(self, ground_bottom: float | None = None) -> None:
+        """Centre the label below the local source and any direct Ground."""
+        bottom = self.boundingRect().bottom()
+        if ground_bottom is not None:
+            bottom = max(bottom, ground_bottom - self.y())
+        width = self.voltage.boundingRect().width() * self.voltage.scale()
+        self.voltage.setPos(-width / 2, bottom + 6)
 
     def shape(self) -> QPainterPath:
         # Include the interior of hollow symbols for body selection.

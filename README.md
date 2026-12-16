@@ -137,8 +137,14 @@ forget them. Startup never reopens a file automatically.
 
 Click a symbol to inspect it. Zoom at the pointer with the wheel or a
 supported trackpad pinch. Pan with a middle-button drag, two-finger scroll
-or Space and primary-button drag. Interactive placement
-and wiring are pending. To inspect a routed example and a symbol sheet, run
+or Space and primary-button drag. In Crossover, drag a tool onto the canvas
+and release to place it immediately.
+Alternatively, click a tool or focus the canvas and press R, L, C, G or D.
+Right-click to rotate the preview, click once to place or press Escape to cancel. Drag a symbol to
+move it. Right-click a placed symbol for rotation or deletion. Sources
+are protected from deletion. Wiring and value editing remain pending.
+See the [placement guide](docs/product-requirements.md#single-shot-placement).
+To inspect a routed example and a symbol sheet, run
 `python -m loudspeakerstudio.dev_schematic` in the activated environment.
 Switch versions and zoom out to inspect the full drawings. This separate
 development project contains no measurements.

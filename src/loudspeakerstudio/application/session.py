@@ -14,8 +14,9 @@ from loudspeakerstudio.models import (
     Project,
     ProjectDriver,
 )
-from loudspeakerstudio.models.schematic import Layout, Placement
+from loudspeakerstudio.models.schematic import Layout, Placement, Point
 
+from . import schematic
 from .driver_fields import edit_field
 from .measurement_target import MeasurementTarget
 from .project_files import load_project, save_project
@@ -144,6 +145,26 @@ class ProjectSession:
     def create_version(self) -> None:
         """Create and activate a design with the source and reference only."""
         self._apply(_start(self.project.create_version()))
+
+    def place_symbol(
+        self, tool: schematic.Tool, point: Point, angle: int | None = None
+    ) -> UUID:
+        """Insert one open component or local Ground."""
+        version, owner = schematic.insert(
+            self.project.active_version, tool, point, angle
+        )
+        self._apply(self.project.update_version(version))
+        return owner
+
+    def transform_symbol(self, owner: UUID, point: Point | None = None) -> None:
+        """Move once, or rotate one quarter turn when point is omitted."""
+        version = schematic.transform(self.project.active_version, owner, point)
+        self._apply(self.project.update_version(version))
+
+    def delete_symbol(self, owner: UUID) -> None:
+        """Remove one symbol and dependent routes in one edit."""
+        version = schematic.remove(self.project.active_version, owner)
+        self._apply(self.project.update_version(version))
 
     def set_layout(self, layout: Layout) -> None:
         """Validate a complete layout and adopt it as one immutable edit."""
