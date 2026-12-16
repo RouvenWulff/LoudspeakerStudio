@@ -182,7 +182,7 @@ distinct input frequencies.
 
 Unknown fields remain `None`, including the optional `MeasurementMetadata`,
 measurement distance, acoustic angle and `MeasurementPlane`. A missing phase
-precludes coherent acoustic summation or use as a complete complex impedance.
+precludes a nonzero coherent contribution or use as a complete complex impedance.
 A measured zero-degree phase is valid data. Compatibility of references across
 measurements requires separate checks before simulation.
 
@@ -636,6 +636,15 @@ circuit and an explicit project version. The Qt-independent simulation
 layer aligns one recording and applies its electrical transfer and driver
 settings. Calibration, measurement voltage and phase interpretation are
 explicit calculation inputs. No import or UI state is consulted.
+
+## Coherent acoustic summation
+
+[Phase 4.2](acoustic-summation.md) consumes a solved single-source response
+and caller-supplied reference information keyed by original recordings.
+`simulation.coherent_sum` selects one measured direction, computes each
+Phase 4.1 result once and returns immutable component and total responses.
+A blocked sum carries structured findings without a partial total.
+Reference declarations belong to the simulation call and result.
 
 ## Project data and ownership
 

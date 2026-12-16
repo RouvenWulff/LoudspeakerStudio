@@ -12,8 +12,22 @@ from .frequency import (
 from .impedance import SimulationDiagnostic, component_impedance, measured_impedance
 from .interpolation import interpolate_impedance
 from .network import NetworkError, NetworkResult, ResolvedImpedance, solve_network
+from .summation import (
+    AcousticTotal,
+    ReferenceGroup,
+    SummationDiagnostic,
+    SummationReference,
+    SummationResult,
+    coherent_sum,
+)
 
 __all__ = [
+    "AcousticTotal",
+    "ReferenceGroup",
+    "SummationDiagnostic",
+    "SummationReference",
+    "SummationResult",
+    "coherent_sum",
     "AcousticReference",
     "AcousticResponse",
     "acoustic_response",

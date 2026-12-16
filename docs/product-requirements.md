@@ -349,7 +349,16 @@ Interpolate dB over log frequency and phase over linear frequency using an
 explicit phase mode. Require known measurement voltage and calibration for
 absolute pressure. Label missing references and preserve unknown phase.
 
-**Open decisions.** Define cross-recording reference compatibility, the distance correction
+**[Coherent acoustic summation](acoustic-summation.md).** Combine complex
+responses only at matching stored planes and angles. Require compatible
+timing and directly comparable amplitudes. Keep absolute and relative scales
+separate. Require a common amplitude reference for relative responses and
+explicit confirmation of comparable excitation for unknown measurement voltage.
+Record assumptions separately from known evidence. Require confirmation of
+distinct radiators for repeated assignments to one project driver.
+Never publish an incomplete sum as a loudspeaker response.
+
+**Open decisions.** Define the distance correction
 model and the methods and measurement requirements for each derived metric
 before use.
 

@@ -45,7 +45,7 @@ Keep amplitude reference, phase samples and timing reference separate.
 `calibration` and `voltage_rms_v` qualify amplitude. `phase_mode` describes
 only how to interpolate phase samples. Neither a finite phase (even 0°)
 nor an absolute pressure proves a common time origin. Phase 4.1 does not
-certify a shared timing reference. Future coherent summation must require
+certify a shared timing reference. [Coherent summation](acoustic-summation.md) requires
 explicit evidence of compatible amplitude and timing references. Treat
 unknown compatibility as unresolved even for two relative results with
 identical labels.

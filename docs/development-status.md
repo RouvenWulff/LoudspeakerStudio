@@ -2,7 +2,7 @@
 
 ## Committed milestones
 
-Phase 4.1 builds on Phase 3.4 (`9da0b3b`). See the [architecture](architecture.md)
+Phase 4.2 builds on Phase 4.1 (`ad868d6`). See the [architecture](architecture.md)
 for module boundaries and the [README](../README.md) for setup and launch.
 
 | Completed work | Git reference |
@@ -18,6 +18,46 @@ for module boundaries and the [README](../README.md) for setup and launch.
 | Frequency grids, common coverage and complex impedance interpolation (3.2) | `05751ae` |
 | Electrical network solver using modified nodal analysis (3.3) | `0c1dc41` |
 | Electrical transfer functions and system input impedance (3.4) | `9da0b3b` |
+| Individual acoustic driver transfer functions (4.1) | `ad868d6` |
+
+## Phase 4.2 — completed and reviewed
+
+[Coherent acoustic summation](acoustic-summation.md) combines all required
+driver components at one exact plane and angle. Missing contributions block
+the total. Absolute and relative scales cannot be mixed. Explicit declarations
+distinguish known and assumed references. Unknown excitation requires separate
+confirmation. Repeated project driver assignments require confirmation of
+distinct radiators. No angular integration or UI changes. Phase 4.3 has not started.
+
+On macOS 15.3.2 ARM64 with Python 3.13.18, full offscreen validation with
+warnings as errors collected 1,043 cases (1,022 existing and 21 new).
+1,035 passed and eight platform-dependent extended-precision cases were skipped.
+Dependency consistency, Ruff lint and formatting and strict mypy passed.
+A separate process calculated both networks without Qt. The source path check
+agreed with independent path enumeration for 1,024 five-node configurations.
+
+Synthetic two-way and three-way filters were compared with independent complex
+voltage dividers and analytical acoustic sums. On 958 frequencies and three
+horizontal directions, median time per calculation over seven sets of ten
+runs was 1.06 / 2.45 ms for individual responses and sums from a solved
+electrical response, or 6.92 / 12.02 ms including grid, load interpolation
+and electrical solution. Fixture construction was excluded. Validation with
+real driver measurements remains outstanding. The caller must verify the
+physical basis of all compatibility declarations.
+
+Final review confirmed the unchanged 1,043-case suite. Independent synthetic
+two-way and three-way examples included woofer impedance compensation, a
+tweeter notch, signed delays, gain and inverted tweeter polarity. At 0.5,
+4 and 12 V RMS across three angles, individual curves, input impedance,
+total level and phase agreed with analytical references. The largest
+absolute complex pressure error across 17,244 total samples was below
+1 × 10⁻¹² Pa. Two project drivers sharing one definition retained separate
+identities and gains without requiring duplicate-assignment confirmation.
+
+For integration, retain the electrical response for system impedance and its
+validity mask. The directional result carries individual curves, references,
+diagnostics and the optional total. Acoustic phase validity is given by finite
+phase samples. Only complete absolute results may be labeled as system SPL.
 
 ## Phase 4.1 — completed and reviewed
 
@@ -26,7 +66,7 @@ project driver and explicit version. Project-wide gain and time offset and
 version-specific polarity apply once per recording. Absolute pressure requires
 explicit calibration and measurement voltage. Otherwise results are relative.
 Unknown phase remains unknown. No distance correction, angular synthesis,
-summation or UI integration. Phase 4.2 has not started.
+summation or UI integration was included in Phase 4.1.
 
 On macOS 15.3.2 ARM64 with Python 3.13.18, the full offscreen suite with
 warnings as errors collected 1,022 tests (1,000 existing and 22 new).
@@ -40,8 +80,7 @@ Using the fixtures in `tests/test_acoustic.py` with three horizontal angles
 per driver, median time per calculation across seven sets of ten runs was
 0.84 / 1.25 ms for acoustic processing alone and 6.70 / 10.81 ms including
 grid generation, load interpolation, network solve and electrical response.
-Fixture construction was excluded. Validation with real driver measurements
-and cross-recording reference compatibility remain outstanding.
+Fixture construction was excluded. Cross-recording reference checks follow in Phase 4.2.
 
 Final review confirmed the unchanged 1,022-case suite. Independent
 series/parallel calculations added shunt filters to the two-way and
@@ -51,7 +90,7 @@ adjustments and inverted tweeter polarity, maximum relative error was
 below 1.1 × 10⁻¹³. These checks used synthetic data only.
 
 Relative amplitude and unknown timing are independent. Phase representation
-does not establish timing compatibility. Future coherent summation requires
+does not establish timing compatibility. Coherent summation requires
 explicitly compatible amplitude and timing references.
 
 ## Phase 3.4 — completed and reviewed
@@ -245,8 +284,8 @@ No new platform results for Intel, Windows or Linux.
   measurements with adjustable views and no project corrections. Import validation
   cannot establish compatible measurement references or angular coverage.
 - Project integration must identify required measurements for each circuit.
-  Zero driver impedance currently prevents solving. Cross-recording reference
-  compatibility, distance correction and derived metrics remain open.
+  Zero driver impedance currently prevents solving. Distance correction and
+  derived metrics remain open. Reference evidence requires caller input.
   See [product requirements](product-requirements.md) for open
   decisions on mirroring, editor controls, diagrams and smoothing.
 
