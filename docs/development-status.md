@@ -24,6 +24,27 @@ The owner approved the native visual and functional review of both phases.
   [diagram controls](measurement-import.md#diagram-controls), measured phase,
   fitting and reset. Crossover diagrams remain unchanged.
 
+## Phase 3.1 — completed and reviewed
+
+The Qt-independent [impedance API](architecture.md#complex-impedance-foundations)
+evaluates nominal R, L and C components and converts measured magnitude
+and phase on the original frequency grid. Missing DCR or ESR contributes
+0 Ω with an optional structured assumption diagnostic. Explicit zero and
+unspecified values remain distinct. Missing measured phase is an error.
+The final scientific review checked the RMS and positive-exponent phasor
+convention, reactance signs, units, numerical limits and measurement fidelity.
+Independent checks covered 2,000 component cases and 2,000 scalar phasors.
+No grid alignment, network solver or desktop integration is included.
+Phase 3.2 has not started.
+
+On macOS ARM64 with Python 3.13.18, the full offscreen suite with warnings
+as errors collected 803 tests (767 existing and 36 new), passed 795 and
+skipped eight existing extended-precision cases. No failures. Dependency
+consistency, Ruff lint and formatting, and mypy passed. An isolated Python
+process exercised both calculations without loading Qt. The final targeted
+review passed all 44 impedance and package tests. No new native GUI
+or other-platform results for this numerical phase.
+
 ## Pending items
 
 - Remove **Fit to Data** during the next relevant diagram refinement.
@@ -33,7 +54,7 @@ The owner approved the native visual and functional review of both phases.
 - Previously observed sporadic native Qt focus failures remain unresolved.
   See the Phase 2.5.1 and 2.6 validation notes below.
 
-The measurement cursor remains future work. Phase 3 has not started.
+The measurement cursor remains future work.
 
 ## Phase 2.6 validation
 
@@ -61,10 +82,10 @@ No new platform results for Intel, Windows or Linux.
 - Projects live in memory only. Saving, reopening and driver library integration
   are unavailable. The ZIP-based `.sfp` format remains a proposal. Decide the
   project format and the library schema, storage details and user interface.
-- Circuit editing and simulation are unavailable. Drivers plots show original
+- Circuit editing and network simulation are unavailable. Drivers plots show original
   measurements with adjustable views and no project corrections. Import validation
   cannot establish compatible measurement references or angular coverage.
-- Before simulation, resolve frequency alignment, interpolation, extrapolation,
+- Before network and acoustic simulation, resolve frequency alignment, interpolation, extrapolation,
   missing phase, incompatible references, distance correction and derived
   metrics. See [product requirements](product-requirements.md) for open
   decisions on mirroring, editor controls, diagrams and smoothing.

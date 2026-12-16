@@ -369,6 +369,96 @@ drivers and both terminals on one node are valid editing states. Source
 connections, measured impedance availability, electrical rules and network
 solvability require separate checks before simulation.
 
+## Complex impedance foundations
+
+The public API in `loudspeakerstudio.simulation` evaluates one passive component
+or one measured electrical response in memory. It depends only on the existing
+models, NumPy and the standard library. No circuit, project or Qt application
+is required.
+
+### Electrical convention
+
+Use the time convention `exp(+jωt)`, with `j² = −1` and
+`ω = 2πf` in rad/s for frequency `f` in Hz. For voltage and current use RMS
+phasors, so the instantaneous voltage is `√2 Re{V_rms exp(+jωt)}`. The source
+voltage is measured from the positive terminal relative to the negative
+terminal, with phase relative to the
+common excitation. For a passive component take reference current into the
+positive terminal. The common RMS scale cancels in `Z = V/I`.
+
+| Component | Nominal impedance in Ω |
+| --- | --- |
+| Resistor, R in Ω | `Z = R` |
+| Inductor, L in H, DCR in Ω | `Z = DCR + jωL` |
+| Capacitor, C in F, ESR in Ω | `Z = ESR + 1/(jωC) = ESR − j/(ωC)` |
+
+Differentiation multiplies a phasor by `jω`. Applying it to `v = L di/dt`
+and `i = C dv/dt` gives opposite reactance signs. Series impedances add.
+See [MIT OpenCourseWare, ES.1803, Complex Impedance](https://ocw.mit.edu/courses/es-1803-differential-equations-spring-2024/mites_1803_s24_complex_impedance.pdf#page=5).
+These lumped models use constant nominal values. Neither adjustment modes
+nor tolerances change them. Only the specified series resistances are modeled.
+
+### Public interfaces
+
+- `component_impedance(component, frequency_hz, *, diagnostics=None)` accepts
+  a `Resistor`, `Inductor` or `Capacitor` and a nonempty one-dimensional
+  sequence or array of finite, strictly positive Hz values. Conversion uses
+  the models' float64 checks, including exact integer conversion. Unlike
+  stored measurements, evaluation points may repeat or arrive out of order.
+  The output preserves their shape and order.
+- `measured_impedance(measurement)` accepts an `ImpedanceMeasurement`.
+  Element `i` corresponds to `measurement.frequency_hz[i]` on its original
+  grid. Both functions return a new NumPy `complex128` array in Ω.
+- A missing `dcr_ohm` or `esr_ohm` contributes 0 Ω in this calculation
+  only. The component retains `None`. Pass a list as `diagnostics` to
+  collect one frozen `SimulationDiagnostic` per successful call that
+  assumes zero. Its `code` is `assumed_zero_series_resistance`. It includes
+  `component_id`, `reference`, `field` and `assumed_value_ohm`. An explicit
+  zero produces the same impedance without a diagnostic. No typical loss
+  is estimated.
+
+```python
+from loudspeakerstudio.models import Inductor
+from loudspeakerstudio.simulation import SimulationDiagnostic, component_impedance
+
+coil = Inductor(reference="L1", inductance_h=0.001)
+notes: list[SimulationDiagnostic] = []
+z = component_impedance(coil, [500, 1000], diagnostics=notes)
+assert notes[0].field == "dcr_ohm" and coil.dcr_ohm is None
+```
+
+### Measurement fidelity and numerical limits
+
+For magnitude `M` in Ω and measured phase `φ` in degrees, compute
+`Z = M exp(jφπ/180)` by its cosine and sine projections. Missing phase
+raises `ValueError`. A measured 0° gives a positive real impedance.
+No nominal impedance or phase reconstruction is used. A negative real
+part is retained. Faithful conversion alone cannot establish passivity,
+calibration quality or physical plausibility. Original samples, metadata
+and captured bytes remain unchanged.
+
+Reduce the stored float64 angle modulo a turn and rotate from the nearest
+quarter turn. This preserves exact axis directions and avoids large radian
+arguments. Wrapped and unwrapped inputs keep their original representation.
+Precision already lost in the stored phase cannot be recovered. For subnormal
+radians the sine rounds to its argument at float64 precision. Scale the
+degree offset by magnitude first in that case.
+
+Split frequency and component value into binary fractions and exponents
+before multiplying or taking a reciprocal. Apply the combined exponent
+last. This avoids overflow or underflow of an intermediate when the final
+reactance is representable. Ordinary float64 rounding still applies,
+including reduced precision for nonzero subnormals. Reject reactance
+overflow, nonzero reactance rounded to zero or loss of a nonzero measured
+projection to zero. A numerical failure raises `ValueError` with the first
+affected zero-based index. Invalid grids and missing phase also raise
+`ValueError`. Unsupported domain types raise `TypeError`. No partial array
+is returned.
+
+Phase 3.1 performs no frequency alignment, interpolation, extrapolation,
+network solving, transfer calculation or acoustic processing. See
+[analytical tests](../tests/test_impedance.py) for reference cases.
+
 ## Project data and ownership
 
 Represent these distinctions in `models` independently of the storage schema.
@@ -517,7 +607,7 @@ with `python -m pytest tests/test_project.py -k test_integration_`.
 ## From import to display
 
 The desktop supports import, review and display of original measurements.
-Library integration, calculation and simulated curves are future work.
+Library integration, network calculations and simulated curves are future work.
 
 1. The UI supplies the file selection and measurement plane. `application`
    asks `io` to parse and validate external data. Present the interpretation

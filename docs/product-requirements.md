@@ -311,6 +311,12 @@ coherently. Calculate angular responses from compatible measurements.
   Never silently substitute nominal resistance for missing measured impedance
   or fabricate acoustic or angular data.
 
+For nominal impedance calculations only, treat unspecified inductor DCR
+or capacitor ESR as 0 Ω. Preserve the unspecified model value and expose
+the assumption through structured diagnostics. Distinguish an explicit
+zero from an assumed zero. This exception never applies to missing measured
+phase. See [complex impedance foundations](architecture.md#complex-impedance-foundations).
+
 Provide derived metrics only when the implemented method and available
 measurements support a scientifically defensible result. This applies to
 sound power, directivity index, listening window, early reflections and
