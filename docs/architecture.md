@@ -283,11 +283,11 @@ decision supersedes the proposal for per-version gain. The former
 `DriverSimulationSettings.polarity` field has been removed. Use the version's
 `polarity_for(driver_id)` instead.
 
-**Provisional ownership.** The same settings currently hold finite, signed
+The same project-wide settings hold finite, signed
 `time_offset_s` (default 0 s) and optional positive finite `target_distance_m`
 in meters. `None` disables correction. The original distance may be unknown.
-The final scope of these two settings, the correction method and timing
-implications remain open. No settings are applied to the original data.
+Only the scope, method and timing implications of distance correction
+remain open. No settings are applied to the original data.
 
 ### Electrical circuits
 
@@ -627,7 +627,15 @@ through `simulation.electrical_response`. The solver carries driver component
 UUIDs alongside branch data. Post-processing uses the solved differential
 voltages and source current directly and publishes immutable driver voltage
 ratios and system input impedance. It requires no topology or project lookup.
-Acoustic processing remains separate.
+Each result retains the immutable circuit used by the solver.
+
+## Individual acoustic responses
+
+[Phase 4.1](acoustic-response.md) resolves a component against the solved
+circuit and an explicit project version. The Qt-independent simulation
+layer aligns one recording and applies its electrical transfer and driver
+settings. Calibration, measurement voltage and phase interpretation are
+explicit calculation inputs. No import or UI state is consulted.
 
 ## Project data and ownership
 
@@ -637,7 +645,7 @@ Represent these distinctions in `models` independently of the storage schema.
 | --- | --- |
 | Project | Stable project UUID, name, optional notes, driver instances, shared definitions, original measurements, metadata and Thiele-Small parameters, ordered crossover versions, active UUID and next number |
 | Crossover version | Stable UUID, assigned number, name, circuit including connectivity, values, tolerances, adjustment modes and driver assignments, per-driver polarity |
-| Project driver instance | Level adjustment shared across versions, provisionally also time offset and target distance |
+| Project driver instance | Level adjustment and manual time offset shared across versions, provisionally also target distance |
 | Future diagram instance | Project display configuration, including type, axes, smoothing, visible curves and comparison version selections |
 
 Keep electrical connectivity independent of drawing coordinates. The solver

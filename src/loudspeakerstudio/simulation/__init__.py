@@ -1,5 +1,6 @@
 """Compute numerical and electroacoustic results from in-memory inputs."""
 
+from .acoustic import AcousticReference, AcousticResponse, acoustic_response
 from .electrical import DriverTransfer, ElectricalResponse, electrical_response
 from .frequency import (
     MAX_GRID_POINTS,
@@ -13,6 +14,9 @@ from .interpolation import interpolate_impedance
 from .network import NetworkError, NetworkResult, ResolvedImpedance, solve_network
 
 __all__ = [
+    "AcousticReference",
+    "AcousticResponse",
+    "acoustic_response",
     "DriverTransfer",
     "ElectricalResponse",
     "electrical_response",

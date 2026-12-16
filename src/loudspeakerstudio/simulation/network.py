@@ -107,6 +107,7 @@ class NetworkResult:
     _sources: _Records = field(repr=False)
     diagnostics: tuple[SimulationDiagnostic, ...]
     driver_component_ids: tuple[UUID, ...]
+    circuit: Circuit | None = field(default=None, repr=False)
 
     @property
     def frequency_hz(self) -> Real:
@@ -366,4 +367,5 @@ def solve_network(
         MappingProxyType({s.component_id: branches[s.component_id] for s in sources}),
         tuple(diagnostics),
         tuple(sorted(driver_ids)),
+        circuit,
     )

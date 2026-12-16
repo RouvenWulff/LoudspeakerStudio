@@ -286,9 +286,9 @@ Versions reference the shared project driver by its stable identifier. Each
 version independently selects normal or inverted polarity for that driver.
 Neither setting changes original measurements or library entries.
 
-**Provisional implementation.** Manual time offset and optional distance
-correction currently belong to the project driver. Their final scope remains
-open.
+Manual time offset belongs to the project driver across all versions.
+Positive values delay the response. Distance correction remains provisionally
+assigned to the project driver and is unsupported in Phase 4.1.
 
 ## Simulation and scientific accuracy
 
@@ -344,8 +344,12 @@ logarithmic frequency. Preserve original samples exactly at their coordinates.
 Reject missing phase and extrapolation. Evaluate analytical components directly
 on the selected grid. See [scientific API](architecture.md#simulation-frequency-grid-and-impedance-interpolation).
 
-**Open decisions.** Define acoustic alignment, interpolation, phase handling
-and compatibility of references separately. Specify the distance correction
+**Individual acoustic responses.** Follow the [Phase 4.1 conventions](acoustic-response.md).
+Interpolate dB over log frequency and phase over linear frequency using an
+explicit phase mode. Require known measurement voltage and calibration for
+absolute pressure. Label missing references and preserve unknown phase.
+
+**Open decisions.** Define cross-recording reference compatibility, the distance correction
 model and the methods and measurement requirements for each derived metric
 before use.
 

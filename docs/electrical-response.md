@@ -32,6 +32,7 @@ objects expose read-only arrays backed by immutable bytes.
 | ElectricalResponse field | Meaning |
 | --- | --- |
 | `frequency_hz` | Original float64 grid shared by all response arrays |
+| `circuit` | Immutable solved circuit for downstream driver assignment checks |
 | `source_component_id` | UUID of the single independent source |
 | `input_voltage_v`, `input_current_a` | Solved input phasors in V RMS and A RMS |
 | `input_impedance_ohm` | Complex system input impedance |

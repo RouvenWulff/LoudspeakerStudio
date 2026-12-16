@@ -8,6 +8,8 @@ from uuid import UUID
 import numpy as np
 from numpy.typing import NDArray
 
+from loudspeakerstudio.models import Circuit
+
 from ._mna import Complex, Real
 from .impedance import SimulationDiagnostic
 from .network import NetworkError, NetworkResult
@@ -72,6 +74,7 @@ class ElectricalResponse:
     _impedance: bytes = field(repr=False)
     _magnitude: bytes = field(repr=False)
     _phase: bytes = field(repr=False)
+    circuit: Circuit | None = field(default=None, repr=False)
 
     @property
     def frequency_hz(self) -> Real:
@@ -225,4 +228,5 @@ def electrical_response(result: NetworkResult) -> ElectricalResponse:
         impedance.tobytes(),
         magnitude.tobytes(),
         _phase(impedance, valid).tobytes(),
+        result.circuit,
     )

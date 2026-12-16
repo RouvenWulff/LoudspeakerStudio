@@ -148,7 +148,7 @@ class DriverSimulationSettings:
 
     Level adjustment in dB and manual time offset in seconds are finite and
     signed. A positive finite target_distance_m in meters requests a distance
-    correction. None disables it. Ownership of time and distance is provisional.
+    correction. None disables it. Only distance ownership is provisional.
     Polarity belongs to the crossover version. No original data is modified.
     """
 
