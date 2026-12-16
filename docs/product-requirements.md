@@ -93,6 +93,9 @@ Library storage belongs to `persistence`. Driver models remain independent of
 storage, UI and simulation algorithms. **Open decisions** include the library
 schema, exact storage format and user interface.
 
+During development of the personal driver library, revisit classification-specific
+driver icons with the project owner. They remain an optional, undecided design idea.
+
 ### Measurement assumptions
 
 Measure drivers individually in the intended baffle or test enclosure with
@@ -289,6 +292,15 @@ open.
 
 ## Simulation and scientific accuracy
 
+The electrical solver targets interactive design of passive loudspeaker
+crossovers. Support free interconnection of the available RLC components
+and measured complex driver loads. Prioritize complex multi-way filters,
+notch filters, impedance compensation and high-Q resonances. Report incomplete
+edits and numerically unreliable networks explicitly. Extreme regression
+cases must yield verified results or a clear diagnostic. General-purpose
+SPICE simulation and arbitrary-precision network solving are outside the
+product scope.
+
 Analyze the explicit passive network with measured, frequency-dependent
 complex driver impedances. Calculate complex electrical transfer functions,
 system input impedance and electrical phase. Apply the transfer functions to
@@ -400,6 +412,18 @@ Preserve manual limits through normal data and layout changes. View
 changes must leave the project and source measurements untouched.
 See [diagram controls](measurement-import.md#diagram-controls).
 
+### Show Min/Max for impedance (future)
+
+Offer **Show Min/Max** for measured driver impedance and simulated system
+impedance. For each curve, display the minimum and maximum impedance magnitude
+in ohms and the corresponding frequencies in Hz. Mark both extrema unobtrusively
+on the curve. Use the complete valid range of unsmoothed data, independent of
+the visible frequency window. Recompute whenever the underlying data changes.
+
+Use one application-wide visibility preference for both contexts. Restore it
+across application restarts. Keep it out of project files and leave the
+project's modified state unchanged when toggled.
+
 ### Optional measurement cursor (future)
 
 Reuse the same inspection feature in Drivers and Crossover. Show frequency,
@@ -468,6 +492,9 @@ internal representation remain open. Self-containment is required regardless
 of the format chosen.
 
 ## Deferred features
+
+Before defining enclosure simulation requirements, explicitly ask the project
+owner about the additional requirement they intend to propose.
 
 - Enclosure simulation, including closed boxes, bass reflex, passive
   radiators, transmission lines, horns and bandpass systems. Enclosure-based

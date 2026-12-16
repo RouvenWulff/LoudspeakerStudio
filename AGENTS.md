@@ -62,6 +62,16 @@ Do not claim compatibility with a platform unless it has been tested.
 
 Scientific correctness is a mandatory requirement.
 
+Prioritize accuracy, reliability and interactive performance for passive
+loudspeaker crossovers with freely connected RLC components and measured
+complex driver impedances. Focus validation on realistic multi-way filters,
+notches, impedance compensation, high-Q resonances and incomplete edits.
+Preserve all extreme regression cases. When a reliable result cannot be
+established, reject the calculation explicitly. Keep solutions proportionate
+to loudspeaker engineering needs. General-purpose SPICE functionality,
+arbitrary-precision circuit solving and universal topology support are out
+of scope.
+
 - Never invent physical equations, coefficients, constants or reference values.
 - Use established electroacoustic models and reliable scientific sources.
 - Clearly document equations, sources, assumptions and limitations.

@@ -25,6 +25,14 @@ class SimulationDiagnostic:
     code: Literal["assumed_zero_series_resistance"] = "assumed_zero_series_resistance"
 
 
+class _ReactanceError(ValueError):
+    """Expose the failing frequency index without parsing an error message."""
+
+    def __init__(self, reason: str, index: int) -> None:
+        self.index = index
+        super().__init__(f"Reactance {reason} at frequency_hz[{index}]")
+
+
 def _reactance(
     frequency: NDArray[np.float64], value: float, *, capacitive: bool
 ) -> NDArray[np.float64]:
@@ -43,7 +51,7 @@ def _reactance(
     if invalid.any():
         index = int(np.argmax(invalid))
         reason = "underflow to zero" if result[index] == 0 else "overflow"
-        raise ValueError(f"Reactance {reason} at frequency_hz[{index}]")
+        raise _ReactanceError(reason, index)
     return result
 
 
@@ -103,9 +111,15 @@ def measured_impedance(measurement: ImpedanceMeasurement) -> NDArray[np.complex1
     if degrees is None:
         raise ValueError("Measured electrical phase is required for complex impedance")
 
+    return _phasors(measurement.magnitude_ohm, degrees)
+
+
+def _phasors(
+    magnitude: NDArray[np.float64], degrees: NDArray[np.float64]
+) -> NDArray[np.complex128]:
+    """Project RMS sources or measured impedances with the same phase convention."""
     # Reduce before converting to radians. Signed remainder keeps tiny negative
     # angles, and exact quarter turns avoid residual cos(π/2) at large magnitude.
-    magnitude = measurement.magnitude_ohm
     with np.errstate(under="ignore"):
         reduced = np.fmod(degrees, 360.0)
         turns = np.rint(reduced / 90.0)

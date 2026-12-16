@@ -579,7 +579,7 @@ cost more than ordinary vectorized interpolation.
 No magnitude or phase interpolation, unwrapping, reconstruction, smoothing
 or passivity correction is performed. Preserve negative real parts and
 mathematical zero. An interpolated zero does not establish an ideal short.
-Any later network solver must assess its suitability. Straight segments
+The electrical network solver rejects zero driver impedance. Straight segments
 in the complex plane can reduce magnitude or miss features between
 widely spaced samples. A finer evaluation grid adds no measured information.
 
@@ -610,6 +610,15 @@ inductive and capacitive examples with 1 Ω reactance magnitude have absolute
 interpolation errors of 1.125, 0.25 and 0.025 Ω for endpoint pairs
 100–1600, 200–800 and 320–500 Hz respectively. These examples illustrate
 sampling dependence and do not bound errors for arbitrary loads.
+
+## Electrical network solver
+
+The [Phase 3.3 solver](network-solver.md) accepts an existing circuit, an
+explicit Hz grid and resolved driver impedances by component UUID.
+`simulation.network` validates connectivity and publishes immutable RMS
+results. `simulation._mna` assembles and solves bounded batches with
+independent voltage-source constraints and numerical checks. The caller
+retains measurement selection, coverage and interpolation diagnostics.
 
 ## Project data and ownership
 
@@ -759,7 +768,8 @@ with `python -m pytest tests/test_project.py -k test_integration_`.
 ## From import to display
 
 The desktop supports import, review and display of original measurements.
-Library integration, network calculations and simulated curves are future work.
+Library integration, desktop invocation of the network solver and simulated
+curves are future work.
 
 1. The UI supplies the file selection and measurement plane. `application`
    asks `io` to parse and validate external data. Present the interpretation

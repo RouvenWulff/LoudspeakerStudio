@@ -9,8 +9,13 @@ from .frequency import (
 )
 from .impedance import SimulationDiagnostic, component_impedance, measured_impedance
 from .interpolation import interpolate_impedance
+from .network import NetworkError, NetworkResult, ResolvedImpedance, solve_network
 
 __all__ = [
+    "NetworkError",
+    "NetworkResult",
+    "ResolvedImpedance",
+    "solve_network",
     "MAX_GRID_POINTS",
     "CoverageLimit",
     "FrequencyCoverage",

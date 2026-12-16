@@ -2,7 +2,7 @@
 
 ## Committed milestones
 
-Phase 3.2 builds on Phase 3.1 (`8a2d510`). See the [architecture](architecture.md)
+Phase 3.3 builds on Phase 3.2 (`05751ae`). See the [architecture](architecture.md)
 for module boundaries and the [README](../README.md) for setup and launch.
 
 | Completed work | Git reference |
@@ -15,6 +15,55 @@ for module boundaries and the [README](../README.md) for setup and launch.
 | [Measurement review, import, replacement, removal and plotting](measurement-import.md) in Drivers | `6eeeb1c` |
 | Drivers refinements and interactive measurement diagrams (2.5.1 and 2.6) | `8e727cc` |
 | Complex impedance and passive electrical component foundations (3.1) | `8a2d510` |
+| Frequency grids, common coverage and complex impedance interpolation (3.2) | `05751ae` |
+
+## Phase 3.3 — completed and reviewed
+
+The Qt-independent [electrical network solver](network-solver.md) uses
+modified nodal analysis on the existing circuit and an explicit grid.
+Callers supply resolved complex driver loads by component UUID. Results
+include immutable RMS node and branch voltages, branch and source currents,
+and series resistance assumptions.
+
+The [product scope](product-requirements.md#simulation-and-scientific-accuracy)
+prioritizes interactive passive loudspeaker crossover analysis. Preserve
+extreme cases as regression checks. Explicit rejection is acceptable
+when reliable results cannot be established.
+
+- A global voltage tolerance masked a 1 A KCL error in a 1 V divider with
+  10⁻²⁰ Ω and 1 Ω in series. Independent blocks sharing only ground now
+  have separate solves and checks. With or without the unloaded 10¹⁵ V
+  source the unrepresentable voltage drop triggers `current_balance`.
+  The same diagnostic now covers both non-ground attachment points of
+  the unloaded source. The smallest active source magnitude caps the
+  rounding allowance within a block.
+- Ordinary stamp accumulation lost a 1 S contribution in 16 of 24 orders.
+  Compensated Cartesian sums, bounded reciprocal checks and local branch
+  validation now give −1 A for all 24 permutations of the 1 V parallel
+  network with 2⁻⁶⁰ Ω, 1 Ω and −2⁻⁶⁰ Ω. See the [reliability policy](network-solver.md#reliability-policy).
+
+On macOS 15.3.2 ARM64 with Python 3.13.18, the full offscreen suite with
+warnings as errors collected 973 tests (967 existing and six new). 965
+passed and eight existing extended-precision cases were skipped. Dependency
+consistency, Ruff lint and formatting, and mypy passed. Additional checks
+covered a three-way filter with synthetic complex loads, an unfinished
+midrange branch, two notch circuits, a high-Q resonance and an RC Zobel.
+Median times for 958 points were 5.46 ms for the two-way and 7.60 ms
+for the bridged three-load network.
+No Intel, Windows, Linux or native GUI validation for this phase.
+
+The final application review confirmed the unchanged 973-case suite.
+An additional Qt-free check used a two-way crossover with a shunt notch
+and synthetic complex driver samples on two different frequency grids.
+At 0.1, 2.83 and 20 V RMS with 37° excitation, source current, woofer
+current and tweeter voltage agreed with independent series/parallel
+calculations across all 958 frequencies. The input samples stayed intact.
+This check used synthetic data and did not verify physical driver measurements.
+
+The dense solver can reject extreme but solvable networks. Precision lost
+in float64 node potentials cannot be restored by subtracting them.
+Project-level measurement selection, desktop wiring, transfer functions
+and acoustic calculations remain outside this phase. Phase 3.4 has not started.
 
 ## Phase 3.2 — completed and reviewed
 
@@ -32,8 +81,7 @@ and 19 cancellation review cases). 869 passed and eight
 existing extended-precision cases were skipped. Dependency consistency,
 Ruff lint and formatting, and mypy passed. An isolated process ran the
 documented example without loading Qt. No new native GUI or other-platform
-results. Display smoothing remains a future requirement. Phase 3.3 has
-not started.
+results. Display smoothing remains a future requirement.
 
 The [cancellation correction](architecture.md#cancellation-and-precision)
 recomputes sensitive components from the stored inputs with bounded
@@ -83,6 +131,13 @@ or other-platform results for this numerical phase.
 
 ## Pending items
 
+- [Show Min/Max](product-requirements.md#show-minmax-for-impedance-future)
+  is a future global preference for measured and simulated impedance.
+- Before defining enclosure simulation requirements, ask the owner about
+  their intended additional requirement.
+- Revisit optional classification-specific icons with the owner during
+  personal driver library development. No design decision has been made.
+
 - Remove **Fit to Data** during the next relevant diagram refinement.
   It remains available in the approved Phase 2.6 implementation.
 - Verify physical mouse wheel behavior on the Intel iMac, including
@@ -118,11 +173,11 @@ No new platform results for Intel, Windows or Linux.
 - Projects live in memory only. Saving, reopening and driver library integration
   are unavailable. The ZIP-based `.sfp` format remains a proposal. Decide the
   project format and the library schema, storage details and user interface.
-- Circuit editing and network simulation are unavailable. Drivers plots show original
+- The desktop cannot edit or simulate circuits. Drivers plots show original
   measurements with adjustable views and no project corrections. Import validation
   cannot establish compatible measurement references or angular coverage.
-- Network topology must eventually identify required measurements and handle
-  zero impedance. Acoustic alignment, interpolation, missing phase, incompatible
+- Project integration must identify required measurements for each circuit.
+  Zero driver impedance currently prevents solving. Acoustic alignment, interpolation, missing phase, incompatible
   references, distance correction and derived metrics remain open.
   See [product requirements](product-requirements.md) for open
   decisions on mirroring, editor controls, diagrams and smoothing.
