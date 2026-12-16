@@ -185,6 +185,22 @@ LoudspeakerStudio is an offline-first desktop application.
 - Suggest a meaningful commit message after completing each development task.
 - Keep generated files, virtual environments and temporary files out of version control.
 
+### Multi-computer sessions and handover
+
+- Start each session by reading [development status](docs/development-status.md)
+  and checking `git status --short --branch` before editing files.
+- On a clean local `main`, run `git pull --ff-only origin main` before editing.
+  Re-read any updated instructions and handover notes. Never pull `main` into
+  another branch as part of session setup.
+- With local changes, skip the pull and report the unsynchronized state.
+  Never discard, overwrite or silently stash local changes. Stop and report
+  unexpected divergence or merge conflicts.
+- Keep each clone's virtual environment and machine-specific settings local.
+  Skip historical reviews and full validation solely for session setup unless
+  requested or necessary. All task-specific checks and approval rules still apply.
+- Update `docs/development-status.md` for relevant changes and completed phases.
+  Include necessary updates in the same approved development commit.
+
 ## 14. AI Development Workflow
 
 Before implementing a significant task:
