@@ -11,6 +11,7 @@ from hashlib import sha256
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, BinaryIO, cast
+from uuid import UUID
 from zipfile import ZIP_STORED, BadZipFile, ZipFile
 
 type Object = dict[str, Any]
@@ -38,6 +39,11 @@ def check(
 ) -> None:
     if not valid:
         raise PersistenceError(code, message, entry)
+
+
+def uid(value: Any) -> UUID:
+    check(isinstance(value, str), "Expected UUID text")
+    return UUID(value)
 
 
 def fields(value: Any, names: str) -> Object:
@@ -173,7 +179,7 @@ def _preflight(stream: BinaryIO) -> int:
     check(
         total <= MAX_ENTRIES and length <= MIB, "ZIP directory exceeds limits", "limit"
     )
-    # Schema 1 uses only plain local entries, never a ZIP64 locator.
+    # The native format uses only plain local entries, never a ZIP64 locator.
     if size >= 42:
         stream.seek(-42, os.SEEK_END)
         check(stream.read(4) != b"PK\x06\x07", "ZIP64 is unsupported", "archive")

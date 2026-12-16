@@ -105,7 +105,9 @@ remains in that menu and opens LoudspeakerStudio's build information.
 Reliable native naming requires a dedicated LoudspeakerStudio app bundle.
 The development launch does not require changes to the interpreter.
 
-The application starts in **Drivers** with an empty project and Version 1.
+The application starts in **Drivers** with no drivers and Version 1.
+In **Crossover**, new designs contain a 2.83 V RMS source with its negative
+terminal connected to Ground. The positive terminal is open.
 Use **File** to start, open, save or rename a project. Use the version selector and **Version** menu
 to switch, create, duplicate, rename or delete crossover versions. Drag the
 dividers to resize panels. **View** controls Crossover's properties area,
@@ -133,7 +135,18 @@ failed save stops the pending action. There is no autosave or backup.
 Open Recent keeps up to ten local paths. Use **Clear Recent Projects** to
 forget them. Startup never reopens a file automatically.
 
-Free circuit editing is pending. The [results workspace guide](docs/simulation-workspace.md)
+Click a symbol to inspect it. Zoom at the pointer with the wheel or a
+supported trackpad pinch. Pan with a middle-button drag, two-finger scroll
+or Space and primary-button drag. Interactive placement
+and wiring are pending. To inspect a routed example and a symbol sheet, run
+`python -m loudspeakerstudio.dev_schematic` in the activated environment.
+Switch versions and zoom out to inspect the full drawings. This separate
+development project contains no measurements.
+
+New saves use [schema 2](docs/project-format.md). Phase 5 files open
+without topology changes. Use Save As to keep a copy for older builds.
+
+The [results workspace guide](docs/simulation-workspace.md)
 explains the separate two-way development entry point. For conventional
 FRD and ZMA measurements with phase, confirm compatible references once
 in Crossover. Relative design requires no calibration or voltage entry.

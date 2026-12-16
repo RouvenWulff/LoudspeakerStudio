@@ -5,7 +5,7 @@ The desktop uses the Qt-independent Phase 5.1 file API through
 its measurement reference state on every save. The active crossover
 version is project data. Selecting another version marks the file modified.
 File association, recent paths, current workspace, global preferences and
-calculation caches remain outside schema 1.
+calculation caches remain outside the project file.
 
 ## Application interface
 
@@ -38,7 +38,7 @@ Its `code` distinguishes filesystem errors (`io`, `cleanup`), invalid containers
 identifies an archive member where available. Keep the existing session
 until the entire load succeeds.
 
-## Schema 1
+## Schema 2
 
 The format version is independent of the application release. A file is
 a single uncompressed ZIP with ASCII member names, no archive comment,
@@ -50,7 +50,7 @@ versions are errors.
 
 | Member | Contents |
 | --- | --- |
-| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 1, `project_sha256` and `references_sha256` |
+| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 2, `project_sha256` and `references_sha256` |
 | `project.json` | Project graph and ordered measurement descriptors |
 | `references.json` | Project digest, recording declarations and confirmed assumptions |
 | `samples/N.f64` | One planar numerical payload for measurement index N |
@@ -62,6 +62,44 @@ and any embedded source. The reference document also carries the digest
 of the complete project JSON, including those payload hashes, to prevent
 accidental reuse with another snapshot. CRC and digests detect corruption.
 They do not authenticate authors or prevent deliberate rewriting.
+
+### Version-local drawings and backward compatibility
+
+The writer emits schema 2. The reader accepts schema 1 with its exact
+original fields and schema 2 with an additional required `layout` field
+on each version. The measurement payload, checksums and reference binding
+remain unchanged. The project digest also covers the drawing.
+
+A schema 1 version has no layout. Treat it as null without inserting
+components, Ground, junctions or wires. The same rule applies to explicit
+null in schema 2. Show an unrouted inventory in stored order, with component
+index i at grid position (9 × ((i mod 3) − 1), 7 × floor(i / 3)) and
+rotation zero. This fallback never changes the circuit or dirty flag.
+Saving preserves null until a real layout is supplied. Older releases
+cannot read schema 2. Use Save As to retain the original schema 1 file.
+
+A non-null layout has four arrays, each limited to 8,192 entries. The
+existing JSON and archive limits also apply.
+
+- `parts` and `grounds` contain `owner`, `position` and `rotation`.
+  Owners identify each circuit component exactly once or a distinct
+  Ground instance. All Grounds resolve the enclosing version's `ground`.
+- `junctions` contain `owner`, `position` and an existing electrical
+  `node` UUID. Graphical owner and route UUIDs are unique within a version.
+- `routes` contain `id`, `start`, `end` and `bends` (up to 8,192 points).
+  Endpoints store `owner` and `role` (`positive`, `negative`, `ground` or
+  `junction`). Resolve positions from the owners. Both endpoints must
+  already share a non-null electrical node. Each segment must be orthogonal
+  and nonzero. No geometric crossing implies connectivity.
+- Positions and bends are [x, y] integer grid pairs bounded to ±90,000
+  per coordinate. Rotation is clockwise in integer degrees (0, 90, 180,
+  270). See [schematic conventions](architecture.md#schematic-geometry-and-rendering).
+
+The compact 15-unit grid changes only the mapping to the screen. Existing
+integer positions, bends, rotations and IDs are unchanged. Earlier schema 2
+source-to-Ground routes remain valid. Fresh designs use separate placements
+at a shared terminal position with an explicit electrical reference and
+no zero-length route. Neither representation requires a schema change.
 
 ### Graph and measurements
 
@@ -120,7 +158,7 @@ checks still reject incompatible scales, conflicting known drives, unavailable
 phase and ambiguous interpolation. See [reference rules](simulation-workspace.md).
 
 Exclude computed results, caches, UI selections, active workspace, theme,
-geometry, plot state, cursor and application preferences including Show
+window geometry, plot state, cursor and application preferences including Show
 Min/Max. Project-specific display settings are future work. Recalculate
 with the same scientific conventions and engine version when comparing
 results. Schema compatibility alone cannot guarantee identical solver output
@@ -135,7 +173,7 @@ members are accepted, so there is no decompression step. Reused, missing,
 duplicate and orphan members are errors. No pickle or dynamic class loading
 is involved.
 
-| Schema 1 resource | Maximum |
+| Archive resource | Maximum |
 | --- | ---: |
 | File and combined member payloads | 256 MiB |
 | Single member | 64 MiB |
@@ -170,4 +208,4 @@ external modification or temporary files left by process termination.
 Future schema readers should dispatch on the manifest version in
 `persistence.project.load` before applying version-specific field checks.
 Migrate only documented prior versions with explicit validation and
-regression fixtures. Schema 1 implements no migrations.
+regression fixtures.

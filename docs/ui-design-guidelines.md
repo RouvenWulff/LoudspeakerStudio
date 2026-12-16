@@ -21,7 +21,7 @@ visual defaults, which can change after native desktop review.
 - Identify versions by UUID. When names repeat, show assigned numbers to
   distinguish them. Keep deletion of the last version unavailable. Confirm
   destructive edits and make cancellation safe.
-- Respect platform keyboard conventions and preserve R, L, C and G for future
+- Respect platform keyboard conventions and reserve R, L, C, G, D and V for future
   placement tools. Keep controls keyboard accessible, with a visible focus
   indicator, meaningful names and tooltips for icon-only actions. Use text or
   shape as well as color to communicate selection and expanded state.
@@ -225,8 +225,59 @@ the modified flag, driver selection, editor and inventory.
 
 ### Engineering grids and plot ranges
 
-Space schematic dots 20 logical pixels apart. Keep them visible behind future
-symbols and wiring, with clear space under the empty-state text.
+Use 15 logical pixels per grid interval and 60 between terminals at 100%.
+The paths, leads, Ground and junctions are 25% smaller than the initial
+20-pixel design. Keep the initial view transform at unity. Double the
+visible interval until dots remain at least 11 pixels apart when zooming
+out. Keep snapping on the original grid and terminal hit distances in
+logical screen pixels. Leave the workspace proportions unchanged.
+
+Start a blank schematic with the source centre 45 pixels from the left
+and 75 from the top. Leave three free grid intervals above the positive
+terminal. Show only the regional voltage and V RMS unit. Align the Ground
+anchor with the connected negative terminal without a wire or marker.
+Preserve existing placements and routes. Never zoom to fit automatically.
+
+Zoom at the pointer with the wheel or native pinch from 25% to 500%.
+Pan with the middle button, two-finger scrolling in both axes or Space
+and primary-button drag. Use a closed hand while dragging. Keep the view
+through workspace and theme changes. Keep the simulation hint and
+applicable References action stationary.
+
+Fix the top and left navigation limits at the initial viewport corner.
+For a new design this is grid origin (0, 0). If an existing drawing
+extends past either edge, allow enough room to reach its outermost
+symbols, labels and routes with one grid interval of clearance. Keep
+the limits fixed in scene coordinates as zoom changes. Allow travel to
+the right and down across the full supported drawing area.
+
+Clamp each axis independently for all pan and zoom gestures. Keep the
+pointer anchor on each unconstrained axis. Stop at the boundary without
+elastic overscroll and respond immediately when the user reverses direction.
+
+Qt device labels and scroll deltas vary by platform. Phased scrolling
+and recognized touchpads pan. Use pixel deltas when available, otherwise
+angle deltas. Unphased angle-only input zooms. With both deltas and no
+phase, a vertical detent in multiples of 120 without horizontal pixel
+movement is treated as a wheel. Other pixel input pans. Ambiguous drivers
+may therefore produce the other action. Process only one delta per event.
+Suppress wheel input during a native gesture sequence and for 50 ms
+after a pinch update to filter overlapping events. A separate scroll
+within that short interval may also be ignored.
+
+Draw a rectangular resistor, coil, parallel capacitor plates, circular
+sine source, loudspeaker cone and three-line Ground with scalable strokes.
+Mark source and driver polarity. Use theme text for normal symbols, hover
+accent for active targets and brand red (#B30505) for selection. Draw open
+terminals as rings and connected anchors as small filled points. Larger
+dots mark explicit junctions. Plain wire crossings have no dot.
+
+Keep displayed references and localized engineering values upright on every quarter
+turn. Put them above and below horizontal parts or beside vertical parts.
+Show the assigned driver name where known. Selection updates Component
+Properties. Detailed editing is deferred. Future direct wiring starts at
+a terminal or junction without a mode switch. See the [interaction
+requirements](product-requirements.md#direct-wiring-planned-for-phase-63).
 
 Use logarithmic frequency coordinates from 20 Hz to 20 kHz initially. Place
 major lines at 1, 2 and 5 times each power of ten and minor lines at the other
@@ -258,7 +309,7 @@ establish native appearance, OS menu behavior or display scaling.
 
 ## Future capabilities
 
-Component editing, schematic interaction and arbitrary diagram layouts remain future work.
+Component editing, placement, interactive wiring and arbitrary diagram layouts remain future work.
 Future fields may include reference, type, nominal value, DCR or ESR, tolerance
 and adjustment mode. Add them only with functional model-backed editing.
 Keep unimplemented plots inactive.

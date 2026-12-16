@@ -1,11 +1,12 @@
-"""Schema 1 project graph. UUIDs are explicit, table indices preserve sharing."""
+"""Versioned project graph. UUIDs are explicit, table indices preserve sharing."""
 
 from typing import Any
 from uuid import UUID
 
 from loudspeakerstudio import models as m
 
-from ._archive import Object, check, fields, scalar, sequence
+from ._archive import Object, check, fields, scalar, sequence, uid
+from ._schematic import decode_layout, encode_layout
 
 type Measurement = m.AcousticMeasurement | m.ImpedanceMeasurement
 _TS = (
@@ -25,11 +26,6 @@ _PARTS: dict[type[m.Component], tuple[str, str]] = {
     m.ACVoltageSource: ("source", "voltage_rms_v phase_deg"),
 }
 _TERMINALS = "reference component_id positive_node_id negative_node_id"
-
-
-def uid(value: Any) -> UUID:
-    check(isinstance(value, str), "Expected UUID text")
-    return UUID(value)
 
 
 def lookup[T](items: list[T], index: Any) -> T:
@@ -66,6 +62,7 @@ def _version(v: m.CrossoverVersion) -> Object:
     return {
         "id": str(v.version_id),
         "number": v.number,
+        "layout": encode_layout(v.layout),
         "name": v.name,
         "nodes": [str(n.node_id) for n in c.nodes],
         "ground": str(c.ground_node_id) if c.ground_node_id else None,
@@ -106,10 +103,15 @@ def _polarity(data: Any) -> m.DriverPolarity:
     )
 
 
-def _read_version(data: Any) -> m.CrossoverVersion:
-    v = fields(data, "id number name nodes ground components polarities")
+def _read_version(data: Any, schema: int) -> m.CrossoverVersion:
+    v = fields(
+        data,
+        "id number name nodes ground components polarities"
+        + (" layout" if schema == 2 else ""),
+    )
     return m.CrossoverVersion(
         version_id=uid(v["id"]),
+        layout=decode_layout(v.get("layout")),
         name=v["name"],
         number=v["number"],
         circuit=m.Circuit(
@@ -166,7 +168,7 @@ def project_data(project: m.Project, records: dict[Measurement, int]) -> Object:
     }
 
 
-def read_project(data: Object, records: list[Measurement]) -> m.Project:
+def read_project(data: Object, records: list[Measurement], schema: int) -> m.Project:
     p = fields(data, "id name notes drivers definitions versions active next_number")
     definitions = []
     used: set[int] = set()
@@ -214,7 +216,7 @@ def read_project(data: Object, records: list[Measurement]) -> m.Project:
         notes=p["notes"],
         drivers=drivers,
         crossover_versions=m.CrossoverVersions(
-            versions=[_read_version(v) for v in sequence(p["versions"], 256)],
+            versions=[_read_version(v, schema) for v in sequence(p["versions"], 256)],
             active_version_id=uid(p["active"]),
             next_number=p["next_number"],
         ),

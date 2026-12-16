@@ -136,7 +136,10 @@ def test_initial_window_and_close(window: MainWindow) -> None:
     assert isinstance(project, Project)
     assert project.name == "Untitled"
     assert project.drivers == ()
-    assert not project.active_version.circuit.components
+    circuit = project.active_version.circuit
+    (source,) = circuit.components
+    assert source.reference == "V1" and source.positive_node_id is None
+    assert source.negative_node_id == circuit.ground_node_id is not None
     assert window.crossover.versions.currentText() == "Version 1"
     assert window.crossover.versions.currentData() == project.active_version.version_id
     assert window.windowTitle() == (

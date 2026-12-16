@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from ._identity import validate_id
 from .circuits import Circuit
 from .drivers import Polarity
+from .schematic import Layout
 
 
 def _validate_number(name: str, number: int) -> None:
@@ -54,6 +55,7 @@ class CrossoverVersion:
     version_id: UUID = field(default_factory=uuid4)
     circuit: Circuit = field(default_factory=Circuit)
     driver_polarities: Sequence[DriverPolarity] = ()
+    layout: Layout | None = None
 
     def __post_init__(self) -> None:
         validate_id("version_id", self.version_id)
@@ -64,6 +66,10 @@ class CrossoverVersion:
             raise ValueError("name must contain a non-whitespace character")
         if not isinstance(self.circuit, Circuit):
             raise TypeError("circuit must be a Circuit")
+        if self.layout is not None:
+            if not isinstance(self.layout, Layout):
+                raise TypeError("Expected a schematic layout")
+            self.layout.anchors(self.circuit)
         entries = _entries("driver_polarities", self.driver_polarities, DriverPolarity)
         seen: set[UUID] = set()
         for entry in entries:

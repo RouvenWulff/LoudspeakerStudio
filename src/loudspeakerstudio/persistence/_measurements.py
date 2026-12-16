@@ -1,4 +1,4 @@
-"""Schema 1 uses planar little-endian binary64 series and opaque original bytes."""
+"""Store planar little-endian binary64 series and opaque original bytes."""
 
 from typing import Any
 

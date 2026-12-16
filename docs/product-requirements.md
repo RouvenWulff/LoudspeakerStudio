@@ -197,7 +197,23 @@ from supported elements without requiring predefined filter structures.
 - Validate the electrical network and explain incomplete or invalid circuits
   so users can identify what to fix.
 
-### Single-shot placement
+### Schematic foundation
+
+Start each new desktop project and new blank version with one ideal V1
+at 2.83 V RMS and zero phase. Connect its negative terminal to the version's
+reference and attach an independent Ground symbol at the negative terminal
+without a separate wire. Start at the upper left with free space above the
+open positive terminal. Show the regional RMS value only on the source
+and retain its internal designator. This incomplete design has no simulation result. Do not initialize
+copies or loaded designs again.
+
+Each version owns independent graphical positions, quarter turns, routes
+and junctions. Duplicates retain their source layout. Any number of local
+Ground symbols may share the same reference node and coexist with continuous
+ground wiring. Preserve electrical identities regardless of graphical
+placement. Keep view navigation and selection transient.
+
+### Single-shot placement (planned)
 
 | Key | Pending element |
 | --- | --- |
@@ -205,6 +221,8 @@ from supported elements without requiring predefined filter structures.
 | `L` | Inductor |
 | `C` | Capacitor |
 | `G` | Ground |
+| `D` | Loudspeaker driver |
+| `V` | RMS AC voltage source |
 
 1. Press the shortcut to attach a preview immediately to the mouse cursor.
 2. Move the cursor to position the preview. It follows the cursor and snaps
@@ -217,8 +235,29 @@ Escape cancels placement without adding anything. Outside placement mode,
 right-click opens the normal context menu. Single-letter shortcuts must
 never intercept text or numeric input.
 
-**Open decision.** No additional bindings for wires, drivers, voltage sources,
-junctions or canvas navigation have been approved.
+Placement, drag movement, multiple selection, Delete and Backspace, undo
+and redo are planned interactions. Keep terminal identities attached to the
+same electrical roles through rotations. Moving a connected symbol should
+preserve its connections. Validate related route and endpoint changes
+together before committing an edit. Removing a local Ground instance must
+leave unrelated connections to the common reference intact.
+
+### Direct wiring (planned for Phase 6.3)
+
+Click an available terminal or explicit junction to start a connection
+directly. A body click selects the component. Use forgiving targets at
+every zoom level. No Wire tool or W shortcut is required.
+
+Show a grid-aligned orthogonal preview and highlight valid destinations.
+Click empty grid positions to add waypoints. Finish on a valid terminal
+or junction. An explicit click on a wire during routing may split it at
+a new junction to create a branch. Mere crossings and coincident terminals
+do not connect. Distinguish junctions with a visible dot.
+
+Complete the validated electrical and graphical update together and
+return to selection. Escape cancels the entire operation. Previews and
+unconfirmed waypoints must never change the project, affect simulation
+or enter a saved file.
 
 ### Circuit templates
 

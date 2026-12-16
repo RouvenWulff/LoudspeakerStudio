@@ -23,10 +23,11 @@ from ._archive import (
     reading,
     scalar,
     sequence,
+    uid,
 )
-from ._project import Measurement, lookup, project_data, read_project, uid
+from ._project import Measurement, lookup, project_data, read_project
 
-SCHEMA = 1
+SCHEMA = 2
 
 
 @dataclass(frozen=True)
@@ -162,10 +163,11 @@ def load(path: Path) -> Snapshot:
         )
         version = manifest.get("schema")
         check(
-            type(version) is int and version == SCHEMA,
-            f"Unsupported project schema {version!r} (expected {SCHEMA})",
+            type(version) is int and version in (1, SCHEMA),
+            f"Unsupported project schema {version!r} (expected 1 or {SCHEMA})",
             "schema",
         )
+        assert isinstance(version, int)
         fields(manifest, "format schema project_sha256 references_sha256")
         raw = z.read("project.json", manifest["project_sha256"])
         data = decode(raw, "project.json")
@@ -174,7 +176,7 @@ def load(path: Path) -> Snapshot:
         )
         rows = sequence(data.pop("measurements"), 4096)
         records = [_measurements.restore(z, i, r) for i, r in enumerate(rows)]
-        project = read_project(data, records)
+        project = read_project(data, records, version)
         return _references(refs, project, records, sha256(raw).hexdigest())
 
 

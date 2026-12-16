@@ -1,0 +1,181 @@
+"""Original vector artwork in logical scene units, with horizontal leads."""
+
+from html import escape
+
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen, QTransform
+from PySide6.QtWidgets import (
+    QApplication,
+    QGraphicsItem,
+    QGraphicsPathItem,
+    QGraphicsSimpleTextItem,
+    QStyle,
+    QStyleOptionGraphicsItem,
+    QWidget,
+)
+
+from loudspeakerstudio import models as m
+
+from .appearance import BRAND_COLOR, Theme
+from .inspection_overlay import number
+
+GRID = 15
+# Artwork is specified on a 20-unit design grid. Bake the conversion into
+# the path itself, independent of the scene, view transform and font.
+_ART_GRID = 20
+
+
+def symbol_path(part: m.Component | None) -> QPainterPath:
+    """Draw positive on the left. A ground's single anchor is at the origin."""
+    path = QPainterPath()
+    units = QTransform.fromScale(GRID / _ART_GRID, GRID / _ART_GRID)
+
+    def line(x: float, y: float, x2: float, y2: float) -> None:
+        path.moveTo(x, y)
+        path.lineTo(x2, y2)
+
+    if part is None:
+        line(0, 0, 0, 12)
+        for width, y in ((13, 12), (8, 17), (3, 22)):
+            line(-width, y, width, y)
+        return units.map(path)
+    if isinstance(part, m.Resistor):
+        lead = 20
+        path.addRect(-20, -7, 40, 14)
+    elif isinstance(part, m.Inductor):
+        lead = 20
+        path.moveTo(-20, 0)
+        for x in range(-20, 20, 10):
+            path.cubicTo(x, -13, x + 10, -13, x + 10, 0)
+    elif isinstance(part, m.Capacitor):
+        lead = 4
+        for x in (-4, 4):
+            line(x, -14, x, 14)
+    elif isinstance(part, m.ACVoltageSource):
+        lead = 17
+        path.addEllipse(-17, -17, 34, 34)
+        path.moveTo(0, 11)
+        path.cubicTo(-8, 8, -8, 3, 0, 0)
+        path.cubicTo(8, -3, 8, -8, 0, -11)
+    else:
+        lead = 15
+        path.addRect(-15, -5, 30, 10)
+        path.moveTo(-6, -5)
+        path.lineTo(-16, -21)
+        path.lineTo(16, -21)
+        path.lineTo(6, -5)
+    line(-2 * _ART_GRID, 0, -lead, 0)
+    line(lead, 0, 2 * _ART_GRID, 0)
+    if isinstance(part, (m.ACVoltageSource, m.DriverElement)):
+        line(-28, -8, -20, -8)
+        line(-24, -12, -24, -4)
+    return units.map(path)
+
+
+def value_label(part: m.Component, project: m.Project) -> str:
+    """Display engineering units without rounding or modifying the stored value."""
+    if isinstance(part, m.DriverElement):
+        return (
+            project.get_driver(part.driver_id).name if part.driver_id else "Unassigned"
+        )
+    if isinstance(part, m.ACVoltageSource):
+        return number(float(part.voltage_rms_v), significant=6) + " V RMS"
+    if isinstance(part, m.Resistor):
+        value, unit = float(part.resistance_ohm), "Ω"
+    elif isinstance(part, m.Capacitor):
+        value, unit = float(part.capacitance_f), "F"
+    else:
+        value, unit = float(part.inductance_h), "H"
+    for scale, prefix in (
+        (1e6, "M"),
+        (1e3, "k"),
+        (1, ""),
+        (1e-3, "m"),
+        (1e-6, "µ"),
+        (1e-9, "n"),
+        (1e-12, "p"),
+    ):
+        if value >= scale:
+            return f"{number(value / scale, significant=6)} {prefix}{unit}"
+    return f"{number(value, significant=6)} {unit}"
+
+
+class SymbolItem(QGraphicsPathItem):
+    """Selectable symbol. Transform the artwork alone so text stays upright."""
+
+    def __init__(
+        self, part: m.Component | None, project: m.Project, rotation: int, theme: Theme
+    ) -> None:
+        super().__init__(QTransform().rotate(rotation).map(symbol_path(part)))
+        self.theme = theme
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
+        self.setAcceptHoverEvents(True)
+        self.setPen(QPen(QColor(theme.text), 1.5))
+        source = isinstance(part, m.ACVoltageSource)
+        self.label = "" if source else part.reference if part else "Ground"
+        self.value = value_label(part, project) if part else ""
+        self.setToolTip(escape(f"{self.label} {self.value}".strip()))
+        if part is not None:
+            vertical = rotation in (90, 270)
+            for i, text in enumerate((self.label, self.value)):
+                if not text:
+                    continue
+                font = QApplication.font()
+                if font.pointSizeF() > 11:
+                    font.setPointSizeF(max(11.0, 0.9 * font.pointSizeF()))
+                font.setBold(i == 0)
+                caption = QGraphicsSimpleTextItem(
+                    text
+                    if source
+                    else QFontMetrics(font).elidedText(
+                        text, Qt.TextElideMode.ElideRight, 140
+                    ),
+                    self,
+                )
+                caption.setFont(font)
+                caption.setBrush(QColor(theme.text if i == 0 else theme.muted))
+                caption.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+                # Preserve the voltage and unit together between nearby branches.
+                if source:
+                    limit = (6 if vertical else 8) * GRID
+                    if caption.boundingRect().width() > limit:
+                        caption.setScale(limit / caption.boundingRect().width())
+                bounds = caption.mapRectToParent(caption.boundingRect())
+                if vertical:
+                    caption.setPos(
+                        22 if isinstance(part, m.DriverElement) else 18,
+                        (-0.5 if source else i - 1) * bounds.height(),
+                    )
+                else:
+                    distance = 21 if isinstance(part, m.DriverElement) else 18
+                    caption.setPos(
+                        -bounds.width() / 2,
+                        distance if i else -distance - bounds.height(),
+                    )
+
+    def shape(self) -> QPainterPath:
+        # Include the interior of hollow symbols for body selection.
+        area = QPainterPath()
+        area.addRect(self.path().boundingRect().adjusted(-3, -4, 3, 4))
+        return area
+
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionGraphicsItem,
+        widget: QWidget | None = None,
+    ) -> None:
+        highlighted = bool(option.state & QStyle.StateFlag.State_MouseOver)
+        selected = self.isSelected()
+        color = (
+            BRAND_COLOR
+            if selected
+            else self.theme.accent_hover
+            if highlighted
+            else self.theme.text
+        )
+        pen = QPen(QColor(color), 2.1 if selected else 1.8 if highlighted else 1.5)
+        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+        pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+        painter.setPen(pen)
+        painter.drawPath(self.path())

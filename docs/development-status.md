@@ -2,8 +2,8 @@
 
 ## Committed milestones
 
-Phase 5.2 is complete and approved. Phase 6.1 — Schematic Editor Foundation
-is next and has not started. The Phase 4.4 comparison with VituixCAD and
+Phase 6.1 is complete and approved. Phase 6.2 — Interactive Component
+Placement is next and has not started. The Phase 4.4 comparison with VituixCAD and
 measured loudspeakers remains pending and does not block schematic editor
 development. See the [architecture](architecture.md) for module boundaries
 and the [README](../README.md) for setup and launch.
@@ -25,6 +25,55 @@ and the [README](../README.md) for setup and launch.
 | Coherent acoustic summation (4.2) | `ae8fa58` |
 | Simulation results and synchronized diagram tools (4.3 and 4.3.1) | `32aeb3c` |
 | [Portable project persistence foundation](project-format.md) (5.1) | `e9fb22f` |
+| Desktop file management and compact measurement import dialogs (5.2) | `c420287` |
+
+## Phase 6.1 — Schematic Editor Foundation (completed and approved)
+
+The owner approved version-local immutable layouts and [schema 2](project-format.md)
+with schema 1 reading. Only the application session seeds new blank designs
+with a grounded 2.83 V RMS source and an open positive terminal. The
+[schematic view](architecture.md#schematic-geometry-and-rendering) shows
+six vector symbols, labels, explicit junctions, routes and independent
+Ground symbols sharing one reference. Selection, pan and zoom are transient.
+Legacy projects show an unrouted inventory and retain the original circuit.
+Save As preserves a separate copy for older applications.
+
+The owner completed native visual and functional review and approved the
+compact layout, source arrangement and navigation, including the final
+upper and left boundaries. The 100% grid uses
+15 logical pixels and 60 between terminals. New designs start with the
+source at the upper left, its RMS value alone visible and Ground directly
+attached to the negative terminal. Previous routed layouts are unchanged.
+Both earlier schema 2 test archives retained byte-identical member contents
+on resave. No migration or change to electrical topology was needed.
+
+Pan and zoom now stop at the initial top and left edges, allowing extra
+space for existing content outside the opening view. Limits belong to
+the view only. Offscreen checks covered both themes at minimum window
+size and 2× scaling, immediate drag reversal, diagonal scrolling, pinch
+and wheel zoom, negative coordinates and workspace changes.
+
+Run `python -m loudspeakerstudio.dev_schematic` and switch between Two-way
+and Symbols for native inspection. Zoom out for the full sheets. Interactive
+placement, movement, property editing and undo/redo remain future work.
+Direct wiring without a Wire tool is planned for Phase 6.3.
+
+Full offscreen validation on macOS ARM64, Python 3.13.18, with warnings as
+errors covered 1,232 cases (1,227 retained and five new). 1,224 passed,
+eight existing extended-precision cases skipped and none failed. Ruff,
+formatting, strict mypy, dependency and Git whitespace checks passed.
+Two-way and three-way acoustic responses and system impedance survived
+graphical round trips bit for bit. Empty and populated files written by
+Phase 5.2 also opened without inserted components.
+
+Offscreen review covered both themes, all rotations, the minimum window,
+enlarged fonts, 2× scaling and synthetic two-way and three-way drawings.
+Synthetic Qt tests covered pointer-anchored wheel and pinch zoom, middle
+and Space drag, two-axis scrolling, gesture overlap and view preservation.
+Physical mouse wheel zoom and middle-button dragging on the Intel iMac
+still need verification. Qt may report ambiguous scroll events
+as described in the [UI guidelines](ui-design-guidelines.md#engineering-grids-and-plot-ranges).
+Phase 6.1 validation on Intel macOS, Windows and Linux remains outstanding.
 
 ## Phase 5.2 — Project File Management and UI Integration (completed and approved)
 

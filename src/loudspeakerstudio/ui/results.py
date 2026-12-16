@@ -5,7 +5,7 @@ from uuid import UUID
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QIcon, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QMenu, QPushButton, QToolButton, QVBoxLayout
+from PySide6.QtWidgets import QHBoxLayout, QMenu, QPushButton, QToolButton
 
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.application.simulation import (
@@ -88,9 +88,7 @@ class ResultsController:
         self.canvas.hint.setTextFormat(Qt.TextFormat.PlainText)
         self.references = QPushButton("References…")
         self.references.clicked.connect(self.confirm)
-        layout = self.canvas.layout()
-        assert isinstance(layout, QVBoxLayout)
-        layout.insertWidget(3, self.references, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.canvas.footer.addWidget(self.references)
         link_extrema(measurements.impedance.inspection, self.impedance.inspection)
         self.hidden: set[UUID | None] = set()
         self.ranks: dict[UUID, int] = {}
@@ -192,12 +190,12 @@ class ResultsController:
             tuple(directions(p)),
         )
         populated = bool(p.active_version.circuit.components)
-        self.references.setVisible(populated)
-        self.references.setEnabled(bool(self.model.direction or result.reduction))
-        self.canvas.message.setText("Simulation" if populated else "Empty schematic")
-        message = (
-            feedback(result) if populated else "Graphical editing is not available yet."
-        )
+        reviewable = bool(self.model.direction or result.reduction)
+        self.references.setVisible(reviewable)
+        self.references.setEnabled(reviewable)
+        message = feedback(result) if populated else "Empty schematic"
+        if populated and p.active_version.layout is None:
+            message = "Unrouted symbols · " + message
         if result.reduction and result.electrical:
             hz = result.electrical.frequency_hz
             if (hz[0], hz[-1]) == result.reduction:

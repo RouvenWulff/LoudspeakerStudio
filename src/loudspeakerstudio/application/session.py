@@ -6,7 +6,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
-from loudspeakerstudio.models import DriverDefinition, Project, ProjectDriver
+from loudspeakerstudio.models import (
+    ACVoltageSource,
+    Circuit,
+    CircuitNode,
+    DriverDefinition,
+    Project,
+    ProjectDriver,
+)
+from loudspeakerstudio.models.schematic import Layout, Placement
 
 from .driver_fields import edit_field
 from .measurement_target import MeasurementTarget
@@ -17,6 +25,25 @@ if TYPE_CHECKING:
     from .measurement_import import ImportPlan
 
 
+def _start(project: Project) -> Project:
+    """Seed only a newly created blank design, never a restored snapshot."""
+    ground = CircuitNode()
+    source = ACVoltageSource(
+        reference="V1", voltage_rms_v=2.83, negative_node_id=ground.node_id
+    )
+    circuit = Circuit(
+        nodes=(ground,), components=(source,), ground_node_id=ground.node_id
+    )
+    placement = Placement(source.component_id, (3, 5), 90)
+    layout = Layout(
+        parts=(placement,),
+        grounds=(Placement(uuid4(), placement.anchor(False)),),
+    )
+    return project.update_version(
+        replace(project.active_version, circuit=circuit, layout=layout)
+    )
+
+
 class ProjectSession:
     """Own the current snapshot, reference state and last successful file association.
 
@@ -25,7 +52,7 @@ class ProjectSession:
     """
 
     def __init__(self, project: Project | None = None) -> None:
-        self._project = project if project is not None else Project()
+        self._project = project if project is not None else _start(Project())
         self._modified = False
         self._path: Path | None = None
         self.simulation = WorkspaceSimulation(self.project.project_id)
@@ -83,7 +110,7 @@ class ProjectSession:
 
     def new_project(self) -> None:
         """Start a fresh session after the caller has checked for unsaved edits."""
-        project = Project()
+        project = _start(Project())
         self._replace(project, WorkspaceSimulation(project.project_id), None)
 
     def _replace(
@@ -115,8 +142,13 @@ class ProjectSession:
         self._apply(self.project.activate_version(version_id))
 
     def create_version(self) -> None:
-        """Create and activate an empty design."""
-        self._apply(self.project.create_version())
+        """Create and activate a design with the source and reference only."""
+        self._apply(_start(self.project.create_version()))
+
+    def set_layout(self, layout: Layout) -> None:
+        """Validate a complete layout and adopt it as one immutable edit."""
+        version = replace(self.project.active_version, layout=layout)
+        self._apply(self.project.update_version(version))
 
     def duplicate_version(self) -> None:
         """Duplicate the active design and select the copy."""

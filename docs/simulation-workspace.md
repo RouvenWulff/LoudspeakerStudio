@@ -1,6 +1,6 @@
 # Crossover results and development validation
 
-The normal application starts with an empty project. Free schematic editing
+The normal application starts with a grounded source and no driver load. Free schematic editing
 is still pending. To exercise a **development-only** circuit in a separate
 in-memory session, run the following command at the repository root with the
 development environment activated.
@@ -23,7 +23,7 @@ Without arguments the values are 2.83 V RMS, 1 mH, 10 µF, 6.8 µF and
 0.33 mH respectively, with explicitly zero series resistances. Use
 `--invert-tweeter` to invert the HF acoustic polarity. Use `--help` for
 all parameter names. Relaunch to change the fixture. **New Project** starts
-empty and discards the fixture after the normal unsaved-change check.
+with a fresh source and Ground after the normal unsaved-change check.
 
 ## Using measurements
 

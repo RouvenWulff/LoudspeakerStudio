@@ -1,9 +1,9 @@
-"""Crossover selection and the empty schematic and properties surfaces."""
+"""Crossover selection and the schematic and properties surfaces."""
 
 from html import escape
 
 from PySide6.QtCore import QSignalBlocker, QSize, Qt
-from PySide6.QtGui import QAction, QColor, QIcon, QPainter, QPaintEvent, QPen
+from PySide6.QtGui import QAction, QIcon, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -30,6 +30,7 @@ from .appearance import (
     title_font,
 )
 from .dropdown import Dropdown
+from .schematic import SchematicCanvas
 
 _DEFAULT_CANVAS_FRACTION = 0.65
 _MIN_PROPERTIES_HEIGHT = 96
@@ -55,52 +56,6 @@ class _VersionSelector(Dropdown):
                 Qt.AlignmentFlag.AlignCenter,
                 mode,
             )
-
-
-class SchematicCanvas(QWidget):
-    """Display a neutral drafting grid without drawing a circuit."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.theme = DARK
-        self.setAccessibleName("Schematic")
-        layout = QVBoxLayout(self)
-        layout.addStretch()
-        self.message = QLabel("Empty schematic")
-        self.message.setFont(title_font())
-        self.hint = QLabel("Graphical editing is not available yet.")
-        self.hint.setWordWrap(True)
-        for label in (self.message, self.hint):
-            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            layout.addWidget(label)
-        layout.addStretch()
-
-    def paintEvent(self, event: QPaintEvent) -> None:
-        """Draw a sparse grid in logical pixels so it follows Qt display scaling."""
-        with QPainter(self) as painter:
-            painter.fillRect(event.rect(), QColor(self.theme.canvas))
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            pen = QPen(QColor(self.theme.dots))
-            pen.setWidthF(1.7)
-            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-            painter.setPen(pen)
-            step = 20
-            for x in range(10, self.width(), step):
-                for y in range(10, self.height(), step):
-                    painter.drawPoint(x, y)
-            # Keep the text clear of dots even when the hint wraps.
-            for label in (self.message, self.hint):
-                bounds = label.geometry()
-                width = label.fontMetrics().horizontalAdvance(label.text()) + 12
-                bounds.setWidth(min(width, bounds.width()))
-                bounds.moveCenter(label.geometry().center())
-                painter.fillRect(bounds, QColor(self.theme.canvas))
-
-    def apply_theme(self, theme: Theme) -> None:
-        """Refresh canvas colors."""
-        self.theme = theme
-        self.hint.setStyleSheet(f"color: {theme.muted}")
-        self.update()
 
 
 class CrossoverWorkspace(QWidget):
@@ -164,6 +119,8 @@ class CrossoverWorkspace(QWidget):
         self.properties_area.setWidgetResizable(True)
         self.properties_area.setFrameShape(QFrame.Shape.NoFrame)
         self.properties = QLabel("No component selected")
+        self.properties.setTextFormat(Qt.TextFormat.PlainText)
+        self.canvas.selection.connect(self.properties.setText)
         self.properties.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.properties_area.setWidget(self.properties)
         panel_layout.addWidget(self.properties_area, 1)
@@ -223,14 +180,9 @@ class CrossoverWorkspace(QWidget):
         self.versions.setToolTip(
             f"<p>Active crossover version: {escape(self.versions.currentText())}</p>"
         )
-        self.canvas.message.setText(
-            "Empty schematic"
-            if not collection.active_version.circuit.components
-            else "Schematic view unavailable"
-        )
 
     def apply_theme(self, theme: Theme) -> None:
-        """Match both empty states to the selected palette."""
+        """Match both panes to the selected palette."""
         self.theme = theme
         self.controls.setStyleSheet(theme.button_style())
         self.versions.indicator = symbol("down", theme)

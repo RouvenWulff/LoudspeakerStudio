@@ -1,4 +1,4 @@
-"""Portable schema 1 snapshots, including scientific and editing state."""
+"""Portable native snapshots, including scientific and editing state."""
 
 import json
 import os
@@ -43,7 +43,7 @@ def test_empty(tmp_path: Path) -> None:
     assert q == p and not w.metadata and not w.confirmed and w.direction is None
     with ZipFile(path) as z:
         assert set(z.namelist()) == {"manifest.json", "project.json", "references.json"}
-        assert json.loads(z.read("manifest.json"))["schema"] == 1
+        assert json.loads(z.read("manifest.json"))["schema"] == 2
     subprocess.run(
         [
             sys.executable,
@@ -389,7 +389,7 @@ def _seal(
         "manifest.json",
         {
             "format": "LoudspeakerStudio",
-            "schema": 1,
+            "schema": 2,
             "project_sha256": digest,
             "references_sha256": sha256(files["references.json"]).hexdigest(),
         },
@@ -407,7 +407,7 @@ def saved(tmp_path: Path) -> Path:
     return path
 
 
-@pytest.mark.parametrize("version", [0, -1, 2, "1", None, True, 1.0])
+@pytest.mark.parametrize("version", [0, -1, 3, "1", None, True, 1.0])
 def test_bad_version(saved: Path, version: object) -> None:
     files = _read(saved)
     _json(files, "manifest.json", {"format": "LoudspeakerStudio", "schema": version})

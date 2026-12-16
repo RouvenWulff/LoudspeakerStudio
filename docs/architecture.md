@@ -93,8 +93,8 @@ accessible and remembers the expanded proportion for the session.
 **View → Reset Workspace Layout** restores both splits and expands Component
 Properties. See the [UI design guidelines](ui-design-guidelines.md) for
 interaction requirements, current palette, typography and grid defaults.
-The schematic is a drafting grid with no placement or wiring
-tools. Its properties area reports that there is no selection. The dark
+The schematic shows selectable symbols and routed geometry. Component
+Properties reports the selection without editing it. The dark
 initial theme and optional light theme are session-local presentation choices.
 
 `ui.diagrams.DiagramWorkspace` arranges six independent PyQtGraph panels
@@ -353,11 +353,58 @@ selects one declared reference node or remains `None` during editing. Multiple
 ground symbols can point to that same node. A source's negative terminal
 requires an explicit connection like any other terminal.
 
-A future freeform editor can attach symbols to component UUIDs and draw wire
-segments and junctions for a node. A graphical crossing, rotation or overlap
+The editor attaches symbols to component UUIDs and draws explicit routes
+and junctions for a node. A graphical crossing, rotation or overlap
 has no electrical effect. An editing operation must explicitly update terminal
 assignments to change connectivity. The circuit holds the only electrical
 topology. It stores no routing, geometry or second list of connections.
+
+#### Schematic geometry and rendering
+
+The immutable `models.schematic.Layout` belongs to one `CrossoverVersion`.
+A component placement uses its component UUID. Each Ground placement has
+its own symbol UUID and resolves the version's single ground node. Several
+Ground placements can coexist with a wired return. Each explicit junction
+has its own UUID, position and declared node. Local identities are scoped
+by version, including when a duplicate initially shares immutable objects.
+
+A `Target` combines the local owner and terminal role. Resolve an anchor
+from the placement and quarter turn. Its node comes from the circuit and
+may be absent. Two open anchors stay distinct at the same position.
+A route has its own identity, two targets and ordered bends. Version
+construction validates exact component coverage, unique graphical owners,
+valid nodes, matching connected endpoints and nonzero orthogonal segments.
+Crossing paths never create a junction. The renderer never solves for
+connectivity.
+
+`ProjectSession` seeds only a fresh project or blank version. V1 is an
+ideal 2.83 V RMS source at 0° electrical phase, drawn at (3, 5) with
+90° clockwise rotation. The positive terminal at (3, 3) is open. Both
+the negative terminal and Ground explicitly resolve to the reference
+node and occupy (3, 7). They remain separate interaction targets. No
+route or redundant marker is needed. The renderer suppresses the marker
+only when both position and electrical node agree. This valid editing
+state yields an open-terminal diagnostic. Raw model constructors
+still support empty circuits. Loading and duplication bypass initialization.
+
+`ProjectSession.set_layout` adopts a validated replacement as one edit.
+The simulation input key excludes layout. Future move, rotation, deletion
+and direct wiring commands should build and validate one replacement version
+with both circuit and layout before adoption. Retain prior and next immutable
+states for undo and redo. Revalidate affected routes and preserve terminal
+roles when rotating. Delete local Ground artwork and affected routes without
+deleting the shared reference or unrelated connections. Previews and
+cancelled gestures stay in the view. No command history is implemented yet.
+
+`ui.schematic.SchematicCanvas` projects the active version onto a disposable
+Qt graphics scene. `schematic_symbols` draws vector paths and upright labels.
+`schematic_view` handles zoom and pan. The origin, grid and bounds use
+logical coordinates. One stored interval maps to 15 scene units at 100%. Positive
+x runs right and positive y down. At zero rotation positive and negative
+anchors are two intervals left and right of the centre. Ground and junction
+positions are their anchors. A query returns all interaction targets within
+ten logical pixels by Manhattan distance, independent of zoom. No query
+changes a circuit. Selection, viewport and hit testing bypass the solver.
 
 #### Component data
 
@@ -876,7 +923,7 @@ target separately before claiming support.
 
 ## Native project persistence
 
-[Schema 1](project-format.md) stores portable `.lss` snapshots.
+[Schema 2](project-format.md) adds version-local geometry to portable `.lss` snapshots. Schema 1 remains readable.
 `application.project_files` maps project-scoped simulation declarations
 and confirmations to the neutral snapshot in `persistence.project`.
 The storage layer imports only domain types from the project. Its explicit

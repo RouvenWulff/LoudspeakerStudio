@@ -16,7 +16,10 @@ def test_new_session_and_noop_edits_are_clean() -> None:
     assert isinstance(initial, Project)
     assert not initial.drivers
     assert initial.active_version.name == "Version 1"
-    assert not initial.active_version.circuit.components
+    circuit = initial.active_version.circuit
+    (source,) = circuit.components
+    assert source.reference == "V1" and source.positive_node_id is None
+    assert source.negative_node_id == circuit.ground_node_id is not None
     session.rename_project("Untitled")
     session.rename_version("Version 1")
     session.activate_version(initial.active_version.version_id)

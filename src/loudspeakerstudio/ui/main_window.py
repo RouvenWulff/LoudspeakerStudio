@@ -145,11 +145,7 @@ class MainWindow(QMainWindow):
         )
         self.apply_theme(DARK)
         self._refresh()
-        if (
-            not self.session.path
-            and not self.session.project.drivers
-            and not self.session.project.active_version.circuit.components
-        ):
+        if self.session.path is None and not self.session.project.drivers:
             self._navigate(self.drivers)
 
     def _action(self, title: str, callback: Callable[[], object]) -> QAction:
@@ -373,6 +369,9 @@ class MainWindow(QMainWindow):
         self.setWindowModified(self.session.modified)
         self.project_name.set_name(project.name)
         self.crossover.show_versions(project.crossover_versions)
+        self.crossover.canvas.display(
+            project, reset=self.results.model is not self.session.simulation
+        )
         self.results.refresh()
         self.delete_action.setEnabled(len(project.crossover_versions.versions) > 1)
         self.state.setText(
