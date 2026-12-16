@@ -459,6 +459,158 @@ Phase 3.1 performs no frequency alignment, interpolation, extrapolation,
 network solving, transfer calculation or acoustic processing. See
 [analytical tests](../tests/test_impedance.py) for reference cases.
 
+## Simulation frequency grid and impedance interpolation
+
+Phase 3.2 implements the [approved electrical sampling policy](product-requirements.md#simulation-and-scientific-accuracy)
+in `loudspeakerstudio.simulation`. The API works on in-memory values.
+A caller supplies the required measurements explicitly. No topology or
+project lookup determines which measurements to include.
+
+### Frequency coordinates
+
+`frequency_grid(minimum_hz=20, maximum_hz=20000, intervals_per_octave=96)`
+returns a strictly increasing one-dimensional float64 array in Hz. One
+octave doubles frequency, so point `k` for resolution `N` is
+`f_min × 2^(k/N)`. Keep regular points below the upper limit and finish
+with the exact requested maximum. The last interval may be shorter.
+The default grid has 958 points. Both limits must be finite and positive
+with the minimum strictly below the maximum.
+
+Compute whole and fractional octaves separately using binary exponents.
+Estimate the point count before allocation and check one additional
+candidate against the upper limit in Hz to handle rounding near a step.
+Reject spacing that produces duplicate float64 coordinates. Resolution
+must be a positive integer no greater than 2^53 for exact integer conversion.
+`MAX_GRID_POINTS` limits generated grids to 1,000,000 points including
+endpoints (8 MB for the final array, plus linear temporary storage).
+These computational limits impose no physical measurement cutoff.
+
+### Coverage and explicit reduction
+
+`common_frequency_coverage(required, minimum_hz=20, maximum_hz=20000)`
+takes a nonempty sequence of impedance or acoustic measurements. It checks
+frequency extents only. Coverage does not establish phase availability,
+data quality, or acoustic interpolation rules.
+
+The frozen `FrequencyCoverage` report contains the following fields.
+
+- `requested_hz` is the original pair of requested limits.
+- `common_hz` runs from the largest first sample to the smallest last sample
+  across required inputs. `actual_hz` intersects that interval with the
+  request. Empty intersections are `None`.
+- `status` is `full`, `partial`, `single` or `none`. A single point has equal
+  lower and upper limits. It can also result from touching intervals.
+- `diagnostics` includes a `CoverageLimit` for each measurement imposing
+  a tighter lower or upper boundary, including ties. Each identifies the
+  zero-based input index, optional original filename, side and frequency.
+
+`report.grid(intervals_per_octave=96, allow_reduction=False)` raises
+`ValueError` on incomplete coverage unless the caller explicitly accepts
+reduction, including for the default range. An accepted reduction anchors
+the grid at the actual lower boundary. A single intersection yields one
+coordinate. No overlap always prevents grid generation.
+
+### Electrical interpolation
+
+`interpolate_impedance(measurement, frequency_hz)` accepts one
+`ImpedanceMeasurement` and the same positive one-dimensional evaluation
+coordinates as `component_impedance`. Its new complex128 array in Ω
+preserves target order and repetitions. Validate the entire target range
+in Hz before interpolation. Even one out-of-range value raises `ValueError`
+with its index, frequency and measured bounds. No extension, clipping,
+nearest-neighbor fallback or extrapolation occurs. A one-sample record
+supports only that exact coordinate.
+
+Convert the complete original grid with `measured_impedance`, including
+its missing-phase and numerical checks. Locate neighbors by binary search
+in Hz. Copy exact matches directly from the converted array. For an
+interior target `f` between `a` and `b`, the fraction of the interval is
+
+```text
+t = ln(f/a) / (ln(f/a) + ln(b/f))
+Z(f) = (1 − t) Z(a) + t Z(b)
+```
+
+This is linear interpolation of each Cartesian component in log frequency.
+Changing log base cancels in the ratio. At 200 Hz between 100 and 400 Hz,
+both log distances are equal. Endpoints 4 + j2 Ω and 8 − j2 Ω give 6 + j0 Ω.
+
+Use `log1p` on relative differences for close frequencies and binary
+exponents for wide ratios. Absolute logarithms can coincide even when
+the frequencies differ. Scale paired Cartesian values by a common power
+of two. Evaluate from the nearer endpoint using the smaller log distance
+divided by the total distance. This avoids forming a small weight by
+subtracting a nearly unit weight from one. The ordinary vectorized path
+uses float64 and is subject to rounding.
+
+#### Cancellation and precision
+
+With 100 and 1600 Hz endpoints, 200 Hz gives an exact weight of 1/4.
+For real components `2^52` and `−(3 × 2^52 − 2)` Ω the residual is 0.5 Ω.
+Replacing the second component by `−3 × 2^52` Ω gives zero. Forming a
+midpoint correction from the difference of the rounded log distances
+can shift the correction factor from 0.5 to 0.49999999999999994.
+Multiplication by the large component difference and subsequent
+cancellation can then erase or create a residual.
+
+For each Cartesian component independently, recompute if the result
+magnitude is at most 1/256 of the nonzero nearer term. This indicates
+loss of at least eight binary digits of scale in the subtraction. The
+ratio selects a calculation method and never sets an impedance to zero.
+Recompute from the original float64 frequencies and converted Cartesian
+samples, including the weights. Earlier measurement and phasor rounding
+cannot be reversed.
+
+Use standard-library `Decimal.ln` at 64, 128 and finally 256 significant
+digits as needed. Bound each correctly rounded logarithm by its adjacent
+decimal values, treating ln(1) as exact. For log coordinates A < X < B,
+`(X − A)/(B − A)` increases with X and decreases with A and B. Use those
+extrema and exact `Fraction` arithmetic to bound the interpolated component.
+Accept matching float64 roundings when the interval excludes zero.
+
+For exact cancellation or a rounding tie, test a rational weight p/q
+in lowest terms by verifying `(f/a)^q = (b/a)^p` exactly. The reduced
+numerator of b/a must then be a q-th power of at least 2, which bounds
+the denominator search. Only a verified weight permits an exact zero
+from this fallback. Raise `ValueError` for unresolved precision or a
+nonzero component lost to zero at final scaling. Many cancellation cases
+cost more than ordinary vectorized interpolation.
+
+No magnitude or phase interpolation, unwrapping, reconstruction, smoothing
+or passivity correction is performed. Preserve negative real parts and
+mathematical zero. An interpolated zero does not establish an ideal short.
+Any later network solver must assess its suitability. Straight segments
+in the complex plane can reduce magnitude or miss features between
+widely spaced samples. A finer evaluation grid adds no measured information.
+
+Evaluate analytical components directly on the selected grid. For example,
+
+```python
+from loudspeakerstudio.models import ImpedanceMeasurement, Inductor
+from loudspeakerstudio.simulation import (
+    common_frequency_coverage,
+    component_impedance,
+    interpolate_impedance,
+)
+
+record = ImpedanceMeasurement([100, 400], [4, 8], [0, 0])
+report = common_frequency_coverage([record])
+assert report.status == "partial" and report.actual_hz == (100, 400)
+hz = report.grid(intervals_per_octave=1, allow_reduction=True)
+driver_z = interpolate_impedance(record, hz)
+coil_z = component_impedance(
+    Inductor(reference="L1", inductance_h=0.001, dcr_ohm=0), hz
+)
+assert driver_z.tolist() == [4, 6, 8]
+```
+
+[Grid tests](../tests/test_frequency.py) and [interpolation tests](../tests/test_interpolation.py)
+cover numerical boundaries and analytical references. At 400 Hz, ideal
+inductive and capacitive examples with 1 Ω reactance magnitude have absolute
+interpolation errors of 1.125, 0.25 and 0.025 Ω for endpoint pairs
+100–1600, 200–800 and 320–500 Hz respectively. These examples illustrate
+sampling dependence and do not bound errors for arbitrary loads.
+
 ## Project data and ownership
 
 Represent these distinctions in `models` independently of the storage schema.

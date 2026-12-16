@@ -324,10 +324,18 @@ predicted in-room response. Document assumptions, required coverage and
 limitations for each method. Never present an estimate from insufficient
 angular coverage as an exact full-space result.
 
-**Open decisions.** Define and document frequency-grid alignment, interpolation,
-extrapolation and phase handling, including how to handle missing phase and
-incompatible references. Specify the distance correction model and the
-methods and measurement requirements for each derived metric before use.
+**Electrical sampling.** Default to 20 Hz through 20 kHz with 96 intervals
+per octave and exact endpoints. Report common coverage of explicitly required
+measurements and require consent before reducing a requested range. Interpolate
+measured electrical impedance linearly in real and imaginary parts over
+logarithmic frequency. Preserve original samples exactly at their coordinates.
+Reject missing phase and extrapolation. Evaluate analytical components directly
+on the selected grid. See [scientific API](architecture.md#simulation-frequency-grid-and-impedance-interpolation).
+
+**Open decisions.** Define acoustic alignment, interpolation, phase handling
+and compatibility of references separately. Specify the distance correction
+model and the methods and measurement requirements for each derived metric
+before use.
 
 ## Simulation diagrams
 
@@ -411,9 +419,12 @@ and a detail view simultaneously, even with a shared cursor.
 
 ### Display smoothing
 
-Smoothing affects visualization only. Each compatible diagram instance has
-its own setting, initially **None**. Offer 1/48, 1/24, 1/12, 1/6, 1/3, 1/2
-and 1 octave. Save and restore each selection with the project.
+Future smoothing affects visualization only. Each compatible diagram has
+its own setting, initially **None**. Offer **1/1**, **1/2**, **1/3**,
+**1/6**, **1/12**, **1/24** and **1/48 octave**. Save and restore each
+selection with the project. Keep smoothing independent of simulation grid
+resolution. Never modify original measurements or feed smoothed values
+into scientific calculations.
 
 **Open decision.** Define and document the algorithm, mathematical domain and
 applicability by diagram type. Never apply magnitude smoothing indiscriminately

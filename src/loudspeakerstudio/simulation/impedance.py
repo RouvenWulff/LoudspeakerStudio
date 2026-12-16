@@ -9,7 +9,9 @@ import numpy as np
 from numpy.typing import NDArray
 
 from loudspeakerstudio.models import Capacitor, ImpedanceMeasurement, Inductor, Resistor
-from loudspeakerstudio.models._numeric import Samples, as_float64
+from loudspeakerstudio.models._numeric import Samples
+
+from .frequency import evaluation_frequencies
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,11 +64,7 @@ def component_impedance(
         raise TypeError("Expected a Resistor, Inductor or Capacitor")
     if diagnostics is not None and not isinstance(diagnostics, list):
         raise TypeError("diagnostics must be a list or None")
-    frequency = as_float64("frequency_hz", frequency_hz)
-    if frequency.ndim != 1 or not frequency.size:
-        raise ValueError("frequency_hz must be a nonempty one-dimensional array")
-    if np.any(frequency <= 0):
-        raise ValueError("frequency_hz must be strictly positive")
+    frequency = evaluation_frequencies(frequency_hz)
 
     if isinstance(component, Resistor):
         return np.full(frequency.shape, component.resistance_ohm, dtype=np.complex128)

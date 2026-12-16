@@ -2,7 +2,7 @@
 
 ## Committed milestones
 
-The implementation baseline before Phase 2.5.1 is `6eeeb1c`. See the [architecture](architecture.md)
+Phase 3.2 builds on Phase 3.1 (`8a2d510`). See the [architecture](architecture.md)
 for module boundaries and the [README](../README.md) for setup and launch.
 
 | Completed work | Git reference |
@@ -13,6 +13,43 @@ for module boundaries and the [README](../README.md) for setup and launch.
 | Single-file acoustic and impedance import, atomic acoustic batches and angle validation | `bddd78e`, `2cf1932` |
 | Drivers workspace with validated property editing | `6c06c55` |
 | [Measurement review, import, replacement, removal and plotting](measurement-import.md) in Drivers | `6eeeb1c` |
+| Drivers refinements and interactive measurement diagrams (2.5.1 and 2.6) | `8e727cc` |
+| Complex impedance and passive electrical component foundations (3.1) | `8a2d510` |
+
+## Phase 3.2 — completed and reviewed
+
+The [simulation API](architecture.md#simulation-frequency-grid-and-impedance-interpolation)
+generates logarithmic grids (20 Hz to 20 kHz, 96 intervals per octave by
+default), reports limiting measurements and requires explicit acceptance
+of reduced coverage. Electrical impedance interpolation uses real and
+imaginary parts over log frequency. It rejects missing phase and extrapolation.
+Analytical components are evaluated directly. A finer grid cannot recover
+missing detail. An interpolated zero does not establish a physical short.
+
+On macOS ARM64 with Python 3.13.18, the offscreen suite with warnings as
+errors collected 877 tests (803 prior to Phase 3.2, 55 initial additions
+and 19 cancellation review cases). 869 passed and eight
+existing extended-precision cases were skipped. Dependency consistency,
+Ruff lint and formatting, and mypy passed. An isolated process ran the
+documented example without loading Qt. No new native GUI or other-platform
+results. Display smoothing remains a future requirement. Phase 3.3 has
+not started.
+
+The [cancellation correction](architecture.md#cancellation-and-precision)
+recomputes sensitive components from the stored inputs with bounded
+precision and exact rational checks. Both 200 Hz review cases now return
+their exact results (0.5 Ω and 0 Ω). All 1,000 additional comparisons
+against 140-digit base-10 logarithm references agreed after float64
+rounding. Ordinary interpolation showed no slowdown in local timing
+checks at 958 and 10,000 targets. Frequent severe cancellation costs
+more. Unresolved rounding and underflow to zero raise explicit errors.
+
+The final review reproduced both corrected results and verified 180
+exact rational references across 30 interior positions, including zero
+and adjacent signed residuals on both axes. With rational recognition
+deliberately disabled for one exact zero, the fallback reported unresolved
+cancellation after 64, 128 and 256 digits. The implementation and tests
+were unchanged since the full run. Collection confirmed all 877 cases.
 
 ## Approved phases
 
@@ -35,7 +72,6 @@ The final scientific review checked the RMS and positive-exponent phasor
 convention, reactance signs, units, numerical limits and measurement fidelity.
 Independent checks covered 2,000 component cases and 2,000 scalar phasors.
 No grid alignment, network solver or desktop integration is included.
-Phase 3.2 has not started.
 
 On macOS ARM64 with Python 3.13.18, the full offscreen suite with warnings
 as errors collected 803 tests (767 existing and 36 new), passed 795 and
@@ -85,9 +121,10 @@ No new platform results for Intel, Windows or Linux.
 - Circuit editing and network simulation are unavailable. Drivers plots show original
   measurements with adjustable views and no project corrections. Import validation
   cannot establish compatible measurement references or angular coverage.
-- Before network and acoustic simulation, resolve frequency alignment, interpolation, extrapolation,
-  missing phase, incompatible references, distance correction and derived
-  metrics. See [product requirements](product-requirements.md) for open
+- Network topology must eventually identify required measurements and handle
+  zero impedance. Acoustic alignment, interpolation, missing phase, incompatible
+  references, distance correction and derived metrics remain open.
+  See [product requirements](product-requirements.md) for open
   decisions on mirroring, editor controls, diagrams and smoothing.
 
 ## Phase 2.5.1 local validation

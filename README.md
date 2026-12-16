@@ -126,7 +126,10 @@ confirmation for unsaved changes. The schematic and six empty diagrams
 show the initial workspace. Circuit editing and network simulation remain unavailable.
 The [Python impedance API](docs/architecture.md#complex-impedance-foundations)
 evaluates individual passive components and converts measured impedance
-with phase independently of the desktop.
+with phase independently of the desktop. The
+[frequency grid and interpolation API](docs/architecture.md#simulation-frequency-grid-and-impedance-interpolation)
+checks measurement coverage and evaluates complex electrical impedance
+within measured limits.
 
 In **Drivers**, select a driver and a measurement tab. Use the toolbar or
 drop local files onto the inventory to [review measurements](docs/measurement-import.md).
