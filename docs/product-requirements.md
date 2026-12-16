@@ -413,9 +413,8 @@ representation. Retain the scientific model for known recording metadata
 and future absolute predictions. Future manual controls should support
 series defaults and individual overrides. Keep the existing import dialog's
 advanced parsing and column settings separate. Use References in Crossover
-for the explicit project confirmation. Keep it in memory for now. Future
-project persistence must include recording metadata and applicable
-project-specific confirmations.
+for the explicit project confirmation. Include recording metadata and
+applicable project-specific confirmations in native files.
 Keep direction and curve selection directly on the SPL diagram. See the
 [workspace guide and deferred Phase 4.4 comparison](simulation-workspace.md).
 
@@ -538,10 +537,12 @@ and support for future migrations. Validate projects and external data, handle
 malformed files safely and never execute embedded code or use executable
 serialization. Protect the existing valid project if saving fails.
 
-**Preferred proposal.** Use a ZIP-based container with the `.sfp` extension
-and a documented, versioned internal format. The extension, container and
-internal representation remain open. Self-containment is required regardless
-of the format chosen.
+Use the [versioned .lss ZIP container](project-format.md). Phase 5.1
+covers the current domain state and recording confirmations through the
+application API. Project-specific diagram configuration remains a future
+requirement. Keep current UI state and global preferences outside the file.
+The [Phase 5.2 workflow](#phase-52-project-navigation-and-import-dialogs)
+covers desktop integration.
 
 ## Deferred features
 

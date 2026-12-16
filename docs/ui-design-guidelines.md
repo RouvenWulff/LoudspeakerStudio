@@ -261,7 +261,7 @@ establish native appearance, OS menu behavior or display scaling.
 Component editing, schematic interaction and arbitrary diagram layouts remain future work.
 Future fields may include reference, type, nominal value, DCR or ESR, tolerance
 and adjustment mode. Add them only with functional model-backed editing.
-Keep unimplemented plots inactive. Projects remain in memory.
+Keep unimplemented plots inactive. Desktop projects remain in memory.
 
 ## Drivers and Crossover diagram interactions
 

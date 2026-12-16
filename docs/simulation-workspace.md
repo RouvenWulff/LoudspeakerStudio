@@ -66,10 +66,10 @@ versions. New or replaced recordings and changed declarations require a new
 confirmation before those recordings participate in a sum. Other unchanged
 directions remain usable. No recurring prompts are shown.
 
-Declarations and confirmations last for this session. They leave the source
-files, project dirty flag and imported samples untouched. When project
-persistence is developed, save recording
-metadata and applicable project-specific confirmations with the project.
+Desktop declarations and confirmations last for this session. They leave
+source files, the project dirty flag and imported samples untouched. The
+[native file API](project-format.md) preserves declarations and applicable
+confirmations when the workspace is supplied.
 The global extrema preference remains separate.
 
 ## Inspecting a curve

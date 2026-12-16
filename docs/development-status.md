@@ -2,8 +2,7 @@
 
 ## Committed milestones
 
-Phases 4.3 and 4.3.1 are complete. **Phase 5.1 — Project Persistence
-Foundation** is next and has not started. The Phase 4.4 real-world comparison
+Phase 5.1 is complete. Phase 5.2 is next. The Phase 4.4 real-world comparison
 remains pending and does not block project persistence or schematic editor
 development. See the [architecture](architecture.md) for module boundaries
 and the [README](../README.md) for setup and launch.
@@ -23,6 +22,42 @@ and the [README](../README.md) for setup and launch.
 | Electrical transfer functions and system input impedance (3.4) | `9da0b3b` |
 | Individual acoustic driver transfer functions (4.1) | `ad868d6` |
 | Coherent acoustic summation (4.2) | `ae8fa58` |
+| Simulation results and synchronized diagram tools (4.3 and 4.3.1) | `32aeb3c` |
+
+## Phase 5.1 — Project Persistence Foundation (completed and reviewed)
+
+The [native file API](project-format.md) saves and restores self-contained
+`.lss` snapshots using schema 1. It preserves graph identities, shared
+measurements, embedded source files, exact binary64 arrays, incomplete
+edits, versions and reference state. Pass the corresponding simulation
+workspace to save declarations and applicable confirmations. The writer
+reopens and validates its temporary file before replacement.
+
+Full offscreen validation on macOS ARM64, Python 3.13.18, with warnings
+as errors collected 1,156 cases (1,084 existing and 72 new). 1,148 passed
+and eight existing extended-precision cases were skipped. Ruff lint and
+formatting, strict mypy, dependency and Git whitespace checks passed.
+An independent round-trip check relocated synthetic two-way and three-way
+projects with level, delay and polarity edits. Frequency grids, individual
+responses, totals and system impedance matched bit for bit in both versions
+at 0°, 15° and 30° horizontally. Tests included detached source files,
+invalid archives, stale confirmations and failed replacement. No new
+Intel, Windows or Linux validation.
+
+Local medians over seven runs after one warm-up, including temporary-file
+verification and file sync on save. Each synthetic driver had 37 horizontal
+and 19 vertical responses plus one impedance measurement, each with
+2,048 samples, phase and embedded text. Each project had three versions.
+Load excludes subsequent simulation.
+
+| Network | File bytes | Save | Load |
+| --- | ---: | ---: | ---: |
+| Two-way | 15,641,565 | 55.94 ms | 16.69 ms |
+| Three-way | 23,462,227 | 78.70 ms | 24.92 ms |
+
+Desktop integration and session dirty-state handling belong to
+[Phase 5.2](product-requirements.md#phase-52-project-navigation-and-import-dialogs)
+and have not started.
 
 ## Phases 4.3 and 4.3.1 — completed and approved
 
@@ -42,7 +77,7 @@ the electrical ratio. Manual calibration, voltage and phase representation
 controls are deferred. The scientific API retains recording declarations
 and known metadata. The import dialog retains advanced parsing and column
 settings. Crossover → References handles the explicit phase assumption.
-Confirmations remain in memory until project persistence. The SPL header
+Desktop confirmations remain in memory. The SPL header
 selects measured direction and visible curves. Show Min/Max is the one
 persistent global preference. Automatic fitting has been removed.
 
@@ -364,9 +399,8 @@ No new platform results for Intel, Windows or Linux.
 
 ## Limits and open decisions
 
-- Projects live in memory only. Saving, reopening and driver library integration
-  are unavailable. The ZIP-based `.sfp` format remains a proposal. Decide the
-  project format and the library schema, storage details and user interface.
+- Desktop projects remain in memory until Phase 5.2. Driver library
+  integration, its schema, storage details and user interface remain open.
 - Free schematic editing remains pending. Drivers plots show original
   measurements with adjustable views and no project corrections. Import validation
   cannot establish compatible measurement references or angular coverage.

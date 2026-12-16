@@ -48,7 +48,7 @@ The window refreshes labels, counts and actions from the session. Version
 selection uses UUIDs, with assigned numbers displayed alongside names if
 names repeat. The UI confirms version deletion separately and defaults to
 Cancel when asking to discard unsaved changes before New Project or Quit.
-There is no saving, loading or preference storage.
+Desktop project saving and loading are pending. Show Min/Max uses a separate global preference.
 
 ### Workspace navigation and driver editing
 
@@ -792,8 +792,8 @@ retains component and node UUIDs, including terminal and ground references.
 
 These UUIDs are local to each version. For editing, selection and comparison,
 identify components by `(version_id, component_id)` and nodes by
-`(version_id, node_id)`. Future persistence must restore references within
-the owning version and keep objects with matching local IDs in different
+`(version_id, node_id)`. Native persistence restores references within
+the owning version and keeps objects with matching local IDs in different
 versions distinct. Simulation caches must respect the same scope and account
 for changes to simulation inputs even when the IDs stay the same.
 
@@ -865,7 +865,16 @@ paths and isolate platform-specific directory selection from the models and
 calculations. Keep display scaling and theme handling in `ui`. Verify each
 target separately before claiming support.
 
-## Future persistence
+## Native project persistence
+
+[Schema 1](project-format.md) stores portable `.lss` snapshots.
+`application.project_files` maps project-scoped simulation declarations
+and confirmations to the neutral snapshot in `persistence.project`.
+The storage layer imports only domain types from the project. Its explicit
+schema separates graph reconstruction, measurement buffers and ZIP safety.
+The application rebuilds valid reference scopes in a fresh workspace.
+Neither loading nor saving triggers calculation or changes the live session.
+The desktop integration belongs to Phase 5.2.
 
 Keep projects and user libraries available offline. SQLite is the planned
 storage engine for local libraries. Keep database queries, transactions,
@@ -875,7 +884,7 @@ should affect `io` independently of native project storage.
 Use the [project contents and restoration requirements](product-requirements.md#projects-and-external-data)
 as the contract for native persistence. Store shared data at project scope
 without unnecessary per-version copies. Keep application preferences separate.
-The proposed ZIP-based `.sfp` container remains undecided.
+The versioned ZIP contains JSON, binary64 measurements and optional original bytes.
 
 Validate stored and imported data before use, including internal references
 and format compatibility. Never execute content from a file. Saving must

@@ -1,0 +1,194 @@
+"""Portable project snapshots. No application, simulation or GUI dependencies."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+from typing import Any, Literal
+from uuid import UUID
+
+from loudspeakerstudio.models import AcousticMeasurement, MeasurementPlane, Project
+
+from . import _measurements
+from ._archive import (
+    Archive,
+    Object,
+    PersistenceError,
+    boolean,
+    check,
+    decode,
+    encode,
+    fields,
+    install,
+    reading,
+    scalar,
+    sequence,
+)
+from ._project import Measurement, lookup, project_data, read_project, uid
+
+SCHEMA = 1
+
+
+@dataclass(frozen=True)
+class Declaration:
+    recording: AcousticMeasurement
+    calibration: Literal["absolute", "relative", "unknown"]
+    voltage_rms_v: float | None
+    phase_mode: Literal["wrapped", "unwrapped", "unknown"]
+    preserve_level: bool
+
+
+@dataclass(frozen=True)
+class Decision:
+    version_id: UUID
+    direction: tuple[MeasurementPlane, float] | None
+    repeated: bool
+    reduced: bool
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    project: Project
+    declarations: tuple[Declaration, ...] = ()
+    confirmed: frozenset[AcousticMeasurement] = frozenset()
+    decisions: tuple[Decision, ...] = ()
+
+
+def _write(z: Archive, snapshot: Snapshot) -> None:
+    records: dict[Measurement, int] = {}
+    body = project_data(snapshot.project, records)
+    body["measurements"] = [_measurements.store(z, i, r) for r, i in records.items()]
+    digest = z.put("project.json", encode(body))
+    refs = {
+        "project_sha256": digest,
+        "confirmed": sorted(records[m] for m in snapshot.confirmed),
+        "declarations": [
+            {
+                "record": records[d.recording],
+                "calibration": d.calibration,
+                "voltage_rms_v": d.voltage_rms_v,
+                "phase_mode": d.phase_mode,
+                "preserve_level": d.preserve_level,
+            }
+            for d in snapshot.declarations
+        ],
+        "decisions": [
+            {
+                "version": str(c.version_id),
+                "direction": [c.direction[0].value, c.direction[1]]
+                if c.direction
+                else None,
+                "repeated": c.repeated,
+                "reduced": c.reduced,
+            }
+            for c in snapshot.decisions
+        ],
+    }
+    refs_digest = z.put("references.json", encode(refs))
+    z.put(
+        "manifest.json",
+        encode(
+            {
+                "format": "LoudspeakerStudio",
+                "schema": SCHEMA,
+                "project_sha256": digest,
+                "references_sha256": refs_digest,
+            }
+        ),
+    )
+
+
+def _references(
+    data: Object, project: Project, records: list[Measurement], digest: str
+) -> Snapshot:
+    fields(data, "project_sha256 confirmed declarations decisions")
+    check(data["project_sha256"] == digest, "Stale reference scope", "reference")
+
+    def acoustic(index: Any) -> AcousticMeasurement:
+        m = lookup(records, index)
+        if not isinstance(m, AcousticMeasurement):
+            raise PersistenceError("reference", "Expected an acoustic recording")
+        return m
+
+    verified = sequence(data["confirmed"])
+    confirmed = frozenset(acoustic(i) for i in verified)
+    check(
+        len(confirmed) == len(verified), "Duplicate recording confirmation", "reference"
+    )
+    declarations = []
+    for item in sequence(data["declarations"]):
+        d = fields(item, "record calibration voltage_rms_v phase_mode preserve_level")
+        v = d["voltage_rms_v"]
+        declarations.append(
+            Declaration(
+                acoustic(d["record"]),
+                d["calibration"],
+                scalar(v) if v is not None else None,
+                d["phase_mode"],
+                boolean(d["preserve_level"]),
+            )
+        )
+    check(
+        len({dec.recording for dec in declarations}) == len(declarations),
+        "Duplicate declaration",
+        "reference",
+    )
+    decisions = []
+    for item in sequence(data["decisions"], 1024):
+        c = fields(item, "version direction repeated reduced")
+        direction = None
+        if c["direction"] is not None:
+            plane, angle = sequence(c["direction"], 2)
+            direction = (MeasurementPlane(plane), scalar(angle))
+        decisions.append(
+            Decision(
+                uid(c["version"]),
+                direction,
+                boolean(c["repeated"]),
+                boolean(c["reduced"]),
+            )
+        )
+    return Snapshot(project, tuple(declarations), confirmed, tuple(decisions))
+
+
+def load(path: Path) -> Snapshot:
+    """Decode a standalone graph. The version gate precedes schema-specific reads."""
+    with reading(path) as z:
+        manifest = decode(z.read("manifest.json"), "manifest.json")
+        check(
+            manifest.get("format") == "LoudspeakerStudio",
+            "Unknown file format",
+            "format",
+        )
+        version = manifest.get("schema")
+        check(
+            type(version) is int and version == SCHEMA,
+            f"Unsupported project schema {version!r} (expected {SCHEMA})",
+            "schema",
+        )
+        fields(manifest, "format schema project_sha256 references_sha256")
+        raw = z.read("project.json", manifest["project_sha256"])
+        data = decode(raw, "project.json")
+        refs = decode(
+            z.read("references.json", manifest["references_sha256"]), "references.json"
+        )
+        rows = sequence(data.pop("measurements"), 4096)
+        records = [_measurements.restore(z, i, r) for i, r in enumerate(rows)]
+        project = read_project(data, records)
+        return _references(refs, project, records, sha256(raw).hexdigest())
+
+
+def save(
+    path: Path,
+    snapshot: Snapshot,
+    *,
+    validate: Callable[[Snapshot], object] | None = None,
+) -> None:
+    """Reconstruct the temporary graph before any application-specific checks."""
+
+    def verify(temp: Path) -> None:
+        restored = load(temp)
+        if validate is not None:
+            validate(restored)
+
+    install(path, lambda z: _write(z, snapshot), verify)

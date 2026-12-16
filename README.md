@@ -120,7 +120,10 @@ Return also completes a single-line edit. Escape cancels the current input. See 
 [Drivers workspace guide](docs/ui-design-guidelines.md#drivers-workspace)
 for units, validation and removal rules.
 
-**Projects exist only in memory.** Saving and reopening projects are unavailable.
+**The desktop still keeps projects in memory.** The Qt-independent
+[project file API](docs/project-format.md) saves and loads self-contained
+`.lss` files with original measurements and reference confirmations.
+Desktop Save and Open commands are planned for Phase 5.2.
 Starting a new project or quitting discards the current project after a
 confirmation for unsaved changes. The schematic and six empty diagrams
 show the initial workspace. Free circuit editing is pending. The [results workspace guide](docs/simulation-workspace.md)

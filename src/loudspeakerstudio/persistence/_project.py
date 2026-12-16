@@ -1,0 +1,221 @@
+"""Schema 1 project graph. UUIDs are explicit, table indices preserve sharing."""
+
+from typing import Any
+from uuid import UUID
+
+from loudspeakerstudio import models as m
+
+from ._archive import Object, check, fields, scalar, sequence
+
+type Measurement = m.AcousticMeasurement | m.ImpedanceMeasurement
+_TS = (
+    "fs_hz re_ohm le_h qms qes qts vas_m3 sd_m2 mms_kg "
+    "cms_m_per_n rms_kg_per_s bl_n_per_a xmax_m"
+)
+_SETTINGS = "level_adjustment_db time_offset_s target_distance_m"
+_TEXT = "manufacturer model classification notes"
+_PARTS: dict[type[m.Component], tuple[str, str]] = {
+    m.Resistor: ("resistor", "resistance_ohm tolerance_percent adjustment_mode"),
+    m.Capacitor: (
+        "capacitor",
+        "capacitance_f esr_ohm tolerance_percent adjustment_mode",
+    ),
+    m.Inductor: ("inductor", "inductance_h dcr_ohm tolerance_percent adjustment_mode"),
+    m.DriverElement: ("driver", "driver_id"),
+    m.ACVoltageSource: ("source", "voltage_rms_v phase_deg"),
+}
+_TERMINALS = "reference component_id positive_node_id negative_node_id"
+
+
+def uid(value: Any) -> UUID:
+    check(isinstance(value, str), "Expected UUID text")
+    return UUID(value)
+
+
+def lookup[T](items: list[T], index: Any) -> T:
+    check(
+        type(index) is int and 0 <= index < len(items),
+        "Invalid table reference",
+        "reference",
+    )
+    return items[int(index)]
+
+
+def _values(model: object, names: str) -> Object:
+    result = {}
+    for name in names.split():
+        v = getattr(model, name)
+        if isinstance(v, UUID):
+            v = str(v)
+        elif isinstance(v, m.ValueAdjustmentMode):
+            v = v.value
+        result[name] = v
+    return result
+
+
+def _numbers(row: Any, names: str) -> Object:
+    return {k: None if v is None else scalar(v) for k, v in fields(row, names).items()}
+
+
+def _version(v: m.CrossoverVersion) -> Object:
+    c = v.circuit
+    parts = []
+    for component in c.components:
+        kind, names = _PARTS[type(component)]
+        parts.append({"kind": kind, **_values(component, _TERMINALS + " " + names)})
+    return {
+        "id": str(v.version_id),
+        "number": v.number,
+        "name": v.name,
+        "nodes": [str(n.node_id) for n in c.nodes],
+        "ground": str(c.ground_node_id) if c.ground_node_id else None,
+        "components": parts,
+        "polarities": [
+            {"driver": str(p.driver_id), "polarity": p.polarity.value}
+            for p in v.driver_polarities
+        ],
+    }
+
+
+def _part(data: Any) -> m.Component:
+    check(isinstance(data, dict), "Expected component")
+    for cls, (tag, names) in _PARTS.items():
+        if data.get("kind") != tag:
+            continue
+        row = fields(data, "kind " + _TERMINALS + " " + names)
+        args: Object = {}
+        for name, value in row.items():
+            if name == "kind":
+                continue
+            if name.endswith("_id"):
+                args[name] = None if value is None else uid(value)
+            elif name == "adjustment_mode":
+                args[name] = m.ValueAdjustmentMode(value)
+            elif name == "reference" or value is None:
+                args[name] = value
+            else:
+                args[name] = scalar(value)
+        return cls(**args)
+    raise ValueError("Unsupported component kind")
+
+
+def _polarity(data: Any) -> m.DriverPolarity:
+    row = fields(data, "driver polarity")
+    return m.DriverPolarity(
+        driver_id=uid(row["driver"]), polarity=m.Polarity(row["polarity"])
+    )
+
+
+def _read_version(data: Any) -> m.CrossoverVersion:
+    v = fields(data, "id number name nodes ground components polarities")
+    return m.CrossoverVersion(
+        version_id=uid(v["id"]),
+        name=v["name"],
+        number=v["number"],
+        circuit=m.Circuit(
+            nodes=[m.CircuitNode(node_id=uid(n)) for n in sequence(v["nodes"])],
+            components=[_part(p) for p in sequence(v["components"])],
+            ground_node_id=uid(v["ground"]) if v["ground"] is not None else None,
+        ),
+        driver_polarities=[_polarity(p) for p in sequence(v["polarities"])],
+    )
+
+
+def project_data(project: m.Project, records: dict[Measurement, int]) -> Object:
+    definitions: list[Object] = []
+    indices: dict[int, int] = {}
+    drivers = []
+    for d in project.drivers:
+        definition = d.definition
+        # Independently edited snapshots can retain the same definition UUID.
+        key = id(definition)
+        if key not in indices:
+            indices[key] = len(definitions)
+            z = definition.impedance_measurement
+            ts = definition.thiele_small
+            definitions.append(
+                {
+                    "id": str(definition.definition_id),
+                    **_values(definition, _TEXT),
+                    "thiele_small": _values(ts, _TS) if ts else None,
+                    "acoustic": [
+                        records.setdefault(r, len(records))
+                        for r in definition.acoustic_measurements
+                    ],
+                    "impedance": records.setdefault(z, len(records)) if z else None,
+                }
+            )
+        drivers.append(
+            {
+                "id": str(d.driver_id),
+                "name": d.name,
+                "definition": indices[key],
+                "settings": _values(d.settings, _SETTINGS),
+            }
+        )
+    versions = project.crossover_versions
+    return {
+        "id": str(project.project_id),
+        "name": project.name,
+        "notes": project.notes,
+        "drivers": drivers,
+        "definitions": definitions,
+        "versions": [_version(v) for v in versions.versions],
+        "active": str(versions.active_version_id),
+        "next_number": versions.next_number,
+    }
+
+
+def read_project(data: Object, records: list[Measurement]) -> m.Project:
+    p = fields(data, "id name notes drivers definitions versions active next_number")
+    definitions = []
+    used: set[int] = set()
+    for item in sequence(p["definitions"], 512):
+        row = fields(item, "id thiele_small acoustic impedance " + _TEXT)
+        indices = sequence(row["acoustic"])
+        acoustic = [lookup(records, i) for i in indices]
+        used.update(indices)
+        impedance = None
+        if row["impedance"] is not None:
+            impedance = lookup(records, row["impedance"])
+            used.add(row["impedance"])
+        ts = row["thiele_small"]
+        values = {key: row[key] for key in _TEXT.split()}
+        values.update(acoustic_measurements=acoustic, impedance_measurement=impedance)
+        definitions.append(
+            m.DriverDefinition(
+                definition_id=uid(row["id"]),
+                thiele_small=m.ThieleSmallParameters(**_numbers(ts, _TS))
+                if ts is not None
+                else None,
+                **values,
+            )
+        )
+    check(len(used) == len(records), "Orphan measurement", "reference")
+    drivers = []
+    used.clear()
+    for item in sequence(p["drivers"], 512):
+        d = fields(item, "id name definition settings")
+        drivers.append(
+            m.ProjectDriver(
+                driver_id=uid(d["id"]),
+                name=d["name"],
+                definition=lookup(definitions, d["definition"]),
+                settings=m.DriverSimulationSettings(
+                    **_numbers(d["settings"], _SETTINGS)
+                ),
+            )
+        )
+        used.add(d["definition"])
+    check(len(used) == len(definitions), "Orphan driver definition", "reference")
+    return m.Project(
+        project_id=uid(p["id"]),
+        name=p["name"],
+        notes=p["notes"],
+        drivers=drivers,
+        crossover_versions=m.CrossoverVersions(
+            versions=[_read_version(v) for v in sequence(p["versions"], 256)],
+            active_version_id=uid(p["active"]),
+            next_number=p["next_number"],
+        ),
+    )

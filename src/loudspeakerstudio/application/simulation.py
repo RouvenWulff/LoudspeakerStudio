@@ -176,16 +176,21 @@ class Confirmation:
 
 
 class WorkspaceSimulation:
-    """Session-only measurement declarations and one current calculation."""
+    """Project measurement declarations and one transient calculation."""
 
-    def __init__(self) -> None:
+    def __init__(self, project_id: UUID | None = None) -> None:
         self.metadata: dict[AcousticMeasurement, AcousticReference] = {}
         self.confirmed: frozenset[AcousticMeasurement] = frozenset()
         self.context_choices: dict[Context, Confirmation] = {}
         self.direction: Direction | None = None
         self.current = Results()
         self._last: tuple[object, ...] = ()
-        self._project_id: UUID | None = None
+        self._project_id = project_id
+
+    @property
+    def project_id(self) -> UUID | None:
+        """Identity owning the current reference state."""
+        return self._project_id
 
     def declare(
         self, measurements: list[AcousticMeasurement], ref: AcousticReference
