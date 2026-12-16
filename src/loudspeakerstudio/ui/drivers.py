@@ -3,7 +3,15 @@
 from html import escape
 from uuid import UUID
 
-from PySide6.QtCore import QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtCore import (
+    QModelIndex,
+    QPersistentModelIndex,
+    QSignalBlocker,
+    QSize,
+    Qt,
+    Signal,
+)
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -14,6 +22,9 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSplitter,
     QStackedWidget,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -23,6 +34,7 @@ from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import ProjectDriver
 
 from .appearance import (
+    DARK,
     HANDLE_WIDTH,
     ICON_SIZE,
     Theme,
@@ -48,10 +60,56 @@ def _panel(title: str, content: QWidget) -> QWidget:
     return panel
 
 
+class _DriverDelegate(QStyledItemDelegate):
+    """Use the list style for selection and paint three independently elided lines."""
+
+    theme = DARK
+
+    def sizeHint(
+        self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
+    ) -> QSize:
+        return QSize(1, 3 * option.fontMetrics.height() + 16)
+
+    def paint(
+        self,
+        painter: QPainter,
+        option: QStyleOptionViewItem,
+        index: QModelIndex | QPersistentModelIndex,
+    ) -> None:
+        opt = QStyleOptionViewItem(option)
+        self.initStyleOption(opt, index)
+        opt.text = ""
+        widget = opt.widget
+        assert widget is not None
+        widget.style().drawControl(
+            QStyle.ControlElement.CE_ItemViewItem, opt, painter, widget
+        )
+        painter.save()
+        painter.setClipRect(opt.rect)
+        rect = opt.rect.adjusted(10, 8, -6, 0)
+        rect.setHeight(opt.fontMetrics.height())
+        for i, line in enumerate(index.data().split("\n")):
+            font = QFont(opt.font)
+            font.setBold(i == 0)
+            if i and font.pointSizeF() > 0:
+                font.setPointSizeF(max(1, font.pointSizeF() - 1))
+            painter.setFont(font)
+            painter.setPen(QColor(self.theme.muted if i == 2 else self.theme.text))
+            text = QFontMetrics(font).elidedText(
+                line, Qt.TextElideMode.ElideRight, rect.width()
+            )
+            painter.drawText(
+                rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text
+            )
+            rect.translate(0, rect.height())
+        painter.restore()
+
+
 def _describe(item: QListWidgetItem, driver: ProjectDriver) -> None:
     definition = driver.definition
     details = " ".join(filter(None, (definition.manufacturer, definition.model)))
-    text = driver.name + (f"\n{details}" if details else "")
+    lines = (driver.name, details, definition.classification or "")
+    text = "\n".join(" ".join(line.splitlines()) for line in lines)
     item.setText(text)
     item.setToolTip("<p>" + escape(text).replace("\n", "<br>") + "</p>")
 
@@ -108,6 +166,9 @@ class DriversWorkspace(QSplitter):
         bar.addStretch()
         layout.addLayout(bar)
         self.list = QListWidget()
+        self.delegate = _DriverDelegate(self.list)
+        self.list.setItemDelegate(self.delegate)
+        self.list.setUniformItemSizes(True)
         self.list.setAccessibleName("Project Drivers")
         self.list.setFrameShape(QFrame.Shape.NoFrame)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -242,6 +303,7 @@ class DriversWorkspace(QSplitter):
 
     def apply_theme(self, theme: Theme) -> None:
         """Apply local control colors without rebuilding the list or editor."""
+        self.delegate.theme = theme
         for icon, button in self.buttons.items():
             button.setIcon(symbol(icon, theme))
         self.setStyleSheet(

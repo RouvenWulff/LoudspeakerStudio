@@ -11,6 +11,7 @@ from PySide6.QtGui import (
     QIcon,
     QKeySequence,
     QPixmap,
+    QResizeEvent,
     QShowEvent,
 )
 from PySide6.QtWidgets import (
@@ -53,6 +54,38 @@ def _text_label() -> QLabel:
     label.setTextFormat(Qt.TextFormat.PlainText)
     label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
     return label
+
+
+class _ProjectName(QLabel):
+    """Keep the full accessible project name while the toolbar shrinks."""
+
+    def set_name(self, name: str) -> None:
+        self.setAccessibleName(name)
+        self.setToolTip(f"<p>{escape(name)}</p>")
+        self.updateGeometry()
+        self._fit()
+
+    def sizeHint(self) -> QSize:
+        size = super().sizeHint()
+        size.setWidth(
+            self.fontMetrics().horizontalAdvance(self.accessibleName())
+            + self.contentsMargins().left()
+            + self.contentsMargins().right()
+        )
+        return size
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._fit()
+
+    def _fit(self) -> None:
+        self.setText(
+            self.fontMetrics().elidedText(
+                self.accessibleName(),
+                Qt.TextElideMode.ElideRight,
+                self.contentsRect().width(),
+            )
+        )
 
 
 class MainWindow(QMainWindow):
@@ -168,22 +201,8 @@ class MainWindow(QMainWindow):
         self.brand.setFont(title_font(brand=True))
         bar.addWidget(self.brand)
         bar.addSeparator()
-        self.workspace = QToolButton()
-        self.drivers_button = QToolButton()
-        for button, label in (
-            (self.workspace, "Crossover"),
-            (self.drivers_button, "Drivers"),
-        ):
-            button.setText(label)
-            button.setCheckable(True)
-            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-            button.setFont(title_font())
-            bar.addWidget(button)
-        self.workspace.setChecked(True)
-        self.workspace.clicked.connect(lambda: self._navigate(self.splitter))
-        self.drivers_button.clicked.connect(lambda: self._navigate(self.drivers))
-        bar.addSeparator()
-        self.project_name = _text_label()
+        self.project_name = _ProjectName()
+        self.project_name.setTextFormat(Qt.TextFormat.PlainText)
         self.project_name.setContentsMargins(10, 0, 3, 0)
         self.project_name.setSizePolicy(
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred
@@ -193,6 +212,21 @@ class MainWindow(QMainWindow):
         self.project_name.setMaximumWidth(360)
         bar.addWidget(self.project_name)
         bar.addAction(self.rename_action)
+        bar.addSeparator()
+        self.workspace = QToolButton()
+        self.drivers_button = QToolButton()
+        for button, label in (
+            (self.drivers_button, "Drivers"),
+            (self.workspace, "Crossover"),
+        ):
+            button.setText(label)
+            button.setCheckable(True)
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            button.setFont(title_font())
+            bar.addWidget(button)
+        self.workspace.setChecked(True)
+        self.workspace.clicked.connect(lambda: self._navigate(self.splitter))
+        self.drivers_button.clicked.connect(lambda: self._navigate(self.drivers))
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(spacer)
@@ -290,8 +324,7 @@ class MainWindow(QMainWindow):
         version = project.active_version
         self.setWindowTitle(f"{project.name}[*] — {PRODUCT}")
         self.setWindowModified(self.session.modified)
-        self.project_name.setText(project.name)
-        self.project_name.setToolTip(f"<p>{escape(project.name)}</p>")
+        self.project_name.set_name(project.name)
         self.crossover.show_versions(project.crossover_versions)
         self.delete_action.setEnabled(len(project.crossover_versions.versions) > 1)
         self.state.setText(

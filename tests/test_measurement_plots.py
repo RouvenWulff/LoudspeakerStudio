@@ -6,7 +6,8 @@ from typing import Any
 
 import numpy as np
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPoint, QPointF, Qt
+from PySide6.QtGui import QContextMenuEvent, QWheelEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
@@ -22,6 +23,8 @@ from loudspeakerstudio.models import (
     Project,
     ProjectDriver,
 )
+from loudspeakerstudio.ui.diagram_controls import AxisDialog
+from loudspeakerstudio.ui.diagram_view import DiagramView, fit_view
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.measurement_plots import MeasurementDiagram
 
@@ -290,3 +293,262 @@ def test_repeated_unknown_measurements_are_separate(window: MainWindow) -> None:
     assert area.response.plot.listDataItems() == [b]
     area.tabs.setCurrentIndex(2)
     assert area.response.plot.listDataItems() == [b]
+
+
+def _wheel(
+    d: MeasurementDiagram,
+    angle: int = 0,
+    pixels: int = 0,
+    *,
+    shift: bool = False,
+    horizontal: bool = False,
+    phase: Qt.ScrollPhase = Qt.ScrollPhase.NoScrollPhase,
+    stamp: int = 0,
+    inverted: bool = False,
+) -> None:
+    target = d.plot.viewport()
+    pos = target.rect().center()
+    event = QWheelEvent(
+        QPointF(pos),
+        QPointF(target.mapToGlobal(pos)),
+        QPoint(pixels, 0) if horizontal else QPoint(0, pixels),
+        QPoint(angle, 0) if horizontal else QPoint(0, angle),
+        Qt.MouseButton.NoButton,
+        Qt.KeyboardModifier.ShiftModifier if shift else Qt.KeyboardModifier.NoModifier,
+        phase,
+        inverted,
+    )
+    event.setTimestamp(stamp)
+    QApplication.sendEvent(target, event)
+    assert event.isAccepted()
+
+
+def test_scroll_and_buttons(window: MainWindow) -> None:
+    original = _reference(window)
+    area = window.drivers.measurements
+    a, z = area.response, area.impedance
+    for d, (low, high) in [(a, (60, 110)), (z, (0, 40))]:
+        _wheel(d, 120, 20, inverted=True)
+        assert d.state.magnitude == (low + 5, high + 5)
+        _wheel(d, -120, shift=True)
+        assert d.state.magnitude == (low + 5, high)
+        _wheel(d, -120)
+        assert d.state.magnitude == (low, high - 5)
+        _wheel(d, 120, shift=True)
+        assert d.state == d.defaults
+        _wheel(d, 120, horizontal=True)
+        assert d.state == d.defaults
+        QTest.keyClick(d.controls.plus, Qt.Key.Key_Space)
+        assert d.state.magnitude == (low, high + 5)
+        assert d.controls.minus.accessibleName() and d.controls.plus.toolTip()
+        d.controls.minus.click()
+        assert d.state == d.defaults
+        _wheel(d, -120 * 15, shift=True)
+        assert d.state.magnitude == (low, low + 5)
+        assert not d.controls.minus.isEnabled()
+        assert d.state.frequency == (20, 20000) and d.state.phase == (-180, 180)
+        d.reset()
+    _wheel(z, -120)
+    assert z.state == z.defaults
+    assert window.session.project is original and not window.session.modified
+
+
+def test_fine_scroll_and_momentum(window: MainWindow) -> None:
+    _reference(window)
+    d = window.drivers.measurements.response
+    phase = Qt.ScrollPhase
+    _wheel(d, 60)
+    _wheel(d, 60)
+    assert d.state.magnitude == (65, 115)
+    _wheel(d, phase=phase.ScrollBegin)
+    for i in range(1, 6):
+        _wheel(d, 20, 10, phase=phase.ScrollUpdate, stamp=i)
+    _wheel(d, 20, 10, phase=phase.ScrollUpdate, stamp=5)
+    assert d.state.magnitude == (65, 115)
+    _wheel(d, 20, 10, phase=phase.ScrollUpdate, stamp=6)
+    _wheel(d, 240, 120, phase=phase.ScrollMomentum)
+    _wheel(d, phase=phase.ScrollEnd)
+    assert d.state.magnitude == (70, 120)
+    _wheel(d, -120, -60, phase=phase.ScrollUpdate, shift=True)
+    assert d.state.magnitude == (70, 115)
+    _wheel(d, 120, 60, phase=phase.ScrollUpdate, shift=True, horizontal=True)
+    expected = 120 if QApplication.platformName() == "cocoa" else 115
+    assert d.state.magnitude == (70, expected)
+
+
+def test_secondary_click_and_keyboard_menu(window: MainWindow) -> None:
+    window.drivers_button.click()
+    d = window.drivers.measurements.response
+    menu = d.controls.menu
+    viewport = d.plot.viewport()
+    pos = viewport.rect().center()
+    QTest.mouseClick(viewport, Qt.MouseButton.RightButton, pos=pos)
+    assert menu.isVisible() and not d.controls.fit.isEnabled()
+    event = QContextMenuEvent(
+        QContextMenuEvent.Reason.Mouse, pos, viewport.mapToGlobal(pos)
+    )
+    QApplication.sendEvent(viewport, event)
+    assert event.isAccepted() and menu.isVisible()
+    menu.close()
+    QTest.keyClick(d.plot, Qt.Key.Key_F10, Qt.KeyboardModifier.ShiftModifier)
+    assert menu.isVisible()
+    menu.close()
+    QApplication.sendEvent(
+        viewport,
+        QContextMenuEvent(
+            QContextMenuEvent.Reason.Mouse, pos, viewport.mapToGlobal(pos)
+        ),
+    )
+    assert menu.isVisible()
+    menu.close()
+    assert [a.text() for a in menu.actions() if not a.isSeparator()] == [
+        "Axis Settings…",
+        "Fit to Data",
+        "Reset View",
+        "Show Phase",
+    ]
+
+
+def test_axis_dialog_validation_and_preservation(window: MainWindow) -> None:
+    project = _reference(window)
+    area = window.drivers.measurements
+    d = area.response
+    d.controls.phase.trigger()
+    initial = d.state
+    d.controls.menu.actions()[0].trigger()
+    dialog = d.findChild(AxisDialog)
+    assert dialog and len(dialog.fields) == 6
+    for i, bad in [
+        (0, "0"),
+        (1, "nan"),
+        (2, "inf"),
+        (3, "-3"),
+        (4, "180"),
+        (5, "1e999"),
+    ]:
+        line = dialog.fields[i]
+        old = line.text()
+        line.setText(bad)
+        dialog.accept()
+        assert dialog.error.text() and d.state == initial and dialog.isVisible()
+        line.setText(old)
+    dialog.fields[0].setText("10")
+    dialog.reject()
+    assert d.state == initial
+    d.settings()
+    (dialog,) = [x for x in d.findChildren(AxisDialog) if x.isVisible()]
+    for line, value in zip(
+        dialog.fields, ["10,5", "30000", "55.5", "95", "-260", "330"], strict=True
+    ):
+        line.setText(value)
+    dialog.accept()
+    saved = d.state
+    assert saved.frequency == (10.5, 30000) and saved.magnitude == (55.5, 95)
+    assert saved.phase == (-260, 330) and not saved.auto_phase
+    area.pages[0].table.selectRow(0)
+    window.drivers.list.setCurrentRow(1)
+    window.workspace.click()
+    window.theme_action.trigger()
+    window.resize(window.minimumSize())
+    window.drivers_button.click()
+    window.drivers.list.setCurrentRow(0)
+    QApplication.processEvents()
+    assert d.state == saved and area.impedance.state == area.impedance.defaults
+    assert d.view.viewRange()[0] == pytest.approx(
+        [log10(10.5), log10(30000)], abs=1e-14, rel=0
+    )
+    assert d.phase_view.viewRange()[1] == [-260, 330]
+    assert window.session.project is project and not window.session.modified
+
+
+def test_phase_layers_preserve_samples_and_selection(window: MainWindow) -> None:
+    raw = b"original"
+    metadata = MeasurementMetadata(
+        original_filename="a.frd", origin=MeasurementOrigin("a.frd", raw)
+    )
+    a = AcousticMeasurement(
+        [25, 100, 1000],
+        [72, 79, 80],
+        [721, -182, 0],
+        plane=H,
+        angle_deg=0,
+        metadata=metadata,
+    )
+    b = AcousticMeasurement([40, 350], [83, 86], plane=H, angle_deg=15)
+    z = ImpedanceMeasurement([29, 101], [4, 10], [170, -178])
+    original = _load(window, [a, b], z)
+    area = window.drivers.measurements
+    d = area.response
+    assert not d.right.isVisible() and not area.impedance.state.show_phase
+    d.controls.phase.trigger()
+    assert d.state.phase[0] < -182 and d.state.phase[1] > 721
+    assert not area.impedance.state.show_phase
+    area.impedance.controls.phase.trigger()
+    QApplication.processEvents()
+    trace = d._traces[0]
+    phase = trace.phase_item
+    assert phase is not None and d._traces[1].phase_item is None
+    _verify(phase, [25, 100, 1000], [721, -182, 0])
+    assert phase.opts["pen"].style() == Qt.PenStyle.DashLine
+    assert phase.opts["pen"].color() == trace.item.opts["pen"].color()
+    electrical = next(iter(area.impedance._traces.values())).phase_item
+    _verify(electrical, [29, 101], [170, -178])
+    for hz in [25, 1000]:
+        p = QPointF(log10(hz), 0)
+        assert d.view.mapViewToScene(p).x() == pytest.approx(
+            d.phase_view.mapViewToScene(p).x(), rel=0, abs=1e-8
+        )
+    area.pages[0].table.setCurrentCell(1, 0)
+    assert area.pages[0].selected() == {1}
+    assert len(d.plot.listDataItems()) == 1 and phase.scene() is None
+    assert electrical is not None and electrical.isVisible()
+    area.show_all.click()
+    d.toggle_phase(False)
+    assert not d.right.isVisible() and area.impedance.state.show_phase
+    assert a.phase_deg is not None and a.phase_deg.tolist() == [721, -182, 0]
+    assert a.metadata and a.metadata.origin and a.metadata.origin.content is raw
+    assert window.session.project is original and not window.session.modified
+
+
+def test_fit_visible_series_and_reset(window: MainWindow) -> None:
+    _load(
+        window,
+        [
+            AcousticMeasurement([1, 80000], [15, 135], angle_deg=0, plane=H),
+            AcousticMeasurement([30], [85], angle_deg=45, plane=H),
+        ],
+    )
+    area = window.drivers.measurements
+    d = area.response
+    assert len(_levels(d)) == 1
+    d.controls.fit.trigger()
+    assert len(_levels(d)) == 2
+    assert d.state.magnitude == (9, 141)
+    assert d.state.frequency[0] < 1 and d.state.frequency[1] > 80000
+    area.pages[0].table.setCurrentCell(1, 0)
+    assert area.pages[0].selected() == {1}
+    d.fit()
+    assert d.state.magnitude == (80, 90)
+    assert 20 < d.state.frequency[0] < 30 < d.state.frequency[1] < 40
+    d.controls.menu.actions()[2].trigger()
+    assert d.state == d.defaults and area.impedance.state == area.impedance.defaults
+
+
+def test_fit_extremes_and_empty(window: MainWindow) -> None:
+    _load(window, [AcousticMeasurement([1e-320, 1e308], [-1e308, 1e308], plane=H)])
+    d = window.drivers.measurements.response
+    d.fit()
+    assert d.state == d.defaults and d.feedback.isVisible()
+    with pytest.raises(ValueError):
+        fit_view(d.state, [])
+    with pytest.raises(ValueError):
+        DiagramView((-1, 10), impedance=True)
+    large = DiagramView((0, 1e16))
+    assert large.adjusted(1, True) is None
+    for hz in (5e-324, 1e308):
+        view = fit_view(d.state, [(np.array([hz]), np.array([80.0]), None)])
+        assert 0 < view.frequency[0] <= hz <= view.frequency[1] < float("inf")
+        d.apply_view(view)
+        assert d.view.viewRange()[0] == list(view.log_frequency)
+        assert d.phase_view.viewRange()[0] == list(view.log_frequency)
+        assert d.frequency.logMode and not d.grab().isNull()

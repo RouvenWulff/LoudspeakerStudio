@@ -17,7 +17,11 @@ and driver name. Internal targeting uses the project and driver identities.
 | Impedance | One ZMA, TXT or CSV file |
 | Unknown plane | Review and remove existing records only |
 
-1. Review the filenames and sample results. Select a row to read its
+1. Review **Use**, **Source file**, **Angle (°)**, **Angle from** and
+   **Replace**. Impedance shows only the filename and replacement choice.
+   Warning icons beside filenames flag issues and unresolved conflicts even
+   on unselected rows. An unmarked preview is provisional. Select a row
+   to read its
    diagnostics, including physical line and column where available.
    Folder discovery lists skipped entries. A successful sample covers
    at most five data rows.
@@ -68,16 +72,20 @@ before interpreting periodic directions.
 **Frequency Response** shows SPL for the current acoustic plane. Each
 color key in the table matches its curve. A measured 0° response has a
 slightly thicker amber line. Select one or several rows to isolate them,
-or press Escape in the table to return to the whole plane. Switching to
+or press Escape in the table to return to the whole plane. The header shows
+the count for the plane or a subset such as **Horizontal · 1 of 7**.
+**Show All** clears the acoustic selection without selecting rows, changing
+the axes or modifying the project. It also works on **Impedance**. Switching to
 **Impedance** preserves the last acoustic plane and its selection. The
 impedance magnitude stays visible on every tab. Changing driver or
 rebuilding a changed inventory clears the corresponding row selection.
 
-The fixed logarithmic frequency viewport spans 20 Hz to 20 kHz. SPL spans
+The initial logarithmic frequency viewport spans 20 Hz to 20 kHz. SPL spans
 60 to 110 dB SPL and impedance spans 0 to 40 Ω. **No data** indicates
 an empty inventory for that plot. **Outside view** means records exist
-but none of their measured points falls within both axes. The plot tooltip
-reports how many records fall outside the view. A single visible point
+but none of their measured points falls within both axes. The acoustic
+header caption tooltip reports the outside count. Plot surfaces have no
+generic tooltip. A single visible point
 is marked with a dot. Lines connect successive samples only for display.
 Each response keeps its original frequency grid and values, with no
 smoothing, resampling, normalization or project adjustments.
@@ -86,6 +94,42 @@ For extreme finite magnitudes outside the float32 drawing guard, the
 renderer shows only in-view samples as individual points to avoid
 overflowing graphics bounds. The original float64 data remain intact.
 This display safeguard imposes no measurement-domain limit.
+
+## Diagram controls
+
+Frequency Response and Impedance have independent session views. Selection,
+driver changes, imports, replacements, removals, themes, window resizing and
+workspace changes preserve manually chosen limits. View changes do not mark
+the project as modified. Settings are not saved to disk.
+
+- Scroll vertically over the plot to move both magnitude limits by 5 dB or
+  5 Ω per step. Up increases and down decreases the displayed values.
+  Hold Shift to move only the upper limit. The − and + header buttons
+  make the same upper-limit change. Neither gesture moves frequency or
+  phase. Limits cannot cross and impedance cannot go below zero.
+- Open the plot menu with secondary click, the Menu key or Shift + F10
+  when focused. **Axis Settings…** edits the frequency limits in Hz,
+  magnitude limits and, when visible, phase limits in degrees. Use a
+  decimal point or comma. Press OK to apply all fields together. Cancel
+  retains the prior view. Frequency must be positive and each maximum
+  must exceed its minimum. Unrenderable ranges are rejected.
+- **Fit to Data** uses all samples of the currently included curves,
+  including points outside the prior view, on each record's own grid.
+  It adds 5% on each side in log frequency (at least 0.05 decades) and
+  linear magnitude or visible phase (at least 5 in the displayed unit).
+  Margins accommodate constant and single-point series and floating-point
+  resolution. Impedance stops at zero. Fit is disabled with no records.
+  If values exceed the renderer's graphics range, fit reports the issue
+  and retains the view.
+- **Reset View** restores 20 Hz to 20 kHz and 60–110 dB SPL or 0–40 Ω
+  on the targeted plot. It keeps phase visibility and restores automatic
+  phase limits.
+- **Show Phase** starts off for each diagram. Dashed lines use the matching
+  magnitude color and the right-hand degree scale. Automatic scaling starts
+  at −180° to +180° and expands for unwrapped data. Fit or a manual change
+  to phase limits holds the chosen range until reset. Missing phase leaves
+  the magnitude visible without a phase curve. No wrapping, unwrapping,
+  reconstruction or change to the original samples occurs.
 
 ## Remove measurements
 

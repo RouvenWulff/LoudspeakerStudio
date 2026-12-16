@@ -4,7 +4,7 @@ from collections.abc import Callable
 from html import escape
 
 from PySide6.QtCore import QSignalBlocker, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QIcon
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QPushButton,
     QSizePolicy,
+    QStyle,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -27,7 +28,7 @@ from loudspeakerstudio.application.session import ProjectSession
 from .appearance import Theme, header_height, symbol, title_font
 from .measurement_settings import ImportSettingsPanel
 
-_USE, _FILE, _ANGLE, _SOURCE, _REPLACE, _STATE, _DETAIL = range(7)
+_USE, _FILE, _ANGLE, _SOURCE, _REPLACE = range(5)
 
 
 def _problem(row: ReviewRow) -> str:
@@ -55,7 +56,13 @@ class MeasurementDialog(QDialog):
         self.setWindowTitle(plan.target.import_title(plan.group))
         self.setMinimumSize(680, max(500, 300 + 13 * self.fontMetrics().height()))
         screen = self.screen().availableGeometry()
-        self.resize(min(1080, screen.width() - 48), min(780, screen.height() - 70))
+        self.resize(
+            min(
+                max(780, self.fontMetrics().horizontalAdvance("M") * 60),
+                screen.width() - 48,
+            ),
+            min(780, screen.height() - 70),
+        )
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 12, 16, 12)
         layout.setSpacing(8)
@@ -87,7 +94,7 @@ class MeasurementDialog(QDialog):
         self.select_all.clicked.connect(lambda: self._bulk(True))
         self.deselect_all.clicked.connect(lambda: self._bulk(False))
         self.replace_all.clicked.connect(lambda: self._bulk(None))
-        self.table = QTableWidget(len(plan.rows), 7)
+        self.table = QTableWidget(len(plan.rows), 5)
         t = self.table
         t.setAccessibleName("Import selection")
         t.setHorizontalHeaderLabels(
@@ -97,8 +104,6 @@ class MeasurementDialog(QDialog):
                 "Angle (°)",
                 "Angle from",
                 "Replace",
-                "Preview",
-                "Details",
             ]
         )
         t.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
@@ -113,12 +118,13 @@ class MeasurementDialog(QDialog):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
         head.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        head.setSectionResizeMode(_FILE, QHeaderView.ResizeMode.Interactive)
-        head.resizeSection(_FILE, 225)
-        head.setSectionResizeMode(_ANGLE, QHeaderView.ResizeMode.Interactive)
-        head.resizeSection(_ANGLE, 105)
-        head.setSectionResizeMode(_DETAIL, QHeaderView.ResizeMode.Stretch)
-        head.setMinimumSectionSize(50)
+        head.setSectionResizeMode(_FILE, QHeaderView.ResizeMode.Stretch)
+        head.setMinimumSectionSize(
+            max(54, self.fontMetrics().horizontalAdvance("Use   "))
+        )
+        self.warning = self.style().standardIcon(
+            QStyle.StandardPixmap.SP_MessageBoxWarning
+        )
         for col in (_ANGLE, _SOURCE, _USE):
             t.setColumnHidden(col, electrical)
         for row in plan.rows:
@@ -245,23 +251,8 @@ class MeasurementDialog(QDialog):
                     i, "" if row.angle is None else str(row.angle)
                 )
                 provenance = "Edited" if manual else "Filename" if angle else "—"
-                status = (
-                    "Excluded"
-                    if not row.included
-                    else "Review"
-                    if row.issues
-                    else "Sample OK"
-                )
-                detail = " · ".join(issue.message for issue in row.issues)
-                values = [
-                    "",
-                    row.filename,
-                    angle,
-                    provenance,
-                    "",
-                    status,
-                    detail or ("Replace existing" if row.replacing else ""),
-                ]
+                problem = _problem(row)
+                values = ["", row.filename, angle, provenance, ""]
                 for col, value in enumerate(values):
                     item = self.table.item(i, col)
                     assert item is not None
@@ -280,12 +271,14 @@ class MeasurementDialog(QDialog):
                         item.setData(Qt.ItemDataRole.CheckStateRole, None)
                     item.setFlags(mode)
                     item.setText(value)
-                    item.setToolTip(
-                        f"<p>{escape(_problem(row) if col == _DETAIL else value)}</p>"
-                    )
+                    description = value
+                    if col == _FILE:
+                        item.setIcon(self.warning if problem else QIcon())
+                        if problem:
+                            description = f"{value} — Review required: {problem}"
+                        item.setData(Qt.ItemDataRole.AccessibleTextRole, description)
+                    item.setToolTip(f"<p>{escape(description)}</p>")
                     color = self.theme.text if row.included else self.theme.muted
-                    if col == _STATE and row.issues:
-                        color = self.theme.accent
                     item.setForeground(QColor(color))
         count = sum(row.included for row in self.plan.rows)
         problems = sum(len(row.issues) for row in self.plan.rows)

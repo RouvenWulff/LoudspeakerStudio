@@ -268,6 +268,17 @@ class DriverMeasurements(QWidget):
         layout.setSpacing(1)
         self.response = MeasurementDiagram("Frequency Response", "dB SPL", (60, 110, 5))
         self.impedance = MeasurementDiagram("Impedance", "Ω", (0, 40, 5))
+        self.show_all = QToolButton()
+        self.show_all.setText("Show All")
+        self.show_all.setAccessibleName("Show all acoustic curves")
+        self.show_all.setToolTip("Clear the acoustic selection (Escape in the table)")
+        self.show_all.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        header = self.response.header.layout()
+        assert isinstance(header, QHBoxLayout)
+        header.insertWidget(2, self.show_all)
+        self.response.caption.setMinimumWidth(
+            self.fontMetrics().horizontalAdvance("12/99")
+        )
         self.setMinimumWidth(max(264, self.response.header.minimumSizeHint().width()))
         for diagram in (self.response, self.impedance):
             diagram.plot.setMinimumHeight(max(90, 5 * self.fontMetrics().height()))
@@ -275,6 +286,8 @@ class DriverMeasurements(QWidget):
         self.splitter.addWidget(plots)
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
+        # The macOS document base otherwise paints over the themed background.
+        self.tabs.tabBar().setDrawBase(False)
         self.tabs.setUsesScrollButtons(True)
         self.tabs.setMinimumHeight(4 * header_height() + 16)
         self.pages: list[_Inventory] = []
@@ -288,6 +301,7 @@ class DriverMeasurements(QWidget):
             page.rejected.connect(self.rejected)
         self.splitter.addWidget(self.tabs)
         self._acoustic = self.pages[0]
+        self.show_all.clicked.connect(lambda: self._acoustic.table.clearSelection())
         self.tabs.currentChanged.connect(self._display)
         for page in self.pages:
             if page.group is not Group.IMPEDANCE:
@@ -323,7 +337,9 @@ class DriverMeasurements(QWidget):
             self._acoustic = self.pages[0]
         page = self._acoustic
         records = page.target.records(page.group) if page.target else {}
-        self.response.display(page.group, records, page.selected())
+        selected = page.selected()
+        self.show_all.setEnabled(bool(selected))
+        self.response.display(page.group, records, selected)
 
     def _active(self, page: _Inventory, target: MeasurementTarget) -> bool:
         return (

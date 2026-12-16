@@ -319,6 +319,7 @@ def test_advanced_settings_are_deliberate(window: MainWindow, tmp_path: Path) ->
     d.submit.click()
     assert not window.session.modified and d.isVisible() and not d.submit.isEnabled()
     assert "a_0.frd:6:1" in d.info.toPlainText()
+    assert not _cell(d.table, 0, 1).icon().isNull()
     d.toggle.click()
     combo = panel.selectors["delimiter"]
     combo.setCurrentIndex(combo.findData("whitespace"))
@@ -619,7 +620,9 @@ def test_bulk_consent_excludes_ambiguous_and_invalid_positions(
     d = _dialog(window)
     _cell(d.table, 3, 0).setCheckState(UNCHECKED)
     assert set(d.plan.eligible_replacements) == {2}
+    assert not _cell(d.table, 2, 1).icon().isNull()
     d.replace_all.click()
+    assert _cell(d.table, 2, 1).icon().isNull()
     assert [r.index for r in d.plan.rows if r.replacing] == [2]
     assert not d.replace_all.isEnabled() and not d.submit.isEnabled()
     assert all(
@@ -693,6 +696,9 @@ def test_impedance_changes_preserve_acoustic_filter_and_removal_updates_plots(
     _start(window, True)
     area = window.drivers.measurements
     page = area.pages[0]
+    area.response.controls.plus.click()
+    area.impedance.controls.minus.click()
+    views = area.response.state, area.impedance.state
     page.table.setCurrentCell(1, 0)
     (selected,) = area.response.plot.listDataItems()
     assert selected.name().startswith("0.0°")
@@ -723,3 +729,63 @@ def test_impedance_changes_preserve_acoustic_filter_and_removal_updates_plots(
     area.pages[3].menu.aboutToShow.emit()
     area.pages[3].menu.actions()[-1].trigger()
     assert not area.response.plot.listDataItems() and not area.tabs.isTabVisible(3)
+    assert (area.response.state, area.impedance.state) == views
+
+
+def test_show_all_from_impedance_preserves_view_and_project(window: MainWindow) -> None:
+    project = _start(window, full=True)
+    area = window.drivers.measurements
+    page = area.pages[0]
+    assert not area.show_all.isEnabled()
+    assert area.response.caption.text() == "Horizontal · 4"
+    axes = area.response.view.viewRange()
+    impedance = area.impedance.plot.listDataItems()
+    for diagram in (area.response, area.impedance):
+        assert not diagram.toolTip() and not diagram.plot.toolTip()
+    page.table.selectRow(0)
+    assert area.response.caption.text() == "Horizontal · 1 of 4"
+    area.tabs.setCurrentIndex(2)
+    area.pages[2].table.selectRow(0)
+    assert area.show_all.isEnabled()
+    QTest.keyClick(area.show_all, Qt.Key.Key_Space)
+    assert not area.show_all.isEnabled() and not page.selected()
+    assert area.tabs.currentIndex() == 2 and area.pages[2].selected()
+    assert area.response.caption.text() == "Horizontal · 4"
+    assert len(area.response.plot.listDataItems()) == 4
+    assert area.response.view.viewRange() == axes
+    assert area.impedance.plot.listDataItems() == impedance
+    assert window.drivers.editor.driver_id == project.drivers[0].driver_id
+    assert window.session.project is project and not window.session.modified
+
+
+def test_import_issues_on_unselected_rows(window: MainWindow, tmp_path: Path) -> None:
+    project = _start(window)
+    paths = [
+        _data(tmp_path, "ok_0.frd"),
+        _data(tmp_path, "bad_20.frd", b"100 invalid"),
+        _data(tmp_path, "unknown.frd"),
+    ]
+    window.drivers.measurements.pages[0].dropped.emit(paths)
+    dialog = _dialog(window)
+    table = dialog.table
+    labels = []
+    for i in range(table.columnCount()):
+        label = table.horizontalHeaderItem(i)
+        assert label is not None
+        labels.append(label.text())
+    assert labels == ["Use", "Source file", "Angle (°)", "Angle from", "Replace"]
+    assert table.currentRow() == 0 and not dialog.submit.isEnabled()
+    assert _cell(table, 0, 1).icon().isNull()
+    assert "Preview only" in dialog.info.toPlainText()
+    for row in (1, 2):
+        file = _cell(table, row, 1)
+        assert not file.icon().isNull()
+        assert "Review required" in file.data(Qt.ItemDataRole.AccessibleTextRole)
+        assert file.text() == paths[row].name
+    table.setCurrentCell(1, 1)
+    assert "invalid" in dialog.info.toPlainText()
+    _cell(table, 2, 2).setText("30")
+    assert _cell(table, 2, 1).icon().isNull()
+    assert not dialog.submit.isEnabled()
+    dialog.reject()
+    assert window.session.project is project

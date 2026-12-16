@@ -111,10 +111,41 @@ project. Impedance has its own independent item.
 Pass linear Hz to PyQtGraph. Its existing logarithmic x mode performs the
 single base-10 transformation. Use the original ordinate values and each
 series' own grid. Disable automatic range changes and dynamic ordinate
-clipping. Check visibility using actual sample pairs in the fixed viewport.
+clipping. Check visibility using actual sample pairs in the current viewport.
 See [display limits](measurement-import.md#view-original-measurements) for
 extreme graphics coordinates. No numerical processing feeds back into the
 measurement objects.
+
+### Interactive diagram state
+
+`ui.diagram_view.DiagramView` is a frozen, Qt-independent presentation
+value with frequency bounds in linear Hz, magnitude and phase bounds,
+impedance constraints, phase visibility and automatic phase scaling.
+It contains no widgets or measurement references. Each Drivers diagram
+owns one instance. A validated replacement updates the whole view.
+No project session command or persistence mechanism participates.
+
+`ui.interactive_diagram` applies the same log10 frequency bounds to two
+coincident ViewBoxes. Each PlotDataItem receives original Hz and applies
+one log transform. The frequency axis remains logarithmic. Both ViewBoxes
+operate on transformed coordinates to avoid PyQtGraph's narrower automatic
+log limits. `ui.diagram_axes` builds bounded grids and labels independently
+of curve data. Axes reject non-finite, inverted or indistinguishable bounds
+and ordinates outside the float32 drawing guard. These are rendering limits,
+not physical restrictions.
+
+`ui.diagram_controls` handles plot and viewport events before the graphics
+scene. It uses either angle or pixel deltas per event. One step is 120 angle
+units or 60 logical pixels for precise gestures. The pixel threshold is a
+UI choice consistent with the conversion in the
+[Qt Cocoa event handler](https://github.com/qt/qtbase/blob/6.12/src/plugins/platforms/cocoa/qnsview_mouse.mm).
+See [QWheelEvent](https://doc.qt.io/qt-6/qwheelevent.html) for delivery,
+phases and direction. Keep the delivered sign, discard marked momentum,
+and reset accumulation at gesture boundaries, direction or mode changes.
+Ignore horizontal input except Shift with X-only input on Cocoa, which can
+represent remapped vertical motion. Genuine Shift-horizontal movement with
+identical event data cannot be distinguished. The first momentum event can
+also arrive as a normal update. Verify physical devices separately.
 
 ### Original measurements
 

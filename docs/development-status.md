@@ -2,7 +2,7 @@
 
 ## Committed milestones
 
-The latest implementation commit is `6eeeb1c`. See the [architecture](architecture.md)
+The implementation baseline before Phase 2.5.1 is `6eeeb1c`. See the [architecture](architecture.md)
 for module boundaries and the [README](../README.md) for setup and launch.
 
 | Completed work | Git reference |
@@ -14,8 +14,47 @@ for module boundaries and the [README](../README.md) for setup and launch.
 | Drivers workspace with validated property editing | `6c06c55` |
 | [Measurement review, import, replacement, removal and plotting](measurement-import.md) in Drivers | `6eeeb1c` |
 
-**Next phase — 2.6.** Scope remains to be confirmed with the owner.
-No implementation is recorded for this phase.
+## Approved phases
+
+The owner approved the native visual and functional review of both phases.
+
+- **Phase 2.5.1** refined navigation, driver rows, classification, import
+  diagnostics, curve counts, Show All and native Qt compatibility.
+- **Phase 2.6** standardized dropdown placement and added independent Drivers
+  [diagram controls](measurement-import.md#diagram-controls), measured phase,
+  fitting and reset. Crossover diagrams remain unchanged.
+
+## Pending items
+
+- Remove **Fit to Data** during the next relevant diagram refinement.
+  It remains available in the approved Phase 2.6 implementation.
+- Verify physical mouse wheel behavior on the Intel iMac, including
+  ordinary scrolling and Shift + scrolling on both measurement diagrams.
+- Previously observed sporadic native Qt focus failures remain unresolved.
+  See the Phase 2.5.1 and 2.6 validation notes below.
+
+The measurement cursor remains future work. Phase 3 has not started.
+
+## Phase 2.6 validation
+
+On macOS 15.3.2 ARM64, Python 3.13.18 and PySide6 6.12.1, the full
+offscreen suite with warnings as errors collected 767 tests, passed 759
+and skipped the same eight extended-precision cases described below.
+All 18 targeted native Qt checks passed. Dependency consistency, Ruff lint,
+formatting and mypy passed. Native 2× captures covered dark and light
+themes, phase overlays, menus and axis settings, including an 820 × 600
+window with a larger font.
+
+The native focus failures below did not recur in targeted testing.
+Native dropdown confirmation and cancellation restored focus. Offscreen
+popup dismissal can leave no active window even with the correct local
+focus. The historical intermittent native finding remains unexplained.
+
+Qt-injected wheel and secondary-click events cover direction, Shift, fine
+deltas, duplicate suppression, momentum and menus. Automated checks
+do not establish physical-device behavior or mixed-DPI screen handling.
+See [input limitations](architecture.md#interactive-diagram-state).
+No new platform results for Intel, Windows or Linux.
 
 ## Limits and open decisions
 
@@ -23,14 +62,29 @@ No implementation is recorded for this phase.
   are unavailable. The ZIP-based `.sfp` format remains a proposal. Decide the
   project format and the library schema, storage details and user interface.
 - Circuit editing and simulation are unavailable. Drivers plots show original
-  measurements with fixed ranges and no project corrections. Import validation
+  measurements with adjustable views and no project corrections. Import validation
   cannot establish compatible measurement references or angular coverage.
 - Before simulation, resolve frequency alignment, interpolation, extrapolation,
   missing phase, incompatible references, distance correction and derived
   metrics. See [product requirements](product-requirements.md) for open
   decisions on mirroring, editor controls, diagrams and smoothing.
 
-## Local validation
+## Phase 2.5.1 local validation
+
+On macOS 15.3.2 ARM64 with Python 3.13.18 and PySide6 6.12.1, both native
+and offscreen `python -m pytest -W error` runs collected 758 tests each.
+Each run passed 750 with 8 skipped and 0 failed. The eight existing skips
+require extended precision or exponent range unavailable with this platform's
+`longdouble`. All three native regressions below passed. An intermediate
+GUI run also saw intermittent focus failures during editing, Tab traversal
+and About link activation. They did not recur in isolated checks or the
+final full run. Their cause remains unconfirmed.
+
+Dependency consistency, Ruff lint and formatting, and mypy passed. Native
+2× window captures covered both themes, a populated list, narrow layout,
+large fonts and import errors. Other platforms have no new results here.
+
+## Historical local validation
 
 Each computer uses its own clone, local `.venv` and authenticated GitHub SSH
 access. The records below do not establish results for a specific commit.
@@ -46,12 +100,16 @@ access. The records below do not establish results for a specific commit.
 | `QT_QPA_PLATFORM=offscreen python -m pytest -W error` | 755 | 747 | 8 | 0 |
 | Native Qt | 755 | 744 | 8 | 3 |
 
-The three native Qt failures in [test_driver_workspace.py](../tests/test_driver_workspace.py)
-remain unresolved. Their cause has not been established.
+All three historical native failures in [test_driver_workspace.py](../tests/test_driver_workspace.py)
+were reproduced on ARM64. Phase 2.5.1 addresses the following Qt behavior.
 
-- `test_keyboard_at_minimum_size`
-- `test_classification_popup_cancel_and_explicit_choice`
-- `test_tab_bar_background_and_active_indicator`
+- `test_keyboard_at_minimum_size` — native Tab traversal skipped the Notes
+  button. Explicit forward and reverse traversal includes Notes and the
+  non-editable classification selector.
+- `test_classification_popup_cancel_and_explicit_choice` — native menu
+  flashing delayed popup closure. The selector disables flashing locally.
+- `test_tab_bar_background_and_active_indicator` — the native document tab
+  base covered the themed background. The tab bar omits that base.
 
 Windows and Linux are configured CI targets. No remote CI results are
 confirmed here.

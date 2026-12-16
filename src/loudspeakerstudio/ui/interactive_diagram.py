@@ -1,0 +1,180 @@
+"""Magnitude and optional phase layers with one shared display configuration."""
+
+from collections.abc import Iterable
+from dataclasses import replace
+
+import pyqtgraph as pg  # type: ignore[import-untyped]
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QHBoxLayout, QLabel
+
+from .appearance import Theme, header_height
+from .diagram_axes import frequency_grid, grid_path, linear_grid, ticks
+from .diagram_controls import AxisDialog, DiagramControls
+from .diagram_view import DiagramView, Samples, fit_view, phase_limits
+from .diagrams import Diagram
+
+
+class InteractiveDiagram(Diagram):
+    """Reuse the engineering plot without enabling automatic zoom or resampling."""
+
+    def __init__(self, title: str, unit: str, scale: tuple[int, int, int]) -> None:
+        super().__init__(title, unit, scale)
+        self.defaults = DiagramView((scale[0], scale[1]), impedance=unit == "Ω")
+        self.state = self.defaults
+        # ViewBox alone clamps logarithmic coordinates to [-307.6, 308.2].
+        # Both views receive already transformed coordinates. Keep log mode
+        # on the frequency axis and each PlotDataItem, without that clamp.
+        self.view.setLogMode("x", False)
+        self.phase_view = pg.ViewBox(enableMenu=False)
+        self.phase_view.setMouseEnabled(x=False, y=False)
+        self.phase_view.disableAutoRange()
+        self.plot.scene().addItem(self.phase_view)
+        self.right = self.plot.getAxis("right")
+        self.right.linkToView(self.phase_view)
+        self.right.enableAutoSIPrefix(False)
+        self.right.setStyle(tickLength=-3, tickFont=self.font())
+        self.view.sigResized.connect(self._sync_geometry)
+        self.controls = DiagramControls(
+            self.plot,
+            self.plot.viewport(),
+            self.adjust,
+            self.settings,
+            self.fit,
+            self.reset,
+            self.toggle_phase,
+            unit,
+        )
+        header = self.header.layout()
+        assert isinstance(header, QHBoxLayout)
+        header.setContentsMargins(6, 0, 6, 0)
+        header.setSpacing(3)
+        self.feedback = QLabel()
+        self.feedback.setWordWrap(True)
+        self.feedback.setTextFormat(Qt.TextFormat.PlainText)
+        self.feedback.hide()
+        layout = self.layout()
+        assert layout is not None
+        layout.addWidget(self.feedback)
+        for button in (self.controls.minus, self.controls.plus):
+            button.setFixedSize(header_height() - 4, header_height() - 4)
+            header.addWidget(button)
+        self._axes()
+
+    def _sync_geometry(self) -> None:
+        # sceneBoundingRect includes half a pixel of pen padding. The two
+        # transforms must span exactly the same data rectangle.
+        self.phase_view.setGeometry(self.view.mapRectToScene(self.view.rect()))
+
+    def samples(self) -> Iterable[tuple[Samples, Samples, Samples | None]]:
+        """Yield displayed source series, including out-of-view samples."""
+        raise NotImplementedError
+
+    def refresh_curves(self) -> None:
+        """Reconcile the current selection with the active viewport."""
+        raise NotImplementedError
+
+    def settings(self) -> None:
+        AxisDialog(self, self.state, self.apply_view).open()
+
+    def adjust(self, steps: int, upper_only: bool) -> None:
+        proposed = self.state.adjusted(steps, upper_only)
+        if proposed is None and steps < -1:
+            # Apply the valid prefix of a multi-notch gesture at a boundary.
+            first, last = 0, -steps
+            while last - first > 1:
+                count = (first + last) // 2
+                if self.state.adjusted(-count, upper_only) is None:
+                    last = count
+                else:
+                    first = count
+            proposed = self.state.adjusted(-first, upper_only)
+        if proposed is not None:
+            self.apply_view(proposed)
+
+    def toggle_phase(self, visible: bool) -> None:
+        self.apply_view(replace(self.state, show_phase=visible))
+
+    def reset(self) -> None:
+        self.apply_view(replace(self.defaults, show_phase=self.state.show_phase))
+
+    def fit(self) -> None:
+        try:
+            proposed = fit_view(self.state, self.samples())
+        except ValueError as exc:
+            self.feedback.setText(str(exc))
+            self.feedback.show()
+            return
+        self.apply_view(proposed)
+
+    def apply_view(self, state: DiagramView) -> None:
+        self.state = state
+        self.update_display()
+
+    def update_display(self) -> None:
+        self.feedback.hide()
+        if self.state.show_phase and self.state.auto_phase:
+            try:
+                phase = phase_limits(p for _, _, p in self.samples() if p is not None)
+                self.state = replace(self.state, phase=phase)
+            except ValueError as exc:
+                self.feedback.setText(str(exc))
+                self.feedback.show()
+        self._axes()
+        self.refresh_curves()
+        self.controls.sync(self.state, any(True for _ in self.samples()))
+
+    def _axes(self) -> None:
+        state = self.state
+        self.right.setVisible(state.show_phase)
+        self.phase_view.setVisible(state.show_phase)
+        self.view.setRange(
+            xRange=state.log_frequency, yRange=state.magnitude, padding=0
+        )
+        self.phase_view.setRange(
+            xRange=state.log_frequency, yRange=state.phase, padding=0
+        )
+        self._sync_geometry()
+        self.x_grid, x_minor = frequency_grid(state.log_frequency)
+        self.y_grid, y_minor = linear_grid(state.magnitude)
+        for item, xs, ys in (
+            (self.major_grid, self.x_grid, self.y_grid),
+            (self.minor_grid, x_minor, y_minor),
+        ):
+            item.setPath(grid_path(xs, ys, state.log_frequency, state.magnitude))
+        self._label_ticks()
+
+    def _label_ticks(self) -> None:
+        if not hasattr(self, "x_grid"):
+            return
+        state = self.state
+        horizontal = max(
+            1, int(self.view.width() / (self.metrics.horizontalAdvance("20000") + 10))
+        )
+        vertical = max(1, int(self.view.height() / (self.metrics.height() + 3)))
+        self.frequency.setTicks(
+            [ticks(state.log_frequency, self.x_grid, horizontal, True)]
+        )
+        for axis, bounds, grid in (
+            (self.ordinate, state.magnitude, self.y_grid),
+            (self.right, state.phase, [0.0]),
+        ):
+            labels = ticks(bounds, grid, vertical)
+            if axis is self.right:
+                labels = [(pos, text + "°") for pos, text in labels]
+            axis.setWidth(
+                max(self.metrics.horizontalAdvance(text) for _, text in labels) + 10
+            )
+            axis.setTicks([labels])
+
+    def apply_theme(self, theme: Theme) -> None:
+        super().apply_theme(theme)
+        self.right.setPen(theme.muted)
+        self.right.setTextPen(theme.muted)
+        self.feedback.setStyleSheet(f"color: {theme.text};background:{theme.header};")
+        self.controls.menu.setStyleSheet(
+            f"QMenu {{background:{theme.header};color:{theme.text};"
+            f"border:1px solid {theme.border};}}"
+            "QMenu::item {padding: 5px 20px;}"
+            f"QMenu::item:selected {{background:{theme.hover};}}"
+            f"QMenu::item:disabled {{color:{theme.disabled};}}"
+        )

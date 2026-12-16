@@ -73,6 +73,14 @@ designation when applicable, description and license below it. Use the active
 theme for the dialog body, repository link and Close button. Open the external
 browser only when the user activates the link. Support Tab, Return and Escape.
 
+### Dropdown placement
+
+Use the shared list popup for crossover versions, driver classification
+and import settings. Prefer the area below the control on its current
+screen. If it does not fit, use the larger side, clamp to usable screen
+geometry in logical coordinates and scroll long lists. Keep the selected
+item visible. Escape cancels and Return confirms the highlighted item.
+
 ### Typography, spacing and controls
 
 Use the platform system font and Qt logical pixels. Allow header height to
@@ -118,7 +126,10 @@ both proportions. The scroll area currently displays **No component selected**.
 
 ### Drivers workspace
 
-Use the **Crossover** and **Drivers** buttons in the header to switch views.
+Order the header as LoudspeakerStudio, project name with edit icon,
+**Drivers**, then **Crossover**. Separate the project controls from navigation.
+Elide long names and expose the full name on hover and to assistive technology.
+Start in Crossover.
 Underline the active view. Keep the active crossover version, driver selection
 and both layouts across navigation and theme changes. **View → Reset Workspace
 Layout** applies to the visible workspace only.
@@ -126,8 +137,11 @@ Layout** applies to the visible workspace only.
 Start with three resizable columns at 20%, 35% and 45% of the available
 width. Keep the headers and both plots visible at the minimum window size.
 
-- **Project Drivers** shows driver names with manufacturer and model when
-  supplied. The toolbar offers Add, Duplicate and Remove in that order.
+- **Project Drivers** uses three lines of equal total height per item.
+  Emphasize the name, use smaller text for manufacturer and model, and
+  subdue the classification. Leave missing lines blank. Elide long text
+  independently and preserve the selected background and red edge.
+  The toolbar offers Add, Duplicate and Remove in that order.
   Edit **Driver name** directly or double-click a driver to focus that
   field. Names can repeat. Selection follows the
   project driver UUID. New drivers and copies become selected immediately.
@@ -136,8 +150,10 @@ width. Keep the headers and both plots visible at the minimum window size.
   by number and name. Confirm unreferenced removal with Cancel as the default.
 - **Driver Properties** scrolls independently. Keep the project driver name
   separate from model. Start **Classification** blank for an unclassified
-  driver. Allow custom text or an explicit selection of Tweeter, Midrange,
+  driver. Preserve existing custom values verbatim for that driver only.
+  Allow clearing the field or selecting Tweeter, Midrange,
   Midwoofer, Woofer, Subwoofer, Full Range, Coaxial or Passive Radiator.
+  Use **Clear classification**, Delete or Backspace to clear the value.
   Scrolling over the field must leave its value unchanged. Keep Thiele-Small
   parameters in their existing row order with a wider gap between the two
   columns than between each value and its unit. Use one column in narrow
@@ -161,7 +177,10 @@ width. Keep the headers and both plots visible at the minimum window size.
   rows, default to the whole plane and clear the selection with Escape.
   Preserve the plane and filter on the Impedance tab. Keep measured
   impedance visible independently. Use matching line keys in the table
-  and a compact plane and angle or count in the plot header. Reserve
+  and a compact plane and curve count in the plot header. Show a subset
+  as selected count out of total. **Show All** clears the acoustic selection
+  even on Impedance. Disable it when the selection is empty. Keep generic
+  tooltips off plot surfaces. Reserve
   amber and a slightly heavier stroke for measured 0° responses.
 - Keep the measurement toolbar directly below the tabs. Offer files and
   folder for each acoustic plane, one file for impedance and removal only
@@ -169,7 +188,8 @@ width. Keep the headers and both plots visible at the minimum window size.
   each known plane. Use tooltips for long filenames.
 - Route local drops and file pickers through the same [import review](measurement-import.md).
   Name the driver and destination. Label sample status separately from full
-  validation. Keep per-file diagnostics accessible and advanced settings
+  validation. Place an accessible warning icon beside affected filenames,
+  including unselected rows. Show details below the table. Keep advanced settings
   collapsed initially. Show the driver's name without internal identifiers.
   Separate included, excluded and skipped counts from unresolved issues
   and replacements. Keep bulk inclusion separate from explicit replacement
@@ -242,5 +262,21 @@ Component editing, schematic interaction, simulation
 and diagram configuration are outside the current shell.
 Future fields may include reference, type, nominal value, DCR or ESR, tolerance
 and adjustment mode. Add them only with functional model-backed editing.
-Keep native plot interaction disabled until the approved viewport behavior
-is implemented. No workspace preferences or projects are persisted yet.
+Keep Crossover plot interaction disabled. No workspace preferences or projects are persisted yet.
+
+### Drivers diagram interactions
+
+Place compact − and + controls in the magnitude headers beside the unit.
+Match Shift + wheel by moving only the upper limit. Pan vertically with the
+ordinary wheel in 5 dB or 5 Ω steps. Test with native macOS mice and trackpads.
+See [viewport requirements](product-requirements.md#spl-mouse-wheel).
+
+Keep Show All in Frequency Response. Provide a themed secondary-click
+menu and keyboard access to axis settings, fit, reset and phase visibility.
+Use a right-hand degree scale and matching dashed curves when phase is on.
+See [diagram controls](measurement-import.md#diagram-controls) for limits.
+
+Keep the future optional measurement cursor reusable across Drivers and
+Crossover. Position the frequency, SPL, impedance and available phase readout
+away from the inspected curves. Label interpolation explicitly and distinguish
+it from original samples. The cursor is not implemented.

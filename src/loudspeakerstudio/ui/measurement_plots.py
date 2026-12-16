@@ -1,5 +1,6 @@
-"""Original driver measurements on the fixed engineering viewports."""
+"""Original driver measurements on the interactive engineering viewports."""
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from html import escape
 
@@ -13,7 +14,8 @@ from loudspeakerstudio.application.measurement_target import Group, Measurement
 from loudspeakerstudio.models import AcousticMeasurement
 
 from .appearance import DARK, Theme
-from .diagrams import Diagram
+from .diagram_view import Samples
+from .interactive_diagram import InteractiveDiagram
 
 
 def _on_axis(record: Measurement) -> bool:
@@ -45,8 +47,10 @@ class _Trace:
     record: Measurement
     item: pg.PlotDataItem
     rank: int
-    visible_sample: bool
-    points_only: bool
+    visible_sample: bool = False
+    points_only: bool = False
+    phase_item: pg.PlotDataItem | None = None
+    phase_points: bool = False
 
     def style(self, theme: Theme) -> None:
         zero = _on_axis(self.record)
@@ -56,6 +60,13 @@ class _Trace:
         self.item.setZValue(2 if zero else 1)
         if self.item.opts["symbol"] is not None:
             self.item.setSymbolBrush(color)
+        if self.phase_item is not None:
+            self.phase_item.setPen(
+                None
+                if self.phase_points
+                else pg.mkPen(color, width=1.35, style=Qt.PenStyle.DashLine)
+            )
+            self.phase_item.setSymbolBrush(color)
 
 
 class _Caption(QLabel):
@@ -63,7 +74,11 @@ class _Caption(QLabel):
 
     def describe(self, group: Group, value: str) -> None:
         self._options = (
-            (f"{group.value} · {value}", f"{group.value[0]} · {value}", group.value[0])
+            (
+                f"{group.value} · {value}",
+                f"{group.value[0]} · {value}",
+                value.replace(" of ", "/"),
+            )
             if value
             else ()
         )
@@ -81,13 +96,15 @@ class _Caption(QLabel):
         self._fit()
 
 
-class MeasurementDiagram(Diagram):
+class MeasurementDiagram(InteractiveDiagram):
     """Filter original series by inventory slot while preserving the grid."""
 
     def __init__(self, title: str, unit: str, scale: tuple[int, int, int]) -> None:
         super().__init__(title, unit, scale)
         self._traces: dict[int, _Trace] = {}
         self._theme = DARK
+        self._group = Group.HORIZONTAL
+        self._total = 0
         self.caption = _Caption()
         self.caption.describe(Group.HORIZONTAL, "")
         self.caption.setSizePolicy(
@@ -98,48 +115,60 @@ class MeasurementDiagram(Diagram):
         assert isinstance(header, QHBoxLayout)
         header.setStretch(1, 0)
         header.insertWidget(1, self.caption, 1)
-        self.setToolTip("Original measured values. No project adjustments applied.")
+        self.setToolTip("")
 
     def _add(self, record: Measurement, rank: int) -> _Trace:
-        hz = record.frequency_hz
         name = record.metadata.original_filename if record.metadata else None
         label = name or "Unknown file"
         if isinstance(record, AcousticMeasurement):
-            values = record.spl_db
             angle = (
                 "Unknown angle" if record.angle_deg is None else f"{record.angle_deg}°"
             )
             label = f"{angle} · {label}"
-        else:
-            values = record.magnitude_ohm
-        # Count actual samples, not intersections of lines joining off-screen data.
-        mask = (
-            (hz >= 20)
-            & (hz <= 20000)
-            & (values >= self.levels[0])
-            & (values <= self.levels[-1])
+        item = pg.PlotDataItem(name=label, antialias=True, dynamicRangeLimit=None)
+        self.plot.getPlotItem().addItem(item, ignoreBounds=True)
+        return _Trace(record, item, rank)
+
+    @staticmethod
+    def _values(record: Measurement) -> Samples:
+        return (
+            record.spl_db
+            if isinstance(record, AcousticMeasurement)
+            else record.magnitude_ohm
         )
+
+    def samples(self) -> Iterator[tuple[Samples, Samples, Samples | None]]:
+        for trace in self._traces.values():
+            record = trace.record
+            yield record.frequency_hz, self._values(record), record.phase_deg
+
+    def _render(
+        self, item: pg.PlotDataItem, hz: Samples, values: Samples, phase: bool
+    ) -> tuple[bool, bool]:
+        # Count actual samples, never intersections with an extrapolated segment.
+        low, high = self.state.phase if phase else self.state.magnitude
+        start, end = self.state.frequency
+        mask = (hz >= start) & (hz <= end) & (values >= low) & (values <= high)
         inside = np.count_nonzero(mask)
-        # Extreme finite ordinates can overflow the graphics item's bounding
-        # rectangle. Keep only actual visible points in that case, without
-        # joining across omitted samples. This is purely a rendering guard.
+        # Keep the existing renderer guard. Never bridge omitted samples.
         points_only = bool(np.any(np.abs(values) > np.finfo(np.float32).max))
         if points_only:
             hz, values = hz[mask], values[mask]
-        item = pg.PlotDataItem(name=label, antialias=True, dynamicRangeLimit=None)
-        # PlotItem sets log mode on insertion. Supply unmodified Hz exactly once.
-        self.plot.getPlotItem().addItem(item, ignoreBounds=True)
         item.setData(
             hz,
             values,
             symbol="o" if inside == 1 or points_only else None,
-            symbolSize=6,
+            symbolSize=5 if phase else 6,
             symbolPen=None,
         )
         item.setVisible(bool(inside))
-        trace = _Trace(record, item, rank, bool(inside), points_only)
-        trace.style(self._theme)
-        return trace
+        return bool(inside), points_only
+
+    def _remove_phase(self, trace: _Trace) -> None:
+        if trace.phase_item is not None:
+            self.phase_view.removeItem(trace.phase_item)
+            trace.phase_item = None
+            trace.phase_points = False
 
     def display(
         self, group: Group, records: dict[int, Measurement], selected: frozenset[int]
@@ -149,6 +178,7 @@ class MeasurementDiagram(Diagram):
             if records.get(slot) is not trace.record or (
                 selected and slot not in selected
             ):
+                self._remove_phase(trace)
                 self.plot.removeItem(trace.item)
                 del self._traces[slot]
         for rank, (slot, record) in enumerate(records.items()):
@@ -158,30 +188,62 @@ class MeasurementDiagram(Diagram):
                 self._traces[slot] = self._add(record, rank)
             elif self._traces[slot].rank != rank:
                 self._traces[slot].rank = rank
-                self._traces[slot].style(self._theme)
+        self._group = group
+        self._total = len(records)
+        self.update_display()
+
+    def refresh_curves(self) -> None:
+        group = self._group
+        phase_visible = False
+        for trace in self._traces.values():
+            record = trace.record
+            hz = record.frequency_hz
+            trace.visible_sample, trace.points_only = self._render(
+                trace.item, hz, self._values(record), False
+            )
+            if self.state.show_phase and record.phase_deg is not None:
+                if trace.phase_item is None:
+                    trace.phase_item = pg.PlotDataItem(
+                        antialias=True, dynamicRangeLimit=None
+                    )
+                    trace.phase_item.setLogMode(True, False)
+                    self.phase_view.addItem(trace.phase_item, ignoreBounds=True)
+                visible, trace.phase_points = self._render(
+                    trace.phase_item, hz, record.phase_deg, True
+                )
+                phase_visible |= visible
+            else:
+                self._remove_phase(trace)
+            trace.style(self._theme)
         count = len(self._traces)
         outside = sum(not t.visible_sample for t in self._traces.values())
-        message = "No data" if not count else "Outside view" if outside == count else ""
+        message = (
+            "No data"
+            if not count
+            else "Outside view"
+            if outside == count and not phase_visible
+            else ""
+        )
         self.empty.setText(message)
         self.empty.setVisible(bool(message))
         caption = ""
         if group is not Group.IMPEDANCE:
             caption = str(count)
-            if count == 1:
-                only = next(iter(self._traces.values())).record
-                if isinstance(only, AcousticMeasurement) and only.angle_deg is not None:
-                    caption = f"{only.angle_deg}°"
+            if count < self._total:
+                caption += f" of {self._total}"
         self.caption.describe(group, caption)
         detail = f"{group.value} · {count} measurements · {outside} outside view"
         if count == 1:
             detail += " · " + next(iter(self._traces.values())).item.name()
-        if any(t.points_only for t in self._traces.values()):
+        if self.state.show_phase:
+            missing = sum(t.record.phase_deg is None for t in self._traces.values())
+            detail += f" · {missing} missing phase"
+        if any(t.points_only or t.phase_points for t in self._traces.values()):
             detail += (
                 " · Extreme values outside view. Showing visible samples as points."
             )
         self.caption.setToolTip(f"<p>{escape(detail)}</p>")
         self.plot.setAccessibleName(f"{self.title.text()} — {detail}")
-        self.plot.setToolTip(f"<p>Original measurements · {escape(detail)}</p>")
 
     def apply_theme(self, theme: Theme) -> None:
         super().apply_theme(theme)

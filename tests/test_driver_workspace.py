@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtCore import QPoint, QPointF, Qt
 from PySide6.QtGui import QAction, QWheelEvent
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
 from pytestqt.qtbot import QtBot
 
 from loudspeakerstudio.models import (
@@ -115,7 +115,7 @@ def test_empty_project_add_and_empty_measurements(window: MainWindow) -> None:
     drivers.buttons["new"].click()
     (driver,) = window.session.project.drivers
     assert drivers.editor.driver_id == driver.driver_id
-    assert drivers.list.currentItem().text() == driver.name
+    assert drivers.list.currentItem().text() == driver.name + "\n\n"
     assert all(b.isEnabled() for b in drivers.buttons.values())
     assert window.isWindowModified() and "Drivers  1" in window.counts.text()
     assert driver.definition.thiele_small is None
@@ -165,16 +165,15 @@ def test_driver_commands_and_duplicate_names(
     model.setFocus()
     QTest.keyClicks(model, "V2")
     QTest.keyClick(model, Qt.Key.Key_Tab)
-    assert d.editor.fields["classification"].hasFocus()
-    QTest.keyClicks(d.editor.fields["classification"], "Custom / wide band")
+    assert d.editor.classification.hasFocus()
+    QTest.keyClick(d.editor.classification, Qt.Key.Key_Down)
     d.list.setCurrentRow(0)
     assert model.text() == ""
     assert window.session.project.get_driver(first).definition.classification is None
     assert (
-        window.session.project.get_driver(second).definition.classification
-        == "Custom / wide band"
+        window.session.project.get_driver(second).definition.classification == "Tweeter"
     )
-    assert d.list.item(1).text().endswith("Maker V2")
+    assert d.list.item(1).text() == "Driver 1\nMaker V2\nTweeter"
     before = window.session.project
     d.buttons["delete"].click()
     assert window.session.project is before and d.editor.driver_id == first
@@ -426,7 +425,9 @@ def test_keyboard_at_minimum_size(window: MainWindow) -> None:
     d.buttons["new"].click()
     QApplication.processEvents()
     d.list.setFocus()
-    for line in [*d.editor.fields.values(), d.editor.notes_toggle, d.editor.notes]:
+    fields: list[QWidget] = list(d.editor.fields.values())
+    fields.insert(3, d.editor.classification)
+    for line in [*fields, d.editor.notes_toggle, d.editor.notes]:
         previous = QApplication.focusWidget()
         assert previous is not None
         QTest.keyClick(previous, Qt.Key.Key_Tab)
@@ -437,6 +438,12 @@ def test_keyboard_at_minimum_size(window: MainWindow) -> None:
         d.editor.notes.visibleRegion().boundingRect().height()
         == d.editor.notes.height()
     )
+    QTest.keyClick(d.editor.notes, Qt.Key.Key_Backtab)
+    assert d.editor.notes_toggle.hasFocus()
+    fs = d.editor.fields["fs_hz"]
+    fs.setFocus()
+    QTest.keyClick(fs, Qt.Key.Key_Tab, Qt.KeyboardModifier.ShiftModifier)
+    assert d.editor.classification.hasFocus()
     assert d.measurements.response.plot.height() >= 90
     assert d.measurements.impedance.plot.height() >= 90
     d.list.itemDoubleClicked.emit(d.list.currentItem())
@@ -600,7 +607,7 @@ def test_classification_initialization_and_selection(
     _populate(window, project, monkeypatch)
     d = window.drivers
     combo = d.editor.classification
-    assert combo.isEditable()
+    assert not combo.isEditable()
     assert [combo.itemText(i) for i in range(combo.count())] == [
         "Tweeter",
         "Midrange",
@@ -610,18 +617,19 @@ def test_classification_initialization_and_selection(
         "Full Range",
         "Coaxial",
         "Passive Radiator",
+        "Clear classification",
     ]
     for row in (0, 2, 1, 0, 1, 2, 0):
         d.list.setCurrentRow(row)
         assert combo.currentText() == ("", "Woo", "Woofer")[row]
-        assert combo.currentIndex() == (-1, -1, 3)[row]
+        assert combo.currentIndex() == (-1, 9, 3)[row]
         combo.setFocus()
         window.theme_action.trigger()
         d.list.clearSelection()
         _assert_clean(window, project)
 
 
-def test_classification_suggestions_custom_and_clear(
+def test_classification_choices_reject_free_text_and_clear(
     window: MainWindow, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     driver = _driver()
@@ -629,8 +637,7 @@ def test_classification_suggestions_custom_and_clear(
     _populate(window, project, monkeypatch)
     d = window.drivers
     combo = d.editor.classification
-    line = combo.lineEdit()
-    assert line is not None
+    assert combo.lineEdit() is None
     combo.setFocus()
     QTest.keyClick(combo, Qt.Key.Key_Down)
     assert (
@@ -638,36 +645,20 @@ def test_classification_suggestions_custom_and_clear(
         == "Tweeter"
     )
     assert window.session.modified
-    line.selectAll()
-    QTest.keyClicks(combo, "Woo")
-    QTest.keyClick(combo, Qt.Key.Key_Return)
-    assert (
-        window.session.project.get_driver(driver.driver_id).definition.classification
-        == "Woo"
-    )
-    line.selectAll()
-    QTest.keyClicks(combo, "woofer")
-    QTest.keyClick(combo, Qt.Key.Key_Return)
-    assert (
-        window.session.project.get_driver(driver.driver_id).definition.classification
-        == "woofer"
-    )
-    line.selectAll()
     QTest.keyClicks(combo, "Custom / LF")
+    assert combo.currentText() == "Tweeter"
     d.list.setCurrentRow(1)
-    line.editingFinished.emit()
     assert combo.currentText() == ""
     assert window.session.project.drivers[1] is project.drivers[1]
     d.list.setCurrentRow(0)
-    assert combo.currentText() == "Custom / LF"
-    line.selectAll()
+    assert combo.currentText() == "Tweeter"
     QTest.keyClick(combo, Qt.Key.Key_Backspace)
     QTest.keyClick(combo, Qt.Key.Key_Return)
     assert (
         window.session.project.get_driver(driver.driver_id).definition.classification
         is None
     )
-    assert combo.count() == 8 and combo.currentIndex() == -1
+    assert combo.count() == 9 and combo.currentIndex() == -1
 
 
 def test_scroll_and_escape_do_not_classify(
@@ -855,3 +846,35 @@ def test_tab_bar_background_and_active_indicator(window: MainWindow) -> None:
         assert theme.accent in {
             image.pixelColor(x, y).name().upper() for y in range(image.height())
         }
+
+
+def test_driver_lines_and_legacy_classification_clear(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    legacy = ProjectDriver(
+        name="Monitor",
+        definition=DriverDefinition(model="Series 8", classification="Custom / LF"),
+    )
+    project = Project(drivers=[legacy, _driver()])
+    _populate(window, project, monkeypatch)
+    d = window.drivers
+    assert d.list.sizeHintForRow(0) == d.list.sizeHintForRow(1)
+    assert d.list.item(0).text() == "Monitor\nSeries 8\nCustom / LF"
+    combo = d.editor.classification
+    combo.showPopup()
+    QTest.keyClick(combo.view(), Qt.Key.Key_Up)
+    QTest.keyClick(combo.view(), Qt.Key.Key_Escape)
+    assert not combo.view().isVisible()
+    assert combo.currentText() == "Custom / LF"
+    _assert_clean(window, project)
+    combo.showPopup()
+    QTest.keyClick(combo.view(), Qt.Key.Key_Up)
+    QTest.keyClick(combo.view(), Qt.Key.Key_Return)
+    assert not combo.view().isVisible()
+    assert window.session.project.drivers[0].definition.classification is None
+    assert d.list.item(0).text() == "Monitor\nSeries 8\n"
+    d.editor.fields["model"].clear()
+    d.editor.fields["manufacturer"].setText("Maker")
+    d.editor.finish()
+    assert d.list.item(0).text() == "Monitor\nMaker\n"
+    assert d.list.currentRow() == 0 and d.editor.driver_id == legacy.driver_id

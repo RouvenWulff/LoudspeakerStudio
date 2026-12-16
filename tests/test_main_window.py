@@ -8,7 +8,7 @@ from math import log10
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QRect, Qt, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QPalette, QTextDocumentFragment
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QInputDialog, QLabel, QMenu, QMessageBox
@@ -17,6 +17,7 @@ from pytestqt.qtbot import QtBot
 from loudspeakerstudio.models import Project
 from loudspeakerstudio.ui.about import AboutDialog
 from loudspeakerstudio.ui.appearance import BRAND_COLOR, DARK, LIGHT, LOGO, Theme
+from loudspeakerstudio.ui.dropdown import popup_rect
 from loudspeakerstudio.ui.main_window import MainWindow
 
 
@@ -154,7 +155,19 @@ def test_header_fits_with_long_project_name(
         assert text == "LoudspeakerStudio"
         assert window.brand.isVisible()
         assert window.brand.width() >= window.brand.sizeHint().width()
-        assert window.workspace.isVisible()
+        edit = window.toolbar.widgetForAction(window.rename_action)
+        controls = [
+            window.brand,
+            window.project_name,
+            edit,
+            window.drivers_button,
+            window.workspace,
+        ]
+        assert all(control.isVisible() for control in controls)
+        positions = [control.x() for control in controls]
+        assert positions == sorted(set(positions))
+        assert window.project_name.accessibleName() == window.session.project.name
+        assert window.project_name.text().endswith("…")
         assert window.toolbar.widgetForAction(window.theme_action).isVisible()
 
 
@@ -618,3 +631,62 @@ def test_grid_coordinates_and_empty_plots_survive_resizing(window: MainWindow) -
                         ],
                         rel=1e-12,
                     )
+
+
+def test_dropdown_geometry_on_offset_screen() -> None:
+    screen = QRect(-1500, -120, 1400, 900)
+    for y in (-50, 650):
+        control = QRect(-300, y, 150, 28)
+        menu = popup_rect(control, screen, 400, 250)
+        assert screen.contains(menu)
+        if y < 0:
+            assert menu.top() == control.bottom() + 1
+        else:
+            assert menu.bottom() == control.top() - 1
+        large = popup_rect(control, screen, 2000, 2000)
+        assert screen.contains(large) and not control.intersects(large)
+
+
+def test_dropdown_lifecycle(window: MainWindow, qtbot: QtBot) -> None:
+    def check_focus() -> None:
+        assert window.focusWidget() is combo
+        if QApplication.platformName() == "offscreen":
+            # The offscreen backend can leave no active window after popup dismissal.
+            window.activateWindow()
+        qtbot.waitUntil(combo.hasFocus)
+
+    for _ in range(16):
+        _action(window, "Create Version").trigger()
+    for combo in (window.crossover.versions, window.drivers.editor.classification):
+        if combo is window.drivers.editor.classification:
+            window.drivers_button.click()
+            window.drivers.buttons["new"].click()
+        QApplication.processEvents()
+        before = window.session.project
+        index = combo.currentIndex()
+        combo.setFocus()
+        check_focus()
+        combo.showPopup()
+        qtbot.waitUntil(combo.view().isVisible)
+        view = combo.view()
+        popup = view.window()
+        rect = QRect(combo.mapToGlobal(combo.rect().topLeft()), combo.size())
+        screen = combo.screen().availableGeometry()
+        assert screen.contains(popup.geometry())
+        if screen.bottom() - rect.bottom() >= popup.height():
+            assert popup.y() == rect.bottom() + 1
+        if combo.count() > combo.maxVisibleItems():
+            assert view.verticalScrollBar().maximum() > 0
+            assert view.visualRect(view.currentIndex()).intersects(
+                view.viewport().rect()
+            )
+        QTest.keyClick(view, Qt.Key.Key_Home)
+        QTest.keyClick(view, Qt.Key.Key_Escape)
+        assert not view.isVisible() and combo.currentIndex() == index
+        check_focus()
+        assert window.session.project is before
+        combo.showPopup()
+        QTest.keyClick(view, Qt.Key.Key_Home)
+        QTest.keyClick(view, Qt.Key.Key_Return)
+        assert not view.isVisible() and combo.currentIndex() == 0
+        check_focus()

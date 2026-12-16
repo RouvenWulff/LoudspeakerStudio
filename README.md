@@ -113,7 +113,9 @@ the active workspace's layout reset and the light or dark theme.
 
 Open **Drivers** and use **+** to add an empty project driver. Edit its
 name, manufacturer, model, classification, Thiele-Small parameters,
-project adjustments and notes. Leave a field to apply an edit in memory.
+project adjustments and notes. Choose a classification from the list or use
+**Clear classification**. Existing custom values remain until changed.
+Leave a field to apply an edit in memory.
 Return also completes a single-line edit. Escape cancels the current input. See the
 [Drivers workspace guide](docs/ui-design-guidelines.md#drivers-workspace)
 for units, validation and removal rules.
@@ -132,9 +134,14 @@ unchanged. The project keeps the original bytes in memory. Confirmed
 removal affects only the selected driver and leaves source files intact.
 
 The Drivers plots show [original measured responses](docs/measurement-import.md#view-original-measurements).
-Select rows to isolate curves. Press Escape in the table to show the
-whole plane again. Impedance remains visible across tabs. The plots use
-fixed display ranges and apply no project corrections.
+Select rows to isolate curves. Press Escape in the table or use **Show All**
+in the Frequency Response header to show the whole plane again. Impedance remains
+visible across tabs. The plots apply no project corrections.
+
+Scroll over either plot to pan vertically. Use Shift + scroll or the header
+− and + buttons to change its upper limit. Right-click or press Shift + F10
+on the focused plot for [axis settings, fit, reset and phase](docs/measurement-import.md#diagram-controls).
+View changes are local to the diagram and leave the project unchanged.
 
 ## Continuous integration
 

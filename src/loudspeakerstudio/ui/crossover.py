@@ -29,12 +29,13 @@ from .appearance import (
     symbol,
     title_font,
 )
+from .dropdown import Dropdown
 
 _DEFAULT_CANVAS_FRACTION = 0.65
 _MIN_PROPERTIES_HEIGHT = 96
 
 
-class _VersionSelector(QComboBox):
+class _VersionSelector(Dropdown):
     """Keep the native combo interaction and draw a theme-aware disclosure mark."""
 
     def __init__(self) -> None:

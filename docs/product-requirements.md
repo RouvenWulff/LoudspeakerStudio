@@ -369,6 +369,30 @@ axis or simulation data. Do not use two-axis wheel zoom by default. Validate
 minimum and maximum display ranges. **Open decision.** No numerical limits
 from a prototype are approved.
 
+### Phase 2.6 viewport controls
+
+Keep the SPL wheel behavior and range validation above. Add compact + and −
+buttons in the diagram header equivalent to Shift + wheel up and down.
+Apply the same controls to impedance in 5 Ω steps. Ordinary scrolling moves
+both limits together, while Shift + wheel and the buttons change only the
+upper limit. Keep the frequency axis and underlying values unchanged.
+Verify native macOS mouse wheels and trackpads, including fine scrolling.
+
+For Drivers, provide independent diagram menus for atomic axis settings,
+fit to selected data, reset and optional measured phase. Keep frequency
+logarithmic and impedance magnitude non-negative. Display original phase
+on a separate degree axis using dashed lines in the matching curve color.
+Preserve manual limits through normal data and layout changes. View
+changes must leave the project and source measurements untouched.
+See [diagram controls](measurement-import.md#diagram-controls).
+
+### Optional measurement cursor (future)
+
+Reuse the same inspection feature in Drivers and Crossover. Show frequency,
+SPL or impedance and available phase with units. Identify original samples
+and distinguish interpolated or calculated values explicitly. Never invent
+missing phase. Keep the readout clear of the curves wherever possible.
+
 ### Synchronization
 
 Provide two independent, optional controls for compatible diagrams.

@@ -1,6 +1,7 @@
 """Scrollable editor for the selected project driver."""
 
 from functools import partial
+from html import escape
 from uuid import UUID
 
 from PySide6.QtCore import QEvent, QObject, QSignalBlocker, Qt, Signal
@@ -30,6 +31,7 @@ from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import ProjectDriver
 
 from .appearance import DARK, Theme, header_height, symbol, title_font
+from .dropdown import Dropdown
 
 _CLASSIFICATIONS = (
     "Tweeter",
@@ -82,12 +84,11 @@ class DriverProperties(QScrollArea):
         info = section("Driver Information")
         for row, (key, label) in enumerate(INFORMATION.items()):
             info.addWidget(QLabel(label), row, 0)
-            line = self._line(key, label)
             if key == "classification":
-                self.classification = self._classification(line)
+                self.classification = self._classification(label)
                 info.addWidget(self.classification, row, 1)
             else:
-                info.addWidget(line, row, 1)
+                info.addWidget(self._line(key, label), row, 1)
 
         self._grid = section("Thiele-Small Parameters")
         self._columns = 0
@@ -109,6 +110,7 @@ class DriverProperties(QScrollArea):
         self.notes_toggle.setFont(title_font())
         # A click must not finish an in-progress edit before the section folds.
         self.notes_toggle.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.notes_toggle.installEventFilter(self)
         self.notes_toggle.toggled.connect(self._show_notes)
         layout.addWidget(self.notes_toggle)
         self.notes.setAccessibleName("Notes")
@@ -139,24 +141,24 @@ class DriverProperties(QScrollArea):
         self.fields[key] = line
         return line
 
-    def _classification(self, line: QLineEdit) -> QComboBox:
-        combo = QComboBox()
-        combo.setAccessibleName(line.accessibleName())
-        combo.setEditable(True)
-        line.setMinimumHeight(0)
-        combo.setLineEdit(line)
-        combo.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
-        # Qt accepts a null completer to keep partial and custom text verbatim.
-        combo.setCompleter(None)  # type: ignore[arg-type]
+    def _classification(self, label: str) -> QComboBox:
+        combo = Dropdown()
+        combo.setAccessibleName(label)
         combo.addItems(_CLASSIFICATIONS)
+        combo.addItem("Clear classification")
         combo.setCurrentIndex(-1)
         combo.setMinimumHeight(header_height())
         combo.setMinimumWidth(84)
         combo.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         combo.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         combo.installEventFilter(self)
-        combo.activated.connect(lambda: self._finish_field("classification"))
+        combo.activated.connect(self._choose_classification)
         return combo
+
+    def _choose_classification(self, index: int) -> None:
+        if index == len(_CLASSIFICATIONS):
+            self.classification.setCurrentIndex(-1)
+        self._finish_field("classification")
 
     def _show_notes(self, expanded: bool) -> None:
         self.notes_toggle.setIcon(symbol("down" if expanded else "right", self._theme))
@@ -166,7 +168,7 @@ class DriverProperties(QScrollArea):
         self.notes.setVisible(expanded)
 
     def apply_theme(self, theme: Theme) -> None:
-        """Match the collapsible header and editable selector to the workspace."""
+        """Match the collapsible header and selector to the workspace."""
         self._theme = theme
         self.notes_toggle.setIcon(
             symbol("down" if self.notes_toggle.isChecked() else "right", theme)
@@ -185,7 +187,6 @@ class DriverProperties(QScrollArea):
             f"border: 1px solid {theme.border}; padding: 0 5px;}}"
             f"QComboBox:hover {{border-color: {theme.accent_hover};}}"
             f"QComboBox:focus {{border-color: {theme.accent};}}"
-            "QComboBox QLineEdit {border: none; padding: 0;}"
         )
 
     def _numeric(self, field: NumericField) -> tuple[QLabel, QLineEdit, QLabel]:
@@ -220,13 +221,40 @@ class DriverProperties(QScrollArea):
             event.ignore()
             return True
         if isinstance(event, QKeyEvent) and event.type() == QEvent.Type.KeyPress:
-            if event.key() == Qt.Key.Key_Escape and self.driver_id is not None:
+            key_code = event.key()
+            if key_code in (Qt.Key.Key_Tab, Qt.Key.Key_Backtab) and not (
+                event.modifiers() & ~Qt.KeyboardModifier.ShiftModifier
+            ):
+                # Native text-only traversal skips buttons and non-editable combos.
+                backwards = key_code == Qt.Key.Key_Backtab or bool(
+                    event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+                )
+                for before, control, after in (
+                    (self.fields["model"], self.classification, self.fields["fs_hz"]),
+                    (self.fields["target_distance_m"], self.notes_toggle, self.notes),
+                ):
+                    if watched is (after if backwards else before):
+                        control.setFocus(
+                            Qt.FocusReason.BacktabFocusReason
+                            if backwards
+                            else Qt.FocusReason.TabFocusReason
+                        )
+                        return True
+            if watched is self.classification:
+                if key_code in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
+                    self.classification.setCurrentIndex(-1)
+                    self._finish_field("classification")
+                    return True
+                if event.text().isprintable() and event.text().strip():
+                    # Closed-list typeahead must not silently commit a prefix.
+                    return True
+            if key_code == Qt.Key.Key_Escape and self.driver_id is not None:
                 for key, line in self.fields.items():
-                    if watched is line or (
-                        watched is self.classification and key == "classification"
-                    ):
+                    if watched is line:
                         self._set(key, self._shown[key])
                         return True
+                if watched is not self.notes:
+                    return False
                 self._set("notes", self._shown["notes"])
                 return True
         if watched is self.notes:
@@ -238,16 +266,25 @@ class DriverProperties(QScrollArea):
         return super().eventFilter(watched, event)
 
     def _text(self, key: str) -> str:
+        if key == "classification":
+            return self.classification.currentText()
         return self.notes.toPlainText() if key == "notes" else self.fields[key].text()
 
     def _set(self, key: str, text: str) -> None:
         if key == "notes":
             self.notes.setPlainText(text)
         elif key == "classification":
-            with QSignalBlocker(self.classification):
-                self.classification.setCurrentIndex(self.classification.findText(text))
-                self.classification.setEditText(text)
-                self.fields[key].setCursorPosition(0)
+            combo = self.classification
+            with QSignalBlocker(combo):
+                # Only expose a legacy value on the driver that owns it.
+                if combo.count() > len(_CLASSIFICATIONS) + 1:
+                    combo.removeItem(combo.count() - 1)
+                if text and text not in _CLASSIFICATIONS:
+                    combo.addItem(text)
+                    combo.setCurrentIndex(combo.count() - 1)
+                else:
+                    combo.setCurrentIndex(combo.findText(text))
+                combo.setToolTip(f"<p>{escape(text)}</p>" if text else "")
         else:
             self.fields[key].setText(text)
             self.fields[key].setCursorPosition(0)
@@ -260,7 +297,7 @@ class DriverProperties(QScrollArea):
         self.classification.hidePopup()
         self._shown.clear()
         values = display_fields(driver) if driver else {}
-        for key in (*self.fields, "notes"):
+        for key in (*self.fields, "classification", "notes"):
             self._set(key, values.get(key, ""))
         self.driver_id = driver.driver_id if driver else None
         self.verticalScrollBar().setValue(0)
@@ -283,7 +320,11 @@ class DriverProperties(QScrollArea):
             self.session.edit_driver_field(driver_id, key, text)
         except ValueError as error:
             self._set(key, previous)
-            label = self.fields[key].accessibleName()
+            label = (
+                self.fields[key].accessibleName()
+                if key in self.fields
+                else key.capitalize()
+            )
             reason = str(error).removeprefix(f"{key} ").rstrip(".")
             self.rejected.emit(f"{label} — {reason}. Previous value restored.")
         else:

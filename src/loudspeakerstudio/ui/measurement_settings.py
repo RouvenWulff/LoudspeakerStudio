@@ -20,6 +20,7 @@ from loudspeakerstudio.application.measurement_import import ImportPlan, ReviewR
 from loudspeakerstudio.application.measurement_target import Group
 
 from .appearance import header_height
+from .dropdown import Dropdown
 
 _OPTIONS = {
     "delimiter": (
@@ -91,7 +92,7 @@ class ImportSettingsPanel(QScrollArea):
         layout = QVBoxLayout(content)
         layout.setContentsMargins(2, 2, 6, 2)
         top = QHBoxLayout()
-        self.scope = QComboBox()
+        self.scope = Dropdown()
         self.scope.setAccessibleName("Settings scope")
         self.scope.addItems(["Shared settings", "Selected file overrides"])
         self.scope.setVisible(plan.group is not Group.IMPEDANCE)
@@ -116,7 +117,7 @@ class ImportSettingsPanel(QScrollArea):
             row, col = divmod(n, 4)
             if key in _OPTIONS:
                 label = _OPTIONS[key][0]
-                combo = QComboBox()
+                combo = Dropdown()
                 combo.setAccessibleName(label)
                 combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
                 combo.setMinimumWidth(
