@@ -11,7 +11,6 @@ from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.application.simulation import (
     AcousticReference,
     Results,
-    WorkspaceSimulation,
     directions,
     elements,
 )
@@ -82,7 +81,7 @@ class ResultsController:
         measurements: DriverMeasurements,
     ) -> None:
         self.session = session
-        self.model = WorkspaceSimulation()
+        self.model = session.simulation
         self.spl = diagrams.response
         self.impedance = diagrams.impedance
         self.canvas = crossover.canvas
@@ -95,7 +94,6 @@ class ResultsController:
         link_extrema(measurements.impedance.inspection, self.impedance.inspection)
         self.hidden: set[UUID | None] = set()
         self.ranks: dict[UUID, int] = {}
-        self.project_id = session.project.project_id
         self.curves: dict[UUID | None, Curve] = {}
         self.direction = self._button("Measurement direction")
         self.legend = self._button("Choose visible curves")
@@ -171,7 +169,6 @@ class ResultsController:
         )
         if dialog.exec() and self.session.project is p:
             self.model.confirm(p, dialog.confirmation())
-            self.refresh()
         dialog.deleteLater()
 
     def select(self, index: int) -> None:
@@ -180,8 +177,9 @@ class ResultsController:
 
     def refresh(self) -> None:
         p = self.session.project
-        if p.project_id != self.project_id:
-            self.project_id = p.project_id
+        if self.model is not self.session.simulation:
+            self.model = self.session.simulation
+            self._shown = ()
             self.hidden.clear()
             self.ranks.clear()
         for driver in p.drivers:

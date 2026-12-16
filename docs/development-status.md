@@ -2,8 +2,9 @@
 
 ## Committed milestones
 
-Phase 5.1 is complete. Phase 5.2 is next. The Phase 4.4 real-world comparison
-remains pending and does not block project persistence or schematic editor
+Phase 5.2 is complete and approved. Phase 6.1 — Schematic Editor Foundation
+is next and has not started. The Phase 4.4 comparison with VituixCAD and
+measured loudspeakers remains pending and does not block schematic editor
 development. See the [architecture](architecture.md) for module boundaries
 and the [README](../README.md) for setup and launch.
 
@@ -23,6 +24,34 @@ and the [README](../README.md) for setup and launch.
 | Individual acoustic driver transfer functions (4.1) | `ad868d6` |
 | Coherent acoustic summation (4.2) | `ae8fa58` |
 | Simulation results and synchronized diagram tools (4.3 and 4.3.1) | `32aeb3c` |
+| [Portable project persistence foundation](project-format.md) (5.1) | `e9fb22f` |
+
+## Phase 5.2 — Project File Management and UI Integration (completed and approved)
+
+[Desktop file management](product-requirements.md#phase-52-project-navigation-and-import-dialogs)
+uses the existing schema 1 API. Startup and New Project open Drivers.
+Open and Open Recent validate files and restore the active version in
+Crossover. Save and Save As preserve the workspace and project name.
+The session tracks the associated file, edits and reference confirmations.
+Pending edits are completed before saving. New, Open, Open Recent, Close
+and Quit protect unsaved changes. The ten most recent paths and the last
+directory are local preferences. Compact acoustic and impedance import
+dialogs adapt to batch size and advanced parsing settings.
+
+On macOS ARM64 with Python 3.13.18, the full offscreen suite with warnings
+as errors covered 1,186 cases (1,156 retained and 30 new). 1,178 passed
+and eight existing extended-precision cases were skipped. Ruff lint and
+formatting, strict mypy, dependency and Git whitespace checks passed.
+Synthetic two-way and three-way projects reproduced acoustic totals and
+system impedance bit for bit. A relocated project retained FRD and ZMA
+bytes and the relative sum after removal of its source files.
+
+Offscreen checks included both themes, minimum window size, enlarged
+fonts at 2× scaling and cancellation of application quit. The owner approved
+the native visual and functional review, including the macOS save confirmation.
+The Python icon at development startup is an accepted packaging limitation.
+File operations run synchronously. Phase 5.2 validation on Intel macOS,
+Windows and Linux remains outstanding.
 
 ## Phase 5.1 — Project Persistence Foundation (completed and reviewed)
 
@@ -55,10 +84,6 @@ Load excludes subsequent simulation.
 | Two-way | 15,641,565 | 55.94 ms | 16.69 ms |
 | Three-way | 23,462,227 | 78.70 ms | 24.92 ms |
 
-Desktop integration and session dirty-state handling belong to
-[Phase 5.2](product-requirements.md#phase-52-project-navigation-and-import-dialogs)
-and have not started.
-
 ## Phases 4.3 and 4.3.1 — completed and approved
 
 The owner approved the combined native visual and functional review,
@@ -77,9 +102,8 @@ the electrical ratio. Manual calibration, voltage and phase representation
 controls are deferred. The scientific API retains recording declarations
 and known metadata. The import dialog retains advanced parsing and column
 settings. Crossover → References handles the explicit phase assumption.
-Desktop confirmations remain in memory. The SPL header
-selects measured direction and visible curves. Show Min/Max is the one
-persistent global preference. Automatic fitting has been removed.
+Phase 5.2 saves applicable confirmations. The SPL header selects measured
+direction and visible curves. Show Min/Max is a persistent global preference. Automatic fitting has been removed.
 
 Phase 4.3.1 links cursor frequency within each workspace. The floating
 readout uses a consistent format for original and interpolated values.
@@ -97,12 +121,6 @@ When space runs out, hovering over Ω provides the values. Regional
 readouts show one decimal place for Hz, two for dB and Ω and up to four
 significant digits for phase. Interpolation retains its internal flag
 without a visible prefix.
-
-[Phase 5.2 requirements](product-requirements.md#phase-52-project-navigation-and-import-dialogs)
-are documented only. New empty projects will open in Drivers, loaded
-projects in Crossover. Save and Save As will retain the workspace.
-Measurement import dialogs will adapt to content and advanced settings
-with scrolling for large batches.
 
 Full combined offscreen validation on macOS ARM64 with Python 3.13.18
 and warnings as errors collected 1,084 cases. All 1,081 previous cases
@@ -399,7 +417,7 @@ No new platform results for Intel, Windows or Linux.
 
 ## Limits and open decisions
 
-- Desktop projects remain in memory until Phase 5.2. Driver library
+- Driver library
   integration, its schema, storage details and user interface remain open.
 - Free schematic editing remains pending. Drivers plots show original
   measurements with adjustable views and no project corrections. Import validation

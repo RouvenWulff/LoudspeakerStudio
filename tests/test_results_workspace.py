@@ -61,10 +61,13 @@ def confirm(w: MainWindow) -> None:
 
 
 @pytest.mark.parametrize("theme", [DARK, LIGHT])
-def test_display_samples_and_controls(window: MainWindow, theme: Theme) -> None:
+def test_display_samples_and_controls(
+    window: MainWindow, theme: Theme, tmp_path: Path
+) -> None:
     w = window
     p = w.session.project
     confirm(w)
+    w.session.save(tmp_path / "references.lss")
     result = w.results.model.current
     assert result.acoustic and result.acoustic.total and result.electrical
     total = result.acoustic.total
@@ -135,6 +138,8 @@ def test_session_and_direction_invalidation(window: MainWindow) -> None:
     assert not any(c.total for c in w.diagrams.response.curves)
     assert w.diagrams.impedance.curves
     w.session.new_project()
+    assert w.results.model is not model
+    model = w.results.model
     assert not model.metadata and not model.confirmed and not model.context_choices
     assert not w.diagrams.impedance.curves and not w.session.modified
 
@@ -199,9 +204,7 @@ def test_dialog_workflow(window: MainWindow, monkeypatch: pytest.MonkeyPatch) ->
     model.declare([record], replace(ref, voltage_rms_v=2.83))
     w.results.refresh()
     assert sum(m.voltage_rms_v == 2.83 for m in model.metadata.values()) == 1
-    assert (
-        not model.confirmation(w.session.project).compatible and not w.session.modified
-    )
+    assert not model.confirmation(w.session.project).compatible and w.session.modified
     assert model.current.acoustic and not model.current.acoustic.total
 
 
@@ -609,9 +612,10 @@ def test_angle_inspection(window: MainWindow) -> None:
 
 @pytest.mark.parametrize("drivers", [True, False])
 def test_analysis_layout_and_state(
-    window: MainWindow, drivers: bool, monkeypatch: pytest.MonkeyPatch
+    window: MainWindow, drivers: bool, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     confirm(window)
+    window.session.save(tmp_path / "confirmed.lss")
     window.drivers_button.click()
     window.drivers.list.setCurrentRow(0)
     QApplication.processEvents()
@@ -909,7 +913,7 @@ def test_imported_phase_confirmation(
             session.import_measurements(ImportPlan(target, group, [path]))
     project = session.project
     w = MainWindow(ProjectSession(project))
-    qtbot.addWidget(w)
+    qtbot.addWidget(w, before_close_func=lambda _: w.session.new_project())
     model = w.results.model
     before = model.current
     assert before.electrical and before.acoustic and before.acoustic.total is None
@@ -928,7 +932,7 @@ def test_imported_phase_confirmation(
     w.results.references.click()
     result = model.current
     assert result.electrical and result.acoustic and not model.metadata
-    assert w.session.project is project and not w.session.modified
+    assert w.session.project is project and w.session.modified
     if problem:
         assert result.acoustic.total is None
         assert problem in {d.code for d in result.acoustic.diagnostics}

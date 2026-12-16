@@ -1,6 +1,6 @@
 """Resolve a project snapshot for the results workspace without presentation state."""
 
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from uuid import UUID
 
@@ -179,6 +179,7 @@ class WorkspaceSimulation:
     """Project measurement declarations and one transient calculation."""
 
     def __init__(self, project_id: UUID | None = None) -> None:
+        self.on_reference_change: Callable[[], None] | None = None
         self.metadata: dict[AcousticMeasurement, AcousticReference] = {}
         self.confirmed: frozenset[AcousticMeasurement] = frozenset()
         self.context_choices: dict[Context, Confirmation] = {}
@@ -201,6 +202,8 @@ class WorkspaceSimulation:
         if changed:
             self.metadata.update(dict.fromkeys(changed, ref))
             self.confirmed = self.confirmed.difference(changed)
+            if self.on_reference_change:
+                self.on_reference_change()
 
     def confirmation(self, project: Project) -> Confirmation:
         context = scope(project, self.direction)
@@ -220,12 +223,18 @@ class WorkspaceSimulation:
         """Cover the current project recordings, never future imports."""
         if project.project_id != self._project_id:
             raise ValueError("Refresh the project before confirming references")
-        self.confirmed = self._inventory(project) if choice.compatible else frozenset()
         context = scope(project, self.direction)
+        before = self.confirmed, self.context_choices.get(context)
+        self.confirmed = self._inventory(project) if choice.compatible else frozenset()
         if choice.repeated or choice.reduced:
             self.context_choices[context] = replace(choice, compatible=False)
         else:
             self.context_choices.pop(context, None)
+        if self.on_reference_change and before != (
+            self.confirmed,
+            self.context_choices.get(context),
+        ):
+            self.on_reference_change()
 
     def refresh(self, project: Project) -> Results:
         if self._project_id != project.project_id:

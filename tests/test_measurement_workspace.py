@@ -80,6 +80,7 @@ def _start(w: MainWindow, full: bool = False) -> Project:
         ]
     )
     w.session._project = project
+    w.drivers.refresh()
     w.drivers_button.click()
     w.drivers.measurements.splitter.setSizes([350, 400])
     QApplication.processEvents()

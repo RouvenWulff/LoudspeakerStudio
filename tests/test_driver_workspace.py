@@ -39,6 +39,8 @@ def window(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> Iterator[MainWindow
     widget.resize(1200, 780)
     widget.show()
     QApplication.processEvents()
+    widget.workspace.click()
+    QApplication.processEvents()
     try:
         yield widget
     finally:
@@ -52,6 +54,7 @@ def _populate(
 ) -> None:
     # Simulate an existing clean project without adding persistence to the session.
     monkeypatch.setattr(window.session, "_project", project)
+    window.drivers.refresh()
     window.drivers_button.click()
     QApplication.processEvents()
 
@@ -527,7 +530,7 @@ def _assert_clean(window: MainWindow, original: Project) -> None:
     QApplication.processEvents()
     assert window.session.project is original
     assert not window.session.modified and not window.isWindowModified()
-    assert window.state.text() == "Session only"
+    assert window.state.text() == "New project"
 
 
 def test_empty_workspace_dirty_state_history(

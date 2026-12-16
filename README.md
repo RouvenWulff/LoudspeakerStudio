@@ -105,8 +105,8 @@ remains in that menu and opens LoudspeakerStudio's build information.
 Reliable native naming requires a dedicated LoudspeakerStudio app bundle.
 The development launch does not require changes to the interpreter.
 
-The application starts with an empty project and Version 1. Use **File**
-to start or rename a project. Use the version selector and **Version** menu
+The application starts in **Drivers** with an empty project and Version 1.
+Use **File** to start, open, save or rename a project. Use the version selector and **Version** menu
 to switch, create, duplicate, rename or delete crossover versions. Drag the
 dividers to resize panels. **View** controls Crossover's properties area,
 the active workspace's layout reset and the light or dark theme.
@@ -120,13 +120,20 @@ Return also completes a single-line edit. Escape cancels the current input. See 
 [Drivers workspace guide](docs/ui-design-guidelines.md#drivers-workspace)
 for units, validation and removal rules.
 
-**The desktop still keeps projects in memory.** The Qt-independent
-[project file API](docs/project-format.md) saves and loads self-contained
-`.lss` files with original measurements and reference confirmations.
-Desktop Save and Open commands are planned for Phase 5.2.
-Starting a new project or quitting discards the current project after a
-confirmation for unsaved changes. The schematic and six empty diagrams
-show the initial workspace. Free circuit editing is pending. The [results workspace guide](docs/simulation-workspace.md)
+**File → Save Project** asks for a filename on first use and then updates
+that file. **Save Project As…** switches to the new file after a successful
+save. Both keep your workspace and editable project name. You can move the
+[self-contained `.lss` file](docs/project-format.md) without the original
+measurements. **Open Project…** and **Open Recent** open it in Crossover
+with its active version and applicable reference confirmations.
+
+Before starting another project, opening a file or quitting, choose **Save**,
+**Don’t Save** or **Cancel** for unsaved changes. Cancelling a save or a
+failed save stops the pending action. There is no autosave or backup.
+Open Recent keeps up to ten local paths. Use **Clear Recent Projects** to
+forget them. Startup never reopens a file automatically.
+
+Free circuit editing is pending. The [results workspace guide](docs/simulation-workspace.md)
 explains the separate two-way development entry point. For conventional
 FRD and ZMA measurements with phase, confirm compatible references once
 in Crossover. Relative design requires no calibration or voltage entry.

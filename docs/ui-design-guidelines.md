@@ -129,7 +129,7 @@ both proportions. The scroll area currently displays **No component selected**.
 Order the header as LoudspeakerStudio, project name with edit icon,
 **Drivers**, then **Crossover**. Separate the project controls from navigation.
 Elide long names and expose the full name on hover and to assistive technology.
-Start in Crossover.
+Start empty projects in Drivers. Open saved files in Crossover.
 Underline the active view. Keep the active crossover version, driver selection
 and both layouts across navigation and theme changes. **View → Reset Workspace
 Layout** applies to the visible workspace only.
@@ -261,7 +261,7 @@ establish native appearance, OS menu behavior or display scaling.
 Component editing, schematic interaction and arbitrary diagram layouts remain future work.
 Future fields may include reference, type, nominal value, DCR or ESR, tolerance
 and adjustment mode. Add them only with functional model-backed editing.
-Keep unimplemented plots inactive. Desktop projects remain in memory.
+Keep unimplemented plots inactive.
 
 ## Drivers and Crossover diagram interactions
 
@@ -337,10 +337,24 @@ axes, recalculate results or modify the project. Preserve the standard
 workspace when both are off.
 
 
-### Phase 5.2 workflow (planned)
+### Project files and import dialogs
+
+Keep the editable project name in the header. Include the associated
+filename in the native title and use the platform modified indicator.
+Show New project, Unsaved changes or Saved beside the active version.
+Use the native File menu and platform shortcuts. Disambiguate matching
+recent filenames with full paths. Confirm replacement when adding the
+extension changes the destination to an existing file.
+
+Finish pending fields before saving or asking about changes. Default to
+Cancel in the unsaved changes prompt. Offer Save and Don’t Save, and
+keep the current project if the nested save is cancelled or fails.
 
 Start new empty projects in Drivers and open saved projects in Crossover.
 Save and Save As must leave the workspace unchanged. Both acoustic and
 impedance import dialogs should fit their content, scroll large batches
-and resize vertically as advanced settings open and close. See the
+and resize vertically as advanced settings open and close. Use actual row,
+font and header sizes. Allow up to eight rows before scrolling, fewer on
+small displays. Keep the action row outside any scrolling review area.
+See the
 [approved requirements](product-requirements.md#phase-52-project-navigation-and-import-dialogs).

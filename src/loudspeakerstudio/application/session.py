@@ -1,7 +1,8 @@
-"""Manage one in-memory project without any presentation dependencies."""
+"""Manage one project and its file association without any presentation dependencies."""
 
 from collections.abc import Callable
 from dataclasses import replace
+from pathlib import Path
 from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
@@ -9,13 +10,15 @@ from loudspeakerstudio.models import DriverDefinition, Project, ProjectDriver
 
 from .driver_fields import edit_field
 from .measurement_target import MeasurementTarget
+from .project_files import load_project, save_project
+from .simulation import WorkspaceSimulation
 
 if TYPE_CHECKING:
     from .measurement_import import ImportPlan
 
 
 class ProjectSession:
-    """Hold only the current project and whether it has changed since creation.
+    """Own the current snapshot, reference state and last successful file association.
 
     The caller confirms destructive actions before invoking them. Selecting a
     different version counts as an edit because the active ID is project data.
@@ -24,6 +27,9 @@ class ProjectSession:
     def __init__(self, project: Project | None = None) -> None:
         self._project = project if project is not None else Project()
         self._modified = False
+        self._path: Path | None = None
+        self.simulation = WorkspaceSimulation(self.project.project_id)
+        self.simulation.on_reference_change = self._changed
         self.on_change: Callable[[], None] | None = None
 
     def _notify(self) -> None:
@@ -37,20 +43,68 @@ class ProjectSession:
 
     @property
     def modified(self) -> bool:
-        """Report meaningful edits since the last new project."""
+        """Report meaningful edits since creation, load or save."""
         return self._modified
+
+    @property
+    def path(self) -> Path | None:
+        """Return the associated file, independent of the editable display name."""
+        return self._path
+
+    def save(self, path: Path | None = None) -> None:
+        """Associate only after successful validated replacement."""
+        target = self.path if path is None else path.absolute()
+        if target is None:
+            raise ValueError("Choose a project file first")
+        save_project(target, self.project, self.simulation)
+        self._path = target
+        self._modified = False
+        self._notify()
+
+    def open_project(
+        self, path: Path, approve: Callable[[], bool] | None = None
+    ) -> bool:
+        """Validate before prompting. A nested Save may overwrite the chosen file."""
+        path = path.absolute()
+        project, simulation = load_project(path)
+        if self.modified and approve is not None:
+            if not approve():
+                return False
+            if not self.modified and self.path is not None:
+                try:
+                    overwritten = path.samefile(self.path)
+                except OSError:
+                    # Revalidate if the selected file changed during the prompt.
+                    overwritten = True
+                if overwritten:
+                    project, simulation = load_project(path)
+        self._replace(project, simulation, path)
+        return True
 
     def new_project(self) -> None:
         """Start a fresh session after the caller has checked for unsaved edits."""
-        self._project = Project()
+        project = Project()
+        self._replace(project, WorkspaceSimulation(project.project_id), None)
+
+    def _replace(
+        self, project: Project, simulation: WorkspaceSimulation, path: Path | None
+    ) -> None:
+        self.simulation.on_reference_change = None
+        self.simulation = simulation
+        self.simulation.on_reference_change = self._changed
+        self._project = project
+        self._path = path
         self._modified = False
+        self._notify()
+
+    def _changed(self) -> None:
+        self._modified = True
         self._notify()
 
     def _apply(self, updated: Project) -> None:
         if updated != self._project:
             self._project = updated
-            self._modified = True
-            self._notify()
+            self._changed()
 
     def rename_project(self, name: str) -> None:
         """Change the project's display name."""

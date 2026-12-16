@@ -1,8 +1,11 @@
 # LoudspeakerStudio project files
 
-Phase 5.1 provides a Qt-independent Python API. The desktop still works in
-memory. File dialogs, Save, Save As, Open and session state changes belong
-to Phase 5.2.
+The desktop uses the Qt-independent Phase 5.1 file API through
+`ProjectSession.save` and `ProjectSession.open_project`. The session passes
+its measurement reference state on every save. The active crossover
+version is project data. Selecting another version marks the file modified.
+File association, recent paths, current workspace, global preferences and
+calculation caches remain outside schema 1.
 
 ## Application interface
 

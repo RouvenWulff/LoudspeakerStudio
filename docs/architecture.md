@@ -41,14 +41,23 @@ to the UI module in the source checkout, independently of the working directory.
 a modified flag. It delegates edits to the immutable model and adopts a new
 state only after successful validation. A change to the active version counts
 as an edit because its UUID belongs to project state. Identical names and
-reselecting the same version are no-ops. The flag stays set until a fresh
-project starts. Theme, layout and dialog cancellation leave it unchanged.
+reselecting the same version are no-ops. The flag stays set until successful save, load or New Project.
+The session also owns the associated path and `WorkspaceSimulation`.
+Actual declaration or confirmation changes notify the session. Display
+choices and calculation caches stay outside persisted state. Theme, layout and dialog cancellation leave it unchanged.
 
 The window refreshes labels, counts and actions from the session. Version
 selection uses UUIDs, with assigned numbers displayed alongside names if
 names repeat. The UI confirms version deletion separately and defaults to
-Cancel when asking to discard unsaved changes before New Project or Quit.
-Desktop project saving and loading are pending. Show Min/Max uses a separate global preference.
+Cancel when asking about unsaved changes. `ui.project_actions` coordinates
+native file dialogs, editor completion and the shared Save, Don’t Save or
+Cancel decision. Open and Open Recent validate a candidate before asking
+for replacement. If a nested Save overwrote that candidate, reload it
+before adoption. Replacing the project also replaces its reference model,
+even for files with the same project UUID. Refresh both workspaces and
+compute results against the new inputs. Saving alone reuses cached results.
+The last project directory and recent paths use QSettings alongside the
+independent Show Min/Max preference.
 
 ### Workspace navigation and driver editing
 
@@ -873,8 +882,9 @@ and confirmations to the neutral snapshot in `persistence.project`.
 The storage layer imports only domain types from the project. Its explicit
 schema separates graph reconstruction, measurement buffers and ZIP safety.
 The application rebuilds valid reference scopes in a fresh workspace.
-Neither loading nor saving triggers calculation or changes the live session.
-The desktop integration belongs to Phase 5.2.
+The low-level file API performs no calculations or live session edits.
+`ProjectSession` adopts a validated load or associates a saved file only
+after success. Its change notification drives the desktop refresh.
 
 Keep projects and user libraries available offline. SQLite is the planned
 storage engine for local libraries. Keep database queries, transactions,

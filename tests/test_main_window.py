@@ -37,6 +37,8 @@ def window(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> Iterator[MainWindow
     widget.resize(1200, 780)
     widget.show()
     QApplication.processEvents()
+    widget.workspace.click()
+    QApplication.processEvents()
     try:
         yield widget
     finally:
@@ -56,7 +58,11 @@ def _confirm(
     monkeypatch: pytest.MonkeyPatch, answer: QMessageBox.StandardButton
 ) -> None:
     def respond(dialog: QMessageBox) -> int:
-        assert "saving is not available" in dialog.informativeText()
+        if dialog.text().startswith("Save changes"):
+            assert dialog.button(QMessageBox.StandardButton.Save)
+            assert "lost" in dialog.informativeText()
+        else:
+            assert "cannot be undone" in dialog.informativeText()
         assert dialog.defaultButton() == dialog.button(
             QMessageBox.StandardButton.Cancel
         )

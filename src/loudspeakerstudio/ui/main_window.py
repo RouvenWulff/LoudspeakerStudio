@@ -46,6 +46,7 @@ from .appearance import (
 from .crossover import CrossoverWorkspace
 from .diagrams import DiagramWorkspace
 from .drivers import DriversWorkspace
+from .project_actions import ProjectActions
 from .results import ResultsController
 
 
@@ -125,6 +126,7 @@ class MainWindow(QMainWindow):
         )
         self.pages.addWidget(self.drivers)
         self._drivers_initialized = False
+        self._crossover_initialized = False
         self.setCentralWidget(self.pages)
 
         self.state = QLabel()
@@ -143,6 +145,12 @@ class MainWindow(QMainWindow):
         )
         self.apply_theme(DARK)
         self._refresh()
+        if (
+            not self.session.path
+            and not self.session.project.drivers
+            and not self.session.project.active_version.circuit.components
+        ):
+            self._navigate(self.drivers)
 
     def _action(self, title: str, callback: Callable[[], object]) -> QAction:
         action = QAction(title, self)
@@ -154,7 +162,22 @@ class MainWindow(QMainWindow):
         self.new_action = self._action("New Project", self._new_project)
         self.new_action.setShortcut(QKeySequence.StandardKey.New)
         self.rename_action = self._action("Rename Project…", self._rename_project)
-        file.addActions([self.new_action, self.rename_action])
+        file.addAction(self.new_action)
+        self.open_action = self._action("Open Project…", lambda: self.files.open())
+        self.open_action.setShortcut(QKeySequence.StandardKey.Open)
+        file.addAction(self.open_action)
+        self.recent_menu = file.addMenu("Open Recent")
+        self.files = ProjectActions(
+            self, self.session, self.recent_menu, lambda: self.drivers.editor.finish()
+        )
+        file.addSeparator()
+        self.save_action = self._action("Save Project", self.files.save)
+        self.save_action.setShortcut(QKeySequence.StandardKey.Save)
+        self.save_as_action = self._action(
+            "Save Project As…", lambda: self.files.save(choose=True)
+        )
+        self.save_as_action.setShortcut(QKeySequence.StandardKey.SaveAs)
+        file.addActions([self.save_action, self.save_as_action, self.rename_action])
         file.addSeparator()
         quit_action = self._action("Quit", self.close)
         quit_action.setMenuRole(QAction.MenuRole.QuitRole)
@@ -251,7 +274,14 @@ class MainWindow(QMainWindow):
         super().showEvent(event)
         if self._initial_layout:
             self._initial_layout = False
-            QTimer.singleShot(0, self, self._default_split)
+            QTimer.singleShot(0, self, self._initial_split)
+
+    def _initial_split(self) -> None:
+        if self.pages.currentWidget() is self.drivers:
+            self.drivers.reset_split()
+        else:
+            self._crossover_initialized = True
+            self._default_split()
 
     def _default_split(self) -> None:
         width = self.splitter.width() - self.splitter.handleWidth()
@@ -261,6 +291,7 @@ class MainWindow(QMainWindow):
 
     def _navigate(self, page: QWidget) -> None:
         self.drivers.editor.finish()
+        first = page is self.splitter and not self._crossover_initialized
         self.workspace.setChecked(page is self.splitter)
         self.drivers_button.setChecked(page is self.drivers)
         self.properties_action.setEnabled(page is self.splitter)
@@ -271,6 +302,9 @@ class MainWindow(QMainWindow):
             self._drivers_initialized = True
         else:
             self.pages.setCurrentWidget(page)
+            if first:
+                self._crossover_initialized = True
+                self._default_split()
 
     def _reset_layout(self) -> None:
         if self.pages.currentWidget() is self.drivers:
@@ -329,17 +363,27 @@ class MainWindow(QMainWindow):
     def _refresh(self) -> None:
         project = self.session.project
         version = project.active_version
-        self.setWindowTitle(f"{project.name}[*] — {PRODUCT}")
+        if self.results.model is not self.session.simulation:
+            self.drivers.refresh()
+            self.drivers.measurements.tabs.setCurrentIndex(0)
+            self._navigate(self.splitter if self.session.path else self.drivers)
+        path = self.session.path
+        filename = f" — {path.name}" if path else ""
+        self.setWindowTitle(f"{project.name}{filename}[*] — {PRODUCT}")
         self.setWindowModified(self.session.modified)
         self.project_name.set_name(project.name)
         self.crossover.show_versions(project.crossover_versions)
         self.results.refresh()
         self.delete_action.setEnabled(len(project.crossover_versions.versions) > 1)
         self.state.setText(
-            "Unsaved changes" if self.session.modified else "Session only"
+            "Unsaved changes"
+            if self.session.modified
+            else "Saved"
+            if path
+            else "New project"
         )
         selected = self.crossover.versions.currentText()
-        self.active.setText(f"  ·  Saving unavailable     |     {selected}")
+        self.active.setText(f"  ·  {selected}")
         self.counts.setText(
             f"Drivers  {len(project.drivers)}     ·     "
             f"Components  {len(version.circuit.components)}"
@@ -384,9 +428,7 @@ class MainWindow(QMainWindow):
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setIcon(QMessageBox.Icon.Warning)
         box.setText(text)
-        box.setInformativeText(
-            "Project saving is not available yet. This action cannot be undone."
-        )
+        box.setInformativeText("This action cannot be undone.")
         box.setStandardButtons(button | QMessageBox.StandardButton.Cancel)
         box.setDefaultButton(QMessageBox.StandardButton.Cancel)
         confirmed = box.exec() == button
@@ -402,23 +444,13 @@ class MainWindow(QMainWindow):
         ):
             self._edit(self.session.delete_version)
 
-    def _can_discard(self) -> bool:
-        self.drivers.editor.finish()
-        return not self.session.modified or self._confirm(
-            "Unsaved Changes",
-            f"Discard changes to “{self.session.project.name}”?",
-            QMessageBox.StandardButton.Discard,
-        )
-
     def _new_project(self) -> None:
-        if self._can_discard():
-            self._edit(self.session.new_project)
-            self.drivers.refresh()
-            self.drivers.measurements.tabs.setCurrentIndex(0)
+        if self.files.approve():
+            self.session.new_project()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         """Protect unsaved edits for window close and Quit alike."""
-        if self._can_discard():
+        if self.files.approve():
             event.accept()
         else:
             event.ignore()

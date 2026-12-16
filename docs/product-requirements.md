@@ -55,7 +55,18 @@ its own visual design. Do not copy proprietary assets or implementation details.
 
 ### Phase 5.2 project navigation and import dialogs
 
-These approved requirements are pending implementation in Phase 5.2.
+Use the platform File menu, standard shortcuts and native file dialogs.
+Keep the New Project header action equivalent to the menu command.
+
+- Save to the associated `.lss` path or ask for one on first save. Save As
+  changes the association only after success. Keep the project name separate.
+- Keep the last directory and ten most recent distinct paths in local
+  preferences. Allow clearing history and never reopen files at startup.
+- Protect New, Open, Open Recent, Close and Quit with Save, Don’t Save
+  and Cancel. Stop on failed or cancelled saves. Validate before replacing
+  the current project and retain it on failure.
+- Finish pending edits before saving. Track reference changes and active
+  version selection. Keep visual navigation independent of modified state.
 
 - Open new empty projects in Drivers and existing projects in Crossover.
 - Keep the current workspace active after Save or Save As.

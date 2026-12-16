@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QStyle,
     QTableWidget,
@@ -54,7 +55,7 @@ class MeasurementDialog(QDialog):
         self.active = active
         self.theme = theme
         self.setWindowTitle(plan.target.import_title(plan.group))
-        self.setMinimumSize(680, max(500, 300 + 13 * self.fontMetrics().height()))
+        self.setMinimumWidth(min(680, self.screen().availableGeometry().width() - 48))
         screen = self.screen().availableGeometry()
         self.resize(
             min(
@@ -63,9 +64,28 @@ class MeasurementDialog(QDialog):
             ),
             min(780, screen.height() - 70),
         )
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 12, 16, 12)
-        layout.setSpacing(8)
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(16, 12, 16, 12)
+        outer.setSpacing(8)
+        # Keep the action row reachable even when one table row, diagnostics
+        # and the parsing panel cannot fit together at the current font size.
+        self.review_scroll: QScrollArea | None = None
+        layout = outer
+        if (
+            screen.height() - 70 < 270 + 15 * self.fontMetrics().height()
+            or self.width() < 680
+        ):
+            self.review_scroll = QScrollArea()
+            self.review_scroll.setFrameShape(QScrollArea.Shape.NoFrame)
+            self.review_scroll.setWidgetResizable(True)
+            body = QWidget()
+            body.setMinimumWidth(640)
+            layout = QVBoxLayout(body)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(8)
+            self.review_scroll.setWidget(body)
+            outer.addWidget(self.review_scroll)
+
         target = QLabel(self.windowTitle())
         target.setTextFormat(Qt.TextFormat.PlainText)
         target.setToolTip(f"<p>{escape(target.text())}</p>")
@@ -110,7 +130,7 @@ class MeasurementDialog(QDialog):
         t.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         t.setWordWrap(False)
         t.setAlternatingRowColors(True)
-        t.setMinimumHeight(110)
+
         t.verticalHeader().hide()
         t.verticalHeader().setDefaultSectionSize(header_height() + 4)
         head = t.horizontalHeader()
@@ -131,7 +151,7 @@ class MeasurementDialog(QDialog):
             for column in range(t.columnCount()):
                 t.setItem(row.index, column, QTableWidgetItem())
         t.setCurrentCell(0, _FILE)
-        layout.addWidget(t, 3)
+        layout.addWidget(t, 1)
         self.info = QPlainTextEdit()
         self.info.setAccessibleName("Selected file diagnostics")
         self.info.setReadOnly(True)
@@ -143,15 +163,19 @@ class MeasurementDialog(QDialog):
         self.toggle.setFont(title_font())
         layout.addWidget(self.toggle)
         self.advanced = ImportSettingsPanel(plan)
-        layout.addWidget(self.advanced, 4)
+        layout.addWidget(self.advanced)
         self.toggle.toggled.connect(self._expand)
-        self._expand(False)
+        self.advanced.hide()
         self.advanced.changed.connect(self.refresh)
         footer = QHBoxLayout()
-        layout.addLayout(footer)
+        outer.addLayout(footer)
         self.summary = QLabel()
         self.summary.setWordWrap(True)
-        footer.addWidget(self.summary, 1)
+        if self.review_scroll:
+            layout.addWidget(self.summary)
+            footer.addStretch()
+        else:
+            footer.addWidget(self.summary, 1)
         self.cancel = QPushButton("Cancel")
         self.submit = QPushButton("Validate and Import")
         self.submit.setObjectName("submit")
@@ -186,6 +210,8 @@ class MeasurementDialog(QDialog):
         )
         self._select()
         self.refresh()
+        self.ensurePolished()
+        self._expand(False)
 
     def _bulk(self, included: bool | None) -> None:
         if included is None:
@@ -197,7 +223,48 @@ class MeasurementDialog(QDialog):
 
     def _expand(self, expanded: bool) -> None:
         self.toggle.setIcon(symbol("down" if expanded else "right", self.theme))
+        screen = self.screen().availableGeometry()
+        layout = self.layout()
+        assert layout is not None
+        table = self.table
+        row = table.verticalHeader().defaultSectionSize()
+        base = table.horizontalHeader().sizeHint().height() + 2 * table.frameWidth()
+        table.setMinimumHeight(base + row)
         self.advanced.setVisible(expanded)
+        layout.activate()
+        limit = screen.height() - 70
+        # Ask Qt to include wrapped labels and the actual font and style metrics.
+        rows = min(4 if self.review_scroll else 8, table.rowCount())
+        table_max = table.maximumHeight()
+        panel_max = self.advanced.maximumHeight()
+        table.setFixedHeight(base + row * rows)
+        if expanded:
+            content = self.advanced.widget()
+            assert content is not None
+            self.advanced.setFixedHeight(min(360, content.sizeHint().height() + 4))
+        layout.invalidate()
+        height = layout.totalHeightForWidth(self.width())
+        if self.review_scroll:
+            body = self.review_scroll.widget()
+            assert body is not None
+            width = max(body.minimumWidth(), self.width() - 52)
+            body.setMinimumHeight(0)
+            body.setMinimumHeight(body.heightForWidth(width))
+            height = body.minimumHeight() + self.submit.sizeHint().height() + 52
+        else:
+            table.setMinimumHeight(base + row)
+            table.setMaximumHeight(table_max)
+            self.advanced.setMinimumHeight(100)
+            self.advanced.setMaximumHeight(panel_max)
+        layout.activate()
+        self.resize(self.width(), min(limit, height))
+        if self.review_scroll and expanded:
+            self.review_scroll.ensureWidgetVisible(self.toggle)
+        if self.isVisible():
+            self.move(
+                self.x(),
+                max(screen.top(), min(self.y(), screen.bottom() - self.height() - 52)),
+            )
 
     def _edit(self, item: QTableWidgetItem) -> None:
         index = item.row()

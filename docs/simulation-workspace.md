@@ -66,10 +66,10 @@ versions. New or replaced recordings and changed declarations require a new
 confirmation before those recordings participate in a sum. Other unchanged
 directions remain usable. No recurring prompts are shown.
 
-Desktop declarations and confirmations last for this session. They leave
-source files, the project dirty flag and imported samples untouched. The
-[native file API](project-format.md) preserves declarations and applicable
-confirmations when the workspace is supplied.
+Changing declarations or confirmations marks the project modified.
+The desktop saves them with the [project](project-format.md) and restores
+applicable decisions on open. Source files and imported samples stay
+unchanged. Saving reuses the current result. Opening recalculates it.
 The global extrema preference remains separate.
 
 ## Inspecting a curve
