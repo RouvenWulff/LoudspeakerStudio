@@ -76,7 +76,7 @@ allowed imports and the testing strategy.
 [`pyproject.toml`](pyproject.toml) pins these eight versions and configures
 pytest, Ruff and mypy. Indirect dependency versions may change on reinstall.
 The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
-All 1,946 tests passed on Intel macOS with Qt offscreen, warnings treated
+All 1,999 tests passed on Intel macOS with Qt offscreen, warnings treated
 as errors and no skips. The owner completed native visual and functional
 acceptance of Phases 6.4 and 6.4.1, the optimized Measurement Cursor,
 diagram-specific Data Tips and curve highlighting on the Intel iMac. See the
@@ -228,6 +228,10 @@ Manual calibration and measurement voltage controls are deferred.
 The [Spinorama Python modules](docs/spinorama.md) provide spatial
 averaging, seven metrics, local angular interpolation and optional
 horizontal and vertical symmetry. Both assumptions default to off.
+The [supplementary energy API](docs/rear-energy.md) provides an
+Available-Angle Energy Average. For suitable conventional front radiators,
+explicitly enabling E90 adds Estimated Sound Power and Estimated SPDI
+when supported. These engineering estimates are outside CTA-2034-A.
 Live simulation and diagram integration are pending.
 
 The [Python impedance API](docs/architecture.md#complex-impedance-foundations)

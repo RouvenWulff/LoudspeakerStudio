@@ -7,7 +7,9 @@ file format or diagram integration. Phase 7.1.2 adds
 [seven calculations](../src/loudspeakerstudio/simulation/spinorama.py) and
 [metric tests](../tests/test_spinorama.py). Phases 7.1.3-A and 7.1.3-B
 add [local interpolation](#angular-interpolation-713-a) and
-[optional reflection](#independent-plane-symmetry-713-b).
+[optional reflection](#independent-plane-symmetry-713-b). The
+[rear-energy investigation and supplementary metrics](rear-energy.md)
+in 7.1.3-C.1 and C.2 leave all seven regular calculations unchanged.
 
 ## From drivers to directions
 
@@ -145,9 +147,11 @@ No equivalence with revision B or formal compliance is assumed.
 - [KLIPPEL Robotics, CEA2034](https://docs.klippel.de/db-lab/latest/tools/robotics/robotics.html)
   supports the power domain with explicit equations for unweighted and
   weighted RMS. Its rear-wall list differs from the primary source.
-- [Devantier, AES paper 5639 (2002)](https://aes.org/publications/elibrary-page/?id=11234)
+- [Devantier, AES paper 5638 (2002)](https://aes.org/publications/elibrary-page/?id=11234)
   provides background on direct sound, early arrivals and reverberation.
   Only the public abstract was used. It does not settle group weights.
+  The AES Convention 113 record confirms 5638. Correcting the former
+  reference to 5639 has no effect on any calculation.
 
 ### Calculation contract
 
@@ -637,9 +641,9 @@ metric calculation, plotting or application overhead is included.
 2. **7.1.2** implements the seven independent Spinorama calculations.
 3. **7.1.3-A** implements supported angular interpolation. **7.1.3-B**
    is complete and approved for independent horizontal and vertical
-   symmetry. **7.1.3-C** will begin with a separate scientific investigation
-   of incomplete rear-hemisphere coverage before any estimation model is
-   selected or implemented. **7.1.3-D** will consolidate quality and provenance.
+   symmetry. **7.1.3-C.1** investigated incomplete rear coverage.
+   **7.1.3-C.2** is complete and approved with a [separate subset average and optional E90](rear-energy.md).
+   **7.1.3-D – Result Quality and Provenance** is next.
    Together these phases must support practical 0°, 15°, 30°, 45°, 60°, 75°, 90°
    measurements without demanding a complete standard set for useful
    analysis. Support arbitrary signed regular and irregular sweeps in both
@@ -651,13 +655,16 @@ metric calculation, plotting or application overhead is included.
 4. **7.1.4** will integrate validated results into live simulation using
    the [combined simulation architecture](architecture.md#spatial-analysis-boundary).
    Add [Spatial Calculation Settings and independent Directivity filters](product-requirements.md#spatial-settings-and-directivity-in-phase-714).
-   Keep both scientific assumptions off by default and separate from local
+   Keep all three scientific assumptions off by default and separate from local
    Positive, Negative and Both view preferences.
 5. **7.2** will replace Power & DI with Spinorama. **7.3** will add
-   horizontal and vertical sonograms. **7.4** will provide configurable
-   layouts, individual diagram choices, maximization and
+   horizontal and vertical sonograms. **7.3.1** will add selectable
+   [Group Delay and Excess Group Delay](#delay-validation-in-phase-731).
+6. **7.4** will provide configurable layouts, individual diagram choices,
+   maximization, [common logarithmic frequency axes](product-requirements.md#frequency-axes-in-phase-74),
+   [independent SPL and frequency synchronization](product-requirements.md#synchronization) and
    [consistent diagram headers and controls](product-requirements.md#consistent-diagram-headers-and-controls).
-   Carry angular provenance through all three phases. Retain the Curves
+   Carry angular provenance through the diagram phases. Retain the Curves
    selector and sign filters and coordinate [context menu grouping](ui-design-guidelines.md#planned-context-menu-consistency)
    across diagrams and schematic editing during 7.4 and general UI refinement.
 
@@ -679,3 +686,27 @@ support to the application, including combinations. Preserve incomplete,
 unavailable and invalid outcomes when evidence is insufficient. Prefer
 sensible defaults and unobtrusive quality indications over repeated prompts.
 Estimates cannot be reported as measured or standards-compliant.
+
+### Delay validation in Phase 7.3.1
+
+Derive system Group Delay from the continuous phase of the coherently
+summed complex acoustic response. Never average driver delays. Evaluate
+individual drivers only where their phase and timing support it. Keep
+the current discontinuity-aware wrapped Acoustic Phase display separate.
+
+- Independently validate phase unwrapping and differentiation against
+  known delays. Vary frequency spacing, grid density and band edges.
+  Check stability near cancellation, undefined phase and gaps. Do not
+  bridge unsupported intervals or discard scientifically valid negatives.
+- Check measurement time references and propagation delays explicitly.
+  Require scientific justification for smoothing, clipping or time
+  corrections. Keep the [Phase 4.4 screenshot comparison](simulation-workspace.md#phase-44--deferred-validation)
+  open until references, conventions and crossover settings are matched.
+- Independently validate minimum-phase reconstruction and Excess Group
+  Delay, including sensitivity to limited frequency coverage. Withhold
+  results where the required phase or reference is unavailable.
+
+In 7.4, shared frequency transforms and optional synchronized navigation
+must preserve scientific coverage, references, normalization and results.
+Only compatible acoustic level axes can share level limits. Delay can
+participate in frequency navigation independently.

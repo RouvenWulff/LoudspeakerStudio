@@ -220,6 +220,11 @@ original measurements always taking priority. Recalculate affected live
 and spatial results on change without repeated confirmation. Project or
 version storage requires architecture and compatibility review.
 
+**Estimate rear radiation** will also start off independently. Explain
+its restriction to suitable conventional front radiators. Identify both
+[E90 curves](rear-energy.md) as estimates and let users select
+**Available-Angle Energy Average** independently of Sound Power.
+
 Each Directivity header will filter its own **Curves** selection by
 **Positive**, **Negative** or **Both**. Switching preserves selections,
 including the initially visible neutral 0° eligible in every mode.
@@ -254,6 +259,41 @@ and a valid reference for the selected level representation. The
 [Spinorama plan](product-requirements.md#spinorama-and-spatial-results)
 specifies the calculation order, coverage requirements and estimate labels.
 
+### Group Delay in Phase 7.3.1
+
+Offer a selectable millisecond view for system Group Delay, supported
+individual drivers and separately selectable Excess Group Delay. Use
+the coherent system sum and follow the [delay validation plan](spinorama.md#delay-validation-in-phase-731).
+Keep Acoustic Phase independent with its current wrap gaps. The default
+layout stays at six diagrams. Reuse driver colors, Sum styling, per-curve
+visibility, Measurement Cursor, Data Tips and hover highlighting.
+
+### Shared navigation in Phase 7.4
+
+Reuse shared view state and transformations for the [common logarithmic
+axis](product-requirements.md#frequency-axes-in-phase-74) and two independent
+[global preferences](product-requirements.md#synchronization). **Synchronize
+SPL Axes** starts on and shares both visible bounds among compatible
+acoustic level views. **Synchronize Frequency Axes** shares frequency
+zoom, pan and manual limits. Review its default in 7.4. Keep cursor
+inspection independent. Preserve data gaps, normalization and coverage.
+
+Propagate each actual range change once, avoiding recursive updates and
+redundant redraws. Invalidate only affected rendering caches. Hidden,
+maximized, restored and replaced panels should honor current links and
+retain independent ranges on unlinked axes. Navigation must never start
+scientific calculations, alter data, components or assumptions, or mark
+the project modified.
+
+Test all four preference combinations, switching projects, restarting,
+changing layouts and replacing panels. Start from different ranges.
+Exercise scrolling, zooming, panning, −/+, manual limits, resets and
+reversals at bounds. Verify identical linked limits, excluded axes,
+stable tick alignment and gaps beyond measured coverage. Count updates,
+paints, cache rebuilds and solver calls for changes and repeated identical
+limits. Compare median and P95 navigation, cursor and hover times with
+links on and off on dense plots in all layouts and at multiple scales.
+
 ## Phase 4.4 — deferred validation
 
 The project owner reports that the results reviewed so far in a native
@@ -262,6 +302,12 @@ and a self-built crossover. This encouraging practical evidence covers
 only the reviewed example. Independent, systematic numerical validation
 remains intentionally deferred. No general conclusion about other
 topologies or VituixCAD functionality follows from this observation.
+
+The owner observed a difference between the LoudspeakerStudio and
+VituixCAD phase screenshots. Reproduce the actual crossover configuration,
+check acoustic and time references, phase conventions and wrapping, then
+compare numerical responses. The screenshots alone establish no
+calculation error.
 
 Compare LoudspeakerStudio and VituixCAD using identical measurement files,
 circuits, loss values, drive, polarity, level and time settings. Record the

@@ -184,7 +184,7 @@ Keep three layers separate throughout import, calculation, display and saving.
 | --- | --- | --- |
 | Original measurements | Original source data, acoustic and impedance magnitudes and phases, measurement metadata and import interpretation sufficient for reproduction | Preserve unchanged. Never apply project corrections to the originals. |
 | Simulation settings | Project driver level adjustment in dB, version-local symbol polarity, manual time offset and optional measurement distance correction | Start neutral. Apply only during calculation. |
-| Display settings | Smoothing, axis limits, curve visibility, colors and styles, tolerance overlays, layout, cursor and frequency-axis synchronization | Affect presentation only. Preserve measurements and underlying results and avoid unnecessary recalculation. |
+| Display settings | Smoothing, axis limits, curve visibility, colors and styles, tolerance overlays, layout, cursor and independent SPL and frequency synchronization | Affect presentation only. Preserve measurements and underlying results and avoid unnecessary recalculation. |
 
 Distinguish unknown metadata from explicitly specified values. Document the
 physical assumptions behind distance correction before use. It must never
@@ -673,11 +673,10 @@ direction. Only then perform spatial or energetic averaging. Sound Power
 requires energetic averaging with appropriate solid-angle weighting.
 Never average SPL values in dB to obtain power.
 
-Investigate defensible estimates for restricted horizontal and vertical
-coverage. Distinguish estimates from supported standard results and identify
-assumptions, measured coverage and gaps. Never label unmeasured directions
-as measured or imply unsupported standards compliance. Explain insufficient
-data if a result cannot be justified.
+Keep [E90 and the Available-Angle Energy Average](rear-energy.md) separate
+from the regular results. Identify assumptions, measured coverage and
+gaps. Never label unmeasured directions as measured or imply unsupported
+standards compliance. Explain insufficient data if a result cannot be justified.
 
 Follow the [Phase 7 roadmap](spinorama.md#approved-roadmap) for practical
 15° sweeps, independent horizontal and vertical symmetry and subsequent
@@ -685,12 +684,13 @@ estimation. The following scope includes future diagram work.
 
 1. Establish Spinorama, Sound Power, directivity indices and estimated
    in-room response calculations.
-2. Add diagram types including electrical filter transfers, acoustic and
-   electrical phase and group delay. Separate directivity and Sound Power
-   where appropriate.
+2. Add electrical filter transfers and electrical phase. Retain the
+   independent Acoustic Phase diagram. Separate directivity and Sound
+   Power where appropriate.
 3. Add horizontal and vertical sonograms.
-4. Add configurable layouts, global preferences and maximize/restore.
-5. Integrate and validate the science and complete native acceptance.
+4. Add selectable Group Delay and Excess Group Delay in 7.3.1.
+5. Add configurable layouts, global preferences and maximize/restore.
+6. Integrate and validate the science and complete native acceptance.
 
 Retain the future worst-case and Monte Carlo analyses and display of
 scientifically calculated tolerance envelopes.
@@ -698,12 +698,20 @@ scientifically calculated tolerance envelopes.
 ### Spatial settings and Directivity in Phase 7.1.4
 
 Provide readily accessible **Spatial Calculation Settings** with independent
-**Assume horizontal symmetry** and **Assume vertical symmetry** options,
-both off by default. Explain that missing directions can use their opposite
-in the same plane and originals always take priority. Preserve recordings.
+**Assume horizontal symmetry**, **Assume vertical symmetry** and
+**Estimate rear radiation** options, all off by default. Explain that
+the last option estimates missing integrated rear energy for suitable
+conventional front-radiating loudspeakers. When symmetry is enabled,
+missing directions can use their opposite in that plane. Originals
+always take priority. Preserve recordings.
 Refresh affected live and spatial results on change without recurring
 modal prompts. Store scientific choices with the relevant project or
 crossover version after architecture and persistence compatibility review.
+
+Label Estimated Sound Power and Estimated SPDI as estimates. Offer
+Available-Angle Energy Average as a separate optional curve. Keep gaps
+in regular results explicit. Preserve coverage, provenance and limitations
+as described in the [planned controls](ui-design-guidelines.md#planned-spatial-controls-in-phase-714).
 
 Give each Directivity header its own compact **Positive**, **Negative**
 and **Both** filter. Include 0° in every mode, initially visible. Preserve
@@ -730,6 +738,22 @@ electrical filter phase. Clearly distinguish acoustic phase, electrical
 filter phase and impedance phase in axis labels, units, readouts and
 presentation controls. Use the same interaction conventions throughout.
 
+### Group Delay and Excess Group Delay in Phase 7.3.1
+
+After sonograms and before the configurable workspace, offer **Group Delay**
+as a selectable diagram in milliseconds. Keep the six default positions.
+Preserve the independent wrapped **Acoustic Phase** diagram and its gaps
+at discontinuities. Do not require a shared phase and delay dual axis.
+
+Offer system Group Delay, independently selectable **Excess Group Delay**
+on the same time axis and individual driver delays where scientifically
+supported. Give each curve independent visibility. Reuse driver colors,
+Sum styling, navigation, Measurement Cursor, diagram-specific Data Tips
+and dynamic highlighting. Derive system delay from the coherent complex
+sum. Averaging driver delays loses the effects of interference. Follow
+the [scientific validation plan](spinorama.md#delay-validation-in-phase-731)
+and leave unsupported intervals empty.
+
 ### Diagram configuration
 
 **Approved for Phase 7.4 – Configurable Diagram Workspace.** Provide a
@@ -751,7 +775,7 @@ horizontal and vertical sonograms, electrical transfer functions and,
 once implemented, group delay. Never add a placeholder to fill the list.
 An implemented view with insufficient measurements must explain the gap.
 
-Support rearranging and resizing diagrams, independent axis settings,
+Support rearranging and resizing diagrams, independent or synchronized axes,
 curve visibility and interactive legends. Double-clicking a diagram header
 or using a compact maximize/restore icon temporarily fills the diagram
 workspace with that diagram. Restore the prior arrangement, axis settings,
@@ -763,6 +787,17 @@ preferences. Restore them at application startup and when opening another
 project. Allow a return to the default arrangement. Keep temporary
 maximization separate from the preferred layout. Neither a layout change
 nor a type selection may modify project data or original recordings.
+
+#### Frequency axes in Phase 7.4
+
+Use one logarithmic frequency-axis implementation across compatible
+measurement and simulation plots, including Spinorama, Group Delay and
+both sonograms. For 20 Hz to 20 kHz prefer major labels
+`20, 50, 100, 200, 500, 1k, 2k, 5k, 10k, 20k`. Share major and minor
+tick rules, grid styles, label formats, axis fonts and geometry. Align
+equivalent frequency coordinates across comparable plots. Reduce density
+consistently as space narrows. Preserve stable plot bounds and optimized
+cursor rendering even when navigation is independent.
 
 #### Consistent diagram headers and controls
 
@@ -872,13 +907,30 @@ inspection using frequency, direction and the level at that position.
 
 ### Synchronization
 
-Provide two independent, optional controls for compatible diagrams.
+In Phase 7.4 provide two independent global visual preferences through
+**View** or a common workspace control. Persist both across restarts
+and project changes. Keep the shared cursor frequency independent of
+either option. Users can disable either link for independent inspection,
+including simultaneous overview and detail views.
 
-- A synchronized cursor marks the same frequency across diagrams.
-- Synchronized frequency axes propagate changes to the visible frequency range.
+- **Synchronize SPL Axes** starts enabled. Share the actual lower and
+  upper visible limits across compatible SPL, Spinorama level, horizontal
+  and vertical Directivity and future acoustic level axes. Apply vertical
+  scrolling, range changes, compatible −/+ controls, manual limits and
+  relevant resets to that shared range. Equal scroll increments alone
+  would preserve mismatched limits.
+- **Synchronize Frequency Axes** links the visible frequency interval
+  for zoom, pan and manual changes across compatible SPL, Acoustic Phase,
+  Impedance, Spinorama, both Directivity planes, Group Delay and both
+  sonograms. Review its default during Phase 7.4. Keep each curve within
+  its actual frequency coverage without extrapolation.
 
-Keep vertical axes independent. Users must be able to retain an overview
-and a detail view simultaneously, even with a shared cursor.
+Check quantity, reference and normalization before linking levels.
+Absolute, relative and normalized curves can use dB with incompatible
+meanings. Preserve their original conventions. Exclude phase, impedance,
+delay, Spinorama directivity indices and sonogram angles from level
+synchronization. Sonogram color scales require separate future approval.
+See the [workspace regression and performance requirements](simulation-workspace.md#shared-navigation-in-phase-74).
 
 ### Display smoothing
 
@@ -914,10 +966,11 @@ following project data.
   the highest-numbered version.
 - Future project-specific diagram settings such as frequency and SPL axes,
   smoothing, curve visibility and styles, tolerance display, comparison
-  selections and both synchronization settings.
+  selections.
 
-Keep the preferred diagram layout and per-position diagram types outside
-the project file as [global preferences](#diagram-configuration).
+Keep the preferred diagram layout, per-position diagram types and both
+[axis synchronization preferences](#synchronization) outside the project
+file as [global preferences](#diagram-configuration).
 Support cross-platform portability and
 reproducibility within documented compatible simulation-engine versions.
 

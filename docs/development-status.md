@@ -1,5 +1,42 @@
 # Development status
 
+## Phase 7.1.3-C.2 completed and approved
+
+The owner approved the C.2 implementation and scientific validation
+following the C.1 investigation. Based on
+`885d649` on Intel macOS 15.5, the [scientific energy API](rear-energy.md)
+adds a separate Available-Angle Energy Average and optional Estimated
+Sound Power and Estimated SPDI. E90 is off by default. It requires a
+supported 37-position front and no rear evidence. All seven regular
+calculations remain independent. No live simulation, UI, project format
+or dependency changes. Estimates carry no CTA-2034-A compliance claim.
+
+The C.1 research archive and C.2 reproduction supplement are local,
+outside Git. Preserve both. The five real cases reproduced. A
+[crossover export correction](rear-energy.md#synthetic-fields-and-crossover-changes)
+identifies an E/E90 label swap in C.1. The corrected E90 direction counts
+are 281/288 and 228/288 for the two synthetic rear conditions.
+
+All 1,999 tests passed in 320.75 s with offscreen Qt and warnings as
+errors, including 1,946 existing tests, all eight Intel precision cases
+and 53 new tests. No failures or skips. Ruff lint and format, strict
+mypy, pip check and isolated imports of all 13 simulation modules passed.
+This run establishes no other platform or native UI acceptance.
+
+The next [scientific phase](spinorama.md#approved-roadmap) is
+**7.1.3-D – Result Quality and Provenance**. Live integration and the
+three independent spatial settings follow in 7.1.4. Separate 180°
+estimation, partial rear coverage and diffraction models remain future
+research. Phase 4.4 includes the [observed phase difference](simulation-workspace.md#phase-44--deferred-validation)
+with VituixCAD. Further real measurements, validation below 500 Hz and
+testing on other platforms remain open.
+
+The owner also approved future [Group Delay and Excess Group Delay](product-requirements.md#group-delay-and-excess-group-delay-in-phase-731)
+in 7.3.1 and [shared frequency axes](product-requirements.md#frequency-axes-in-phase-74)
+and [optional synchronized navigation](product-requirements.md#synchronization)
+in 7.4. Only the requirements are recorded here. The six default diagrams
+and their current interactions remain unchanged.
+
 ## Phase 7.1.3-B completed and approved
 
 The owner approved independent horizontal and vertical symmetry and
@@ -27,13 +64,6 @@ including all eight extended-precision checks, and adds 41 symmetry
 cases. Ruff lint and format, strict mypy, pip check and isolated imports
 of all twelve simulation modules passed. No new native UI or other
 platform acceptance is implied.
-
-The [next scientific phase](spinorama.md#approved-roadmap) is 7.1.3-C.
-After separate authorization, first investigate incomplete rear-hemisphere
-coverage before choosing or implementing an estimation model. Preserve
-ordinary 0° to 90° sweeps in 15° steps for crossover development without
-requiring additional measurements, calibration or enclosure dimensions.
-Distinguish measurements, derived responses and estimates explicitly.
 
 The [7.1.4 settings and Directivity filters](product-requirements.md#spatial-settings-and-directivity-in-phase-714)
 and [shared menu conventions](ui-design-guidelines.md#planned-context-menu-consistency)

@@ -232,6 +232,13 @@ when planning Phase 7.1.4.
   for conflicts even through these links. Keep `AngularResult` for phase,
   timing, provenance and diagnostics. Feed only original observations to
   subsequent queries. Curve filters must never select scientific inputs.
+- [Supplementary energy analysis](rear-energy.md) in `simulation.energy`
+  accepts the complete inventory of directional system results after
+  coherent summation. It delegates regular curves to `spinorama()` and
+  keeps the subset mean and optional integrated estimates separate.
+  Preserve failed and off-grid directions. Never send estimated energy
+  back into angular interpolation, coherent summation or a driver model.
+  No application, UI or persistence integration is in place.
 
 ### Phase 7 diagram presentation
 
@@ -1083,8 +1090,9 @@ Represent these distinctions in `models` independently of the storage schema.
 | Project driver instance | Level adjustment and manual time offset shared across versions, provisionally also target distance |
 | Future diagram instance | Applicable axes, smoothing, visible curves and project comparison version selections |
 
-Phase 7 stores the preferred diagram layout and the type assigned to each
-position globally for the user, outside the project and crossover versions.
+Phase 7.4 will store the preferred diagram layout, per-position types and
+[SPL and frequency synchronization preferences](product-requirements.md#synchronization)
+globally for the user, outside the project and crossover versions.
 
 Keep electrical connectivity independent of drawing coordinates. The solver
 must be able to use the connections without interpreting wire crossings,

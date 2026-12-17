@@ -538,6 +538,34 @@ views only with suitable data. Distinguish measured regions, supported
 interpolation and missing coverage in both themes. Do not fill missing
 angles with assumed data. See [diagram configuration](product-requirements.md#diagram-configuration).
 
+#### Group Delay in Phase 7.3.1
+
+Offer **Group Delay** as an additional selectable diagram in ms. Retain
+six default diagrams and keep wrapped **Acoustic Phase** separate. Use
+**Curves** for independent visibility of the system, meaningful driver
+responses and **Excess Group Delay** on the same millisecond axis.
+Match SPL driver colors and Sum styling. Keep valid negative values and
+show gaps for unavailable results. Reuse navigation, Measurement Cursor,
+diagram-specific Data Tips and dynamic highlighting.
+
+#### Frequency grids and navigation in Phase 7.4
+
+Use the [shared logarithmic axis](product-requirements.md#frequency-axes-in-phase-74)
+in compatible measurement and simulation diagrams, including Spinorama,
+Group Delay and sonograms. Prefer `20, 50, 100, 200, 500, 1k, 2k, 5k, 10k, 20k`
+for 20 Hz to 20 kHz. Match major and minor ticks and grid styling,
+formatting, fonts and plot geometry. Apply the same thinning rules for
+similar widths and identical ranges. Check aligned frequency positions
+in narrow and maximized views, both themes, enlarged fonts and high DPI.
+Keep geometry stable during navigation and cursor motion.
+
+Provide **Synchronize SPL Axes** (initially enabled) and **Synchronize
+Frequency Axes** (default to review in 7.4) in **View** or a consistent
+workspace control. Remember both independently across projects and
+restarts. Share the visible interval only on [compatible axes](product-requirements.md#synchronization).
+Users may unlink either axis while keeping a shared Measurement Cursor.
+Preserve optimized cursor and highlighting behavior across view changes.
+
 #### Diagram headers in Phase 7.4
 
 For the future configurable workspace, align measurement and simulation
@@ -562,6 +590,17 @@ opposite response may fill a missing direction in that plane and that
 originals always take precedence. Update affected calculations on change
 without repeated dialogs. Treat these as project or version decisions
 pending persistence review.
+
+Add **Estimate rear radiation** as a third independent setting, also
+initially off. Explain that it estimates missing rear energy for suitable
+conventional front-radiating loudspeakers. Keep the model choice simple
+without exposing research variants or repeated modal confirmations.
+Clearly label **Estimated Sound Power** and **Estimated SPDI**. Offer
+**Available-Angle Energy Average** separately as an optional curve.
+Never fill an unavailable Sound Power trace with another quantity.
+Show the assumption, supported directions and weight, original measurements,
+reflections by plane, interpolation and [model limitations](rear-energy.md).
+Avoid invented uncertainty bands or accuracy promises.
 
 In each Directivity header, place a compact segmented control or equivalent
 beside **Curves**. **Positive** includes 0° and positive angles,
