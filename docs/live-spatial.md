@@ -1,8 +1,8 @@
 # Live spatial simulation
 
-Phase 7.1.4-A is complete and approved. It provides a synchronous,
-opt-in application API. The
-existing desktop, project schema 3 and installed dependencies are unchanged.
+The synchronous 7.1.4-A API also powers [desktop analysis](#desktop-analysis).
+The scientific modules remain Qt-free. The project schema and dependencies
+are unchanged.
 
 ## Request and result
 
@@ -25,7 +25,7 @@ else:
 ```
 
 This example opts into all three assumptions. Each defaults to false.
-The supplied options apply to this request only. They neither change
+In this Python API the supplied options apply to this request only. They neither change
 the project nor become defaults for any version. The user must judge the
 suitability of the [E90 model](rear-energy.md#definition-and-eligibility)
 and the gap limit. A 15° limit accommodates typical sweeps and cannot
@@ -327,39 +327,48 @@ also excluded the solver. These measurements establish no native frame
 rate. Large edits still cost appreciable time. Review scheduling and
 stale-result rejection before automatic graphical refresh.
 
-## Proposal for 7.1.4-B
+## Desktop analysis
 
-**Spatial Calculation Settings and Project Persistence** is next, pending
-separate implementation approval. The [current schema](project-format.md#schema-3)
-requires exact keys. A version-specific field needs a new schema.
+The previous schema 4 proposal is superseded. Schema 3 remains in force.
+[Local preferences](../src/loudspeakerstudio/ui/preferences.py) own three
+independent scientific options, all initially false. The E90 key identifies
+version 1 of the experiment. QSettings restores the choices across launches,
+project loads and version switches. Neither duplication nor file loading
+writes these preferences. Reproduce another user's choices separately.
+Both visual filters default to Positive and retain their independent
+selections. Explicitly hidden Spinorama curves persist separately.
+Available-Angle Energy Average starts visible when supported. Only changes
+in scientific inputs request analysis. Merely opening settings does nothing.
 
-1. Add immutable spatial settings to each crossover version. Store three
-   required booleans in a version-local `spatial_settings` object in schema
-   4. Bind the enabled rear policy to E90-v1 explicitly in the schema
-   specification. Never silently reinterpret existing enabled settings
-   under a future model. The programmatic driver phase assertions and
-   request-wide reduction consent remain outside these defaults.
-2. Default horizontal symmetry, vertical symmetry and rear estimation
-   independently to off for blank versions. Duplicate the values and let
-   subsequent edits diverge. Migrate schemas 1–3 losslessly in memory with
-   all three options off. Preserve all electrical properties, circuit,
-   polarity, layout, recordings, metadata and confirmations. Opening alone
-   must leave the original file and project modified flag unchanged.
-3. Save schema 4 only on explicit save. Keep the existing atomic write,
-   hash and validation rules. Reject missing fields, non-booleans,
-   unknown policies and unsupported versions. Verify round trips of
-   every option combination across versions, sample bytes, references
-   and source payloads. Test migration from each earlier schema. Clearly
-   explain before saving that older builds may be unable to open schema 4
-   files. Offer **Save As** to retain an earlier compatible copy.
-4. Offer a compact **Spatial Calculation Settings** action near the
-   crossover version selector. Show three independent checkboxes,
-   explain system scope and E90 limitations, and refresh affected
-   results on an actual change. Record one project edit per committed
-   change. Cancel, unchanged values, switching versions and visual
-   preferences leave the modified flag alone. Preserve the existing
-   directional consent controls. No visual or persistence work is
-   included in 7.1.4-A.
+The GUI updates the conventional reference response, impedance and
+phase immediately. It retains immediate measured sweeps up to eleven
+directions, covering the legacy compact sweep and range-consent cases.
+The typical 13-direction front set and larger sweeps run off the GUI
+thread. Every spatial aggregation uses the [single worker](../src/loudspeakerstudio/application/live.py).
+The conservative system policy preserves originals and reserves failed
+directions. Include the opposite of irregular measured angles as query
+targets to allow system reflection outside the regular display grid.
+These targets do not change the quadrature or add E90 directions.
+
+The request captures the immutable project, current result and settings.
+A detached simulation copies mutable declarations and scoped permissions,
+without a GUI callback. It uses a separate worker-owned preparation and
+spatial cache. Reuse the electrical response on its actual grid and
+the system sums when only symmetry or rear estimation changes. Newly
+required bands can still trigger a solve. A measured direction can use
+its exact system sum, with conventional evaluation for exceptional
+permissions and conflicts.
+
+The main thread compares the simulation instance, conventional input
+key, measurements, declarations, permissions and settings. Each relevant
+change disqualifies the running result and replaces the single pending
+request. There is no edit debounce. An 8 ms GUI timer polls completion
+only during work. The GUI discards superseded results even on a switch
+away and back. A pending chart hides previous traces, clears hit tests
+and reuses graphics items on publication. Closing stops publication and
+cancels waiting work. A running calculation can finish privately.
+No worker touches a widget. Plot visibility, sign selection, axes,
+geometry, theme and cursor changes leave the scientific inputs alone.
 
 ## Performance requirements for 7.1.4-C
 
@@ -385,3 +394,149 @@ explicit in 7.1.4-A. No native interaction rate has been established.
 - Measure responsiveness of schematic editing, diagram navigation and
   the Measurement Cursor during computation on native platforms. Keep
   rendering caches and visual operations independent of scientific work.
+
+## Apple Silicon integration measurements
+
+ARM64 MacBook Air, CPython 3.13.18, Qt Offscreen, 1440 × 900 logical
+window. All timings below are P50 / P95 / maximum in milliseconds.
+These are local observations with small samples, not guarantees. Use
+[the analytical fixtures](../tests/test_live_spatial.py) with their
+original frequency grids and asymmetric levels. Front uses a shared
+0° and six positive 15° steps per plane with both symmetries and E90.
+Full uses all 70 physical directions with genuine negative angles.
+Short omits vertical 90°. No angular or frequency decimation was used.
+
+### Sequential scientific API
+
+Ten repetitions per row. Cold includes a new workspace, hit repeats
+the identical request and edit changes L0 with prepared data. Each
+sequence used one, zero and one electrical solves respectively.
+Memory is retained / peak additional MiB from a separate tracemalloc
+pass excluding input creation.
+
+| Ways / set | Cold | Hit | Edit | MiB |
+| --- | --- | --- | --- | --- |
+| 2 front | 23.30 / 23.63 / 23.75 | .14 / .17 / .18 | 21.47 / 22.75 / 23.08 | 3.48 / 4.35 |
+| 2 full | 57.59 / 58.94 / 59.68 | .21 / .21 / .22 | 47.42 / 48.27 / 48.27 | 14.59 / 16.17 |
+| 3 front | 31.82 / 32.34 / 32.57 | .17 / .18 / .18 | 28.98 / 29.10 / 29.12 | 4.28 / 5.15 |
+| 3 full | 94.37 / 108.44 / 119.41 | .26 / .29 / .31 | 79.51 / 79.94 / 79.94 | 18.80 / 20.41 |
+| 4 front | 38.34 / 39.90 / 40.51 | .19 / .21 / .21 | 34.47 / 55.55 / 71.61 | 5.09 / 5.96 |
+| 4 full | 114.87 / 116.15 / 116.35 | .29 / .35 / .38 | 95.70 / 96.42 / 96.55 | 23.02 / 24.63 |
+| 3 short | 26.56 / 49.94 / 68.07 | .16 / .20 / .20 | 24.22 / 25.90 / 26.78 | 3.96 / 4.71 |
+
+### Desktop scheduling
+
+Ten rapid L0 changes, measuring only ResultsController.refresh on the
+GUI thread, excluding paint, input handling and final worker completion.
+The baseline performed ordinary directional sweeps synchronously.
+
+| Ways / set | Before integration | With live spatial analysis |
+| --- | --- | --- |
+| 2 front | 19.92 / 22.50 / 22.68 | 8.86 / 13.04 / 13.76 |
+| 2 full | 60.55 / 68.21 / 71.14 | 11.90 / 16.08 / 16.20 |
+| 3 front | 30.10 / 35.86 / 38.94 | 12.27 / 18.98 / 22.00 |
+| 3 full | 103.75 / 119.39 / 128.08 | 18.78 / 24.32 / 24.61 |
+| 4 front | 35.10 / 36.22 / 36.42 | 14.15 / 22.02 / 24.43 |
+| 4 full | 126.66 / 205.18 / 253.81 | 22.49 / 30.38 / 31.66 |
+
+A second instrumented pass waited for publication and drained events
+after each edit. Each row represents seven requests, seven solves,
+seven completed and published snapshots and zero superseded. Worker
+time excludes the conventional solve. Ready includes GUI refresh,
+worker, polling, publication and queued paints. Delay measures excess
+over a 5 ms precise Qt timer interval, including drawing.
+
+| Ways / set | GUI refresh | Worker | GUI publication | Ready | Delay |
+| --- | --- | --- | --- | --- | --- |
+| 2 front | 11.75 / 12.39 / 12.46 | 35.65 / 36.38 / 36.65 | 6.82 / 6.92 / 6.92 | 81.52 / 82.69 / 82.95 | .94 / 32.36 / 32.49 |
+| 2 full | 15.54 / 15.76 / 15.79 | 63.80 / 82.75 / 90.55 | 15.99 / 16.42 / 16.51 | 166.62 / 183.34 / 190.04 | .53 / 71.26 / 87.42 |
+| 3 front | 16.29 / 17.50 / 17.89 | 48.21 / 66.54 / 72.15 | 7.53 / 8.11 / 8.15 | 109.67 / 125.95 / 130.34 | .55 / 43.88 / 49.11 |
+| 3 full | 22.78 / 23.16 / 23.16 | 104.89 / 109.12 / 110.21 | 16.87 / 17.14 / 17.17 | 222.22 / 225.57 / 225.61 | .00 / 95.15 / 106.94 |
+| 4 front | 20.01 / 21.11 / 21.28 | 51.04 / 52.49 / 52.76 | 7.39 / 7.72 / 7.73 | 109.37 / 110.82 / 111.21 | .92 / 40.18 / 41.49 |
+| 4 full | 26.37 / 27.70 / 27.95 | 120.28 / 122.31 / 122.92 | 17.59 / 17.91 / 17.91 | 237.59 / 239.26 / 239.29 | .10 / 60.50 / 97.88 |
+| 3 short | 16.21 / 16.54 / 16.61 | 42.45 / 44.03 / 44.08 | 6.51 / 7.01 / 7.19 | 96.47 / 97.83 / 97.86 | .79 / 36.95 / 37.80 |
+
+Four bursts of twelve three-way full edits per mode, processing pointer
+events during calculation. Each mode issued 48 requests and 48 immediate
+electrical solves. The worker completed 16 jobs, published four final
+results and discarded twelve. Another 32 were replaced before execution.
+
+| Mode | GUI refresh | Pointer and pending paints | Last edit to ready | Delay |
+| --- | --- | --- | --- | --- |
+| Hover | 23.96 / 28.12 / 51.42 | 12.45 / 25.05 / 27.15 | 299.14 / 300.64 / 300.86 | .87 / 38.46 / 123.98 |
+| Cursor | 24.73 / 29.33 / 33.14 | 14.35 / 27.79 / 33.65 | 308.17 / 311.25 / 311.69 | .84 / 42.05 / 125.34 |
+
+Six policy changes made zero electrical solves and published six results.
+Three duplicate-and-return pairs made six solves and completed six jobs,
+publishing only the three latest. The process high-water mark was 467 MiB
+including Qt and multiple fixtures. A [blocked-worker test](../tests/test_spatial_workspace.py)
+also replaces ten edits, switches versions, closes the design and opens
+another project before release, then compares the last result with a
+fresh calculation.
+
+### Editing and project switches
+
+A separate run without concurrent test suites exercised the actual
+ProjectSession wheel-step callback, including workspace updates. It
+issued five bursts of twelve E24 steps on L0, processing events after
+each step. Both three-way final curves matched a fresh calculation
+sample for sample. The file test opened a two-way full design followed
+immediately by a three-way front design five times. Each final snapshot
+belonged to the second project. Times use the same P50 / P95 / maximum
+convention in ms.
+
+| Input | Requests / solves / completed / published | Callback | Last action to settled |
+| --- | --- | --- | --- |
+| Front E24 | 60 / 60 / 40 / 5 | 16.07 / 25.34 / 26.11 | 77.95 / 79.14 / 79.42 |
+| Full E24 | 60 / 60 / 20 / 5 | 24.31 / 32.96 / 37.70 | 274.70 / 283.83 / 285.55 |
+| Project swap | 10 / 10 / 10 / 5 | 32.91 / 35.28 / 35.48 | 165.21 / 185.30 / 189.70 |
+
+Two separate Offscreen application processes shared a temporary INI
+store. The first enabled both symmetries, rear estimation and a negative
+vertical filter. The second restored the choices, estimated power and
+filtered vertical sweep. Test preferences were isolated from user settings.
+
+### Rendering after publication
+
+Three-way horizontal plot, 60 moves with event processing per mode and
+12 six-panel grabs. Cursor-off motion includes dynamic highlighting.
+
+| Set / operation | Before | After |
+| --- | --- | --- |
+| Front hover | .159 / 1.230 / 3.166 | .189 / .848 / 1.028 |
+| Front cursor | 1.534 / 1.989 / 3.513 | 1.349 / 1.578 / 1.867 |
+| Front grab | 2.376 / 2.973 / 3.481 | 1.769 / 2.111 / 2.192 |
+| Full hover | 1.172 / 1.639 / 2.616 | .939 / 1.187 / 1.223 |
+| Full cursor | 2.184 / 3.077 / 4.757 | 1.974 / 2.282 / 2.407 |
+| Full grab | 2.228 / 2.992 / 3.047 | 1.743 / 2.004 / 2.146 |
+
+GUI refresh medians fell substantially. Full-sweep redraw and event
+delay tails remain important native acceptance risks. Check E-series
+scrolling, dragging, wiring, polarity, switching designs and cursor
+motion on the actual display. Offscreen numbers cannot establish
+perceived responsiveness, visual quality or platform compatibility.
+
+### Phase 7.2.1 rendering comparison
+
+Compare the uncommitted combined package before and after the refinements
+on Apple Silicon with Qt Offscreen. At 1440 × 900 logical pixels, the
+Spinorama plot grew from 315 to 364 pixels wide. Both runs used three
+ways, both signs, all three scientific options enabled and AAEA visible.
+Each motion sample includes event processing after warm-up, 120 moves per
+mode. Each edit sample measures an E24 step on L0 in a burst of 20 without
+intervening paints. Times are median / P95 / maximum in milliseconds.
+
+| Directions and action | Before | After |
+| --- | --- | --- |
+| 13 hover | 0.116 / 0.215 / 1.154 | 0.115 / 0.219 / 0.895 |
+| 13 cursor | 1.347 / 1.522 / 1.723 | 1.350 / 1.506 / 1.692 |
+| 13 edit | 12.773 / 17.405 / 24.037 | 12.784 / 17.512 / 23.231 |
+| 70 hover | 0.147 / 0.271 / 0.972 | 0.146 / 0.254 / 1.000 |
+| 70 cursor | 1.427 / 1.648 / 2.429 | 1.440 / 1.727 / 2.153 |
+| 70 edit | 13.081 / 26.117 / 26.311 | 13.174 / 27.044 / 27.569 |
+
+All six static image keys survived each motion run. Motion submitted
+no worker requests. After each burst the final AAEA samples matched a
+fresh calculation exactly. Median times were similar, with somewhat
+higher full-set cursor and edit P95. A short offscreen test cannot
+resolve small timing differences or establish native responsiveness.

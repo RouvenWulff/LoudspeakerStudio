@@ -64,7 +64,7 @@ its own visual design. Do not copy proprietary assets or implementation details.
 
 ### Window Geometry & Position Persistence
 
-Approved for the next suitable UI package, independently of Phase 7.4.
+Implemented for native review independently of Phase 7.4.
 On first launch choose a sensible size from the available screen area
 and center the window there. Respect the menu bar, Dock, taskbar and
 other desktop reservations on macOS, Windows and Linux.
@@ -641,11 +641,10 @@ two equal columns and three rows.
 | Left | Right |
 | --- | --- |
 | SPL | Acoustic Phase |
-| Impedance | Power & DI |
+| Impedance | Spinorama |
 | Horizontal Directivity | Vertical Directivity |
 
-Replace Power & DI with Spinorama in the default layout once the scientific
-method is implemented and validated. Keep unavailable results clearly marked
+Keep unavailable results clearly marked
 and explain why they are unavailable.
 A diagram's presence in the default layout does not guarantee sufficient
 measurements for its curves.
@@ -681,7 +680,7 @@ both plots. Preserve gaps at undefined phase and principal phase wraps.
 Show all valid directional system levels simultaneously in each directivity
 panel, with 0° highlighted when present. Calculate a coherent sum separately
 at each exact measured plane and signed angle. Keep each valid frequency
-range. The current workspace uses exact directions only. Identify blocked
+range. Allow supported system reflections when enabled. Identify blocked
 directions individually while retaining other valid results. Each plane
 has an independent compact **Curves** menu. All such menus offer individual
 toggles and **Show All**, with no bulk hide command. Allow an empty selection.
@@ -700,7 +699,8 @@ measurements and angular coverage. Offer these six curves together.
 - Sound Power Directivity Index
 - Early Reflections Directivity Index
 
-Offer **Predicted In-Room Response** separately as a selectable diagram.
+Include **Predicted In-Room Response** (PIR) as a seventh selectable
+curve. Preserve the separate PIR option for future configurable diagrams.
 Sound Power and smooth directivity behavior are essential design criteria.
 First calculate the complex system response independently in every required
 direction. Only then perform spatial or energetic averaging. Sound Power
@@ -729,7 +729,9 @@ estimation. The following scope includes future diagram work.
 2. Add electrical filter transfers and electrical phase. Retain the
    independent Acoustic Phase diagram. Separate directivity and Sound
    Power where appropriate.
-3. Add horizontal and vertical sonograms.
+3. After native acceptance and the combined Git checkpoint, prioritize
+   [incomplete coverage research](spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
+   before adding horizontal and vertical sonograms.
 4. Add selectable Group Delay and Excess Group Delay in 7.3.1.
 5. Add configurable layouts, global preferences and maximize/restore.
 6. Integrate and validate the science and complete native acceptance.
@@ -740,7 +742,7 @@ scientifically calculated tolerance envelopes.
 ### Spatial settings and Directivity in Phase 7.1.4
 
 Phase 7.1.4-A provides the [programmatic request](live-spatial.md).
-Version storage and visual controls remain future work.
+The desktop uses persistent local preferences for spatial analysis.
 
 Provide readily accessible **Spatial Calculation Settings** with independent
 **Assume horizontal symmetry**, **Assume vertical symmetry** and
@@ -750,21 +752,26 @@ conventional front-radiating loudspeakers. When symmetry is enabled,
 missing directions can use their opposite in that plane. Originals
 always take priority. Preserve recordings.
 Refresh affected live and spatial results on change without recurring
-modal prompts. Store the three choices per crossover version for
-reproducibility. Copy them when duplicating a version, then edit each
-version independently. Preserve the behavior of existing projects.
-Review schema and migration needs before implementation. A system
-symmetry choice cannot establish symmetry for individual drivers.
+modal prompts. Persist the three scientific choices locally for the
+whole application across launches, projects, versions and duplication.
+These choices never modify a design. Retain schema 3 without new fields.
+A system symmetry choice cannot establish symmetry for individual drivers.
+
 Follow the [integration review](architecture.md#spatial-integration-in-714-a).
 
 Label Estimated Sound Power and Estimated SPDI as estimates. Offer
-Available-Angle Energy Average as a separate optional curve. Keep gaps
-in regular results explicit. Preserve coverage, provenance and limitations
-as described in the [planned controls](ui-design-guidelines.md#planned-spatial-controls-in-phase-714).
+Available-Angle Energy Average as a separate dotted curve, visible by
+default when available. Respect saved visibility. Keep an independent DI
+range and display index values in dB in Data Tips without a right axis.
+Explain unavailable results on demand, including missing plane coverage.
+Keep gaps in regular results explicit. Preserve coverage, provenance
+and limitations as described in the [controls](ui-design-guidelines.md#spatial-controls-in-phase-714).
 
 Give each Directivity header its own compact **Positive**, **Negative**
-and **Both** filter. Include 0° in every mode, initially visible. Preserve
-individual **Curves** choices across switches, including a hidden 0°.
+and **Both** filter. Show the selected text at a stable width and
+start each plane in **Positive** on first use. Include 0° in every mode,
+initially visible. Preserve individual **Curves** choices across switches,
+including a hidden 0°.
 Show originals and available reflected counterparts by default within
 the filter. Support interpolated angles without listing the entire 5°
 grid by default. Omit unavailable traces. Measured negative angles must
@@ -876,13 +883,17 @@ layouts. See the [width and scaling checks](ui-design-guidelines.md#frequency-gr
 
 #### Consistent diagram headers and controls
 
-Phase 7.4 will standardize headers across measurement and simulation
-diagrams. Prefer three aligned regions with the title on the left,
-**Curves** and other diagram-specific selectors in the center, and units
-and axis controls on the right. Keep **Curves** in a consistent position
-regardless of title length. Refine the responsive layout during Phase 7.4
-using the [header design guidelines](ui-design-guidelines.md#diagram-headers-in-phase-74).
-Allow room for the independent Directivity filters.
+Phase 7.4 will reduce permanent controls across measurement and simulation
+diagrams. Use a left title, a compact centered primary selector where
+relevant and the unit on the right. Keep placement stable across states.
+Replace the permanent + and − buttons with discoverable range actions.
+Retain mouse and keyboard operation, **Axis Settings** and **Reset View**.
+Combine direction mode and visibility in one menu per Directivity plot.
+Show the active mode on its button. Move Spatial Calculation Settings
+into Spinorama's Curves menu alongside Result details and remove the gear.
+Preserve existing behavior, independent preferences, shared navigation
+and coordinated adaptive frequency labels. See the approved
+[header design guidelines](ui-design-guidelines.md#diagram-headers-in-phase-74).
 
 Coordinate [context menus](ui-design-guidelines.md#planned-context-menu-consistency)
 in Phase 7.4 and general UI refinement. Use consistent action order and
@@ -976,17 +987,15 @@ enabled, follow the Data Tip selection. With it disabled, use independent
 five-pixel proximity in logical display coordinates. Preserve all original
 curve colors, gaps, references and other plots' marker behavior.
 
-Reuse frequency inspection for future Spinorama, Filter Transfer and
+Reuse Spinorama frequency inspection for future Filter Transfer and
 Group Delay plots. Sonograms require additional coordinate-specific
 inspection using frequency, direction and the level at that position.
 
 #### Measurement Cursor Data Tip positioning
 
-Schedule this correction alongside [Window Geometry & Position Persistence](#window-geometry--position-persistence)
-in the next suitable UI package. The owner reproduced a Data Tip moving
-below the pointer while sufficient room remained above it. The recording
-sometimes shows a simultaneous horizontal side change near the right
-edge. Investigate the implementation before drawing a causal conclusion.
+The previous collision scoring could select a position below the
+pointer to avoid another marker, even with ample room above. Keep
+that scoring for horizontal placement only.
 
 Keep the Data Tip above the pointer throughout normal movement. At the
 top retain the existing containment within the plot. Remove automatic

@@ -1,5 +1,116 @@
 # Development status
 
+## Phases 7.1.4-B, 7.1.4-C, 7.2 and 7.2.1 completed
+
+The owner approved the combined implementation after native visual
+inspection on Apple Silicon. The interface looked good and the owner
+found Measurement Cursor
+interaction calmer after vertical Data Tip stabilization. In a preliminary
+visual comparison, AAEA appeared identical to the corresponding VituixCAD
+curve. This observation establishes neither numerical equivalence nor
+identical algorithms. Matching exports are still needed.
+
+The owner's horizontal-only measurements produced no estimated Sound
+Power with E90 enabled. This is expected under the approved eligibility
+rules. The [availability details](result-quality.md) now identify missing
+vertical front coverage. Both planes need support through ±90°. The
+compact settings dialog keeps the three defaults off and explains the
+forward-radiator assumption. Scientific code, dependencies and schema 3
+are unchanged.
+
+[Spinorama and Directivity](simulation-workspace.md#spatial-analysis)
+show supported AAEA by default and start each plane in Positive. Existing
+users can select AAEA in Curves and Positive in each header without
+resetting preferences. Explicit selections persist. Dashed indices retain
+their own adjustable scale and dB cursor readings without right-hand ticks.
+See the [rendering comparison](live-spatial.md#phase-721-rendering-comparison).
+
+Apple Silicon validation used Python 3.13.18, PySide6 6.12.1 and Qt
+Offscreen with warnings as errors. Of 2,096 tests, 2,088 passed in
+133.14 s and eight were skipped for the documented longdouble limits.
+All 195 targeted UI tests passed at both 1× and 2×. Tests that inspect
+negative traces now explicitly select Both. Pixel equality and scientific
+tolerances are unchanged. Ruff lint and format, strict mypy, pip check
+and isolated Qt-free imports of all 15 scientific modules passed.
+Offscreen previews used synthetic systems. No visible native test ran
+during automated validation. The final checkpoint review repeated 388
+targeted tests in 44.94 s with no failures or skips, including schema 3
+compatibility, snapshot publication, rendering and cursor interaction.
+
+The visual approval does not establish quantitative native performance.
+Check rendering latency during overlapping calculations, rapid schematic
+edits, cursor motion, project changes and shutdown on the native display.
+Phase 7.4 will simplify [diagram headers](ui-design-guidelines.md#diagram-headers-in-phase-74).
+After the checkpoint prioritize Phase 7.2.2-A research on
+[practical analysis with incomplete angular coverage](spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
+before Phase 7.3. Neither package has started.
+
+## Initial combined package for phases 7.1.4-B, 7.1.4-C and 7.2
+
+On main at 22a08d8 the desktop now has [local scientific preferences](live-spatial.md#desktop-analysis),
+independent sign filters, latest-request background calculation and the
+[interactive Spinorama diagram](simulation-workspace.md#spatial-analysis).
+All assumptions initially default to off. System symmetry and experimental
+E90 settings persist across project and version changes and restarts.
+The project schema stays at 3. No new dependencies or scientific formulas.
+The window restores normal geometry and maximization. Data Tips keep
+their previous horizontal choice and stay above the anchor subject to
+top-edge containment.
+
+[Apple Silicon measurements](live-spatial.md#apple-silicon-integration-measurements)
+cover two to four ways and overlapping edits. The median three-way GUI
+refresh for a full sweep fell from 103.75 to 18.78 ms. Native performance
+measurements for rapid edits and redraws remain outstanding.
+Inspect both themes, minimum sizes and scaling, both DI and level tips,
+estimated labels, per-result evidence, filters and settings after restart.
+Check cancellation, switching versions and opening another project during
+calculation. Windows, Linux and Intel have not been tested for these changes.
+Phase 4.4 external validation, sonograms, delay analysis and Phase 7.4
+remain separate. No formal CTA compliance or general E90 accuracy is claimed.
+
+### Integration validation notes
+
+Final Apple Silicon validation on Python 3.13.18 and PySide6 6.12.1
+used Qt Offscreen and pytest with warnings as errors. Of 2,086 collected,
+2,078 passed in 124.87 s with zero failures and only the eight documented
+longdouble skips. The additional 120-test 2× run passed. Ruff lint and
+format, strict mypy, pip check, isolated imports of all 15 scientific
+modules, local Markdown links and Git integrity and whitespace passed.
+No visible native UI test or Git checkpoint was performed.
+
+The first integrated full run caught a cache measurement starting before
+the initial Spinorama paint. Publication and queued scene updates are
+separate. Two reuse tests now await publication and capture the six
+panels once before recording keys. The cursor path must still reuse
+the exact same keys. The underlying Driver image equality test remains
+unchanged. Three repetitions passed per scale. The shared physical
+forward axis now makes the former last vertical trace order-dependent,
+so its numerical test selects −15° explicitly with unchanged tolerances.
+Other legacy assertions now check Spinorama and matching sign-pair hues.
+
+## Apple Silicon baseline correction at 22a08d8
+
+Before live integration, Qt Offscreen with warnings as errors gave 2,056
+passes, eight expected longdouble skips and one failure in 448.18 s.
+The original Driver cursor replacement test failed repeatedly in isolation
+and in suite order. The cached 363 × 170 image missed 286 pixels on the
+110 dB grid edge (x 53–346 at y 38), or 580 pixels at 2×. Alpha, text,
+curves, highlights, tips and measurement state agreed. Recapturing or
+hiding the overlay made no difference in either theme. Hiding the grid
+removed the discrepancy. The same edge mapped to 9.999999999999998 in
+the plot and exactly 38 under its 28 px header. Qt clipped the first row.
+
+The cosmetic grid now rounds transformed coordinates to ten decimal
+places in logical pixels before painting. Scientific coordinates, caching
+and exact pixel comparisons are unchanged. Two translated-edge tests fail
+on the old renderer and pass on the new one. Three isolated reruns and
+69 related tests passed at each scale. Median cursor plus paint stayed
+near 0.7 ms with one image per 120 moves and 40 images per 40 replacements
+(about 3.7 ms each). Renewed baseline on ARM64 Python 3.13.18 passed
+2,059 of 2,067 in 516.83 s with just the eight established longdouble
+skips (three exponent, three underflow and two precision). Ruff, format,
+strict mypy, pip check, 15 isolated simulation imports and diff checks passed.
+
 ## Phase 7.1.4-A completed and approved
 
 Based on `afb8ce9` on Intel macOS 15.5 with Python 3.13.3, NumPy 2.5.5
@@ -26,16 +137,11 @@ from 50.19 ms for a two-way E90 example to 255.14 ms for a complete
 four-way example. Median unchanged requests were below 2 ms. Full
 desktop rendering and other platforms remain unverified.
 
-**Next, pending separate authorization.** [7.1.4-B – Spatial Calculation
-Settings and Project Persistence](live-spatial.md#proposal-for-714-b)
-proposes schema 4 with lossless in-memory migration from schemas 1–3.
-[7.1.4-C](live-spatial.md#performance-requirements-for-714-c) will
-investigate responsive recalculation and rejection of stale results.
-Study [angular interpolation with measured data](live-spatial.md#evidence-required-before-adding-interpolation-controls)
+The original per-version storage proposal is superseded. Use
+[local preferences](live-spatial.md#desktop-analysis). Study
+[angular interpolation with measured data](live-spatial.md#evidence-required-before-adding-interpolation-controls)
 before adding further controls.
 
-The next suitable UI package pairs [window geometry](product-requirements.md#window-geometry--position-persistence)
-with the [Data Tip positioning correction](product-requirements.md#measurement-cursor-data-tip-positioning).
 Coordinate [frequency label density](product-requirements.md#frequency-axes-in-phase-74)
 across comparable visible plots in 7.4. Preserve the existing
 [roadmap](spinorama.md#approved-roadmap), the local research archives,
@@ -76,10 +182,9 @@ absolute Sound Power errors of 0.371 dB across the three conventional
 examples and 1.002 dB across all five. These results establish neither
 general accuracy nor CTA-2034-A compliance.
 
-The approved direction for [Phase 7.1.4](architecture.md#spatial-integration-in-714-a)
-uses independent, initially disabled horizontal symmetry, vertical
-symmetry and rear estimation settings per crossover version. Copy them
-on duplication. The quality display still requires visual approval.
+The earlier per-version settings proposal was superseded by
+[application-wide preferences](live-spatial.md#desktop-analysis).
+The quality display still requires visual approval.
 
 The [roadmap](spinorama.md#approved-roadmap) also records contextual
 simulation diagnostics in 7.4, future inductor labels and specifications,
@@ -155,8 +260,8 @@ of all twelve simulation modules passed. No new native UI or other
 platform acceptance is implied.
 
 The [7.1.4 settings and Directivity filters](product-requirements.md#spatial-settings-and-directivity-in-phase-714)
-and [shared menu conventions](ui-design-guidelines.md#planned-context-menu-consistency)
-are documented future work. Preserve angular provenance through 7.2 to
+are now implemented. [Shared menu conventions](ui-design-guidelines.md#planned-context-menu-consistency)
+remain future work. Preserve angular provenance through 7.2 to
 7.4. Phase 4.4 and further platform validation remain outstanding.
 
 ## Measurement Cursor, Data Tips and curve highlighting approved

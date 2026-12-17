@@ -217,6 +217,16 @@ with the same scientific conventions and engine version when comparing
 results. Schema compatibility alone cannot guarantee identical solver output
 across engine changes.
 
+## Spatial preferences
+
+Spatial Calculation Settings are local application preferences. Schema 3
+has no spatial settings field, version extension or associated migration.
+The existing readers for schemas 1–3 are unchanged. Opening, duplicating
+or switching a version leaves this computer's options in effect. Changing
+them leaves all project archive members and the modified flag untouched.
+For reproducibility, communicate the three selected options separately
+and check the [actual assumptions](result-quality.md) for each result.
+
 ## Limits and failure handling
 
 The reader checks the ZIP end record and bounds the central directory

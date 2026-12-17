@@ -38,11 +38,15 @@ def move(d: InteractiveDiagram, x: float, y: float) -> None:
 def test_latest_position_and_no_recalculations(qtbot: QtBot) -> None:
     session = sweep()
     w = show(qtbot, session)
+    qtbot.waitUntil(lambda: not w.results.busy)
     d = w.diagrams
     info = d.response.inspection
     info.cursor.trigger()
     settle()
     before = session.project, session.simulation.current
+    # Publication and painting are separate. Capture all six plots once
+    # before checking that cursor-only movements reuse the same pixels.
+    w.diagrams.grab()
     keys = [p.cache.image.cacheKey() for p in info.group]
     assert all(keys)
     with (
@@ -306,3 +310,37 @@ def test_driver_tips_follow_replaced_originals(qtbot: QtBot) -> None:
     ai.inspect(2, 86)
     assert ai.overlay.text.splitlines() == [frequency(100), number(86) + " dB SPL"]
     check_pixels(a)
+
+
+@pytest.mark.parametrize("scale", [1, 2])
+def test_grid_edge_with_and_without_header(qtbot: QtBot, scale: int) -> None:
+    """A clipped top grid line must survive both plot and whole-widget grabs."""
+    from PySide6.QtGui import QImage, QPainter, QPen, QTransform
+    from PySide6.QtWidgets import QStyleOptionGraphicsItem
+
+    from loudspeakerstudio.ui.diagrams import _grid
+
+    grid = _grid((), (110,), 60, 110)
+    grid.setPen(QPen(Qt.GlobalColor.white, 0))
+
+    def render(header: int) -> QImage:
+        image = QImage(
+            360 * scale,
+            (142 + header) * scale,
+            QImage.Format.Format_ARGB32_Premultiplied,
+        )
+        image.setDevicePixelRatio(scale)
+        image.fill(Qt.GlobalColor.black)
+        with QPainter(image) as painter:
+            painter.setClipRect(0, header + 10, 360, 92)
+            painter.setWorldTransform(
+                QTransform(
+                    99, 0, 0, -1.8319999999999999, -76, 211.51999999999998 + header
+                )
+            )
+            grid.paint(painter, QStyleOptionGraphicsItem())
+        return image.copy(0, header * scale, 360 * scale, 142 * scale)
+
+    local = render(0)
+    assert local == render(28)
+    assert local.pixelColor(200 * scale, 10 * scale).red() == 255

@@ -28,8 +28,7 @@ visual defaults, which can change after native desktop review.
 
 ### Window Geometry & Position Persistence
 
-Schedule this [approved refinement](product-requirements.md#window-geometry--position-persistence)
-for the next suitable UI package. It need not wait for 7.4. Center a
+Follow the [window requirements](product-requirements.md#window-geometry--position-persistence). Center a
 sensibly sized first window in the available area of an appropriate
 screen. Exclude the menu bar, Dock, taskbar and other reserved areas.
 Restore the last valid normal position and size on restart, then restore
@@ -444,7 +443,7 @@ more distinct than grids and leave higher contrast available for future curves.
 | Diagram | Initial vertical viewport | Major step |
 | --- | --- | --- |
 | SPL | 60 to 110 dB SPL | 5 dB |
-| Power & DI | No shared ordinate or assumed power reference | None |
+| Spinorama | Level 60–110 dB before fitting, DI −10 to +20 dB | 5 dB |
 | Impedance | 0 to 40 Ω | 5 Ω |
 | Acoustic Phase | −180° to +180° | 45° |
 | Horizontal Directivity | 60 to 110 dB until levels are available | 5 dB |
@@ -479,7 +478,7 @@ space. Use two equal columns in this order.
 | Left | Right |
 | --- | --- |
 | SPL | Acoustic Phase |
-| Impedance | Power & DI |
+| Impedance | Spinorama |
 | Horizontal Directivity | Vertical Directivity |
 
 Fit the initial level range to the available angles in each plane. Keep
@@ -493,8 +492,12 @@ including keyboard shortcuts. Keep visibility local to the diagram.
 Use consistent hues for equal signed angles across planes and highlight 0°
 with a heavier neutral trace. Shorten Horizontal or Vertical to H or V and
 Acoustic Phase to Phase when necessary. Use H Dir. or V Dir. at minimum width. Keep both columns equally usable.
-Identify Power & DI as unimplemented until Spinorama replaces it in this
-position. Keep project status independent of availability.
+Use a compact gear for local scientific settings. In narrow Spinorama
+and Directivity headers the menu symbol replaces the Curves text.
+Keep the left scale for acoustic levels. Draw dashed indices with a
+separate adjustable DI range, without right-hand ticks or reserved
+label space. Identify the independent scale in Curves and show actual
+index values in dB in Data Tips. Keep project status independent of availability.
 
 ### Verification
 
@@ -539,7 +542,7 @@ and theme.
 ### Configurable diagrams in Phase 7
 
 Use **Spinorama** for the [six related curves](product-requirements.md#spinorama-and-spatial-results).
-CTA-2034 names the method. List **Predicted In-Room Response** separately.
+CTA-2034 names the method. Include **Predicted In-Room Response** as PIR.
 Distinguish standard results, estimates and insufficient coverage.
 
 These are approved future interactions. Use a compact layout selector
@@ -605,18 +608,31 @@ Preserve optimized cursor and highlighting behavior across view changes.
 
 #### Diagram headers in Phase 7.4
 
-For the future configurable workspace, align measurement and simulation
-headers in three regions. Place the title on the left, **Curves** and
-other diagram-specific selectors in the center, and units and axis
-adjustment controls on the right. Anchor the center region independently
-of title length so selectors line up across diagrams of equal width.
+The approved Phase 7.4 layout reduces header clutter. Align the title
+left, one compact primary selector where relevant in the center and
+the applicable unit right. Anchor the center independently of title
+length and reserve space so changing values and modes never shift controls.
 
-Check narrow and wide diagrams, long titles, minimum window dimensions,
-enlarged fonts, high-DPI scaling and both themes. Cover configurable
-layouts, maximized individual diagrams, Spinorama and both sonogram
-orientations. Avoid overlap, clipping and unnecessary truncation of
-controls. Include the Directivity sign selectors in these checks.
-Refine the exact responsive behavior during Phase 7.4.
+- Retire permanent + and − range buttons. Keep existing mouse and
+  keyboard operations and discoverable context-menu actions for range
+  adjustment, **Axis Settings** and **Reset View**. No operation should
+  depend on an undocumented shortcut.
+- Use **Curves · Positive**, **Curves · Negative** or **Curves · Both**
+  for Directivity. Group mode choices separately from individual curves
+  and **Show All**. Retain each plane's saved mode, Positive on first use,
+  visibility across filters, provenance, colors and line styles. Omit
+  **Hide All**.
+- Move **Spatial Calculation Settings** and **Result details** into
+  Spinorama's primary **Curves** menu as clearly visible actions. Remove
+  the separate gear. Preserve local storage, defaults, recalculation rules
+  and access to each function without extra nested menus.
+
+Preserve coordinated adaptive frequency labels and shared navigation.
+Check keyboard focus, accessible names, long titles, both themes,
+minimum and normal sizes, enlarged fonts and high-DPI scaling across
+configurable layouts, maximized diagrams and both sonogram orientations.
+Use compact labels or accessible overflow where needed. Keep the active
+mode visible and every operation reachable.
 
 #### Simulation feedback in Phase 7.4
 
@@ -628,15 +644,16 @@ estimated curves concisely. Keep scientific context available on demand.
 Preserve the Measurement Cursor, diagram-specific Data Tips and dynamic
 curve highlighting.
 
-#### Planned spatial controls in Phase 7.1.4
+#### Spatial controls in Phase 7.1.4
 
 Make **Spatial Calculation Settings** easy to reach while editing a
-crossover. Offer **Assume horizontal symmetry** and **Assume vertical
+crossover. Keep the dialog compact with three checkboxes, tooltips
+and one short note on E90 suitability. Offer **Assume horizontal symmetry** and **Assume vertical
 symmetry** independently, initially off. Explain that an available
 opposite response may fill a missing direction in that plane and that
 originals always take precedence. Update affected calculations on change
-without repeated dialogs. Reflect the active crossover version's settings
-and copy them on duplication. Keep view preferences independent so
+without repeated dialogs. Persist these choices across projects,
+versions and restarts in application preferences. Keep view preferences independent so
 changing the display never modifies the project.
 
 Add **Estimate rear radiation** as a third independent setting, also
@@ -644,7 +661,8 @@ initially off. Explain that it estimates missing rear energy for suitable
 conventional front-radiating loudspeakers. Keep the model choice simple
 without exposing research variants or repeated modal confirmations.
 Clearly label **Estimated Sound Power** and **Estimated SPDI**. Offer
-**Available-Angle Energy Average** separately as an optional curve.
+**Available-Angle Energy Average** as a separate dotted curve, visible
+by default when supported. Remember explicit Spinorama selections.
 Never fill an unavailable Sound Power trace with another quantity.
 Show the assumption, supported directions and weight, original measurements,
 reflections by plane, interpolation and [model limitations](rear-energy.md).
@@ -660,10 +678,12 @@ Distinguish measured inputs from a simulated system. Use **Unavailable**
 with the blocking cause for a missing curve and identify undefined bins
 locally. Do not equate either with zero energy. Preserve cursor, Data Tips
 and dynamic highlighting without extra permanent paragraphs or repeated
-alerts. The exact layout still requires visual approval.
+alerts. The Phase 7.2.1 layout has received native visual approval.
 
-In each Directivity header, place a compact segmented control or equivalent
-beside **Curves**. **Positive** includes 0° and positive angles,
+In each Directivity header, display the active mode on a text button
+beside **Curves**. Reserve the width of the longest mode at the current
+font size. Default each plane independently to **Positive** unless a
+saved selection exists. **Positive** includes 0° and positive angles,
 **Negative** includes 0° and negative angles and **Both** includes all
 signs. Keep 0° neutral, distinct and initially visible. Remember individual
 visibility choices even for 0° when switching modes. Start with original
@@ -763,7 +783,7 @@ empty space or on leaving the plot. Hover alone shows no measurement
 markers, Data Tip or synchronized lines.
 
 Toggle **Measurement Cursor** from either Drivers plot or any implemented
-Crossover frequency diagram. Exclude Power & DI.
+Crossover frequency diagram, including Spinorama.
 Synchronize one frequency in Hz within the workspace. Project the dashed
 vertical line independently onto each logarithmic axis and hide it beyond
 that view. Mark the valid level, impedance or phase with a small
@@ -790,6 +810,7 @@ Show only the selected curve, omitting duplicate names and identifiers.
 | Acoustic Phase | Component and driver or Sum, acoustic phase in degrees |
 | Crossover Impedance | System, total magnitude in Ω and valid electrical phase |
 | Horizontal or Vertical Directivity | Signed angle in that plane and level with its reference |
+| Spinorama | Curve name, estimation label where relevant and level or DI in dB |
 | Drivers Frequency Response | Known measurement direction, dB SPL and valid acoustic phase |
 | Drivers Impedance | Driver, measured magnitude in Ω and valid electrical phase |
 
@@ -828,10 +849,11 @@ workspace when both are off.
 
 #### Data Tip positioning correction
 
-For the next suitable UI package, address the [reported vertical flip](product-requirements.md#measurement-cursor-data-tip-positioning)
-alongside window geometry. Reproduce and trace the placement decisions
-before editing them. Preserve the existing horizontal algorithm, offsets,
-side changes and edge handling. Decouple vertical placement if necessary.
+The [reported vertical flip](product-requirements.md#measurement-cursor-data-tip-positioning)
+came from jointly scoring both coordinates. Keep the existing horizontal
+collision algorithm and offsets. Set the top to the greater of the plot
+top and the pointer height minus the tip height and nine logical pixels.
+
 Keep the tip above the cursor and retain the current top-edge containment.
 Do not flip below on movement, curve selection or horizontal side changes.
 

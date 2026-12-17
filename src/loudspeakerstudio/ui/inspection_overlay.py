@@ -125,7 +125,10 @@ def _place(
                 )
             distance = (rect.center() - anchor).manhattanLength()
             choices.append((area, distance, rect))
-    return min(choices, key=lambda c: c[:2])[2]
+    # Retain the original collision scoring for horizontal placement only.
+    rect = min(choices, key=lambda c: c[:2])[2]
+    rect.moveTop(max(bounds.top(), anchor.y() - height - 9))
+    return rect
 
 
 class Overlay(QWidget):

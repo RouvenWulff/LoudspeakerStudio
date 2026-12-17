@@ -7,7 +7,8 @@ from math import ceil, floor
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QResizeEvent
+from PySide6.QtWidgets import QToolButton
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
@@ -24,15 +25,19 @@ class Curve:
     rank: int = 0
     total: bool = False
     angle: float | None = None
+    dashed: bool = False
+    dotted: bool = False
+    index: bool = False
+    origin: str = ""
 
     def color(self, theme: Theme) -> QColor:
         if self.total:
             return QColor("#F0F2F4" if theme == DARK else "#20252B")
-        # Keep a signed angle's hue stable even if another sweep is incomplete.
+        # Keep an angle magnitude's hue stable even if another sweep is incomplete.
         if self.angle is not None:
             # Advance by the golden angle per 5° of measured direction.
             period = 5 * 360 / 137.508
-            hue = (187 + 360 * ((self.angle % period) / period)) % 360
+            hue = (187 + 360 * ((abs(self.angle) % period) / period)) % 360
             return QColor.fromHslF(hue / 360, 0.7, 0.66 if theme == DARK else 0.35)
         return QColor.fromHsl(
             (187 + 137 * self.rank) % 360, 175, 170 if theme == DARK else 90
@@ -58,11 +63,14 @@ class _SolvedDiagram(InteractiveDiagram):
         for c in self.curves:
             yield c.name, c.color(self.theme), c.total
 
+    def ordinate_values(self, c: Curve) -> Samples:
+        return c.phase if self.primary_phase else c.magnitude
+
     def samples(self) -> Iterator[tuple[Samples, Samples, Samples | None]]:
         for c in self.curves:
             yield (
                 c.hz,
-                c.phase if self.primary_phase else c.magnitude,
+                self.ordinate_values(c),
                 c.phase if self.phase_overlay else None,
             )
 
@@ -100,7 +108,7 @@ class _SolvedDiagram(InteractiveDiagram):
             for item, values, bounds, enabled in (
                 (
                     left,
-                    c.phase if self.primary_phase else c.magnitude,
+                    self.ordinate_values(c),
                     self.state.magnitude,
                     True,
                 ),
@@ -182,7 +190,10 @@ def _samples(
 
 def _style_curve(item: pg.PlotDataItem, curve: Curve, theme: Theme) -> None:
     color = curve.color(theme)
-    item.setPen(pg.mkPen(color, width=2.6 if curve.total else 1.4))
+    style = Qt.PenStyle.DashLine if curve.dashed else Qt.PenStyle.SolidLine
+    if curve.dotted:
+        style = Qt.PenStyle.DotLine
+    item.setPen(pg.mkPen(color, width=2.6 if curve.total else 1.4, style=style))
     item.setZValue(3 if curve.total else 1)
     item.setSymbolBrush(color)
 
@@ -203,7 +214,24 @@ class TraceDiagram(_SolvedDiagram):
         assert scale is not None
         super().__init__(title, unit, scale)
         self.automatic = True
+        self._waiting: list[Layer] = []
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        self.curve_button: QToolButton | None = None
+        self.selector_width = 0
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if self.curve_button:
+            title = "Spinorama" if self.state.directivity else "H Dir."
+            threshold = (
+                self.title.fontMetrics().horizontalAdvance(title)
+                + self.fontMetrics().horizontalAdvance("CurvesdB SPL")
+                + 2 * self.controls.plus.width()
+                + self.selector_width
+                + 38
+            )
+            self.curve_button.setText("☰" if self.width() < threshold else "Curves")
 
     @property
     def traces(self) -> list[pg.PlotDataItem]:
@@ -225,6 +253,8 @@ class TraceDiagram(_SolvedDiagram):
             return
         limits: list[float] = []
         for curve in curves:
+            if curve.index:
+                continue
             finite = curve.magnitude[np.isfinite(curve.magnitude)]
             if finite.size:
                 limits.extend((float(finite.min()), float(finite.max())))
@@ -243,5 +273,64 @@ class TraceDiagram(_SolvedDiagram):
         if self.automatic:
             self.state = replace(self.state, magnitude=self.defaults.magnitude)
 
+    def suspend(self) -> None:
+        """Hide old samples during edits but keep reusable graphics items."""
+        if self._waiting:
+            return
+        self._waiting, self.layers = self.layers, []
+        for line, _ in self._waiting:
+            line.hide()
+        self._render([], self.unit.text(), "Updating…")
+
     def display(self, curves: list[Curve], message: str, unit: str) -> None:
+        if self._waiting:
+            self.layers, self._waiting = self._waiting, []
         self._render(curves, unit, message)
+
+
+class SpinoramaDiagram(TraceDiagram):
+    """Project index curves onto the common viewport for rendering and hit tests."""
+
+    def __init__(
+        self, title: str, unit: str, scale: tuple[int, int, int] | None
+    ) -> None:
+        super().__init__(title, unit, scale)
+        self.defaults = self.state = replace(self.state, directivity=(-10, 20))
+        self._indices: dict[Curve, Samples] = {}
+        self._projection = self._mapping()
+
+    def _mapping(self) -> tuple[float, float, float]:
+        low, high = self.state.magnitude
+        assert self.state.directivity
+        bottom, top = self.state.directivity
+        return low, bottom, (high - low) / (top - bottom)
+
+    def ordinate_values(self, c: Curve) -> Samples:
+        return self._indices[c] if c.index else c.magnitude
+
+    def tip_value(self, index: int, value: float) -> tuple[float, str]:
+        if not self.curves[index].index:
+            return super().tip_value(index, value)
+        low, bottom, slope = self._mapping()
+        return bottom + (value - low) / slope, "dB"
+
+    def _render(self, curves: list[Curve], unit: str, message: str) -> None:
+        low, bottom, slope = self._mapping()
+        self._projection = self._mapping()
+        self._indices = {
+            c: low + (c.magnitude - bottom) * slope for c in curves if c.index
+        }
+        super()._render(curves, unit, message)
+
+    def update_display(self) -> None:
+        # Navigation changes the projection even when the data stay unchanged.
+        low, bottom, slope = self._mapping()
+        if self._projection == self._mapping():
+            super().update_display()
+            return
+        self._projection = self._mapping()
+        for c, (line, _) in zip(self.curves, self.layers, strict=True):
+            if c.index:
+                self._indices[c] = low + (c.magnitude - bottom) * slope
+                _samples(line, c.hz, self._indices[c], phase=False)
+        super().update_display()

@@ -5,7 +5,23 @@ Phase 7.1.3-D adds an optional read-only inspection step. The
 completed calculation objects. It never solves a circuit, generates an
 angle, interpolates a spectrum or recomputes a curve. Its reports contain
 no Qt, session or file-format objects. The [live spatial request](live-spatial.md)
-uses these reports per frequency range. Persistent settings remain future work.
+uses these reports per frequency range. In Spinorama open
+**Curves → Result details** and select a result or reflection group.
+The report presents availability, frequency range, non-finite samples,
+actual origins and assumptions, supporting and missing directions,
+dependencies and diagnostics. Derived indices show the input reports
+for their own frequency bands. Supported weight describes coverage.
+E90-v1 remains experimental. A preference being enabled says nothing
+about whether the model was applied.
+
+The unavailable entries and result details use the same evidence.
+For E90 they distinguish a disabled option, regular power already
+available, partial rear support, a missing plane and incomplete front
+support. A shared forward direction alone cannot establish either
+plane's off-axis coverage. With horizontal data only, the details identify
+missing vertical front coverage and the need for support through ±90°
+in both planes. Conflicting recordings or incompatible references are
+reported when identified by the calculation. No substitute curve is drawn.
 
 ## Inspecting a result
 
@@ -205,8 +221,8 @@ input evidence.
 and simulated systems, input-order independence, group-specific weights,
 multiple simultaneous derivations, nulls, invalid data, immutable shared
 buffers and isolated imports. The [live calculation](architecture.md#spatial-integration-in-714-a)
-uses the same report. [Presentation](ui-design-guidelines.md#planned-spatial-controls-in-phase-714)
-remains future work. The separate [research record](rear-energy.md)
+uses the same report. [Presentation](ui-design-guidelines.md#spatial-controls-in-phase-714)
+uses the returned metadata. The separate [research record](rear-energy.md)
 preserves the corrected crossover comparison and five measured cases.
 
 The local reproduction also checked 160 deterministic shuffled input

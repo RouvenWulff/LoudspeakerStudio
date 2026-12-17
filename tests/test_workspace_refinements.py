@@ -24,6 +24,7 @@ from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.application.simulation import AcousticReference, elements
 from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
 from loudspeakerstudio.ui.main_window import MainWindow
+from loudspeakerstudio.ui.preferences import Side
 
 SWEEPS = {H: (-30, 0, 15, 30), V: (-30, -10, 0, 25)}
 
@@ -104,6 +105,8 @@ def check_sweep(w: MainWindow, gain: float) -> None:
 def test_sweep_and_phase(qtbot: QtBot, theme: Theme) -> None:
     s = sweep()
     w = show(qtbot, s)
+    for side in (H, V):
+        w.results.preferences.set_side(side, Side.BOTH)
     w.apply_theme(theme)
     settle()
     d = w.diagrams
@@ -135,8 +138,10 @@ def test_sweep_and_phase(qtbot: QtBot, theme: Theme) -> None:
             == curve.color(theme)
         )
         assert item.opts["pen"].widthF() == left[0].opts["pen"].widthF()
-    for menu in w.results.angle_menus.values():
-        assert len({c.color(theme).name() for c in menu.available.values()}) == 4
+    for plane, menu in w.results.angle_menus.items():
+        assert len({c.color(theme).name() for c in menu.available.values()}) == len(
+            {abs(a) for a in SWEEPS[plane]}
+        )
         assert menu.available[0].color(theme) == d.phase.curves[-1].color(theme)
     assert w.results.angle_menus[H].available[-30].color(
         theme
@@ -147,6 +152,8 @@ def test_sweep_and_phase(qtbot: QtBot, theme: Theme) -> None:
 def test_refresh_all_directions(qtbot: QtBot) -> None:
     s = sweep()
     w = show(qtbot, s)
+    for side in (H, V):
+        w.results.preferences.set_side(side, Side.BOTH)
     resistor = s.project.active_version.circuit.components[1]
     a, b, loose = elements(s.project)
     s.edit_component(resistor.component_id, "resistance_ohm", "24")
@@ -171,6 +178,8 @@ def test_refresh_all_directions(qtbot: QtBot) -> None:
 def test_independent_curve_controls_without_recalculation(qtbot: QtBot) -> None:
     s = sweep()
     w = show(qtbot, s)
+    for side in (H, V):
+        w.results.preferences.set_side(side, Side.BOTH)
     ctrl = w.results
     model = ctrl.model
     before = s.project, model.current, ctrl.angular
@@ -221,6 +230,8 @@ def test_independent_curve_controls_without_recalculation(qtbot: QtBot) -> None:
 def test_angular_failures_and_scoped_range(qtbot: QtBot) -> None:
     s = sweep(gaps=True)
     w = show(qtbot, s)
+    for side in (H, V):
+        w.results.preferences.set_side(side, Side.BOTH)
     ctrl = w.results
     check_sweep(w, 0.5)
     menu = ctrl.angle_menus[H].button.menu()
@@ -244,6 +255,7 @@ def test_independent_angular_metadata_and_conflict(qtbot: QtBot) -> None:
     s = sweep()
     w = show(qtbot, s)
     ctrl = w.results
+    ctrl.preferences.set_side(H, Side.BOTH)
     before = ctrl.angular
     records = [
         next(

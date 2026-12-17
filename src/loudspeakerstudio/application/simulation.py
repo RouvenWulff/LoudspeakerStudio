@@ -422,6 +422,34 @@ class WorkspaceSimulation:
             )
         return refs
 
+    def spatial_identity(self, active: Project) -> tuple[object, ...]:
+        """Extend the last conventional request with the entire active sweep."""
+        records = tuple(
+            m
+            for c in elements(active)
+            if c.driver_id
+            for m in active.get_driver(c.driver_id).definition.acoustic_measurements
+        )
+        return (
+            self,
+            self._last,
+            records,
+            tuple(self.metadata.items()),
+            tuple(self.context_choices.items()),
+        )
+
+    def detached(self, cache: SpatialCache) -> "WorkspaceSimulation":
+        """Capture immutable results and private mutable state, without UI callbacks."""
+        owner = WorkspaceSimulation(self.project_id)
+        owner.metadata = self.metadata.copy()
+        owner.context_choices = self.context_choices.copy()
+        owner.confirmed = self.confirmed
+        owner.direction = self.direction
+        owner.current = self.current
+        owner._last = self._last
+        owner._spatial = cache
+        return owner
+
     def spatial(
         self,
         project: Project,

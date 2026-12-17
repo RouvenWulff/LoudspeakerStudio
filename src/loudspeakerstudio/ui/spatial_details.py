@@ -1,0 +1,218 @@
+"""On-demand explanations from the same quality records as the plotted samples."""
+
+import numpy as np
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QComboBox, QDialog, QTextBrowser, QVBoxLayout, QWidget
+
+from loudspeakerstudio.application.spatial import SpatialSnapshot
+from loudspeakerstudio.simulation.energy import FRONT
+from loudspeakerstudio.simulation.quality import Reason, ResultQuality
+from loudspeakerstudio.simulation.spatial import PhysicalKey
+
+AAEA = "Available-Angle Energy Average"
+INDEX = {"SPDI", "ERDI", "Estimated SPDI"}
+GROUPS = {
+    "Acoustic levels": (
+        "On Axis",
+        "Listening Window",
+        "Early Reflections",
+        "Sound Power",
+        "Estimated Sound Power",
+        "PIR",
+    ),
+    "Directivity indices (independent scale, dB)": ("SPDI", "Estimated SPDI", "ERDI"),
+    "Additional": (AAEA,),
+}
+NAMES = {
+    "Estimated Sound Power": "Sound Power (Estimated)",
+    "Estimated SPDI": "SPDI (Estimated)",
+}
+
+
+def curve_hint(q: ResultQuality) -> str:
+    """Identify display conventions separately from scientific origin."""
+    if q.curve.name == AAEA:
+        return "Dotted line · Energy average over supported directions only."
+    notes = []
+    if q.estimated:
+        notes.append("Experimental E90-v1 estimate.")
+    if q.curve.name in INDEX:
+        notes.append(
+            "Dashed line · Independent DI scale. Read dB with Measurement Cursor."
+        )
+    return " ".join(notes)
+
+
+def _label(name: str) -> str:
+    if name in {"floor", "ceiling", "front", "side", "rear"}:
+        return name.capitalize() + " reflections"
+    return NAMES.get(name, name)
+
+
+def _angle(k: PhysicalKey) -> str:
+    return ("" if k[0] == "axis" else k[0][0]) + f"{k[1]:g}°"
+
+
+_REASONS = {
+    Reason.ESTIMATION_DISABLED: "Rear estimation is off.",
+    Reason.COMPLETE_POWER: "Regular Sound Power is already available.",
+    Reason.PARTIAL_REAR: "E90 cannot use partial rear coverage.",
+    Reason.DUPLICATE: "Conflicting recordings for the same direction.",
+    Reason.REFERENCE: "Incompatible measurement references.",
+    Reason.MISSING_PHASE: "Required phase data are missing.",
+    Reason.GRID: "Check the shared frequency range and range permissions.",
+    Reason.NUMERICAL_RANGE: "Values exceed the supported numerical range.",
+    Reason.UNDEFINED: "Required values are undefined.",
+    Reason.MISSING_DIRECTION: "Required directions are missing or unusable.",
+    Reason.DEPENDENCY: "A required result is unavailable.",
+    Reason.INVALID_INPUT: "Check the circuit, measurements and assignments.",
+}
+
+
+def unavailable_reason(q: ResultQuality) -> str:
+    """Explain the engine's decision using its actual front-grid support."""
+    reasons = {d.code for d in q.diagnostics}
+    if Reason.INSUFFICIENT_FRONT in reasons:
+        power = next(
+            (
+                dep
+                for dep in q.dependencies
+                if dep.curve.name == "Estimated Sound Power"
+            ),
+            q,
+        )
+        if power.coverage:
+            supported = power.coverage.supported
+            absent = [
+                plane.lower()
+                for plane in ("HORIZONTAL", "VERTICAL")
+                if not any(d.key in supported for d in FRONT if d.key[0] == plane)
+            ]
+            if absent:
+                return "Missing " + " and ".join(absent) + " front coverage."
+            missing = {
+                d.key[0].lower()
+                for d in FRONT
+                if d.key not in supported and d.key[0] != "axis"
+            }
+            if len(missing) == 1:
+                return f"Incomplete {next(iter(missing))} front coverage."
+        return "Incomplete front coverage."
+    return next(
+        (text for code, text in _REASONS.items() if code in reasons),
+        "See result details for required inputs.",
+    )
+
+
+def describe(q: ResultQuality) -> str:
+    name = q.curve.name
+    status = (
+        "Estimated · E90-v1"
+        if q.estimated
+        else "Available"
+        if q.available
+        else "Unavailable"
+    )
+    lines = [_label(name) + " — " + status]
+    if not q.available:
+        lines.append(unavailable_reason(q))
+        if any(d.code == Reason.INSUFFICIENT_FRONT for d in q.diagnostics):
+            lines.append("E90 requires front coverage through ±90° in both planes.")
+    hz, values = q.curve.frequency_hz, q.curve.level_db
+    if hz is not None and values is not None:
+        unit = (
+            "dB"
+            if name in INDEX
+            else "dB SPL"
+            if q.curve.reference and q.curve.reference.absolute
+            else "dB relative"
+        )
+        lines.append(f"{hz[0]:g}–{hz[-1]:g} Hz · {unit}")
+        gaps = np.count_nonzero(~np.isfinite(values))
+        if gaps:
+            lines.append(f"{gaps} non-finite samples omitted")
+    if q.limitations:
+        lines.append("Experimental rear energy only. No rear response or phase.")
+        for item in q.limitations:
+            if item.startswith("unvalidated"):
+                lines.append(
+                    item.replace("_", " ")
+                    .capitalize()
+                    .replace("khz", "kHz")
+                    .replace("hz", "Hz")
+                )
+        exclusions = [
+            x.replace("_", " ")
+            for x in q.limitations
+            if not x.startswith("unvalidated")
+        ]
+        if exclusions:
+            lines.append("Check suitability for " + ", ".join(exclusions) + ".")
+    if q.coverage:
+        c = q.coverage
+        lines.append(
+            f"{len(c.supported)}/{len(c.required)} directions · "
+            f"{c.supported_weight:.2%} supported weight (not accuracy)"
+        )
+        lines.append("\nDirection support")
+        for kind in sorted({e.kind for e in c.supported.values()}):
+            angles = sorted(key for key, e in c.supported.items() if e.kind == kind)
+            lines.append(
+                kind.replace("_", " ").capitalize()
+                + " · "
+                + ", ".join(map(_angle, angles))
+            )
+        if missing := c.missing | c.invalid:
+            lines.append(
+                "Missing or unusable · " + ", ".join(map(_angle, sorted(missing)))
+            )
+    if q.estimated_rear_weight is not None:
+        lines.append(f"{q.estimated_rear_weight:.2%} estimated rear weight")
+    if q.dependencies:
+        lines.append(
+            "Depends on "
+            + ", ".join(
+                _label(dep.curve.name) + ("" if dep.available else " (unavailable)")
+                for dep in q.dependencies
+            )
+        )
+    for title, items in (("Sources", q.origins), ("Assumptions", q.assumptions)):
+        if items:
+            lines.append(
+                title + " · " + ", ".join(sorted(x.replace("_", " ") for x in items))
+            )
+    for note in q.diagnostics:
+        if note.code in (Reason.DEPENDENCY, Reason.INSUFFICIENT_FRONT):
+            continue
+        reason = _REASONS[note.code]
+        if reason not in lines:
+            lines.append(reason)
+    return "\n".join(lines)
+
+
+def details(parent: QWidget, snapshot: SpatialSnapshot) -> None:
+    dialog = QDialog(parent)
+    dialog.setWindowTitle("Spatial result details")
+    dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+    layout = QVBoxLayout(dialog)
+    picker = QComboBox()
+    picker.setAccessibleName("Scientific result")
+    layout.addWidget(picker)
+    text = QTextBrowser()
+    results = list(snapshot.quality.values())
+    for q in results:
+        label = _label(q.curve.name)
+        picker.addItem(label if q.available else label + " · unavailable")
+
+    def select(index: int) -> None:
+        result = results[index]
+        # Dependency bands can differ from their independently plotted curves.
+        text.setPlainText(
+            "\n\n".join(describe(q) for q in (result, *result.dependencies))
+        )
+
+    picker.currentIndexChanged.connect(select)
+    select(0)
+    layout.addWidget(text)
+    dialog.resize(560, 480)
+    dialog.open()

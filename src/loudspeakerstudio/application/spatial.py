@@ -198,6 +198,7 @@ class SpatialCache:
         self._key: tuple[object, ...] = ()
         self._prepared = Preparation()
         self._snapshot: SpatialSnapshot | None = None
+        self._sums: dict[tuple[PhysicalKey, RangeHz], SummationResult] = {}
 
     def request(
         self,
@@ -284,7 +285,13 @@ class SpatialCache:
             allow,
             settings,
         )
+        # Only the symmetry / rear policy changed. Original coherent sums
+        # and electrical solutions are independent of these system choices.
+        if self._snapshot and key[:-2] == self._key[:-2] and allow == self._key[-1]:
+            run.electrical.update(self._snapshot.electrical)
+            run.sums.update(self._sums)
         self._snapshot = run.calculate(owner.current)
+        self._sums = run.sums
         self._key = key
         return self._snapshot
 
@@ -332,7 +339,12 @@ class _Calculation:
         self.axes, self.selected, self.ambiguous = _inventory(
             records, refs, self.coords
         )
-        self.targets = {**_GRID, **_FINE, **self.axes}
+        mirrors = {
+            mirror.key: mirror
+            for d in self.axes.values()
+            if (mirror := Direction(d.plane, -d.angle_deg)).key not in _GRID
+        }
+        self.targets = {**_GRID, **_FINE, **mirrors, **self.axes}
         self.problem = ""
         self.failure: NetworkError | None = None
 

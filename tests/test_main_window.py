@@ -354,7 +354,7 @@ def test_six_empty_log_frequency_plots(window: MainWindow) -> None:
         "SPL",
         "Acoustic Phase",
         "Impedance",
-        "Power & DI",
+        "Spinorama",
         "Horizontal Directivity",
         "Vertical Directivity",
     ]
@@ -362,15 +362,15 @@ def test_six_empty_log_frequency_plots(window: MainWindow) -> None:
         "dB SPL",
         "°",
         "Ω",
-        "",
+        "dB",
         "dB",
         "dB",
     ]
     for panel in panels:
         assert panel.isVisible() and panel.empty.isVisible()
         assert panel.empty.text() and panel.empty.text() != "No data"
-        if panel.title.text() == "Power & DI":
-            assert panel.empty.text() == "Not implemented"
+        if panel.title.text() == "Spinorama":
+            assert panel.empty.text() == "No spatial data"
         assert not panel.plot.getPlotItem().listDataItems()
         assert panel.frequency.logMode
         assert panel.plot.viewRange()[0] == pytest.approx(
@@ -574,7 +574,7 @@ def test_grid_coordinates_and_empty_plots_survive_resizing(window: MainWindow) -
     # Each path consists of independent line segments in ViewBox coordinates.
     scales = {
         "SPL": range(60, 111, 5),
-        "Power & DI": range(0),
+        "Spinorama": range(60, 111, 5),
         "Impedance": range(0, 41, 5),
         "Acoustic Phase": range(-180, 181, 45),
         "Horizontal Directivity": range(60, 111, 5),

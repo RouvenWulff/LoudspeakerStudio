@@ -53,6 +53,7 @@ def flat(name: str, level: float, *, total: bool = False) -> Curve:
 def test_hover_only_and_stationary_toggle(qtbot: QtBot, theme: Theme) -> None:
     session = sweep()
     w = show(qtbot, session)
+    qtbot.waitUntil(lambda: not w.results.busy)
     w.apply_theme(theme)
     d = w.diagrams.response
     d.display([flat("Individual", 74.0), flat("Sum", 93.0, total=True)], "dB SPL")
@@ -60,6 +61,9 @@ def test_hover_only_and_stationary_toggle(qtbot: QtBot, theme: Theme) -> None:
     info = d.inspection
     h = info.overlay.highlight
     first, total = [row[0] for row in d.layers]
+    # Publication and painting are separate. Capture all six plots once
+    # before checking that cursor-only movements reuse the same pixels.
+    w.diagrams.grab()
     keys = [p.cache.image.cacheKey() for p in info.group]
     before = d.grab().toImage()
     original = session.project, session.simulation.current

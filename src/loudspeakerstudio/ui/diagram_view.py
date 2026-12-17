@@ -40,6 +40,7 @@ class DiagramView:
     auto_phase: bool = True
     step: int = 5
     wrapped_phase: bool = False
+    directivity: Limits | None = None
 
     def __post_init__(self) -> None:
         if not 0 < self.frequency[0] < self.frequency[1] < float("inf"):
@@ -47,6 +48,10 @@ class DiagramView:
         _check("Frequency", self.log_frequency)
         _check("Magnitude", self.magnitude)
         _check("Phase", self.phase)
+        if self.directivity is not None:
+            _check("Directivity index", self.directivity)
+            if self.directivity[0] < -150 or self.directivity[1] > 150:
+                raise ValueError("Index limits must stay between -150 and 150 dB.")
         low, high = self.vertical_limits
         if self.magnitude[0] < low or self.magnitude[1] > high:
             unit = "°" if self.wrapped_phase else "Ω" if self.impedance else "dB"

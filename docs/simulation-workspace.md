@@ -68,7 +68,7 @@ The fixed grid has three rows with equal column widths.
 | Left | Right |
 | --- | --- |
 | SPL | Acoustic Phase |
-| Impedance | Power & DI |
+| Impedance | Spinorama |
 | Horizontal Directivity | Vertical Directivity |
 
 The first Crossover split allocates 40% to editing and 60% to diagrams.
@@ -99,16 +99,24 @@ zoom and viewing position remain separate per project and version.
 4. **Horizontal Directivity** and **Vertical Directivity** show all valid
    system responses together in their respective planes. Read the system
    level versus frequency. Each angle uses its own coherent sum. A neutral
-   line highlights 0° when measured in that plane. Use the color samples
+   line highlights the physical forward axis when available. Use the color samples
    and signed labels in **Curves** to toggle individual angles or choose
    **Show All**. All **Curves** menus allow the last visible curve to be
    unchecked individually. Each panel keeps its own visibility.
    Missing recordings, phase conflicts or insufficient range are identified
-   per angle in the menu. Valid directions remain visible. No direction
-   is mirrored or extrapolated. Measurements and supported frequency
-   intervals may differ between planes. The workspace generates no spatial
-   averages. **Power & DI** remains a placeholder. The standalone
-   [Spinorama calculations](spinorama.md) have no live connection yet.
+   per angle in the menu. Valid directions remain visible. Original
+   responses take precedence over enabled system reflections.
+5. **Spinorama** presents each supported result independently. Read
+   acoustic levels on the left. Dashed SPDI, estimated SPDI and ERDI use
+   an independent range, initially −10 to +20 dB. There are no right-hand
+   ticks. Read the actual index in dB with **Measurement Cursor** and edit
+   **Directivity index (dB)** separately in **Axis Settings**.
+   The dotted **Available-Angle Energy Average** starts visible whenever
+   supported. It averages available directions and can coincide with
+   Sound Power on a full set. Estimated results are labeled in the menu
+   and Data Tip. Undefined samples leave gaps. Each curve keeps its own
+   frequency band. Use **Curves** (menu icon at narrow widths) to select
+   results and **Result details** to inspect coverage and limitations.
 
 No voltage or calibration entry is needed for ordinary FRD and ZMA files.
 **dB rel.** uses imported levels with filter gain and project adjustments.
@@ -146,7 +154,7 @@ navigation remain display choices.
 ## Inspecting a curve
 
 The shared [diagram controls](measurement-import.md#diagram-controls)
-apply to both Drivers plots and all five implemented Crossover plots.
+apply to both Drivers plots and all six Crossover plots.
 Scroll to pan vertically. Cmd + wheel on macOS or Ctrl + wheel on
 Windows/Linux adjusts the upper limit, as do the header buttons.
 Use 5 dB for SPL and both directivity plots, 5 Ω for impedance and
@@ -210,40 +218,45 @@ samples are available outside the chosen bounds. **No data** indicates absent
 results. Undefined phase, infinite impedance and −∞ level leave gaps in lines.
 An all-silent response remains −∞ dB. No magnitude floor is applied.
 
-## Planned Phase 7 presentation
+## Spatial analysis
 
-Phase 7.1.4-A exposes an [explicit application request](live-spatial.md)
-without changing desktop calculations. A later UI will add [Spatial Calculation Settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714)
-within easy reach of crossover editing. **Assume horizontal symmetry**
-and **Assume vertical symmetry** start off independently. Explain that
-missing angles may use the opposite response in the same plane, with
-original measurements always taking priority. Recalculate affected live
-and spatial results on change without repeated confirmation. All three
-scientific settings belong to the active crossover version and are copied
-on duplication. Review schema compatibility and migration before storage
-changes. View preferences remain independent of project edits.
+Open the gear in Spinorama. **Assume horizontal symmetry** and
+**Assume vertical symmetry** fill supported missing system directions
+from the opposite side of the same plane. **Estimate rear radiation**
+requests experimental E90 when eligible. Each defaults to off. These
+are application preferences that survive restart, version duplication
+and project changes. They do not edit the project. The compact dialog
+keeps the E90 suitability note visible. Hover over each checkbox for
+help. Check the assumptions for each design. [E90](rear-energy.md)
+estimates integrated rear energy for mainly forward-radiating designs.
+With horizontal measurements alone, **Curves → Result details → Sound
+Power (Estimated)** identifies missing vertical front coverage. Both
+planes need support through ±90°. Enabling E90 alone cannot supply it.
 
-**Estimate rear radiation** will also start off independently. Explain
-its restriction to suitable conventional front radiators. Identify both
-[E90 curves](rear-energy.md) as estimates and let users select
-**Available-Angle Energy Average** independently of Sound Power.
+To restore the new display defaults on an existing installation, check
+**Available-Angle Energy Average** in Spinorama's **Curves** menu when
+available and choose **Positive** separately in each Directivity header.
+Earlier versions initially hid the average without saving that default.
+An explicitly hidden Spinorama curve now stays hidden across projects
+and restarts. Saved modes including **Both** are retained. No reset of
+other preferences is required.
 
-Use the [per-result report](result-quality.md) for contextual diagnostics
-and optional details. Phase 7.4 will [remove redundant status messages](product-requirements.md#simulation-diagnostics-in-phase-74).
-Keep ordinary, estimated and unavailable curves distinct
-and preserve gaps at undefined samples. Present each index's input
-coverages separately. Follow the [live calculation boundary](architecture.md#spatial-integration-in-714-a)
-when refreshing the active circuit. The visible diagrams do not request these
-results yet.
+The [per-result report](result-quality.md) shows coverage separately
+for each input to an index. **Curves → Unavailable** gives a short
+explanation for each missing result. During [live calculation](architecture.md#spatial-integration-in-714-a)
+the updating panel excludes stale curves from display and inspection. SPL, impedance and phase can be
+inspected before the spatial results arrive. Phase 7.4 will
+[remove redundant status messages](product-requirements.md#simulation-diagnostics-in-phase-74).
 
-Each Directivity header will filter its own **Curves** selection by
-**Positive**, **Negative** or **Both**. Switching preserves selections,
+Each Directivity header displays the active filter in a fixed-width
+text button beside **Curves**. Both planes start in **Positive**.
+Choose **Positive**, **Negative** or **Both**. Switching preserves selections,
 including the initially visible neutral 0° eligible in every mode.
 Show originals and available reflected counterparts by default. Support
 measured negatives with symmetry off and interpolated directions without
 automatically showing the full 5° grid. Keep gaps. Match colors at ±θ
 and use solid positive and dashed negative curves in Both. Single sides
-may be solid. Identify provenance separately in labels or Data Tips
+are solid. Inspect provenance by hovering over the Curves menu entries
 and preserve dynamic highlighting across styles.
 
 Restore each plane's mode from local settings across projects and restarts.
@@ -264,8 +277,7 @@ options](product-requirements.md#diagram-configuration) will let users
 choose one, two, four or six diagrams and the type in each position.
 Changing layout or maximizing a panel must preserve existing results and
 inspection settings. Global layout preferences must stay separate from
-measurements and project files. Spinorama will occupy the current Power & DI
-position after live integration. Future sonograms require directional coverage
+measurements and project files. Future sonograms require directional coverage
 and a valid reference for the selected level representation. The
 [Spinorama plan](product-requirements.md#spinorama-and-spatial-results)
 specifies the calculation order, coverage requirements and estimate labels.
@@ -281,9 +293,20 @@ visibility, Measurement Cursor, Data Tips and hover highlighting.
 
 ### Data Tip positioning
 
-The next suitable UI package will investigate the [Data Tip vertical
-position change](product-requirements.md#measurement-cursor-data-tip-positioning)
-alongside window geometry. Horizontal positioning remains unchanged.
+All diagrams use the same [Data Tip placement](product-requirements.md#measurement-cursor-data-tip-positioning).
+The previous collision score could favor a lower box when avoiding
+markers. It still selects the horizontal position, including edge
+switches. Vertical placement now uses the original nine-pixel spacing
+above the pointer with containment at the top.
+
+### Window placement
+
+The first launch centers a desktop-sized window in the usable area.
+On an accepted close the local settings retain normal geometry and the
+maximized flag separately. Restoration uses logical coordinates on the
+screen with greatest overlap. Missing displays or invalid bounds cause
+recentering or clamping, subject to the minimum window size. Splitter
+preferences are independent.
 
 ### Shared navigation in Phase 7.4
 

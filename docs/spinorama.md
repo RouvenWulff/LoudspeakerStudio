@@ -640,6 +640,45 @@ metric calculation, plotting or application overhead is included.
 | Both sweeps, 142 queries | 8.341 | 9.635 | 1120.8 / 1150.3 |
 | Including complex projection | 19.741 | 22.300 | 1121.1 / 2327.2 |
 
+## Practical Spinorama with incomplete angular coverage
+
+Phase 7.2.2-A takes priority after the combined 7.2.1 checkpoint,
+before Phase 7.3. Its scope is research only. The goal
+is useful analysis with ordinary horizontal-only measurements, without
+mandatory extra measurements or calibration.
+
+Compare horizontal 0° to 90° sweeps, signed horizontal front sweeps,
+horizontal and vertical 0° to 90° sweeps, other partial and irregular
+sets and complete references. Include native 15° increments. Record the
+directions actually available and any declared symmetry separately.
+
+- Evaluate a Listening Window over available directions and directivity
+  indices restricted to supported angles. Define each domain, reference
+  and normalization explicitly. Study how useful these quantities remain
+  when vertical data are entirely absent.
+- Evaluate explicit estimates of missing vertical energy and rear
+  hemisphere energy and their effect on SPDI. Test the limitations of
+  cross-plane inference. Horizontal and vertical responses cannot be
+  assumed interchangeable. Do not extend E90 automatically to one plane.
+- Examine missing rear reflection-group contributions, Early Reflections
+  and ERDI. Consider estimated PIR only after evaluating its required
+  inputs and the propagation of their individual errors.
+
+Retain the complete-data CTA-2034-A-based interpretations and [E90-v1](rear-energy.md)
+unchanged. Label every reduced-domain quantity and estimate separately.
+Never manufacture measured directions, individual rear curves or missing
+phases. Specify when to withhold each candidate result.
+
+Use complete measured datasets with selected directions withheld and
+analytical reference systems. Compare candidates with reference results
+by frequency, coverage and radiation pattern. Report bias, error spread
+and failure cases. Include systems with different horizontal and vertical
+radiation. The owner's preliminary visual match between AAEA and a
+VituixCAD curve is encouraging. It cannot establish numerical equivalence
+or identical algorithms. When matching exports become available, check
+inputs, angular support, reference levels and frequency grids before
+comparing the curves numerically.
+
 ## Approved roadmap
 
 1. **7.1.1** implements the spatial primitives above.
@@ -660,16 +699,19 @@ metric calculation, plotting or application overhead is included.
    phase, artificial cancellation and effects on coherent driver summation.
    Reuse this work for sonograms.
 4. **7.1.4-A** is complete and approved for [live spatial requests](live-spatial.md).
-   **7.1.4-B – Spatial Calculation Settings and Project Persistence** is
-   next, subject to [schema and UI review](live-spatial.md#proposal-for-714-b).
-   **7.1.4-C** will investigate [interactive performance](live-spatial.md#performance-requirements-for-714-c).
-   Compare the [angular methods on measured data](live-spatial.md#evidence-required-before-adding-interpolation-controls)
-   before considering further controls. Retain the approved
-   [Spatial Calculation Settings and independent Directivity filters](product-requirements.md#spatial-settings-and-directivity-in-phase-714).
-   The three scientific assumptions default to off. Duplicate them with
-   the version and separate them from local Positive, Negative and Both
-   view preferences.
-5. **7.2** will replace Power & DI with Spinorama. **7.3** will add
+   **7.1.4-B** persists system assumptions locally across all designs.
+   **7.1.4-C** adds [background calculation](live-spatial.md#desktop-analysis)
+   and separate Directivity filters. Compare the [angular methods on measured data](live-spatial.md#evidence-required-before-adding-interpolation-controls)
+   before considering further controls. The conservative system interpolation
+   policy remains the desktop default.
+5. **7.2** displays the seven regular results independently, two eligible
+   E90 estimates and selectable AAEA in [Spinorama](simulation-workspace.md#spatial-analysis).
+   **7.2.1** shows supported AAEA by default, keeps an independent internal
+   DI scale and clarifies coverage and display controls. The owner approved
+   the combined desktop implementation after native visual inspection.
+   After the checkpoint, prioritize the
+   [incomplete coverage investigation](#practical-spinorama-with-incomplete-angular-coverage).
+   **7.3** will add
    horizontal and vertical sonograms. **7.3.1** will add selectable
    [Group Delay and Excess Group Delay](#delay-validation-in-phase-731).
 6. **7.4** will provide configurable layouts, individual diagram choices,

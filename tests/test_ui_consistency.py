@@ -300,12 +300,16 @@ def test_shared_controls_and_limits(qtbot: QtBot) -> None:
 @pytest.mark.parametrize("theme", [LIGHT, DARK])
 def test_workspace_cursor(qtbot: QtBot, theme: Theme) -> None:
     w = show(qtbot, sweep())
+    from loudspeakerstudio.ui.preferences import Side
+
+    for plane in w.results.angular_panels:
+        w.results.preferences.set_side(plane, Side.BOTH)
     d = w.diagrams
     panels = (d.response, d.impedance, d.phase, d.horizontal, d.vertical)
     w.apply_theme(theme)
     d.vertical.inspection.cursor.trigger()
     assert all(p.inspection.cursor.isChecked() for p in panels)
-    assert not hasattr(d.power, "inspection")
+    assert d.power.inspection.cursor.isChecked()
     assert not w.drivers.measurements.response.inspection.cursor.isChecked()
     for panel in panels:
         curve = panel.curves[0]

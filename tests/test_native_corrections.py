@@ -19,6 +19,7 @@ from loudspeakerstudio import models as m
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.application.simulation import elements
 from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
+from loudspeakerstudio.ui.preferences import Side
 from loudspeakerstudio.ui.schematic_symbols import oriented_path
 
 
@@ -53,6 +54,7 @@ def test_phase_sum_angles_and_visibility(qtbot: QtBot, theme: Theme) -> None:
         )
     )
     w = show(qtbot, s)
+    w.results.preferences.set_side(V, Side.BOTH)
     w.apply_theme(theme)
     settle()
     ctrl = w.results
@@ -68,6 +70,7 @@ def test_phase_sum_angles_and_visibility(qtbot: QtBot, theme: Theme) -> None:
     assert_allclose(
         result.acoustic.total.values, 10000 + 10000j, rtol=3e-12, atol=1e-12
     )
+    qtbot.waitUntil(lambda: not ctrl.busy)
     plots = w.diagrams
     for panel, expected in [
         (plots.horizontal, 60 + 10 * np.log10(2)),
@@ -75,14 +78,20 @@ def test_phase_sum_angles_and_visibility(qtbot: QtBot, theme: Theme) -> None:
         (plots.phase, 45),
     ]:
         assert panel.traces
+        # The physical forward axis now also appears on the vertical sweep.
+        index = (
+            [c.angle for c in panel.curves].index(-15)
+            if panel is plots.vertical
+            else -1
+        )
         assert_allclose(
-            panel.traces[-1].getData()[0],
+            panel.traces[index].getData()[0],
             np.log10(result.acoustic.total.frequency_hz),
             rtol=1e-14,
         )
-        assert_allclose(panel.traces[-1].getData()[1], expected, atol=2e-12, rtol=0)
+        assert_allclose(panel.traces[index].getData()[1], expected, atol=2e-12, rtol=0)
         assert not panel.empty.isVisible()
-    assert plots.power.empty.text() == "Not implemented"
+    assert ctrl.snapshot is not None
     assert len({c.color(theme).name() for c in ctrl.spl.curves}) == 3
     assert (
         ctrl.curves[None].color(theme).lightness() > 200

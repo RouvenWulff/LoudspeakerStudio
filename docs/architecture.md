@@ -110,7 +110,9 @@ starts without data. Logarithmic frequency spans 20 Hz to 20 kHz as an initial
 viewport only. SPL uses relative dB or calibrated dB SPL. Impedance
 uses ohms and acoustic phase uses degrees. Power and DI have no shared
 vertical scale or assumed power reference.
-All five implemented plots use the same interactive viewport as Drivers.
+All six plots use the same interactive viewport as Drivers.
+Window placement uses local settings and available logical screen
+rectangles independently of project data and saved splitter proportions.
 The display state supplies the increment and vertical bounds. Axis margins
 depend on font metrics and the presence of a secondary axis. Tick labels
 and mouse-transparent inspection overlays leave the plot rectangle stable. SPL uses
@@ -120,9 +122,10 @@ phase menu item, phase layer and phase inspection values.
 `ui.result_plots.TraceDiagram` renders individual and summed principal phase
 at the reference axis. Two further instances display the system levels for
 all valid directions in their respective planes. `ui.results.TraceMenu`
-tracks visibility by component UUID or signed angle independently for each
-instance. Rendering never feeds back into the sum. Empty angular grids imply
-no measured coverage. Power & DI remains unimplemented.
+tracks visibility by component UUID, signed angle or Spinorama result
+name independently for each instance. Spinorama saves explicit hidden
+names in local preferences. Rendering never feeds back into the sum. Empty angular grids imply
+no measured coverage. Spinorama uses an independent internal DI scale.
 
 Each workspace links its compatible inspection instances as a group.
 Only frequency is synchronized. Each member selects from its own visible
@@ -130,7 +133,7 @@ series on the original frequency grid and projects through its own axes.
 Only the hovered member builds a [Data Tip](ui-design-guidelines.md#diagram-inspection).
 Primary phase uses the same
 finite-neighbor and half-turn checks as optional phase inspection. Extend
-the group to future frequency plots such as Spinorama, Filter Transfer
+the group to future frequency plots such as Filter Transfer
 and Group Delay. Sonograms also require direction-specific coordinates.
 
 While a diagram is visible, `ui.plot_cache.PlotCache` uses a Qt graphics
@@ -187,7 +190,7 @@ lengths. Retain up to four recently used transparent images per diagram
 to cover rapid switches without repeated drawing of wrapped phase paths.
 Clear geometry and images on data, style, view or geometry changes.
 The images sit below cursor annotations and never enter the static plot
-cache. Future curve diagrams such as Spinorama can supply the same ordered
+cache. Spinorama supplies the same ordered
 item pairs. This assumes monotonically increasing frequencies and aligned,
 rectangular views, as used by the current adapters.
 
@@ -196,8 +199,9 @@ rectangular views, as used by the current adapters.
 The [spatial analysis modules](spinorama.md) depend only on the numerical
 and model layers. They consume spectra and expose no workspace state.
 The application can request them explicitly through
-[`WorkspaceSimulation.spatial`](live-spatial.md). Desktop refresh, display
-preferences and file loading do not activate spatial calculations.
+[`WorkspaceSimulation.spatial`](live-spatial.md). Desktop refresh schedules changed
+scientific inputs through the same API. Display preferences do not
+invalidate the analysis.
 
 - Since Phase 6.4.1, the workspace projects the active circuit before
   resolving loads. Reuse its electrical solution on a compatible grid and
@@ -268,34 +272,35 @@ preferences and file loading do not activate spatial calculations.
    preparation cache. Neither is serialized. See [invalidation and reuse](live-spatial.md#cache-ownership)
    for keys, exclusions and processing costs.
 
-**Approved direction for 7.1.4-B.** Schema 3 still stores no spatial
-options. The proposed schema 4 would let each crossover version own its [Spatial Calculation Settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714).
-Horizontal symmetry, vertical symmetry and rear estimation are independent
-and default to off. Duplicate the values with the version and allow each
-copy to change independently. Preserve the scientific behavior of existing
-files with no implicit assumptions. Review any schema changes and migration
-strategy before implementation. Keep visual preferences outside scientific
-state so view changes never mark a project modified.
+**Local preferences in 7.1.4-B.** The single window owns the shared
+[preferences](../src/loudspeakerstudio/ui/preferences.py). A typed
+SpatialSettings value applies across all projects, versions and restarts.
+It stays outside the saved project graph. Separate display filters
+select signs without affecting the worker. Schema 3 remains unchanged.
 
-**Pending decisions.** Review the [7.1.4-B proposal](live-spatial.md#proposal-for-714-b)
-before adding storage or controls. Driver phase policies are explicit
+Driver phase policies are explicit
 caller evidence. They cannot be inferred from system symmetry or the
 frequency phase format. Any future UI for that evidence or changes to
 the scope of frequency consent require separate review.
 
 ### Live performance review in 7.1.4-C
 
-Follow the [measured requirements](live-spatial.md#performance-requirements-for-714-c)
-before connecting continuous edits to the synchronous request. Investigate
-reuse, coalescing and, where justified, background work. Publish only the
-latest applicable snapshot and diagnostics. A project and version UUID
-pair alone cannot distinguish multiple edits or a switch away and back.
-Validate the final result against a fresh calculation without reducing
-scientific accuracy. No scheduling mechanism is part of 7.1.4-A.
+[LiveAnalysis](../src/loudspeakerstudio/application/live.py) serializes
+background work and replaces queued requests. The GUI thread refreshes
+conventional results and publishes only the current spatial snapshot.
+See [ownership and scheduling](live-spatial.md#desktop-analysis).
+
+The Spinorama adapter reuses TraceDiagram, the logarithmic frequency
+view, curve layers, finite-sample masks, plot cache, cursor and hover.
+It applies one affine display transform to DI samples for rendering
+and picking. Cursor readout reverses that mapping using the same bounds.
+There is no right axis, tick layer or reserved label width for DI.
+Only acoustic levels contribute to automatic level fitting. Axis Settings
+keeps both ranges independently editable. The source arrays never change.
 
 ### Phase 7 diagram presentation
 
-This assessment concerns future work. The existing `ui.diagrams.Diagram`
+The existing `ui.diagrams.Diagram`
 panels provide reusable headers, theme handling, logarithmic frequency
 coordinates, level axes, grid drawing and tick layout for both directivity
 planes. The [Spinorama plan](product-requirements.md#spinorama-and-spatial-results)

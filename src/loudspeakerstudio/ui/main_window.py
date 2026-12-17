@@ -46,6 +46,7 @@ from .appearance import (
 from .crossover import CrossoverWorkspace
 from .diagrams import DiagramWorkspace
 from .drivers import DriversWorkspace
+from .preferences import restore_window, save_window
 from .project_actions import ProjectActions
 from .results import ResultsController
 from .workspace_sizes import SplitPreference
@@ -134,7 +135,11 @@ class MainWindow(QMainWindow):
             self.drivers.measurements.splitter, settings, "measurements", (70, 30)
         )
         self.results = ResultsController(
-            self.session, self.diagrams, self.crossover, self.drivers.measurements
+            self.session,
+            self.diagrams,
+            self.crossover,
+            self.drivers.measurements,
+            settings,
         )
         self.session.on_change = self._refresh
         self.drivers.changed.connect(self._refresh)
@@ -155,11 +160,7 @@ class MainWindow(QMainWindow):
         # Reserve space for all three plot rows at larger system font sizes.
         line = self.fontMetrics().height()
         self.setMinimumSize(max(820, 46 * line), max(600, 35 * line))
-        available = self.screen().availableGeometry()
-        self.resize(
-            min(1560, int(available.width() * 0.92)),
-            min(980, int(available.height() * 0.88)),
-        )
+        restore_window(self, settings)
         self.apply_theme(DARK)
         self._refresh()
         if self.session.path is None and not self.session.project.drivers:
@@ -483,6 +484,8 @@ class MainWindow(QMainWindow):
         """Protect unsaved edits for window close and Quit alike."""
         if self.files.approve():
             self.crossover.canvas.remember_view()
+            save_window(self, self.files.settings)
+            self.results.shutdown()
             event.accept()
         else:
             event.ignore()

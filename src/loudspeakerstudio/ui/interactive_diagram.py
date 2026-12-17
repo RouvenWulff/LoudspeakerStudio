@@ -86,6 +86,9 @@ class InteractiveDiagram(Diagram):
         # transforms must span exactly the same data rectangle.
         self.phase_view.setGeometry(self.view.mapRectToScene(self.view.rect()))
 
+    def tip_value(self, index: int, value: float) -> tuple[float, str]:
+        return value, self.unit.text()
+
     def inspection_keys(self) -> Iterable[tuple[str, QColor, bool]]:
         """Yield public labels, colors and preferred status in sample order."""
         raise NotImplementedError

@@ -214,15 +214,22 @@ on electrically active paths. Ordinary imports assume a common measurement
 setup and comparable excitation. Verify timing and level consistency before
 relying on a sum. SPL shows 0° magnitude beside Acoustic Phase. Each
 has its own **Curves** menu for individual drivers and **Sum**. The second
-row holds Impedance and Power & DI. The two directivity plots below show
-all valid measured directions together, with separate horizontal and
-vertical visibility menus. Restore visible curves with **Show All**.
+row holds Impedance and **Spinorama**. Use the gear in Spinorama to
+set system symmetry by plane or enable experimental rear estimation.
+These local choices start off and persist across projects and restarts.
+Check **Curves → Result details** for applied assumptions and coverage.
+Available-Angle Energy Average starts visible when supported. Its dotted
+line represents the available directions only. Read dashed directivity
+indices in dB with Measurement Cursor, independently of the left level scale.
+The two Directivity plots start in **Positive**. Each remembers its own
+**Positive**, **Negative** or **Both** filter. Use **Curves** for individual
+traces and **Show All** to restore them.
+
 Hover near a curve in **Crossover** or **Drivers** to highlight its full
 visible trace. Enable [Measurement Cursor](docs/simulation-workspace.md#inspecting-a-curve)
-from a plot's context menu to inspect values. The five Crossover plots
+from a plot's context menu to inspect values. The six Crossover plots
 share a frequency, as do the two Drivers plots in their own workspace.
 Only the active plot highlights the selected curve and shows its Data Tip.
-Power & DI remains future work.
 Manual calibration and measurement voltage controls are deferred.
 
 The [Spinorama Python modules](docs/spinorama.md) provide spatial
@@ -239,10 +246,10 @@ Phase 7.1.4-A is complete and approved. Use the opt-in
 [live spatial request](docs/live-spatial.md) to evaluate an actual
 crossover version and its assigned measurements in Python. System
 magnitude interpolation is the default. Complex driver interpolation
-requires explicit angular phase evidence. The three spatial settings
-default to off and remain transient in schema 3. [Version-specific storage](docs/live-spatial.md#proposal-for-714-b),
-[interactive performance work](docs/live-spatial.md#performance-requirements-for-714-c)
-and diagram integration remain future work.
+requires explicit angular phase evidence. The [desktop integration](docs/live-spatial.md#desktop-analysis)
+runs spatial analysis in the background. The project format remains
+schema 3. When sharing projects, also share the analysis settings used
+to generate the results. Native visual and interaction review is pending.
 
 The [Python impedance API](docs/architecture.md#complex-impedance-foundations)
 evaluates individual passive components and converts measured impedance
