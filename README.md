@@ -76,7 +76,7 @@ allowed imports and the testing strategy.
 [`pyproject.toml`](pyproject.toml) pins these eight versions and configures
 pytest, Ruff and mypy. Indirect dependency versions may change on reinstall.
 The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
-All 2,036 tests passed on Intel macOS with Qt offscreen, warnings treated
+All 2,065 tests passed on Intel macOS with Qt offscreen, warnings treated
 as errors and no skips. The owner completed native visual and functional
 acceptance of Phases 6.4 and 6.4.1, the optimized Measurement Cursor,
 diagram-specific Data Tips and curve highlighting on the Intel iMac. See the
@@ -235,7 +235,14 @@ when supported. These engineering estimates are outside CTA-2034-A.
 The [result-quality API](docs/result-quality.md) reports each curve's
 availability, numerical validity, angular coverage, sources, assumptions
 and dependencies. It works with existing calculation results.
-Live simulation and diagram integration are pending.
+Phase 7.1.4-A is complete and approved. Use the opt-in
+[live spatial request](docs/live-spatial.md) to evaluate an actual
+crossover version and its assigned measurements in Python. System
+magnitude interpolation is the default. Complex driver interpolation
+requires explicit angular phase evidence. The three spatial settings
+default to off and remain transient in schema 3. [Version-specific storage](docs/live-spatial.md#proposal-for-714-b),
+[interactive performance work](docs/live-spatial.md#performance-requirements-for-714-c)
+and diagram integration remain future work.
 
 The [Python impedance API](docs/architecture.md#complex-impedance-foundations)
 evaluates individual passive components and converts measured impedance

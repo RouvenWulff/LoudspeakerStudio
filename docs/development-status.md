@@ -1,5 +1,48 @@
 # Development status
 
+## Phase 7.1.4-A completed and approved
+
+Based on `afb8ce9` on Intel macOS 15.5 with Python 3.13.3, NumPy 2.5.5
+and Qt 6.12.1. The [live spatial request](live-spatial.md) connects actual
+crossover solutions, original driver measurements, angular processing,
+system symmetry, Spinorama, AAEA, optional E90 and quality reporting.
+Call `WorkspaceSimulation.spatial` explicitly. All three scientific
+settings default to off. No visible UI, dependency or schema changes.
+
+All 2,065 tests passed in 327.52 s with Qt offscreen and warnings as
+errors, including 2,036 existing and 29 new cases. Zero failures or
+skips. The 386 targeted tests and all eight Intel extended-precision
+tests also passed separately. Ruff lint and format, strict mypy, pip
+check and isolated imports of all 15 simulation modules passed.
+The approval checkpoint retained this unchanged baseline and repeated
+an expanded set of 634 targeted tests plus the eight Intel cases.
+All passed. The analytical comparison again matched 135 fresh curves
+and stayed within tolerance over 531,690 complex values.
+
+[Validation and timings](live-spatial.md#validation-on-the-intel-imac)
+include analytical multiway comparisons, seven matching baseline
+comparisons and repeated component edits. Median cold requests ranged
+from 50.19 ms for a two-way E90 example to 255.14 ms for a complete
+four-way example. Median unchanged requests were below 2 ms. Full
+desktop rendering and other platforms remain unverified.
+
+**Next, pending separate authorization.** [7.1.4-B – Spatial Calculation
+Settings and Project Persistence](live-spatial.md#proposal-for-714-b)
+proposes schema 4 with lossless in-memory migration from schemas 1–3.
+[7.1.4-C](live-spatial.md#performance-requirements-for-714-c) will
+investigate responsive recalculation and rejection of stale results.
+Study [angular interpolation with measured data](live-spatial.md#evidence-required-before-adding-interpolation-controls)
+before adding further controls.
+
+The next suitable UI package pairs [window geometry](product-requirements.md#window-geometry--position-persistence)
+with the [Data Tip positioning correction](product-requirements.md#measurement-cursor-data-tip-positioning).
+Coordinate [frequency label density](product-requirements.md#frequency-axes-in-phase-74)
+across comparable visible plots in 7.4. Preserve the existing
+[roadmap](spinorama.md#approved-roadmap), the local research archives,
+[E90 limitations](rear-energy.md#limits-and-further-validation) and
+[Phase 4.4](simulation-workspace.md#phase-44--deferred-validation),
+including the VituixCAD comparison and phase investigation.
+
 ## Phase 7.1.3-D completed and approved
 
 Based on `5898ab8` on Intel macOS 15.5 with Python 3.13.3, NumPy 2.5.5
@@ -33,11 +76,10 @@ absolute Sound Power errors of 0.371 dB across the three conventional
 examples and 1.002 dB across all five. These results establish neither
 general accuracy nor CTA-2034-A compliance.
 
-**Next, pending separate authorization.** [Phase 7.1.4 – Live Simulation Integration](architecture.md#planned-spatial-integration-in-714)
-will use independent, initially disabled horizontal symmetry, vertical
+The approved direction for [Phase 7.1.4](architecture.md#spatial-integration-in-714-a)
+uses independent, initially disabled horizontal symmetry, vertical
 symmetry and rear estimation settings per crossover version. Copy them
-on duplication. Review processing order, schema and migration before
-implementation. The quality display still requires visual approval.
+on duplication. The quality display still requires visual approval.
 
 The [roadmap](spinorama.md#approved-roadmap) also records contextual
 simulation diagnostics in 7.4, future inductor labels and specifications,

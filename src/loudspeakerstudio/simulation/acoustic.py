@@ -1,7 +1,7 @@
 """Individual acoustic driver responses, independent of presentation and storage."""
 
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 from uuid import UUID
 
 import numpy as np
@@ -19,6 +19,9 @@ from ._mna import Complex, Real
 from .electrical import ElectricalResponse, _phase
 from .impedance import SimulationDiagnostic, _phasors
 from .interpolation import _log_distance
+
+if TYPE_CHECKING:
+    from .angular import AngularResult
 
 
 def _resolve(
@@ -136,6 +139,15 @@ class AcousticResponse:
     _level: bytes = field(repr=False)
     _values: bytes = field(repr=False)
     frequency_interpolated: bool = False
+    second_measurement: AcousticMeasurement | None = None
+    angular: "AngularResult | None" = None
+
+    @property
+    def measurements(self) -> tuple[AcousticMeasurement, ...]:
+        """Actual recordings, including both endpoints of a driver estimate."""
+        if self.second_measurement is None:
+            return (self.measurement,)
+        return (self.measurement, self.second_measurement)
 
     @property
     def frequency_hz(self) -> Real:
@@ -229,14 +241,68 @@ def acoustic_response(
     """Apply one source-relative voltage transfer to one original recording."""
     if not isinstance(reference, AcousticReference):
         raise TypeError("Expected AcousticReference")
-    resolved = _resolve(project, version_id, electrical, component_id, measurement)
-    settings = resolved.driver.settings
-    path = electrical.drivers[component_id]
-    hz = electrical.frequency_hz
+    prepared = prepare_recording(measurement, electrical.frequency_hz, reference)
+    return _filter(project, version_id, electrical, component_id, prepared)
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class PreparedRecording:
+    """Immutable aligned inputs before crossover, polarity and driver settings."""
+
+    measurement: AcousticMeasurement
+    reference: AcousticReference
+    issues: tuple[AcousticIssue, ...]
+    interpolated: bool
+    hz: bytes = field(repr=False)
+    level: bytes = field(repr=False)
+    phase: bytes = field(repr=False)
+    second: AcousticMeasurement | None = None
+    angular: "AngularResult | None" = None
+
+
+def prepare_recording(
+    measurement: AcousticMeasurement, hz: Real, reference: AcousticReference
+) -> PreparedRecording:
     issues: list[AcousticIssue] = []
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             level, phase, interpolated = _align(measurement, hz, reference, issues)
+    except FloatingPointError as error:
+        raise ValueError(
+            "Acoustic numerical range exceeded during alignment"
+        ) from error
+    return PreparedRecording(
+        measurement,
+        reference,
+        tuple(issues),
+        interpolated,
+        hz.tobytes(),
+        level.tobytes(),
+        phase.tobytes(),
+    )
+
+
+def _filter(
+    project: Project,
+    version_id: UUID,
+    electrical: ElectricalResponse,
+    component_id: UUID,
+    prepared: PreparedRecording,
+) -> AcousticResponse:
+    measurement, reference = prepared.measurement, prepared.reference
+    resolved = _resolve(project, version_id, electrical, component_id, measurement)
+    if prepared.second is not None:
+        _resolve(project, version_id, electrical, component_id, prepared.second)
+    settings = resolved.driver.settings
+    path = electrical.drivers[component_id]
+    hz = electrical.frequency_hz
+    if prepared.hz != hz.tobytes():
+        raise ValueError("Prepared recording requires the same grid")
+    issues = list(prepared.issues)
+    level = np.frombuffer(prepared.level, np.float64).copy()
+    phase = np.frombuffer(prepared.phase, np.float64)
+    try:
+        with np.errstate(over="raise", invalid="raise", divide="raise"):
             level += float(settings.level_adjustment_db)
             if reference.voltage_rms_v is None:
                 issues.append("unknown_voltage")
@@ -273,5 +339,7 @@ def acoustic_response(
         hz.tobytes(),
         level.tobytes(),
         values.tobytes(),
-        interpolated,
+        prepared.interpolated,
+        prepared.second,
+        prepared.angular,
     )

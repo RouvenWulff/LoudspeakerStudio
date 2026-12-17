@@ -4,8 +4,8 @@ Phase 7.1.3-D adds an optional read-only inspection step. The
 [quality module](../src/loudspeakerstudio/simulation/quality.py) consumes
 completed calculation objects. It never solves a circuit, generates an
 angle, interpolates a spectrum or recomputes a curve. Its reports contain
-no Qt, session or file-format objects. No live workspace or project setting
-is connected yet.
+no Qt, session or file-format objects. The [live spatial request](live-spatial.md)
+uses these reports per frequency range. Persistent settings remain future work.
 
 ## Inspecting a result
 
@@ -66,15 +66,20 @@ origins and assumptions.
   or `InputKind.ANALYTICAL` only with that evidence. The default
   `UNSPECIFIED` identifies an original input of unknown acquisition type.
   An exact angular match alone cannot establish physical measurement.
-- A coherent sum has `Support.CALCULATED`. Follow each original's
-  `source.individuals` by component UUID to the filtered driver responses
-  and their original `measurement` objects. The measured inputs, electrical
+- An exact sum of original recordings has `Support.CALCULATED`. Follow each
+  original's `source.individuals` by component UUID to the filtered driver responses
+  and their original `measurements` tuple. A driver estimate retains both
+  recordings and the intermediate `angular` query. The measured inputs, electrical
   transfer and coherent sum all appear in `origins`. A calculated system
   cannot claim direct whole-system measurement.
 - `AcousticResponse.frequency_interpolated` records whether alignment
   actually used between-sample acoustic values. Retain the original grid,
   evaluated grid, phase convention and issues. No per-bin interpolation
   history or impedance interpolation evidence is inferred from this flag.
+  The live snapshot reports interpolated impedance loads per grid.
+  For driver interpolation, follow `path.angular` for the actual phase
+  method. The system support kind counts each interpolated target once,
+  including when a system reflection follows driver interpolation.
 - A reflected or interpolated target retains its parents, including
   reflections in an interpolation bracket. `Support.REFLECTED_INTERPOLATION`
   allocates that target's weight exactly once. Horizontal and vertical
@@ -199,9 +204,9 @@ input evidence.
 [Regression tests](../tests/test_quality.py) cover measured, analytical
 and simulated systems, input-order independence, group-specific weights,
 multiple simultaneous derivations, nulls, invalid data, immutable shared
-buffers and isolated imports. The [live integration plan](architecture.md#planned-spatial-integration-in-714)
-and [presentation requirements](ui-design-guidelines.md#planned-spatial-controls-in-phase-714)
-remain future work. The separate [research record](rear-energy.md)
+buffers and isolated imports. The [live calculation](architecture.md#spatial-integration-in-714-a)
+uses the same report. [Presentation](ui-design-guidelines.md#planned-spatial-controls-in-phase-714)
+remains future work. The separate [research record](rear-energy.md)
 preserves the corrected crossover comparison and five measured cases.
 
 The local reproduction also checked 160 deterministic shuffled input

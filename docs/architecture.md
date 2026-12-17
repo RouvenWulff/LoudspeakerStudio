@@ -195,8 +195,9 @@ rectangular views, as used by the current adapters.
 
 The [spatial analysis modules](spinorama.md) depend only on the numerical
 and model layers. They consume spectra and expose no workspace state.
-The desktop does not yet invoke these modules. Preserve these boundaries
-when planning Phase 7.1.4.
+The application can request them explicitly through
+[`WorkspaceSimulation.spatial`](live-spatial.md). Desktop refresh, display
+preferences and file loading do not activate spatial calculations.
 
 - Since Phase 6.4.1, the workspace projects the active circuit before
   resolving loads. Reuse its electrical solution on a compatible grid and
@@ -238,47 +239,37 @@ when planning Phase 7.1.4.
   keeps the subset mean and optional integrated estimates separate.
   Preserve failed and off-grid directions. Never send estimated energy
   back into angular interpolation, coherent summation or a driver model.
-  No application, UI or persistence integration is in place.
+  Keep this request separate from existing visible diagrams and storage.
 - Call [`simulation.quality.assess`](result-quality.md) on an existing
   spatial snapshot. Keep its references to immutable inputs and computed
   curves. The numerical modules never import the quality or UI layer.
 
-### Planned spatial integration in 7.1.4
+### Spatial integration in 7.1.4-A
 
-1. Extend the existing `WorkspaceSimulation.refresh` and `angular_results`
-   boundary. Use `effective_project` to project the driven circuit. Retain
-   the original inactive component IDs in `Results.inactive`. Do not
-   silently include inactive drivers in coverage or discard failed active
-   paths. Work from one version and one consistent circuit snapshot.
-2. Resolve duplicate physical keys including both shared axes explicitly.
-   Validate recording references, excitation and common frequency coverage
-   across active impedances and acoustic records. Obtain any required
-   range consent before reuse. A display filter cannot authorize a shorter
-   grid. Reuse the topology-aware electrical solve on compatible grids.
-3. Use `coherent_sum` for exact recorded directions after applying transfers,
-   adjustments and per-symbol polarity. Keep failed sums. For differing
-   driver sweeps, first establish scientifically supported complex responses
-   per driver, with compatible timing, phase and explicit dataset-specific
-   assumptions. A future adapter for those derived inputs needs review.
-   The current exact-recording API cannot accept synthetic recordings.
-   Follow the [angular integration order](spinorama.md#integration-order-for-714).
-4. Wrap complete system sums via `DirectionalResponse.from_sum` and
-   `Observation`. For system interpolation call `analyze_sweep` with the
-   justified gap limit, explicit system symmetry, rear policy and reserved
-   failures. For prepared system queries use `analyze_energy` directly.
-   Preserve the whole inventory. Both paths provide regular metrics, AAEA
-   and eligible E90 estimates. Attach `assess(snapshot, failed_sums=...)`
-   once, retaining other upstream failures alongside the report.
-5. On a component edit invalidate affected electrical transfers, filtered
-   paths, sums, angular queries, metrics and reports. Reuse unchanged
-   measurement alignment, topology and loads only where their inputs
-   remain valid. Include grid, reference evidence, consent, circuit values,
-   driver settings, polarity and applicable spatial assumptions in reuse
-   decisions. Reject stale work before publishing a snapshot. Inspection
-   and view changes reuse the report without recomputing the science.
+1. [WorkspaceSimulation](../src/loudspeakerstudio/application/simulation.py)
+   refreshes the normal results before an explicit request. Reuse its
+   effective circuit, reference policy and electrical solution where
+   compatible. Keep inactive IDs alongside results. Preserve ordinary
+   exact-angle queries and the desktop reference axis.
+2. [Application planning](../src/loudspeakerstudio/application/spatial.py)
+   resolves physical keys per driver, recordings, permissions and
+   compatible ranges. Use one electrical solution per distinct grid.
+   Repeat affected calculations on metric-specific overlaps when needed.
+3. [Driver preparation](../src/loudspeakerstudio/simulation/directional.py)
+   shares frequency alignment, filtering and the summation core with
+   exact recordings. An opt-in driver phase policy enables local complex
+   interpolation before filtering. Keep each original measurement and
+   bracket. Follow the [angular integration order](spinorama.md#integration-order-for-714).
+4. Feed complete sums and reserved failures to the existing system
+   symmetry and energy modules. Assess each calculation once. Return
+   per-metric reports with their own dependencies and the complete
+   directional evidence, including off-grid rear observations.
+5. The workspace owns a single request snapshot and a separate measurement
+   preparation cache. Neither is serialized. See [invalidation and reuse](live-spatial.md#cache-ownership)
+   for keys, exclusions and processing costs.
 
-**Approved settings architecture for 7.1.4.** Each crossover version
-owns its [Spatial Calculation Settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714).
+**Approved direction for 7.1.4-B.** Schema 3 still stores no spatial
+options. The proposed schema 4 would let each crossover version own its [Spatial Calculation Settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714).
 Horizontal symmetry, vertical symmetry and rear estimation are independent
 and default to off. Duplicate the values with the version and allow each
 copy to change independently. Preserve the scientific behavior of existing
@@ -286,15 +277,21 @@ files with no implicit assumptions. Review any schema changes and migration
 strategy before implementation. Keep visual preferences outside scientific
 state so view changes never mark a project modified.
 
-**Open integration decisions.** Investigate the ordering of angular
-interpolation, electrical transfer functions, coherent summation and
-system-level symmetry before adopting the processing sequence above.
-Test mismatched sweeps and cancellation. A system assumption cannot
-establish symmetry for individual drivers. Preserve measured responses
-and give them priority over derived values at the same direction.
-Review dataset identity, any driver policies, the derived-driver interface,
-presentation and any range-consent changes separately. Phase 7.1.3-D
-introduces no live integration or persistence changes.
+**Pending decisions.** Review the [7.1.4-B proposal](live-spatial.md#proposal-for-714-b)
+before adding storage or controls. Driver phase policies are explicit
+caller evidence. They cannot be inferred from system symmetry or the
+frequency phase format. Any future UI for that evidence or changes to
+the scope of frequency consent require separate review.
+
+### Live performance review in 7.1.4-C
+
+Follow the [measured requirements](live-spatial.md#performance-requirements-for-714-c)
+before connecting continuous edits to the synchronous request. Investigate
+reuse, coalescing and, where justified, background work. Publish only the
+latest applicable snapshot and diagnostics. A project and version UUID
+pair alone cannot distinguish multiple edits or a switch away and back.
+Validate the final result against a fresh calculation without reducing
+scientific accuracy. No scheduling mechanism is part of 7.1.4-A.
 
 ### Phase 7 diagram presentation
 

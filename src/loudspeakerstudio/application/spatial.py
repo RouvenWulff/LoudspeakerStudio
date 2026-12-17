@@ -1,0 +1,611 @@
+"""On-demand spatial results for one effective crossover version."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from types import MappingProxyType
+from typing import TYPE_CHECKING
+from uuid import UUID
+
+import numpy as np
+
+from loudspeakerstudio.models import (
+    AcousticMeasurement,
+    ImpedanceMeasurement,
+    MeasurementPlane,
+    Project,
+)
+from loudspeakerstudio.models._numeric import finite_scalar
+from loudspeakerstudio.simulation import (
+    ElectricalResponse,
+    NetworkError,
+    ReferenceGroup,
+    SummationDiagnostic,
+    SummationReference,
+    SummationResult,
+    common_frequency_coverage,
+)
+from loudspeakerstudio.simulation.angular import (
+    AngularResult,
+    Observation,
+    Symmetry,
+    apply_symmetry,
+    driver_supports,
+    interpolate,
+)
+from loudspeakerstudio.simulation.directional import (
+    DriverPhase,
+    Preparation,
+    Recordings,
+    coordinate,
+)
+from loudspeakerstudio.simulation.energy import RearEstimation, analyze_energy
+from loudspeakerstudio.simulation.frequency import RangeHz, frequency_grid
+from loudspeakerstudio.simulation.quality import QualityReport, ResultQuality, assess
+from loudspeakerstudio.simulation.spatial import (
+    Direction,
+    DirectionalResponse,
+    PhysicalKey,
+)
+from loudspeakerstudio.simulation.spinorama import SOUND_POWER_WEIGHTS
+
+if TYPE_CHECKING:
+    from . import simulation as workspace
+
+_GROUP = ReferenceGroup("shared measurement setup", "assumed")
+_GRID = {d.key: d for d, _ in SOUND_POWER_WEIGHTS}
+_FINE = {
+    d.key: d
+    for p in MeasurementPlane
+    for a in range(-175, 181, 5)
+    if (d := Direction(p, a)).key not in _GRID
+}
+type Inputs = dict[UUID, Recordings]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpatialSettings:
+    """Scientific system choices for one request. No persistent or display state."""
+
+    horizontal: bool = False
+    vertical: bool = False
+    estimate_rear: bool = False
+
+    def __post_init__(self) -> None:
+        if not all(
+            isinstance(v, bool)
+            for v in (self.horizontal, self.vertical, self.estimate_rear)
+        ):
+            raise TypeError("Expected independent boolean spatial settings")
+
+
+@dataclass(frozen=True, slots=True)
+class SpatialSnapshot:
+    """Use quality by curve name. Each dependency retains its actual solving grid."""
+
+    project_id: UUID
+    version_id: UUID
+    settings: SpatialSettings
+    max_gap_deg: float
+    driver_phase: DriverPhase
+    allow_reduction: bool
+    inactive: tuple[UUID, ...]
+    originals: Mapping[UUID, Recordings]
+    directions: Mapping[PhysicalKey, AngularResult]
+    quality: Mapping[str, ResultQuality]
+    reports: tuple[QualityReport, ...]
+    loads: Mapping[UUID, ImpedanceMeasurement]
+    interpolated_loads: Mapping[RangeHz, frozenset[UUID]]
+    electrical: Mapping[RangeHz, ElectricalResponse]
+    problem: str
+    failure: NetworkError | None
+
+
+def _same(a: AcousticMeasurement, b: AcousticMeasurement) -> bool:
+    """Require identical samples and reference evidence, ignoring filenames."""
+    left, right = a.phase_deg, b.phase_deg
+    return (
+        (a.metadata.distance_m if a.metadata else None)
+        == (b.metadata.distance_m if b.metadata else None)
+        and (a.metadata.reference if a.metadata else None)
+        == (b.metadata.reference if b.metadata else None)
+        and np.array_equal(a.frequency_hz, b.frequency_hz)
+        and np.array_equal(a.spl_db, b.spl_db)
+        and (
+            left is right
+            or (left is not None and right is not None and np.array_equal(left, right))
+        )
+    )
+
+
+def _inventory(
+    records: Mapping[UUID, Recordings],
+    refs: Mapping[AcousticMeasurement, SummationReference],
+    coords: Mapping[AcousticMeasurement, Direction],
+) -> tuple[
+    dict[PhysicalKey, Direction],
+    dict[UUID, dict[PhysicalKey, AcousticMeasurement]],
+    dict[PhysicalKey, list[UUID]],
+]:
+    axes = {}
+    selected = {}
+    ambiguous: dict[PhysicalKey, list[UUID]] = {}
+    for component, series in records.items():
+        by_key: dict[PhysicalKey, AcousticMeasurement] = {}
+        for m in sorted(
+            series, key=lambda r: (coords[r].plane.name, coords[r].angle_deg)
+        ):
+            d = coords[m]
+            axes[d.key] = Direction(
+                MeasurementPlane.HORIZONTAL if d.key[0] == "axis" else d.plane, d.key[1]
+            )
+            prev = by_key.setdefault(d.key, m)
+            if prev is not m and (refs[prev] != refs[m] or not _same(prev, m)):
+                ambiguous.setdefault(d.key, []).append(component)
+        selected[component] = by_key
+    return axes, selected, ambiguous
+
+
+def _intersection(bands: list[RangeHz]) -> RangeHz | None:
+    if not bands:
+        return None
+    low = max(b[0] for b in bands)
+    high = min(b[1] for b in bands)
+    return (low, high) if low <= high else None
+
+
+def _bands(
+    queries: Mapping[PhysicalKey, AngularResult], report: QualityReport
+) -> dict[RangeHz, list[str]]:
+    """Intersect the actual input brackets of each metric, including both DI inputs."""
+
+    def keys(result: ResultQuality) -> set[PhysicalKey]:
+        if result.coverage:
+            return set(result.coverage.required)
+        return {key for dep in result.dependencies for key in keys(dep)}
+
+    result_bands: dict[RangeHz, list[str]] = {}
+    for name, value in report.results.items():
+        if value.available:
+            continue
+        required = keys(value)
+        bands = []
+        for key in required:
+            query = queries.get(key)
+            if (
+                query is None
+                or not query.observations
+                or query.diagnostics == ("angular_gap_exceeds_limit",)
+            ):
+                continue
+            for obs in query.observations:
+                hz = obs.spectrum.frequency_hz
+                bands.append((float(hz[0]), float(hz[-1])))
+        # Also align the available inputs of blocked indices. Their remaining
+        # dependency diagnostics must distinguish a real gap from a grid mismatch.
+        band = _intersection(bands)
+        if band and len(set(bands)) > 1:
+            result_bands.setdefault(band, []).append(name)
+    return result_bands
+
+
+class SpatialCache:
+    """Retain one workspace request and data-only preparation across circuit edits."""
+
+    def __init__(self) -> None:
+        self._data: tuple[object, ...] = ()
+        self._key: tuple[object, ...] = ()
+        self._prepared = Preparation()
+        self._snapshot: SpatialSnapshot | None = None
+
+    def request(
+        self,
+        owner: workspace.WorkspaceSimulation,
+        project: Project,
+        settings: SpatialSettings,
+        gap: float,
+        phase: DriverPhase,
+        allow: bool,
+    ) -> SpatialSnapshot:
+        from . import simulation as workspace
+
+        gap = finite_scalar("max_gap_deg", gap)
+        if not 0 < gap < 180 or phase not in (
+            "system",
+            "shortest_arc",
+            "jointly_unwrapped",
+        ):
+            raise ValueError("Invalid spatial interpolation policy")
+        if not isinstance(settings, SpatialSettings) or not isinstance(allow, bool):
+            raise TypeError("Expected SpatialSettings and explicit range consent")
+        version = project.active_version
+        drivers = workspace.elements(project)
+        records: dict[UUID, Recordings] = {}
+        loads: dict[UUID, ImpedanceMeasurement] = {}
+        refs: dict[AcousticMeasurement, SummationReference] = {}
+        for c in drivers:
+            if c.driver_id is None:
+                continue
+            definition = project.get_driver(c.driver_id).definition
+            if definition.impedance_measurement is not None:
+                loads[c.component_id] = definition.impedance_measurement
+            series = tuple(
+                m
+                for m in definition.acoustic_measurements
+                if m.plane is not None and m.angle_deg is not None
+            )
+            records[c.component_id] = series
+        data = (
+            project.project_id,
+            tuple(records.items()),
+            tuple(owner.metadata.get(m) for series in records.values() for m in series),
+            tuple(loads.items()),
+            gap,
+            phase,
+        )
+        choices = {
+            k.direction: v
+            for k, v in owner.context_choices.items()
+            if k.version_id == version.version_id
+            and k == workspace.scope(project, k.direction)
+        }
+        key = (
+            data,
+            version.version_id,
+            version.circuit,
+            owner.current.inactive,
+            tuple(
+                (project.get_driver(c.driver_id).settings, version.element_polarity(c))
+                for c in drivers
+                if c.driver_id
+            ),
+            choices,
+            settings,
+            allow,
+        )
+        if self._snapshot is not None and key == self._key:
+            return self._snapshot
+        for component, series in records.items():
+            for m in series:
+                refs.update(owner._references({component: m}))
+        if data != self._data:
+            self._prepared = Preparation()
+            self._data = data
+        run = _Calculation(
+            project,
+            records,
+            loads,
+            refs,
+            choices,
+            self._prepared,
+            phase,
+            gap,
+            allow,
+            settings,
+        )
+        self._snapshot = run.calculate(owner.current)
+        self._key = key
+        return self._snapshot
+
+
+class _Calculation:
+    """One bounded calculation, sharing electrical and summed results by range."""
+
+    def __init__(
+        self,
+        project: Project,
+        records: dict[UUID, Recordings],
+        loads: dict[UUID, ImpedanceMeasurement],
+        refs: dict[AcousticMeasurement, SummationReference],
+        choices: Mapping[workspace.Direction | None, workspace.Confirmation],
+        prepared: Preparation,
+        phase: DriverPhase,
+        gap: float,
+        allow: bool,
+        settings: SpatialSettings,
+    ) -> None:
+        self.project = project
+        self.records = records
+        self.loads = loads
+        self.refs = refs
+        self.choices = choices
+        self.prepared = prepared
+        self.phase = phase
+        self.gap = gap
+        self.allow = allow
+        self.settings = settings
+        self.symmetry = Symmetry(
+            horizontal=settings.horizontal, vertical=settings.vertical
+        )
+        self.estimation = (
+            RearEstimation.E90_V1 if settings.estimate_rear else RearEstimation.DISABLED
+        )
+        self.electrical: dict[RangeHz, ElectricalResponse] = {}
+        self.errors: dict[RangeHz, NetworkError | ValueError] = {}
+        self.sums: dict[tuple[PhysicalKey, RangeHz], SummationResult] = {}
+        self.failures: dict[PhysicalKey, SummationResult] = {}
+        self.plans: dict[
+            PhysicalKey, tuple[Direction, Inputs, RangeHz, frozenset[UUID]]
+        ] = {}
+        self.coords = {m: coordinate(m) for m in refs}
+        self.axes, self.selected, self.ambiguous = _inventory(
+            records, refs, self.coords
+        )
+        self.targets = {**_GRID, **_FINE, **self.axes}
+        self.problem = ""
+        self.failure: NetworkError | None = None
+
+    def _blocked(
+        self, d: Direction, code: str, components: tuple[UUID, ...], detail: str = ""
+    ) -> SummationResult:
+        return SummationResult(
+            self.project.project_id,
+            self.project.active_version.version_id,
+            d.plane,
+            d.angle_deg,
+            "incomplete",
+            None,
+            MappingProxyType({}),
+            MappingProxyType({}),
+            (SummationDiagnostic(code, components, detail=detail),),
+        )
+
+    def _plan(self) -> None:
+        from . import simulation as workspace
+
+        targets = tuple(
+            self.axes.values() if self.phase == "system" else self.targets.values()
+        )
+        supports = {
+            key: driver_supports(
+                [self.coords[m] for m in series.values()], targets, self.gap
+            )
+            for key, series in self.selected.items()
+        }
+        for d in targets:
+            inputs: Inputs = {}
+            for key, points in supports.items():
+                pair = points.get(d.key, ())
+                if pair and (len(pair) == 1 or self.phase != "system"):
+                    inputs[key] = tuple(self.selected[key][x.key] for x in pair)
+            missing = tuple(k for k in self.records if k not in inputs)
+            if missing:
+                if d.key in self.axes:
+                    code = (
+                        "unconfirmed_driver_phase"
+                        if all(d.key in supports[k] for k in missing)
+                        else "missing_direction"
+                    )
+                    self.failures[d.key] = self._blocked(d, code, missing)
+                continue
+            used = tuple(m for group in inputs.values() for m in group)
+            conflicts = tuple(
+                k for m in used for k in self.ambiguous.get(self.coords[m].key, ())
+            )
+            if conflicts:
+                self.failures[d.key] = self._blocked(
+                    d, "ambiguous_direction", conflicts
+                )
+                continue
+            distances = {
+                m.metadata.distance_m
+                for m in used
+                if m.metadata and m.metadata.distance_m is not None
+            }
+            if len(distances) > 1:
+                self.failures[d.key] = self._blocked(
+                    d, "incompatible_distance", tuple(inputs)
+                )
+                continue
+            coverage = common_frequency_coverage([*self.loads.values(), *used])
+            if coverage.actual_hz is None:
+                self.failures[d.key] = self._blocked(
+                    d, "insufficient_coverage", tuple(inputs)
+                )
+                continue
+            permissions = [
+                self.choices.get(
+                    (self.coords[m].plane, self.coords[m].angle_deg),
+                    workspace.Confirmation(),
+                )
+                for m in used
+            ]
+            if (
+                coverage.status != "full"
+                and not self.allow
+                and not all(c.reduced for c in permissions)
+            ):
+                self.failures[d.key] = self._blocked(
+                    d, "range_consent_required", tuple(inputs), str(coverage.actual_hz)
+                )
+                continue
+            distinct = frozenset(
+                c.driver_id
+                for c in workspace.elements(self.project)
+                if c.driver_id and all(choice.repeated for choice in permissions)
+            )
+            self.plans[d.key] = (d, inputs, coverage.actual_hz, distinct)
+
+    def _direction(
+        self, d: Direction, inputs: Inputs, band: RangeHz, distinct: frozenset[UUID]
+    ) -> SummationResult:
+        from . import simulation as workspace
+
+        key = d.key, band
+        if key in self.sums:
+            return self.sums[key]
+        if band not in self.electrical and band not in self.errors:
+            try:
+                hz = (
+                    frequency_grid(*band) if band[0] != band[1] else np.array([band[0]])
+                )
+                self.electrical[band] = workspace.solve_grid(
+                    self.project.active_version.circuit, self.loads, hz
+                )
+            except ValueError as exc:
+                self.errors[band] = exc
+        if band in self.errors:
+            error = self.errors[band]
+            if isinstance(error, NetworkError):
+                self.failure = error
+            self.problem = str(error)
+            return self._blocked(d, "invalid_response", tuple(inputs), str(error))
+        total = self.prepared.sum_direction(
+            self.project,
+            self.electrical[band],
+            d,
+            inputs,
+            self.refs,
+            distinct,
+            self.phase,
+            self.gap,
+        )
+        self.sums[key] = total
+        return total
+
+    def _evaluate(
+        self, band: RangeHz | None = None
+    ) -> tuple[dict[PhysicalKey, AngularResult], QualityReport]:
+        originals = []
+        failed = dict(self.failures)
+        for key, (d, inputs, available, distinct) in self.plans.items():
+            use = (
+                band
+                if band and band[0] >= available[0] and band[1] <= available[1]
+                else available
+            )
+            total = self._direction(d, inputs, use, distinct)
+            if total.total is None:
+                failed[key] = total
+            else:
+                originals.append(
+                    Observation(
+                        DirectionalResponse.from_sum(total, _GROUP),
+                        timing=_GROUP,
+                        mode="wrapped",
+                    )
+                )
+        reserved = [self.targets[k] for k in failed]
+        if self.phase == "system":
+            queries = interpolate(
+                originals,
+                tuple(self.targets.values()),
+                max_gap_deg=self.gap,
+                symmetry=self.symmetry,
+                unavailable=reserved,
+            )
+        else:
+            # Never interpolate a second time through derived driver paths.
+            queries = apply_symmetry(
+                originals, symmetry=self.symmetry, unavailable=reserved
+            )
+        mapped = {q.requested.key: q for q in queries}
+        energy = analyze_energy(
+            [q for k, q in mapped.items() if k in _GRID or k in self.axes],
+            estimation=self.estimation,
+        )
+        energy = replace(energy, symmetry=self.symmetry, max_gap_deg=self.gap)
+        report = assess(
+            energy,
+            failed_sums=[v for k, v in failed.items() if k in _GRID or k in self.axes],
+        )
+        return mapped, report
+
+    def _aligned_query(self, query: AngularResult) -> AngularResult:
+        """Retry only this original bracket on its supported overlap."""
+        plans = [self.plans[o.spectrum.direction.key] for o in query.observations]
+        band = _intersection([plan[2] for plan in plans])
+        if not band:
+            return query
+        observations = []
+        for d, inputs, _, distinct in plans:
+            total = self._direction(d, inputs, band, distinct)
+            if total.total is None:
+                return query
+            observations.append(
+                Observation(
+                    DirectionalResponse.from_sum(total, _GROUP),
+                    timing=_GROUP,
+                    mode="wrapped",
+                )
+            )
+        (result,) = interpolate(
+            observations,
+            [query.requested],
+            max_gap_deg=self.gap,
+            symmetry=self.symmetry,
+        )
+        return result
+
+    def calculate(self, current: workspace.Results) -> SpatialSnapshot:
+        e = current.electrical
+        if e is not None:
+            self.electrical[float(e.frequency_hz[0]), float(e.frequency_hz[-1])] = e
+        if not self.records or (
+            e is None and (current.failure or not current.reduction)
+        ):
+            self.problem = current.problem or "No active drivers"
+            self.failure = current.failure
+            for d in self.axes.values():
+                self.failures[d.key] = self._blocked(
+                    d, "invalid_response", tuple(self.records), self.problem
+                )
+        else:
+            self._plan()
+            if not self.axes:
+                self.problem = "No directional recordings"
+        # Reuse the workspace sum only for the same approved original inputs.
+        current_sum = current.acoustic
+        if current_sum and current_sum.total:
+            key = Direction(current_sum.plane, current_sum.angle_deg).key
+            if key in self.plans:
+                d, inputs, available, _ = self.plans[key]
+                hz = current_sum.total.frequency_hz
+                if (
+                    (current_sum.plane, current_sum.angle_deg) == (d.plane, d.angle_deg)
+                    and (hz[0], hz[-1]) == available
+                    and all(
+                        current_sum.individuals[k].measurements == records
+                        for k, records in inputs.items()
+                    )
+                ):
+                    self.sums[key, available] = current_sum
+        queries, initial = self._evaluate()
+        reports = [initial]
+        quality = dict(initial.results)
+        for band, names in _bands(queries, initial).items():
+            _, report = self._evaluate(band)
+            reports.append(report)
+            for name in names:
+                quality[name] = report[name]
+        # Directional views can have more bandwidth than an aggregate metric.
+        for key, query in queries.items():
+            if query.diagnostics == ("common_frequency_grid_required",):
+                queries[key] = self._aligned_query(query)
+        interpolated = {
+            band: frozenset(
+                k
+                for k, m in self.loads.items()
+                if not np.isin(response.frequency_hz, m.frequency_hz).all()
+            )
+            for band, response in self.electrical.items()
+        }
+        return SpatialSnapshot(
+            self.project.project_id,
+            self.project.active_version.version_id,
+            self.settings,
+            self.gap,
+            self.phase,
+            self.allow,
+            current.inactive,
+            MappingProxyType(self.records),
+            MappingProxyType(queries),
+            MappingProxyType(quality),
+            tuple(reports),
+            MappingProxyType(self.loads),
+            MappingProxyType(interpolated),
+            MappingProxyType(self.electrical),
+            self.problem,
+            self.failure,
+        )

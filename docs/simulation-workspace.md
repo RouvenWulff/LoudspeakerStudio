@@ -212,7 +212,8 @@ An all-silent response remains −∞ dB. No magnitude floor is applied.
 
 ## Planned Phase 7 presentation
 
-Phase 7.1.4 will add [Spatial Calculation Settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714)
+Phase 7.1.4-A exposes an [explicit application request](live-spatial.md)
+without changing desktop calculations. A later UI will add [Spatial Calculation Settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714)
 within easy reach of crossover editing. **Assume horizontal symmetry**
 and **Assume vertical symmetry** start off independently. Explain that
 missing angles may use the opposite response in the same plane, with
@@ -231,9 +232,9 @@ Use the [per-result report](result-quality.md) for contextual diagnostics
 and optional details. Phase 7.4 will [remove redundant status messages](product-requirements.md#simulation-diagnostics-in-phase-74).
 Keep ordinary, estimated and unavailable curves distinct
 and preserve gaps at undefined samples. Present each index's input
-coverages separately. Follow the [live integration plan](architecture.md#planned-spatial-integration-in-714)
-when refreshing the active circuit. No live spatial calculation or
-quality display is connected to the workspace yet.
+coverages separately. Follow the [live calculation boundary](architecture.md#spatial-integration-in-714-a)
+when refreshing the active circuit. The visible diagrams do not request these
+results yet.
 
 Each Directivity header will filter its own **Curves** selection by
 **Positive**, **Negative** or **Both**. Switching preserves selections,
@@ -278,6 +279,12 @@ Keep Acoustic Phase independent with its current wrap gaps. The default
 layout stays at six diagrams. Reuse driver colors, Sum styling, per-curve
 visibility, Measurement Cursor, Data Tips and hover highlighting.
 
+### Data Tip positioning
+
+The next suitable UI package will investigate the [Data Tip vertical
+position change](product-requirements.md#measurement-cursor-data-tip-positioning)
+alongside window geometry. Horizontal positioning remains unchanged.
+
 ### Shared navigation in Phase 7.4
 
 Reuse shared view state and transformations for the [common logarithmic
@@ -287,6 +294,10 @@ SPL Axes** starts on and shares both visible bounds among compatible
 acoustic level views. **Synchronize Frequency Axes** shares frequency
 zoom, pan and manual limits. Review its default in 7.4. Keep cursor
 inspection independent. Preserve data gaps, normalization and coverage.
+
+Coordinate frequency labels across visible diagrams with equivalent
+ranges using their narrowest actual plot width, even when navigation
+is unlinked. Preserve independent ranges in different views.
 
 Propagate each actual range change once, avoiding recursive updates and
 redundant redraws. Invalidate only affected rendering caches. Hidden,

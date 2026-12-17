@@ -333,6 +333,7 @@ references. Agreement with a single tool cannot establish correctness.
 Separate research is required for a directional 180° estimate, partial
 rear coverage and much later diffraction-informed models. The
 [quality report](result-quality.md) distinguishes integrated rear weight
-from supported individual directions. Live integration,
+from supported individual directions. The [live spatial request](live-spatial.md)
+applies this contract to crossover results. Persistent
 [spatial settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714),
 Spinorama diagrams, sonograms and configurable workspace remain future work.

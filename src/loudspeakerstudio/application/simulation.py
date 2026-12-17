@@ -32,7 +32,11 @@ from loudspeakerstudio.simulation import (
     interpolate_impedance,
     solve_network,
 )
+from loudspeakerstudio.simulation.directional import DriverPhase
+from loudspeakerstudio.simulation.spatial import Real
 from loudspeakerstudio.simulation.topology import driven_circuit
+
+from .spatial import SpatialCache, SpatialSettings, SpatialSnapshot
 
 type Direction = tuple[MeasurementPlane, float]
 
@@ -188,6 +192,17 @@ def calculate(
     )
 
 
+def solve_grid(
+    circuit: Circuit, loads: Mapping[UUID, ImpedanceMeasurement], hz: Real
+) -> ElectricalResponse:
+    """Resolve the same physical loads for every direction on this grid."""
+    resolved = {
+        key: ResolvedImpedance(hz, interpolate_impedance(record, hz))
+        for key, record in loads.items()
+    }
+    return electrical_response(solve_network(circuit, hz, resolved))
+
+
 def _calculate(
     project: Project,
     direction: Direction | None,
@@ -225,11 +240,7 @@ def _calculate(
             hz = coverage.grid(allow_reduction=True)
         else:
             hz = frequency_grid()
-        resolved = {
-            key: ResolvedImpedance(hz, interpolate_impedance(record, hz))
-            for key, record in loads.items()
-        }
-        e = electrical_response(solve_network(v.circuit, hz, resolved))
+        e = solve_grid(v.circuit, loads, hz)
     except NetworkError as error:
         return Results(problem=error.code, failure=error, reduction=reduction)
     except ValueError:
@@ -271,6 +282,7 @@ class WorkspaceSimulation:
         self._last: tuple[object, ...] = ()
         self._angular: dict[Direction, tuple[tuple[object, ...], Results]] = {}
         self._project_id = project_id
+        self._spatial = SpatialCache()
 
     @property
     def project_id(self) -> UUID | None:
@@ -322,6 +334,7 @@ class WorkspaceSimulation:
 
     def refresh(self, project: Project) -> Results:
         if self._project_id != project.project_id:
+            self._spatial = SpatialCache()
             self.direction = None
             self.confirmed = frozenset()
             self.context_choices.clear()
@@ -408,6 +421,26 @@ class WorkspaceSimulation:
                 assume_compatible_excitation=ref.voltage_rms_v is None,
             )
         return refs
+
+    def spatial(
+        self,
+        project: Project,
+        settings: SpatialSettings = SpatialSettings(),
+        *,
+        max_gap_deg: float = 15,
+        driver_phase: DriverPhase = "system",
+        allow_reduction: bool = False,
+    ) -> SpatialSnapshot:
+        """Explicit request. Consent and phase assertions apply to this call only."""
+        self.refresh(project)
+        return self._spatial.request(
+            self,
+            effective_project(project),
+            settings,
+            max_gap_deg,
+            driver_phase,
+            allow_reduction,
+        )
 
     def angular_results(self, project: Project) -> dict[Direction, Results]:
         """Resolve all recorded directions independently of visibility."""

@@ -209,6 +209,31 @@ def coherent_sum(
     Pass the solved electrical response or its original failure. A blocked
     direction retains all available individual results without a partial sum.
     """
+    return _sum(
+        project,
+        version_id,
+        electrical,
+        plane,
+        angle_deg,
+        references,
+        distinct_radiators,
+    )
+
+
+type FilteredPath = tuple[AcousticResponse, SummationReference] | SummationDiagnostic
+
+
+def _sum(
+    project: Project,
+    version_id: UUID,
+    electrical: ElectricalResponse | NetworkError,
+    plane: MeasurementPlane,
+    angle_deg: float,
+    references: Mapping[AcousticMeasurement, SummationReference],
+    distinct_radiators: frozenset[UUID],
+    paths: Mapping[UUID, FilteredPath] | None = None,
+) -> SummationResult:
+    """Shared validation and pressure sum for exact or aligned spatial paths."""
     if not isinstance(plane, MeasurementPlane):
         raise ValueError("A known measurement plane is required")
     if not isinstance(distinct_radiators, frozenset) or not all(
@@ -285,20 +310,29 @@ def coherent_sum(
             notes.append(SummationDiagnostic("unsupported_distance", (key,)))
             invalid = True
             continue
-        m = _record(driver.definition.acoustic_measurements, plane, angle)
-        if m is None:
-            code = (
-                "missing_direction"
-                if driver.definition.acoustic_measurements
-                else "missing_measurement"
-            )
-            notes.append(SummationDiagnostic(code, (key,)))
-            continue
-        ref = references.get(m, SummationReference())
-        if not isinstance(ref, SummationReference):
-            raise TypeError("Expected SummationReference for each recording")
+        if paths is None:
+            m = _record(driver.definition.acoustic_measurements, plane, angle)
+            if m is None:
+                code = (
+                    "missing_direction"
+                    if driver.definition.acoustic_measurements
+                    else "missing_measurement"
+                )
+                notes.append(SummationDiagnostic(code, (key,)))
+                continue
+            ref = references.get(m, SummationReference())
+            if not isinstance(ref, SummationReference):
+                raise TypeError("Expected SummationReference for each recording")
+            response = _individual(project, version_id, electrical, key, m, ref)
+        else:
+            path = paths[key]
+            if isinstance(path, SummationDiagnostic):
+                notes.append(path)
+                invalid |= path.code == "invalid_response"
+                incomplete = True
+                continue
+            response, ref = path
         evidence[key] = ref
-        response = _individual(project, version_id, electrical, key, m, ref)
         if isinstance(response, SummationDiagnostic):
             notes.append(response)
             invalid |= response.code == "invalid_response"
@@ -306,7 +340,11 @@ def coherent_sum(
         individuals[key] = response
         missing = ~np.isfinite(response.values)
         if missing.any():
-            code = "missing_phase" if m.phase_deg is None else "undefined_phase"
+            code = (
+                "missing_phase"
+                if response.measurement.phase_deg is None
+                else "undefined_phase"
+            )
             notes.append(
                 SummationDiagnostic(
                     code, (key,), float(response.frequency_hz[missing.argmax()])

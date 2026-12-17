@@ -62,6 +62,21 @@ its own visual design. Do not copy proprietary assets or implementation details.
 - Keep the interface responsive during simulations. Provide interactive
   diagrams with clearly labeled physical quantities and units.
 
+### Window Geometry & Position Persistence
+
+Approved for the next suitable UI package, independently of Phase 7.4.
+On first launch choose a sensible size from the available screen area
+and center the window there. Respect the menu bar, Dock, taskbar and
+other desktop reservations on macOS, Windows and Linux.
+
+Persist the last valid normal size and position independently of the
+maximized state. Restore both as appropriate after restart. Recover
+invalid or off-screen geometry on an available display after monitor,
+resolution or scaling changes, including disconnection of an external
+screen. Use application-wide preferences. Preserve splitter settings
+and keep window changes outside project files and modified state.
+See the [restoration guidelines](ui-design-guidelines.md#window-geometry--position-persistence).
+
 ### Phase 5.2 project navigation and import dialogs
 
 Use the platform File menu, standard shortcuts and native file dialogs.
@@ -724,6 +739,9 @@ scientifically calculated tolerance envelopes.
 
 ### Spatial settings and Directivity in Phase 7.1.4
 
+Phase 7.1.4-A provides the [programmatic request](live-spatial.md).
+Version storage and visual controls remain future work.
+
 Provide readily accessible **Spatial Calculation Settings** with independent
 **Assume horizontal symmetry**, **Assume vertical symmetry** and
 **Estimate rear radiation** options, all off by default. Explain that
@@ -737,7 +755,7 @@ reproducibility. Copy them when duplicating a version, then edit each
 version independently. Preserve the behavior of existing projects.
 Review schema and migration needs before implementation. A system
 symmetry choice cannot establish symmetry for individual drivers.
-Follow the [integration review](architecture.md#planned-spatial-integration-in-714).
+Follow the [integration review](architecture.md#spatial-integration-in-714-a).
 
 Label Estimated Sound Power and Estimated SPDI as estimates. Offer
 Available-Angle Energy Average as a separate optional curve. Keep gaps
@@ -842,9 +860,19 @@ measurement and simulation plots, including Spinorama, Group Delay and
 both sonograms. For 20 Hz to 20 kHz prefer major labels
 `20, 50, 100, 200, 500, 1k, 2k, 5k, 10k, 20k`. Share major and minor
 tick rules, grid styles, label formats, axis fonts and geometry. Align
-equivalent frequency coordinates across comparable plots. Reduce density
-consistently as space narrows. Preserve stable plot bounds and optimized
-cursor rendering even when navigation is independent.
+equivalent frequency coordinates across comparable plots. The owner
+observed that a small window-width increase restored the complete label
+set on diagrams that previously differed. Investigate actual plot widths
+and reserved vertical-axis margins even when panel widths match.
+
+Use equal column widths and compatible plot geometry where practical.
+Group visible comparable diagrams by equivalent frequency range. Choose
+one common label set using the narrowest plot area in each group. Show
+all preferred labels whenever they fit. Otherwise reduce density together.
+Keep existing font sizes, stable geometry and optimized cursor rendering.
+Avoid overlap, needless omissions and rapid switching near thresholds.
+Respect independent ranges, synchronized navigation and configurable
+layouts. See the [width and scaling checks](ui-design-guidelines.md#frequency-grids-and-navigation-in-phase-74).
 
 #### Consistent diagram headers and controls
 
@@ -951,6 +979,23 @@ curve colors, gaps, references and other plots' marker behavior.
 Reuse frequency inspection for future Spinorama, Filter Transfer and
 Group Delay plots. Sonograms require additional coordinate-specific
 inspection using frequency, direction and the level at that position.
+
+#### Measurement Cursor Data Tip positioning
+
+Schedule this correction alongside [Window Geometry & Position Persistence](#window-geometry--position-persistence)
+in the next suitable UI package. The owner reproduced a Data Tip moving
+below the pointer while sufficient room remained above it. The recording
+sometimes shows a simultaneous horizontal side change near the right
+edge. Investigate the implementation before drawing a causal conclusion.
+
+Keep the Data Tip above the pointer throughout normal movement. At the
+top retain the existing containment within the plot. Remove automatic
+placement below the pointer. Neither changing curves nor switching
+horizontal sides may trigger a vertical flip. Preserve horizontal
+placement, side switching and boundary handling in full. Retain the
+existing readouts, synchronization, dynamic highlighting, rendering
+caches and cursor performance across all applicable diagrams and both
+themes. Follow the [positioning regression plan](ui-design-guidelines.md#data-tip-positioning-correction).
 
 ### Synchronization
 

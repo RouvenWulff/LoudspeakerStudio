@@ -127,6 +127,9 @@ def _trace(response: DirectionalResponse, angular: AngularResult | None) -> Evid
             for path in source.individuals.values():
                 if path.frequency_interpolated:
                     origins.add(Origin.FREQUENCY_INTERPOLATION)
+                if path.angular is not None:
+                    origins.add(Origin.ANGULAR_INTERPOLATION)
+                    assumptions.add("driver_" + path.angular.method)
                 if "shortest_arc_assumed" in path.issues:
                     assumptions.add("frequency_shortest_arc")
 
@@ -141,7 +144,7 @@ def _trace(response: DirectionalResponse, angular: AngularResult | None) -> Evid
         )
         origins.add(flag)
         assumptions.add(flag.value)
-    if len(parents) == 2:
+    if len(parents) == 2 or Origin.ANGULAR_INTERPOLATION in origins:
         origins.add(Origin.ANGULAR_INTERPOLATION)
         assumptions.add("linear_angular_magnitude")
         kind = Support.REFLECTED_INTERPOLATION if reflected else Support.INTERPOLATED
@@ -320,6 +323,12 @@ _CAUSES = {
     "angular_gap_exceeds_limit": Reason.MISSING_DIRECTION,
     "missing_measurement": Reason.MISSING_DIRECTION,
     "missing_direction": Reason.MISSING_DIRECTION,
+    "ambiguous_direction": Reason.DUPLICATE,
+    "insufficient_coverage": Reason.GRID,
+    "range_consent_required": Reason.GRID,
+    "incompatible_recordings": Reason.REFERENCE,
+    "incompatible_distance": Reason.REFERENCE,
+    "unconfirmed_driver_phase": Reason.MISSING_PHASE,
     "numerical_range": Reason.NUMERICAL_RANGE,
     "Spatial mean outside numerical range": Reason.NUMERICAL_RANGE,
     "Angular magnitude outside numerical range": Reason.NUMERICAL_RANGE,

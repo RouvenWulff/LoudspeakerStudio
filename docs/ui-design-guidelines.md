@@ -26,6 +26,22 @@ visual defaults, which can change after native desktop review.
   indicator, meaningful names and tooltips for icon-only actions. Use text or
   shape as well as color to communicate selection and expanded state.
 
+### Window Geometry & Position Persistence
+
+Schedule this [approved refinement](product-requirements.md#window-geometry--position-persistence)
+for the next suitable UI package. It need not wait for 7.4. Center a
+sensibly sized first window in the available area of an appropriate
+screen. Exclude the menu bar, Dock, taskbar and other reserved areas.
+Restore the last valid normal position and size on restart, then restore
+maximization where appropriate. Preserve normal bounds while maximized.
+
+Validate saved bounds against current screens and scaling. If a monitor
+is disconnected or resolution or scale changes, recover an inaccessible
+window on a suitable available screen. Keep the title bar and window
+controls reachable. Check macOS, Windows and Linux. Store geometry
+application-wide, independently of projects and splitters. Moving and
+resizing must preserve the project modified flag and splitter preferences.
+
 ## Current visual defaults
 
 ### Color and branding
@@ -566,10 +582,19 @@ Use the [shared logarithmic axis](product-requirements.md#frequency-axes-in-phas
 in compatible measurement and simulation diagrams, including Spinorama,
 Group Delay and sonograms. Prefer `20, 50, 100, 200, 500, 1k, 2k, 5k, 10k, 20k`
 for 20 Hz to 20 kHz. Match major and minor ticks and grid styling,
-formatting, fonts and plot geometry. Apply the same thinning rules for
-similar widths and identical ranges. Check aligned frequency positions
-in narrow and maximized views, both themes, enlarged fonts and high DPI.
-Keep geometry stable during navigation and cursor motion.
+formatting, fonts and plot geometry. Compare actual plotting widths after
+vertical labels and margins, including secondary axes. Keep diagram
+columns equal and align plot areas where practical. For each visible
+group with equivalent ranges, measure label fit on the narrowest usable
+plot width. Switch all members between full and reduced label sets
+together. Preserve font sizes and stable plot bounds. Prevent overlap,
+needless omissions and oscillation near a width threshold.
+
+Check small width changes in both directions around each threshold,
+including minimum and maximized windows, enlarged fonts, high DPI and
+both themes. Regroup after panel replacement, hiding, maximizing,
+restoring or changing frequency ranges. Respect independent ranges
+and synchronized navigation. Cursor motion must preserve geometry.
 
 Provide **Synchronize SPL Axes** (initially enabled) and **Synchronize
 Frequency Axes** (default to review in 7.4) in **View** or a consistent
@@ -801,6 +826,21 @@ Neither tool may add layout rows, resize diagrams, move splitters, adjust
 axes, recalculate results or modify the project. Preserve the standard
 workspace when both are off.
 
+#### Data Tip positioning correction
+
+For the next suitable UI package, address the [reported vertical flip](product-requirements.md#measurement-cursor-data-tip-positioning)
+alongside window geometry. Reproduce and trace the placement decisions
+before editing them. Preserve the existing horizontal algorithm, offsets,
+side changes and edge handling. Decouple vertical placement if necessary.
+Keep the tip above the cursor and retain the current top-edge containment.
+Do not flip below on movement, curve selection or horizontal side changes.
+
+Test continuous sweeps in both directions, curve changes with different
+tip sizes, every plot boundary and corner, and side changes near the
+right edge with ample room above. Check multiple plot sizes, high-DPI
+scaling and both themes in every applicable diagram. Verify identical
+horizontal positions, diagram-specific contents, synchronized cursors,
+dynamic emphasis, cache reuse and cursor performance.
 
 ### Project files and import dialogs
 

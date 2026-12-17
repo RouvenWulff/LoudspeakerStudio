@@ -246,6 +246,15 @@ def _check_sources(selected: Sequence[tuple[DirectionalResponse, float]]) -> Non
     ]
     if len({(s.project_id, s.version_id) for s in sources}) > 1:
         raise ValueError("Different project or version")
+    distances = {
+        m.metadata.distance_m
+        for source in sources
+        for path in source.individuals.values()
+        for m in path.measurements
+        if m.metadata and m.metadata.distance_m is not None
+    }
+    if len(distances) > 1:
+        raise ValueError("incompatible_distance")
     if selected[0][0].reference.absolute:
         return
     refs = [ref for s in sources for ref in s.references.values()]

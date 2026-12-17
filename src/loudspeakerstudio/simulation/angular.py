@@ -270,15 +270,14 @@ def apply_symmetry(
     return tuple(results)
 
 
-class _Sweep:
+class _Sweep[T]:
     """One signed plane. Keep failed observations as interval boundaries."""
 
     def __init__(
-        self, points: Sequence[AngularResult], plane: MeasurementPlane
+        self, points: Sequence[tuple[Direction, T]], plane: MeasurementPlane
     ) -> None:
-        self.samples: dict[float, AngularResult] = {}
-        for point in points:
-            d = point.requested
+        self.samples: dict[float, T] = {}
+        for d, point in points:
             kind, angle = d.key
             if kind == "axis" or d.plane == plane:
                 self.samples[angle] = point
@@ -291,6 +290,29 @@ class _Sweep:
         if i == 0 or i == len(self.angles):
             return None
         return self.angles[i - 1], self.angles[i]
+
+
+def driver_supports(
+    directions: Sequence[Direction], targets: Sequence[Direction], max_gap_deg: float
+) -> dict[PhysicalKey, tuple[Direction, ...]]:
+    """Plan exact or adjacent original inputs before choosing frequency coverage."""
+    if not 0 < finite_scalar("max_gap_deg", max_gap_deg) < 180:
+        raise ValueError("Specify a positive gap below 180 degrees")
+    points = {d.key: d for d in directions}
+    if len(points) != len(directions):
+        raise ValueError("Resolve physical duplicates before planning")
+    pairs = [(d, d) for d in directions]
+    planes = {p: _Sweep(pairs, p) for p in MeasurementPlane}
+    supports: dict[PhysicalKey, tuple[Direction, ...]] = {}
+    for d in targets:
+        if d.key in points:
+            supports[d.key] = (points[d.key],)
+            continue
+        sweep = planes[d.plane]
+        pair = sweep.bracket(d.key[1])
+        if pair and pair[1] - pair[0] <= max_gap_deg:
+            supports[d.key] = tuple(sweep.samples[x] for x in pair)
+    return supports
 
 
 def interpolate(
@@ -312,10 +334,10 @@ def interpolate(
     if not 0 < limit < 180 or not isinstance(assume_shortest_arc, bool):
         raise ValueError("Specify a positive gap below 180 degrees and boolean policy")
     points = _index(observations, symmetry, unavailable)
-    originals = [p for p in points.values() if p.method != "symmetry"]
+    originals = [(p.requested, p) for p in points.values() if p.method != "symmetry"]
     measured = {p: _Sweep(originals, p) for p in MeasurementPlane}
     expanded = {
-        p: _Sweep(tuple(points.values()), p)
+        p: _Sweep([(v.requested, v) for v in points.values()], p)
         for p in MeasurementPlane
         if symmetry.enabled(p)
     }
