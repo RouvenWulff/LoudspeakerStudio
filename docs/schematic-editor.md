@@ -2,7 +2,9 @@
 
 Open **Crossover**. A new design starts with a 2.83 V RMS source and an
 attached Ground. Work in the active version. A duplicate starts with the
-same circuit and drawing and can be edited independently.
+same circuit and drawing and can be edited independently. Switching to
+an existing version preserves any unsaved changes without creating new
+ones. An explicit save records the selected version.
 
 ## Draw and correct a wire
 
@@ -38,7 +40,11 @@ branch anchors and keeps required contacts.
 
 A free wire end can already belong to a live electrical node. The ring
 describes the local end only. Driver assignment, measurements and the
-validity of the simulated network are separate checks.
+validity of the simulated network are separate checks. The workspace
+simulates the paths between the two source terminals. Open branches
+and disconnected drivers remain editable without limiting the working
+circuit. **Active paths only** indicates excluded parts. Completing a
+path brings its loads and measurement requirements into effect immediately.
 
 ## Draw wires before placing components
 
@@ -62,6 +68,13 @@ are attached, their actual connections determine the calculation and any
 diagnostics. An open end on a wired branch can still share a live node.
 
 ## Place a component
+
+Resistors, inductors and capacitors show their bold designation above
+their localized value and unit, including during placement. The two lines
+sit above horizontal parts and to the right of vertical parts. Both stay
+upright during rotation. A driver shows its designation above its name.
+Ground has no label. The source voltage stays below its attached Ground.
+Leave room for nearby labels when laying out a circuit.
 
 Click a toolbar button or focus the canvas and press R, L, C, G or D.
 Right-click the preview to toggle orientation. Click once to place.
@@ -94,6 +107,71 @@ the pointer can be off the wire. The same geometry determines the preview
 and the confirmed connection for toolbar clicks, shortcuts, drops and
 moves of a single open part. Ambiguous targets do not authorize a
 connection. Move to a clear position if necessary.
+
+## Edit component properties
+
+The panel reserves a stable height for the largest ordinary form. Drag
+the divider to set a preferred height across projects. Collapse and
+expand with the header. Smaller heights allow scrolling. Selection and
+deselection leave the drawing area unchanged.
+
+Select a single symbol and expand **Component Properties**. Press Return,
+Tab or move focus to confirm a field. Escape discards the pending text.
+An invalid entry restores the previous value and reports the reason in the
+status bar. Both decimal points and commas are accepted without grouping.
+The short regional drawing label is for display. The field retains the
+digits needed to recover the stored value.
+
+| Selection | Fields |
+| --- | --- |
+| R | Designation, resistance in Ω, tolerance |
+| L | Designation, inductance in mH, optional DCR in Ω, tolerance |
+| C | Designation, capacitance in µF, optional ESR in Ω, tolerance |
+| Source | Voltage in V RMS, initially 2.83 in a new design |
+| Driver | Designation, project driver, Normal or Inverted polarity |
+| Ground, wires, multiple symbols | Selection summary only |
+
+Designations must be nonempty and unique in the version. Enter positive
+nominal values and nonnegative losses. Clear a loss field to restore
+**Unset** and the existing zero-loss assumption with its diagnostic.
+Typing 0 specifies a known zero. The source accepts zero for editing,
+but a zero drive cannot produce a normalized transfer.
+
+Choose E6, E12 (initial) or E24 beside the designation. The local
+application remembers the choice across projects. Direct input is always
+free. The −/+ buttons, Up/Down in the confirmed value field and a mouse
+wheel over the drawing take strictly lower/higher steps, including across
+decades. For example, 1.78 mH steps to 1.5 or 1.8 mH in E12. Changing the
+series alone preserves the value, project state and results.
+
+Tolerance starts at **Not specified**. Choose ±1%, ±2%, ±5%, ±10%, ±20%
+or **Custom**. Enter a percentage from 0 inclusive to 100 exclusive with
+positive finite representable endpoints. Zero is explicit. The tolerance
+applies only to the nominal value and survives movement, rotation, wiring,
+version duplication and save/load. Tolerance edits mark the project
+modified while reusing nominal results. No envelopes are calculated.
+
+## Assign a driver
+
+The placement preview names the first unused **Project Drivers** entry
+in list order for the active version. Click, shortcut, drag and series
+insertion use the same assignment. When the list is exhausted, choose
+**Create new driver**, **Assign existing driver** or **Cancel**. An empty
+list offers creation and cancellation. The new empty driver is available
+in **Drivers** immediately. Placement stays in **Crossover**. Cancelling
+or failing placement creates neither a symbol nor a project driver.
+
+Use the Driver list to change an assignment without rewiring. The same
+recording can feed several independent symbols. Each retains its own
+polarity. Use **Rotate**, **Invert** or **Delete** in the driver menu.
+**Invert** and the polarity field control the same setting. A right-facing
+driver normally shows + above and − below. Inversion swaps the upright
+marks and reverses the acoustic contribution. The name, leads, assignment,
+orientation and impedance stay fixed. Rotation moves both marks with
+the pins and preserves the polarity setting. A repeated assignment still
+requires confirmation of separate radiators in the relevant curve or
+angle menu. Import and manage recordings
+in **Drivers**. Deleting a symbol preserves the recordings.
 
 ## Place a series component
 
@@ -206,16 +284,40 @@ their shared reference and unselected leads remain in place. Removing
 a driver symbol preserves the project driver and recordings. **Rotate**
 toggles the two orientations of one symbol.
 
-Use the wheel or pinch to zoom. Pan with the middle button, two fingers
-or Space and primary drag. Navigation adds no waypoints. It can cancel
-a symbol drag or selection rectangle. Changing versions or leaving the
+Use Cmd + wheel on macOS or Ctrl + wheel on Windows/Linux to zoom at
+the pointer. Pinch also zooms. Shift + wheel scrolls horizontally. A
+plain wheel scrolls vertically unless one R, L or C is selected, when up
+increases and down decreases its value. Placement, wiring, drags and
+mixed selections exclude stepping. Pan with the middle button, two
+fingers or Space and primary drag. Navigation adds no waypoints.
+
+Recognized trackpads and phased gestures pan even with a part selected.
+Only unmodified, unsynthesized vertical mouse detents in multiples of
+120 angle units can step a value. A mouse may supply estimated pixels
+alongside this angle. Devices that report identical events cannot be
+distinguished. Fine wheels may pan instead. Use the buttons when unsure. Changing versions or leaving the
 editor cancels unfinished work. The status bar explains rejected edits.
 See the [transaction rules](architecture.md#interactive-wiring-and-editing-transactions).
+
+The logical top-left position and zoom follow each project and version
+on this computer. Saving and reopening preserve the drawing independently
+of these local preferences. A different window size retains the viewing
+anchor within scroll limits. Without a local view, expect normal zoom near
+the origin with room for older drawings extending above or to the left.
+
+## Future refinement
+
+Right-click rotation while dragging a previously placed component is
+planned. Toggle between the same two orientations as toolbar placement,
+update movement and connection previews and respect **Keep connections**
+and **Disconnect on move**. Preserve polarity and required connections.
+Escape must restore position, orientation and connectivity. Movement and
+rotation should form one atomic edit for future Undo/Redo.
 
 ## Limits and review
 
 No obstacle avoidance, automatic label layout, wire reshaping handles,
-group rotation, history, clipboard, value editing or driver assignment is
+group rotation, history or clipboard support is
 provided here. Leave room for annotations. Older projects can contain valid
 electrical nodes with incomplete drawings. Explicitly route missing connections
 before attempting an ambiguous cut. Back up important versions before editing.

@@ -282,7 +282,9 @@ def test_drag_group(window: MainWindow, mode: str) -> None:
         (free,) = drawing(s).junctions
         assert free.position == (7, 3) and free.node == node(s, a)
         assert drawing(s).routes[0].end == Target(free.owner, "junction")
-        assert s.simulation.current is not result
+        # Both ends of the detached group were already on an open spur.
+        assert s.simulation.current is result
+        assert set(result.inactive) == {r, c}
     QTest.mouseClick(port, LEFT, pos=QPoint(80, 125))
     assert not v.selected()
 

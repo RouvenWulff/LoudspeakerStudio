@@ -27,7 +27,7 @@ from ._archive import (
 )
 from ._project import Measurement, lookup, project_data, read_project
 
-SCHEMA = 2
+SCHEMA = 3
 
 
 @dataclass(frozen=True)
@@ -163,8 +163,8 @@ def load(path: Path) -> Snapshot:
         )
         version = manifest.get("schema")
         check(
-            type(version) is int and version in (1, SCHEMA),
-            f"Unsupported project schema {version!r} (expected 1 or {SCHEMA})",
+            type(version) is int and version in (1, 2, SCHEMA),
+            f"Unsupported project schema {version!r} (expected 1, 2 or {SCHEMA})",
             "schema",
         )
         assert isinstance(version, int)

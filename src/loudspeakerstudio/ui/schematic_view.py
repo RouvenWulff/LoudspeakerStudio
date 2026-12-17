@@ -1,6 +1,6 @@
 """Resolution-independent schematic navigation, independent of the project."""
 
-from math import ceil, floor
+from math import ceil, floor, isfinite
 from time import monotonic
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt
@@ -13,7 +13,8 @@ from PySide6.QtGui import (
     QNativeGestureEvent,
     QPainter,
     QPen,
-    QShowEvent,
+    QResizeEvent,
+    QTransform,
     QWheelEvent,
 )
 from PySide6.QtWidgets import QGraphicsScene, QGraphicsView
@@ -46,37 +47,53 @@ class SchematicView(QGraphicsView):
         self._button = Qt.MouseButton.NoButton
         self._gesture = False
         self._pinch_until = 0.0
-        self._pending_center = False
 
     def start_layout(self, source: QPointF | None = None) -> None:
         """Fix the upper and left scroll limits in scene units for this layout."""
         self.resetTransform()
         bounds = self.scene().itemsBoundingRect()
-        self._pending_center = source is None and not self.isVisible()
-        if source is not None:
-            origin = source - QPointF(3 * GRID, 5 * GRID)
-        elif bounds.isEmpty():
-            origin = QPointF()
-        else:
-            origin = bounds.center() - QPointF(
-                self.viewport().width() / 2, self.viewport().height() / 2
-            )
-        # A drawing wider or taller than its initial view may extend beyond
-        # the starting corner. Leave room to inspect its outermost strokes.
+        # Geometry never depends on splitter size. Keep legacy negative
+        # coordinates reachable without centering a completed drawing.
+        origin = (
+            source - QPointF(3 * GRID, 5 * GRID) if source is not None else QPointF()
+        )
         left, top = floor(origin.x()), floor(origin.y())
         if not bounds.isEmpty():
             left = min(left, floor(bounds.left() - GRID))
             top = min(top, floor(bounds.top() - GRID))
-        # Qt clamps the hidden scrollbars independently at every zoom level.
         self.setSceneRect(left, top, _FAR_EDGE - left, _FAR_EDGE - top)
-        self.horizontalScrollBar().setValue(floor(origin.x()))
-        self.verticalScrollBar().setValue(floor(origin.y()))
+        self._anchor(QPointF(left, top) if source is None else origin)
 
-    def showEvent(self, event: QShowEvent) -> None:
-        super().showEvent(event)
-        # Only the first reveal needs the real splitter dimensions.
-        if self._pending_center:
-            self.start_layout()
+    def _anchor(self, point: QPointF) -> None:
+        target = self.transform().map(point)
+        corner = self.transform().map(self.sceneRect().topLeft())
+        self.horizontalScrollBar().setValue(max(ceil(corner.x()), round(target.x())))
+        self.verticalScrollBar().setValue(max(ceil(corner.y()), round(target.y())))
+
+    def view_state(self) -> str:
+        """Store logical scene coordinates independent of display density."""
+        point = self.mapToScene(QPoint())
+        return f"{point.x()} {point.y()} {self.transform().m11()}"
+
+    def restore_view(self, state: str) -> None:
+        """Ignore invalid local preferences, keeping the initial view."""
+        try:
+            x, y, scale = map(float, state.split())
+        except ValueError:
+            return
+        if not all(isfinite(n) for n in (x, y, scale)) or not 0.25 <= scale <= 5:
+            return
+        if max(abs(x), abs(y)) > _FAR_EDGE:
+            return
+        self.setTransform(QTransform.fromScale(scale, scale))
+        self._anchor(QPointF(x, y))
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        # Qt can perform additional layout passes on show, split or screen
+        # change. Retain the current logical corner, including any later pan.
+        point = self.mapToScene(QPoint())
+        super().resizeEvent(event)
+        self._anchor(point)
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
@@ -122,24 +139,53 @@ class SchematicView(QGraphicsView):
         ):
             bar.setValue(max(ceil(minimum), bar.value() - shift))
 
+    def step_selected(self, steps: int) -> bool:
+        """Editors may consume physical detents for a single eligible part."""
+        return False
+
     def wheelEvent(self, event: QWheelEvent) -> None:
         event.accept()
         if self._gesture or monotonic() < self._pinch_until or self._drag is not None:
             return
         pixels, angle = event.pixelDelta(), event.angleDelta()
-        # Some mouse drivers report both deltas for a conventional detent.
-        # Treat continuous, phased or explicitly touchpad input as scrolling.
-        detent = angle.y() != 0 and angle.y() % 120 == 0 and not pixels.x()
+        mods = event.modifiers()
+        # Qt maps Command to ControlModifier on macOS. A trackpad can
+        # report both deltas, including a coincidental 120 angle.
         if (
             event.phase() != Qt.ScrollPhase.NoScrollPhase
             or event.device().type() == QInputDevice.DeviceType.TouchPad
-            or (not pixels.isNull() and not detent)
         ):
             self._pan(pixels if not pixels.isNull() else angle)
-        elif angle.y():
+            return
+        if mods == Qt.KeyboardModifier.ControlModifier and angle.y():
             self.zoom(
                 event.position().toPoint(), 1.2 ** max(-5, min(5, angle.y() / 120))
             )
+            return
+        if mods == Qt.KeyboardModifier.ShiftModifier:
+            delta = pixels if not pixels.isNull() else angle
+            self._pan(QPoint(delta.x() or delta.y(), 0))
+            return
+        if mods != Qt.KeyboardModifier.NoModifier:
+            return
+        # A conventional mouse can include estimated pixels on Cocoa.
+        # Reject fractional detents, diagonal input and synthesized events.
+        detent = (
+            angle.y()
+            and angle.y() % 120 == 0
+            and not angle.x()
+            and not pixels.x()
+            and event.device().type() == QInputDevice.DeviceType.Mouse
+            and event.source() == Qt.MouseEventSource.MouseEventNotSynthesized
+        )
+        if (
+            detent
+            and not self._space
+            and not event.buttons()
+            and self.step_selected(angle.y() // 120)
+        ):
+            return
+        self._pan(pixels if not pixels.isNull() else angle)
 
     def viewportEvent(self, event: QEvent) -> bool:
         if isinstance(event, QNativeGestureEvent):

@@ -4,6 +4,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
+from numpy.testing import assert_array_equal
 from test_acoustic import crossover
 
 from loudspeakerstudio import models as m
@@ -36,7 +37,10 @@ def test_insertion_and_duplicate_roundtrip(tmp_path: Path) -> None:
     )
     assert isinstance(c, m.Capacitor) and c.capacitance_f == 10e-6 and c.esr_ohm is None
     assert isinstance(d, m.DriverElement) and d.driver_id is None
-    assert s.simulation.refresh(s.project).problem == "Assign a driver to D1."
+    result = s.simulation.refresh(s.project)
+    assert result.inactive == tuple(ids)
+    assert result.failure and result.failure.code == "open_terminal"
+    assert result.failure.component_ids == (v.circuit.components[0].component_id,)
     s.transform_symbol(ids[1], (13, 10))
     s.transform_symbol(ids[1])
     s.delete_symbol(ids[0])
@@ -151,9 +155,14 @@ def test_realistic_edits(ways: int) -> None:
     s.delete_symbol(g)
     assert model.refresh(s.project) is result
     assert s.project.active_version.circuit is p.active_version.circuit
-    s.place_symbol(Tool.L, (0, 15))
-    invalid = model.refresh(s.project)
-    assert invalid.problem and not invalid.electrical and not invalid.acoustic
+    loose = s.place_symbol(Tool.L, (0, 15))
+    partial = model.refresh(s.project)
+    assert partial.inactive == (loose,) and partial.electrical
+    assert partial.acoustic and partial.acoustic.total and result.acoustic.total
+    assert_array_equal(
+        partial.electrical.input_impedance_ohm, result.electrical.input_impedance_ohm
+    )
+    assert_array_equal(partial.acoustic.total.values, result.acoustic.total.values)
     s.delete_symbol(loads[0].component_id)
     assert all(
         a.definition is b.definition

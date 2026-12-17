@@ -149,17 +149,28 @@ def test_graphical_changes_preserve_results(tmp_path: Path, ways: int) -> None:
 
 
 @pytest.mark.parametrize("empty", [True, False])
-def test_legacy(tmp_path: Path, empty: bool) -> None:
+@pytest.mark.parametrize("schema", [1, 2])
+def test_legacy(tmp_path: Path, empty: bool, schema: int) -> None:
     p = m.Project() if empty else crossover(2)[0]
+    if not empty:
+        p = p.set_polarity(
+            p.active_version.version_id, p.drivers[0].driver_id, m.Polarity.INVERTED
+        )
+        if schema == 2:
+            v = p.active_version
+            p = p.update_version(replace(v, layout=Layout.inventory(v.circuit)))
     path = tmp_path / "old.lss"
     ProjectSession(p).save(path)
     files = _read(path)
     project = json.loads(files["project.json"])
     for version in project["versions"]:
-        del version["layout"]
+        if schema == 1:
+            del version["layout"]
+        for part in version["components"]:
+            part.pop("polarity", None)
     _seal(files, project, json.loads(files["references.json"]))
     manifest = json.loads(files["manifest.json"])
-    manifest["schema"] = 1
+    manifest["schema"] = schema
     _json(files, "manifest.json", manifest)
     _write(path, files)
     old = path.read_bytes()
@@ -167,11 +178,26 @@ def test_legacy(tmp_path: Path, empty: bool) -> None:
     s.open_project(path)
     assert not s.modified and path.read_bytes() == old
     v = s.project.active_version
-    assert v.layout is None and v.circuit == p.active_version.circuit
+    assert v.layout == p.active_version.layout and v.circuit == p.active_version.circuit
+    if not empty:
+        driver = next(
+            c
+            for c in v.circuit.components
+            if isinstance(c, m.DriverElement) and c.driver_id == p.drivers[0].driver_id
+        )
+        assert (
+            driver.polarity is None
+            and v.element_polarity(driver) == m.Polarity.INVERTED
+        )
+        assert all(
+            c.tolerance_percent is None
+            for c in v.circuit.components
+            if isinstance(c, (m.Inductor, m.Capacitor))
+        )
     assert Layout.inventory(v.circuit) == Layout.inventory(p.active_version.circuit)
     assert not Layout.inventory(v.circuit).routes
     s.save()
-    assert json.loads(_read(path)["manifest.json"])["schema"] == 2
+    assert json.loads(_read(path)["manifest.json"])["schema"] == 3
     s.open_project(path)
     assert s.project.active_version == v
 

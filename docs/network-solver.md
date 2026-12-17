@@ -2,7 +2,7 @@
 
 Phase 3.3 solves linear steady-state AC networks from the existing
 [Circuit model](architecture.md#electrical-circuits) in memory. The
-desktop has no network editor or simulation controls yet.
+[desktop workspace](simulation-workspace.md) uses the same solver.
 
 The engineering target is accurate, responsive analysis of freely wired
 passive loudspeaker crossovers with measured complex driver impedances.
@@ -17,6 +17,12 @@ must produce reliable results or an explicit diagnostic.
 `loudspeakerstudio.simulation` returns a `NetworkResult`. Supply a nonempty,
 strictly increasing vector of finite positive float64 frequencies in Hz.
 One point is sufficient. Inputs require no project, diagram or Qt runtime.
+
+These rules apply to the entire supplied circuit. Before resolving loads
+the [single-source desktop workspace](architecture.md#simulation-workspace-integration)
+projects an unfinished drawing onto the paths between source terminals.
+This step is independent of branch values and leaves the solver's validation
+and numerical acceptance criteria unchanged.
 
 ```python
 from uuid import uuid4

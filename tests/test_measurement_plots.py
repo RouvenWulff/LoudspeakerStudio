@@ -25,6 +25,7 @@ from loudspeakerstudio.models import (
 )
 from loudspeakerstudio.ui.diagram_controls import AxisDialog
 from loudspeakerstudio.ui.diagram_view import DiagramView
+from loudspeakerstudio.ui.inspection_overlay import number
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.measurement_plots import MeasurementDiagram
 
@@ -301,7 +302,7 @@ def _wheel(
     angle: int = 0,
     pixels: int = 0,
     *,
-    shift: bool = False,
+    control: bool = False,
     horizontal: bool = False,
     phase: Qt.ScrollPhase = Qt.ScrollPhase.NoScrollPhase,
     stamp: int = 0,
@@ -315,7 +316,9 @@ def _wheel(
         QPoint(pixels, 0) if horizontal else QPoint(0, pixels),
         QPoint(angle, 0) if horizontal else QPoint(0, angle),
         Qt.MouseButton.NoButton,
-        Qt.KeyboardModifier.ShiftModifier if shift else Qt.KeyboardModifier.NoModifier,
+        Qt.KeyboardModifier.ControlModifier
+        if control
+        else Qt.KeyboardModifier.NoModifier,
         phase,
         inverted,
     )
@@ -331,11 +334,11 @@ def test_scroll_and_buttons(window: MainWindow) -> None:
     for d, (low, high) in [(a, (60, 110)), (z, (0, 40))]:
         _wheel(d, 120, 20, inverted=True)
         assert d.state.magnitude == (low + 5, high + 5)
-        _wheel(d, -120, shift=True)
+        _wheel(d, -120, control=True)
         assert d.state.magnitude == (low + 5, high)
         _wheel(d, -120)
         assert d.state.magnitude == (low, high - 5)
-        _wheel(d, 120, shift=True)
+        _wheel(d, 120, control=True)
         assert d.state == d.defaults
         _wheel(d, 120, horizontal=True)
         assert d.state == d.defaults
@@ -344,7 +347,7 @@ def test_scroll_and_buttons(window: MainWindow) -> None:
         assert d.controls.minus.accessibleName() and d.controls.plus.toolTip()
         d.controls.minus.click()
         assert d.state == d.defaults
-        _wheel(d, -120 * 15, shift=True)
+        _wheel(d, -120 * 15, control=True)
         assert d.state.magnitude == (low, low + 5)
         assert not d.controls.minus.isEnabled()
         assert d.state.frequency == (20, 20000) and d.state.phase == (-180, 180)
@@ -370,9 +373,9 @@ def test_fine_scroll_and_momentum(window: MainWindow) -> None:
     _wheel(d, 240, 120, phase=phase.ScrollMomentum)
     _wheel(d, phase=phase.ScrollEnd)
     assert d.state.magnitude == (70, 120)
-    _wheel(d, -120, -60, phase=phase.ScrollUpdate, shift=True)
+    _wheel(d, -120, -60, phase=phase.ScrollUpdate, control=True)
     assert d.state.magnitude == (70, 115)
-    _wheel(d, 120, 60, phase=phase.ScrollUpdate, shift=True, horizontal=True)
+    _wheel(d, 120, 60, phase=phase.ScrollUpdate, control=True, horizontal=True)
     expected = 120 if QApplication.platformName() == "cocoa" else 115
     assert d.state.magnitude == (70, expected)
 
@@ -546,8 +549,9 @@ def test_manual_extremes_and_no_automatic_fit(window: MainWindow) -> None:
     assert not hasattr(d, "fit")
     with pytest.raises(ValueError):
         DiagramView((-1, 10), impedance=True)
-    large = DiagramView((0, 1e16))
-    assert large.adjusted(1, True) is None
+    # Reject the oversized view at construction, before a step can round away.
+    with pytest.raises(ValueError, match="150 dB"):
+        DiagramView((0, 1e16))
     for hz in (5e-324, 1e308):
         view = DiagramView((75, 85), frequency=(hz, hz * 2) if hz < 1 else (hz / 2, hz))
         assert 0 < view.frequency[0] <= hz <= view.frequency[1] < float("inf")
@@ -555,3 +559,28 @@ def test_manual_extremes_and_no_automatic_fit(window: MainWindow) -> None:
         assert d.view.viewRange()[0] == list(view.log_frequency)
         assert d.phase_view.viewRange()[0] == list(view.log_frequency)
         assert d.frequency.logMode and not d.grab().isNull()
+
+
+def test_extrema_beyond_display_limits(window: MainWindow) -> None:
+    hz = [20, 200, 2000]
+    acoustic = AcousticMeasurement(
+        hz, [-220, 80, 170], [721, 0, -361], plane=H, angle_deg=0
+    )
+    impedance = ImpedanceMeasurement(hz, [5, 245, 8])
+    project = _load(window, [acoustic], impedance)
+    area = window.drivers.measurements
+    a, z = area.response, area.impedance
+    a.apply_view(DiagramView((-150, 150), show_phase=True))
+    assert a.state.phase[0] < -361 and a.state.phase[1] > 721
+    z.apply_view(DiagramView((0, 150), impedance=True))
+    z.inspection.extrema.setChecked(True)
+    z.grab()
+    minimum, maximum = z.inspection.overlay.labels
+    assert minimum[2] is not None and maximum[2] is None
+    assert number(245) + " Ω" in maximum[0] and "Outside view" in maximum[0]
+    assert z.inspection.overlay.extrema[1][1:3] == (200, 245)
+    assert _levels(a) == {(-220, 80, 170)}
+    assert _levels(z) == {(5, 245, 8)}
+    np.testing.assert_array_equal(acoustic.spl_db, [-220, 80, 170])
+    np.testing.assert_array_equal(impedance.magnitude_ohm, [5, 245, 8])
+    assert window.session.project is project and not window.session.modified

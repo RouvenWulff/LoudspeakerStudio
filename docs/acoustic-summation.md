@@ -32,7 +32,7 @@ supply a `SummationReference` containing the [Phase 4.1 reference](acoustic-resp
 and independent evidence of compatibility. A `ReferenceGroup` name identifies
 one common reference within its category. Use the same name only for directly
 compatible recordings. The caller specifies `"known"` for documented evidence
-or `"assumed"` for a deliberately confirmed assumption. The simulation cannot
+or `"assumed"` for a documented assumption. The simulation cannot
 verify the caller's evidence. It never interprets filenames or free text.
 
 For example, for recordings with documented calibration, voltage and timing,
@@ -78,12 +78,14 @@ result = coherent_sum(
   results retain their original reference, recording and acoustic issues.
   Electrical diagnostics are retained once on the combined result.
 
-In the [relative workspace](simulation-workspace.md), one confirmation
-covers compatible excitation, amplitude and timing across the current
-project recordings. The application supplies the individual declarations
-above. Differing known drive voltages block summation of unscaled levels.
-A blanket confirmation cannot override this conflict or mix calibrated
-pressure with relative amplitudes.
+The [relative workspace](simulation-workspace.md) supplies assumed timing,
+amplitude and applicable excitation compatibility automatically. This does
+not certify the measurement setup. Differing known drive voltages block
+summation of unscaled levels. Calibrated pressure and relative amplitudes
+cannot be mixed. Repeated radiators require separate authorization.
+The desktop passes the same effective circuit snapshot to electrical and
+acoustic calculations. Direct API callers retain strict checks on every
+driver in their supplied circuit.
 
 ## Calculation
 
@@ -132,6 +134,6 @@ the failure code, component and node UUIDs and failing frequency. Even with
 a successful solve, a dangling load can have zero voltage. A depth-first
 search retains the source's biconnected edge block. These edges lie on
 source-terminal paths, including parallel branches and balanced bridges.
-A driver attached through only one junction fails this check. The existing
-solver limits bound traversal. Connectivity alone cannot prove intent or
+A driver attached through only one junction fails this check in a direct
+API call. The desktop makes the same topology check before solving. Connectivity alone cannot prove intent or
 validate a physical measurement.

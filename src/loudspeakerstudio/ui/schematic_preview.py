@@ -7,12 +7,13 @@ from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen, QTransform
 
 from loudspeakerstudio import models as m
-from loudspeakerstudio.application import wiring
+from loudspeakerstudio.application import component_fields, wiring
 from loudspeakerstudio.application.contacts import degrees, locally_open
-from loudspeakerstudio.application.schematic import MoveFeedback, move
+from loudspeakerstudio.application.schematic import MoveFeedback, move, proposed_part
 from loudspeakerstudio.models.schematic import Layout, Point
 
-from .schematic_symbols import GRID, symbol_path
+from .driver_assignment import driver_names
+from .schematic_symbols import GRID, SymbolItem, oriented_path
 
 if TYPE_CHECKING:
     from .schematic_editor import EditorView
@@ -57,7 +58,7 @@ class Preview:
         p.setWorldTransform(self.view.viewportTransform().inverted()[0], True)
         viewport = self.view.viewport()
         message = p.fontMetrics().elidedText(
-            message, Qt.TextElideMode.ElideRight, viewport.width() - 24
+            message, Qt.TextElideMode.ElideMiddle, max(1, viewport.width() - 24)
         )
         bounds = QRectF(p.fontMetrics().boundingRect(message))
         y = (
@@ -80,6 +81,14 @@ class Preview:
     ) -> None:
         self.pen()
         prefix = "Keep connections · " if self.view.moving else ""
+        if kind is m.DriverElement and self.view.tool and self.view.session:
+            driver = component_fields.proposal(self.view.session.project)
+            name = (
+                driver_names(self.view.session.project)[driver.driver_id]
+                if driver
+                else "Choose driver…"
+            )
+            prefix = name + " · "
         if slot:
             a, b = wiring.points(slot.route, self.canvas.anchors)[
                 slot.index : slot.index + 2
@@ -112,11 +121,25 @@ class Preview:
                 self.paint.setPen(QPen(QColor(self.theme.open_pin), 1.8))
                 self.ring(point)
                 self.pen()
-            self.badge("Place ground" if kind is None else "Place open")
-        transform = QTransform.fromTranslate(point[0] * GRID, point[1] * GRID).rotate(
-            angle
-        )
-        self.paint.drawPath(transform.map(symbol_path(kind)))
+            self.badge("Place ground" if kind is None else prefix + "Place open")
+        transform = QTransform.fromTranslate(point[0] * GRID, point[1] * GRID)
+        if self.view.session and kind is not None:
+            project = self.view.session.project
+            version = project.active_version
+            if self.view.moving:
+                part = component_fields.component(version, self.view.moving)
+            elif self.view.tool and kind is not m.DriverElement:
+                part = proposed_part(self.view.tool, version.circuit)
+            else:
+                part = None
+            if part is not None:
+                symbol = SymbolItem(part, project, angle, self.theme)
+                symbol.paint_annotations(
+                    self.paint, scene_point(point), self.view.viewport()
+                )
+                self.paint.drawPath(transform.map(symbol.path()))
+                return
+        self.paint.drawPath(transform.map(oriented_path(kind, angle)))
 
     def movement(
         self,
@@ -153,6 +176,8 @@ class Preview:
             dest = scene_point(part.position)
             if part.owner in owners or dest != item.pos():
                 self.paint.drawPath(item.path().translated(dest))
+                if not item.protected:
+                    item.paint_annotations(self.paint, dest, self.view.viewport())
         for t, (pos, node) in anchors.items():
             if (pos, node) == previous.get(t) and counts[t] == prior_counts.get(t):
                 continue

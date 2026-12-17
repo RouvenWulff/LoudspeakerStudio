@@ -25,13 +25,14 @@ from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QHBoxLayout,
+    QLineEdit,
     QMenu,
     QToolButton,
     QWidget,
 )
 
 from loudspeakerstudio import models as m
-from loudspeakerstudio.application import wiring
+from loudspeakerstudio.application import component_fields, wiring
 from loudspeakerstudio.application.schematic import (
     Tool,
     default_angle,
@@ -42,6 +43,7 @@ from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models.schematic import Point, Target
 
 from .appearance import Theme
+from .driver_assignment import AssignmentDialog
 from .schematic_preview import Preview, scene_point
 from .schematic_symbols import GRID, SymbolItem, symbol_path
 from .schematic_view import SchematicView
@@ -246,6 +248,7 @@ class EditorView(SchematicView):
         super().__init__()
         self.canvas = canvas
         self.session: ProjectSession | None = None
+        self.series = "E12"
         self.tool: Tool | None = None
         self.from_drag = False
         self.angle = 0
@@ -435,13 +438,35 @@ class EditorView(SchematicView):
         """Click, keyboard and drag placement share this one transaction."""
         if self.tool is None or self.session is None:
             return
+        # Modal focus changes clear the transient preview. Retain its exact
+        # placement and reject a stale choice if the document has changed.
+        tool, point, angle = self.tool, self._grid(), self.angle
+        series, direct = self.slot() is not None, bool(self.hits())
+        project = self.session.project
+        driver_id = None
+        create = False
+        if tool is Tool.D:
+            if proposed := component_fields.proposal(project):
+                driver_id = proposed.driver_id
+            else:
+                dialog = AssignmentDialog(self, project)
+                try:
+                    if not dialog.exec() or self.session.project is not project:
+                        self.cancel()
+                        return
+                    driver_id = dialog.driver_id
+                    create = driver_id is None
+                finally:
+                    dialog.deleteLater()
         try:
             uid = self.session.place_symbol(
-                self.tool,
-                self._grid(),
-                self.angle,
-                series=self.slot() is not None,
-                direct=bool(self.hits()),
+                tool,
+                point,
+                angle,
+                series=series,
+                direct=direct,
+                driver_id=driver_id,
+                create_driver=create,
             )
         except ValueError as exc:
             self.rejected.emit(str(exc))
@@ -563,6 +588,17 @@ class EditorView(SchematicView):
             self.rejected.emit(str(exc))
         self.cancel()
 
+    def _invert(self, uid: UUID) -> None:
+        if self.session is None:
+            return
+        version = self.session.project.active_version
+        part = component_fields.component(version, uid)
+        if isinstance(part, m.DriverElement):
+            normal = version.element_polarity(part) is m.Polarity.NORMAL
+            self.session.set_component_polarity(
+                uid, m.Polarity.INVERTED if normal else m.Polarity.NORMAL
+            )
+
     def _menu(self, uid: UUID | None, pos: QPoint) -> None:
         self.menu.clear()
         selected = self.selected()
@@ -574,6 +610,25 @@ class EditorView(SchematicView):
         elif uid:
             if len(selected) == 1:
                 self.menu.addAction("Rotate", lambda: self._rotate(uid))
+                if self.session:
+                    v = self.session.project.active_version
+                    driver = next(
+                        (
+                            c
+                            for c in v.circuit.components
+                            if c.component_id == uid and isinstance(c, m.DriverElement)
+                        ),
+                        None,
+                    )
+                    if driver:
+                        action = self.menu.addAction(
+                            "Invert", lambda: self._invert(uid)
+                        )
+                        action.setCheckable(True)
+                        action.setChecked(
+                            v.element_polarity(driver) is m.Polarity.INVERTED
+                        )
+                        self.menu.addSeparator()
             if any(not self.canvas.symbols[t].protected for t in selected):
                 self.menu.addAction("Delete", self._delete)
         else:
@@ -833,9 +888,40 @@ class EditorView(SchematicView):
             return
         super().mouseReleaseEvent(event)
 
+    def step_selected(self, steps: int) -> bool:
+        if (
+            self.session is None
+            or self.tool
+            or self.start
+            or self.moving
+            or self.dragging
+            or self.marquee is not None
+            or self.wires
+        ):
+            return False
+        focused = QApplication.focusWidget()
+        if isinstance(focused, QLineEdit) and focused.isModified():
+            return False
+        owners = self.selected()
+        if len(owners) != 1:
+            return False
+        owner = next(iter(owners))
+        version = self.session.project.active_version
+        if not any(
+            c.component_id == owner and isinstance(c, component_fields.PASSIVES)
+            for c in version.circuit.components
+        ):
+            return False
+        try:
+            self.session.step_component(owner, self.series, steps)
+        except ValueError as exc:
+            self.rejected.emit(str(exc))
+        return True
+
     def wheelEvent(self, event: QWheelEvent) -> None:
         if self.moving or self.marquee is not None:
-            self.cancel()
+            event.accept()
+            return
         self.hover = None
         self.pointer = event.position().toPoint()
         super().wheelEvent(event)

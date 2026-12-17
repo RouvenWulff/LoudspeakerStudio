@@ -38,9 +38,18 @@ Use the general workflow familiar to VituixCAD users while giving LoudspeakerStu
 its own visual design. Do not copy proprietary assets or implementation details.
 
 - Place the schematic editor on the left and simulation diagrams on the right.
-  Start near a 35% / 65% width split with an adjustable divider.
-- Put a collapsible component properties editor below the schematic. Provide
-  a collapsible project explorer, hidden by default.
+  Use 40% for the schematic and 60% for diagrams on first launch, measured
+  across the available workspace width excluding the handle. Allow manual
+  resizing without moving, centering or zooming the drawing. Restore the
+  user's proportions across application restarts, projects, versions,
+  workspace switches and themes. Do the same for the three Drivers columns
+  and the plot/inventory split in Measurements. Keep the preferred expanded
+  height of Component Properties. Temporary minimum-size constraints must
+  preserve all stored preferences.
+- Keep Component Properties below the schematic at a stable compact height
+  based on the largest regular form. Preserve the global height set by the
+  splitter through collapse and expansion. Scroll internally as needed.
+  Provide a collapsible project explorer, hidden by default.
 - Put workspace navigation at the top and status information at the bottom.
   Integrate tools and additional workspaces into the main window. Allow future
   workspaces without showing placeholders for deferred features.
@@ -65,8 +74,12 @@ Keep the New Project header action equivalent to the menu command.
 - Protect New, Open, Open Recent, Close and Quit with Save, Don’t Save
   and Cancel. Stop on failed or cancelled saves. Validate before replacing
   the current project and retain it on failure.
-- Finish pending edits before saving. Track reference changes and active
-  version selection. Keep visual navigation independent of modified state.
+- Finish pending edits before saving. Selecting an existing version preserves
+  both clean and modified states. Version creation, duplication, deletion,
+  renaming, schematic and component edits, tolerance, polarity, assignments
+  and persisted measurement decisions are content changes. Selection,
+  scrolling, zoom, diagram navigation, curve visibility, preferred series
+  and panel sizing or collapse are presentation choices.
 
 - Open new empty projects in Drivers and existing projects in Crossover.
 - Keep the current workspace active after Save or Save As.
@@ -79,10 +92,10 @@ Keep the New Project header action equivalent to the menu command.
 Users must be able to define drivers directly within a project. A project
 shares its driver definitions and original measurements across crossover
 versions. Each project driver has its own level adjustment shared across
-versions. Its polarity can differ between versions.
+versions. Polarity can differ between schematic symbols in the same or different versions.
 
 Projects can start without drivers or measurements. An unassigned driver
-element is valid during editing. Every assigned driver and explicit polarity
+element is valid during editing. Every assigned driver and legacy driver polarity
 must refer to an existing project driver, including in inactive versions.
 Replacing one driver's definition affects every version using that driver.
 Other instances retain their own definitions, even if they previously shared
@@ -170,7 +183,7 @@ Keep three layers separate throughout import, calculation, display and saving.
 | Layer | Contents | Effect of changes |
 | --- | --- | --- |
 | Original measurements | Original source data, acoustic and impedance magnitudes and phases, measurement metadata and import interpretation sufficient for reproduction | Preserve unchanged. Never apply project corrections to the originals. |
-| Simulation settings | Project driver level adjustment in dB, version-specific driver polarity, manual time offset and optional measurement distance correction | Start neutral. Apply only during calculation. |
+| Simulation settings | Project driver level adjustment in dB, version-local symbol polarity, manual time offset and optional measurement distance correction | Start neutral. Apply only during calculation. |
 | Display settings | Smoothing, axis limits, curve visibility, colors and styles, tolerance overlays, layout, cursor and frequency-axis synchronization | Affect presentation only. Preserve measurements and underlying results and avoid unnecessary recalculation. |
 
 Distinguish unknown metadata from explicitly specified values. Document the
@@ -212,7 +225,11 @@ Each version owns independent graphical positions, quarter turns, routes
 and junctions. Duplicates retain their source layout. Any number of local
 Ground symbols may share the same reference node and coexist with continuous
 ground wiring. Preserve electrical identities regardless of graphical
-placement. Keep view navigation and selection transient.
+placement. Store logical viewing position and zoom locally for each
+project and version. Keep selection transient. On reopening, restore
+the view through delayed layout changes without fitting or translating
+the drawing. Fall back to normal zoom and the initial top-left bounds
+with access to legacy layouts.
 
 ### Single-shot placement
 
@@ -225,8 +242,8 @@ placement. Keep view navigation and selection transient.
 | `D` | Loudspeaker driver |
 
 New resistors start at 1 Ω, inductors at 1 mH and capacitors at 10 µF.
-Tolerance, DCR and ESR remain unspecified. Drivers start unassigned in
-Phase 6.3.1. See the [approved Phase 6.4 workflow](#driver-assignment-in-phase-64).
+Tolerance, DCR and ESR remain unspecified. Place drivers using the
+[assignment workflow](#driver-assignment-in-phase-64).
 Use the first available positive suffix per type within the version.
 Start with open terminals except for previewed direct attachments or
 series insertion. Ground symbols share the version reference, creating
@@ -273,7 +290,7 @@ for loaded designs without a source. The solver retains multi-source support.
 The first Ground at a source's grounded negative anchor moves and turns with
 the source. It can also be moved, rotated or deleted separately. Moving it
 away ends the graphical association. The electrical reference is unchanged.
-Property editing and undo/redo remain future work.
+Undo/Redo remains future work.
 
 ### Direct wiring
 
@@ -345,16 +362,25 @@ as one validated edit. Escape or an unsafe cut preserves the original
 version, including ambiguous unrouted legacy connections. Group rotation,
 duplication, clipboard and bulk property editing remain outside Phase 6.3.
 
+### Future rotation during movement
+
+In a later refinement, right-click during drag of a placed component will
+toggle the same two orientations as initial toolbar placement. Refresh the
+movement and contact previews. Preserve polarity and all connections required
+by Keep connections or Disconnect on move. Escape must restore the original
+position, orientation and connectivity. Treat movement and rotation as one
+atomic edit for future Undo/Redo.
+
 ### Driver assignment in Phase 6.4
 
-Approved for the next phase. During placement, clearly show the first
+During placement, clearly show the first
 unused entry in **Project Drivers** in list order as the proposed driver.
 Use assignments in the active crossover version only. If one unused
 entry remains, propose it automatically. Allow later reassignment in
 **Component Properties**.
 
 If every entry is already assigned, offer a compact dialog with
-**Create new project driver**, **Assign existing project driver** and
+**Create new driver**, **Assign existing driver** and
 **Cancel**. For an empty list offer only creation and cancellation.
 Creation adds an empty definition using the existing project naming
 conventions to **Drivers** and assigns it to the new schematic element
@@ -366,6 +392,11 @@ its own electrical identity and references the shared measurement data.
 Keep all scientific safeguards and confirmation requirements for repeated
 use and independent acoustic sources. Removing the schematic element
 must preserve its project driver and original measurements.
+
+Give each driver an **Invert** action synchronized with Component Properties.
+Draw upright + and − at its terminals for every orientation. Inversion swaps
+these marks and reverses the symbol's acoustic contribution exactly once.
+Preserve designation, assignment, terminal identities, layout and impedance.
 
 ### Circuit templates
 
@@ -381,9 +412,9 @@ The exact selection remains open.
 
 ### Component values
 
-Support Free value, E6, E12 and E24. Free value accepts any valid numerical
-component value. In series modes, step between standardized values across
-decades. Use authoritative published series values. Do not generate approximate
+Allow free numerical entry at all times. Store the preferred stepping
+series globally, initially E12. E6, E12 and E24 move to the strictly next
+or previous preferred value across decades, even from a manual value. Use authoritative published series values. Do not generate approximate
 values from logarithmic spacing.
 
 Allow direct numerical input where applicable, increment and decrement
@@ -393,14 +424,14 @@ to round it. Series selection and tolerance are independent.
 
 ### Wheel navigation and value editing in Phase 6.4
 
-Approved for Phase 6.4. The current editor still uses the wheel for zoom
-and the current diagrams use Shift for range changes.
+Use the same modified wheel gesture over schematic and diagram surfaces.
+Keep value edits out of placement, wiring, mixed selection and drag gestures.
 
 | Input | Schematic | Magnitude diagrams |
 | --- | --- | --- |
 | Plain mouse wheel | Scroll vertically unless exactly one eligible part is selected. | Pan both limits together as today. |
 | Plain mouse wheel with one R, L or C selected | Step the selected value up or down in its selected E-series. | Keep ordinary vertical panning. |
-| Shift + wheel | Scroll horizontally. | Retire the Shift range shortcut. |
+| Shift + wheel | Scroll horizontally. | Leave the range unchanged. |
 | Cmd + wheel on macOS, Ctrl + wheel on Windows/Linux | Zoom at the pointer regardless of selection. | Change only the upper limit using the existing direction and range rules. |
 
 Preserve middle-button panning, two-finger trackpad panning and pinch
@@ -416,7 +447,20 @@ explicitly enable and enter a validated percentage. Never infer it from the
 E-series. Distinguish nominal, minimum and maximum values. Save the tolerance
 with the component in its crossover version.
 
-Offer a frequency response overlay for one selected component. Hold every
+Current nominal simulations must reuse results on tolerance-only edits.
+Offer Not specified, ±1%, ±2%, ±5%, ±10%, ±20% and Custom. Preserve
+explicit zero. Store the nominal percentage independently of DCR and ESR.
+
+**Future analysis and Phase 7 display.** Give calculated envelopes an
+independent visibility control, dashed boundaries and subtle shading
+between them. Draw them only when supported by a scientific calculation.
+Plan simultaneous variation of multiple components, justified worst-case
+analysis and Monte Carlo simulation with explicit distribution and
+correlation assumptions. Evaluate acoustic response, phase and system
+impedance. Setting all components to their respective minima or maxima
+does not guarantee worst-case bounds.
+
+As a separate future comparison, offer a frequency response overlay for one selected component. Hold every
 other component value fixed for all three simulations.
 
 | Selected component value | Frequency response line |
@@ -451,7 +495,7 @@ initial release. Create and activate `Version 1` with a new project.
   the active version selects its predecessor in collection order, or the next
   version if the first was deleted. Deleting another version keeps the selection.
 - Each version owns its schematic, electrical connectivity, component values,
-  tolerances, adjustment modes, driver assignments and per-driver polarity.
+  tolerances, adjustment modes, driver assignments and per-symbol polarity.
   A duplicate retains those choices and can be edited independently. Empty
   and unfinished circuits are valid. Polarity defaults to normal.
 - Keep the preferred diagram layout and the type in each position in
@@ -464,10 +508,10 @@ for measurement alignment, initially 0 dB. This supersedes the earlier proposal
 for independent gain in each version. Changing this value affects every version
 using that driver. Two instances sharing a driver definition can have different
 adjustments. Version operations must leave these settings intact. Attenuation
-from electrical components belongs to the future network calculation.
+from electrical components belongs to the network calculation.
 
 Versions reference the shared project driver by its stable identifier. Each
-version independently selects normal or inverted polarity for that driver.
+symbol in a version independently selects normal or inverted polarity.
 Neither setting changes original measurements or library entries.
 
 Manual time offset belongs to the project driver across all versions.
@@ -520,6 +564,15 @@ predicted in-room response. Document assumptions, required coverage and
 limitations for each method. Never present an estimate from insufficient
 angular coverage as an exact full-space result.
 
+**Incomplete edits.** Evaluate the effective single-source circuit by
+electrical connectivity. Preserve every element on a simple path between
+source terminals. An open component, dangling lead, isolated group or loop
+with only one attachment cannot change a valid path's impedance, direction
+choices, frequency coverage or acoustic sum. Keep inactive parts editable
+and indicate the limited scope of the result. Reevaluate on rewiring.
+Preserve errors for missing active loads, invalid component data, shorts
+across a source, missing reference and unsolvable networks.
+
 **Electrical sampling.** Default to 20 Hz through 20 kHz with 96 intervals
 per octave and exact endpoints. Report common coverage of explicitly required
 measurements and require consent before reducing a requested range. Interpolate
@@ -537,7 +590,7 @@ absolute pressure. Label missing references and preserve unknown phase.
 responses only at matching stored planes and angles. Require compatible
 timing and directly comparable amplitudes. Keep absolute and relative scales
 separate. Require a common amplitude reference for relative responses and
-explicit confirmation of comparable excitation for unknown measurement voltage.
+an explicit excitation assumption when measurement voltage is unknown.
 Record assumptions separately from known evidence. Require confirmation of
 distinct radiators for repeated assignments to one project driver.
 Never publish an incomplete sum as a loudspeaker response.
@@ -549,24 +602,24 @@ before use.
 ## Simulation diagrams
 
 The current Crossover workspace starts with six diagram instances in
-two columns and three rows.
+two equal columns and three rows.
 
 | Left | Right |
 | --- | --- |
-| SPL / Frequency Response | Power Response and Directivity Index |
-| Impedance | Acoustic Phase |
+| SPL | Acoustic Phase |
+| Impedance | Power & DI |
 | Horizontal Directivity | Vertical Directivity |
 
-Keep unavailable results clearly marked and explain why they are unavailable.
+Replace Power & DI with Spinorama in the default layout once the scientific
+method is implemented and validated. Keep unavailable results clearly marked
+and explain why they are unavailable.
 A diagram's presence in the default layout does not guarantee sufficient
 measurements for its curves.
 
-**Open decision.** Additional planned diagram types include electrical filter
-transfer functions, listening window, polar plots, group delay, early
-reflections and predicted in-room response. Which are available at launch
-depends on implemented methods and suitable measurements.
+Additional diagrams require implemented methods and suitable measurements.
+Polar plots remain under consideration.
 
-### Recording settings and reference confirmation
+### Recording settings and automatic relative simulation
 
 Conventional passive crossover design must work with ordinary FRD and
 ZMA files including phase. No per-recording setup, measurement voltage or
@@ -575,23 +628,78 @@ and the electrical voltage ratio, with project adjustments applied once.
 Label the result as relative. Reserve absolute pressure at the simulated
 excitation for calibrated recordings with known RMS measurement voltage.
 
-Obtain one explicit project confirmation of compatible excitation, amplitude
-and timing for the current acoustic recordings. Reuse it across directions,
-versions and component edits. New, replaced or requalified recordings require
-fresh evidence. Never override known conflicts or invent missing phase.
-For unspecified phase formats the same confirmation must explicitly cover
-the shortest-arc assumption. Keep distinct-radiator and reduced-range
-approvals separate where applicable.
+Assume common timing, phase convention, comparable excitation and amplitude
+for ordinary imports without known conflicts. Identify assumptions in the
+calculation. Preserve stored reference evidence and earlier confirmations.
+Do not require compatibility confirmation on import, replacement or editing.
+Use shortest-arc interpolation for unspecified phase formats with actual
+phase samples. Block ambiguous interpolation, missing phase, conflicting
+known drives and mixed scales. Require separate permission for repeated
+radiators and range reduction. Keep manual metadata controls deferred and
+import parsing separate. See the [workspace guide](simulation-workspace.md).
 
-Defer manual configuration of calibration, measurement voltage and phase
-representation. Retain the scientific model for known recording metadata
-and future absolute predictions. Future manual controls should support
-series defaults and individual overrides. Keep the existing import dialog's
-advanced parsing and column settings separate. Use References in Crossover
-for the explicit project confirmation. Include recording metadata and
-applicable project-specific confirmations in native files.
-Keep direction and curve selection directly on the SPL diagram. See the
-[workspace guide and deferred Phase 4.4 comparison](simulation-workspace.md).
+Show **Sum** and all available active driver responses by default at exactly
+0° in one measured plane. SPL shows magnitude only. Give Acoustic Phase
+its own **Curves** menu for available individual phases and the phase of
+the complex sum. Use matching driver colors and a heavier neutral sum on
+both plots. Preserve gaps at undefined phase and principal phase wraps.
+
+Show all valid directional system levels simultaneously in each directivity
+panel, with 0° highlighted when present. Calculate a coherent sum separately
+at each exact measured plane and signed angle. Keep each valid frequency
+range. Never mirror, extrapolate or fill missing data. Identify blocked
+directions individually while retaining other valid results. Each plane
+has an independent compact **Curves** menu. All such menus offer individual
+toggles and **Show All**, with no bulk hide command. Allow an empty selection.
+Visibility never changes simulation participation or marks the project modified.
+
+### Spinorama and spatial results
+
+Use **Spinorama** as the diagram title. CTA-2034 identifies the calculation
+and evaluation method. Support the applicable methodology with sufficient
+measurements and angular coverage. Offer these six curves together.
+
+- On Axis
+- Listening Window
+- Early Reflections
+- Sound Power
+- Sound Power Directivity Index
+- Early Reflections Directivity Index
+
+Offer **Predicted In-Room Response** separately as a selectable diagram.
+Sound Power and smooth directivity behavior are essential design criteria.
+First calculate the complex system response independently in every required
+direction. Only then perform spatial or energetic averaging. Sound Power
+requires energetic averaging with appropriate solid-angle weighting.
+Never average SPL values in dB to obtain power.
+
+Investigate defensible estimates for restricted horizontal and vertical
+coverage. Distinguish estimates from supported standard results and identify
+assumptions, measured coverage and gaps. Never label unmeasured directions
+as measured or imply unsupported standards compliance. Explain insufficient
+data if a result cannot be justified.
+
+Plan Phase 7 in this order, refining the subdivision after scientific review.
+
+1. Establish Spinorama, Sound Power, directivity indices and estimated
+   in-room response calculations.
+2. Add diagram types including electrical filter transfers, acoustic and
+   electrical phase and group delay. Separate directivity and Sound Power
+   where appropriate.
+3. Add horizontal and vertical sonograms.
+4. Add configurable layouts, global preferences and maximize/restore.
+5. Integrate and validate the science and complete native acceptance.
+
+Retain the future worst-case and Monte Carlo analyses and display of
+scientifically calculated tolerance envelopes.
+
+### Electrical and acoustic phase in Phase 7
+
+Retain optional electrical impedance phase on the Impedance plot.
+Filter Transfer should show electrical transfer magnitude with optional
+electrical filter phase. Clearly distinguish acoustic phase, electrical
+filter phase and impedance phase in axis labels, units, readouts and
+presentation controls. Use the same interaction conventions throughout.
 
 ### Diagram configuration
 
@@ -638,8 +746,8 @@ data as measured zero. See the [reuse assessment](architecture.md#phase-7-diagra
 
 ### SPL mouse wheel
 
-The table gives the current gestures. [Phase 6.4](#wheel-navigation-and-value-editing-in-phase-64)
-will replace Shift with Cmd or Ctrl for range changes. Each wheel step
+Use [Cmd on macOS and Ctrl on Windows/Linux](#wheel-navigation-and-value-editing-in-phase-64)
+for range changes. Each wheel step
 changes only the SPL boundaries shown below. A positive
 change moves a boundary toward higher SPL values.
 
@@ -647,27 +755,34 @@ change moves a boundary toward higher SPL values.
 | --- | ---: | ---: | --- |
 | Wheel up | +5 dB | +5 dB | Unchanged |
 | Wheel down | −5 dB | −5 dB | Unchanged |
-| Shift + wheel up | Unchanged | +5 dB | Widens by 5 dB |
-| Shift + wheel down | Unchanged | −5 dB | Narrows by 5 dB |
+| Cmd/Ctrl + wheel up | Unchanged | +5 dB | Widens by 5 dB |
+| Cmd/Ctrl + wheel down | Unchanged | −5 dB | Narrows by 5 dB |
 
 Ordinary scrolling pans vertically. Neither gesture changes the frequency
-axis or simulation data. Do not use two-axis wheel zoom by default. Validate
-minimum and maximum display ranges. **Open decision.** No numerical limits
-from a prototype are approved.
+axis or simulation data. Do not use two-axis wheel zoom by default. Apply the
+[vertical display limits](ui-design-guidelines.md#engineering-grids-and-plot-ranges)
+to the primary axes in Drivers and Crossover. SPL and both directivity
+levels stay within ±150 dB, impedance magnitude within 0 to 150 Ω and
+wrapped Acoustic Phase within ±180°. Keep default views, source data,
+calculations and extrema independent of these navigation limits.
 
 ### Phase 2.6 viewport controls
 
 Keep the SPL wheel behavior and range validation above. Add compact + and −
-buttons in the diagram header equivalent to Shift + wheel up and down.
+buttons in the diagram header equivalent to Cmd/Ctrl + wheel up and down.
 Apply the same controls to impedance in 5 Ω steps. Ordinary scrolling moves
-both limits together, while Shift + wheel and the buttons change only the
+both limits together, while Cmd/Ctrl + wheel and the buttons change only the
 upper limit. Keep the frequency axis and underlying values unchanged.
 Verify native macOS mouse wheels and trackpads, including fine scrolling.
 
-For Drivers and Crossover magnitude diagrams, provide independent menus
-for atomic axis settings, reset and optional phase. Omit automatic fitting. Keep frequency
-logarithmic and impedance magnitude non-negative. Display original phase
-on a separate degree axis using dashed lines in the matching curve color.
+Provide independent axis settings and reset menus on Drivers plots and
+all implemented Crossover plots. Apply 5 dB steps to both directivity
+plots and 45° steps to Acoustic Phase within −180° to +180°. Reserve
+font-based axis space to prevent tick changes from moving the data area.
+Keep the existing initial range selection for measured directions. Keep frequency
+logarithmic and impedance magnitude non-negative. Only Drivers plots and
+Crossover Impedance offer optional dashed phase on a secondary degree axis.
+Crossover SPL has no phase layer, secondary axis or phase controls.
 Preserve manual limits through normal data and layout changes. View
 changes must leave the project and source measurements untouched.
 See [diagram controls](measurement-import.md#diagram-controls).
@@ -687,10 +802,15 @@ project's modified state unchanged when toggled.
 ### Optional measurement cursor
 
 Reuse the same inspection feature in Drivers and Crossover. Show frequency,
-SPL or impedance and available phase with units. Identify simulated curves. Retain the
+level, impedance or acoustic phase with units. Include the actual signed
+angle for directional traces. Identify simulated curves. Retain the
 distinction between exact samples and interpolated display values internally.
 Use the same visible format for both to avoid cursor flicker. Never invent
 missing phase. Keep the readout clear of the curves wherever possible.
+
+Reuse frequency inspection for future Spinorama, Filter Transfer and
+Group Delay plots. Sonograms require additional coordinate-specific
+inspection using frequency, direction and the level at that position.
 
 ### Synchronization
 
@@ -754,6 +874,25 @@ application API. Project-specific diagram configuration remains a future
 requirement. Keep current UI state and global preferences outside the file.
 The [Phase 5.2 workflow](#phase-52-project-navigation-and-import-dialogs)
 covers desktop integration.
+
+## Future Import, Export and Interoperability
+
+Investigate whether existing VituixCAD projects can be converted into
+native LoudspeakerStudio projects. Keep the original project files unchanged.
+Full conversion cannot be assumed before the feasibility study.
+
+- Review available format documentation, technical compatibility, licensing
+  and interoperability considerations.
+- Determine how to locate and access externally referenced measurement
+  files and report missing data.
+- Map driver definitions, measurement data and supported electrical circuit
+  topology to the native domain model. Include component values, supported
+  parasitic properties, driver polarity, geometry and reference properties.
+- Preserve schematic layout where possible. Report unsupported and ambiguous
+  properties transparently.
+- Independently compare scientific results before and after conversion.
+
+This is a long-term feasibility study. No importer is available.
 
 ## Deferred features
 

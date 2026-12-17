@@ -48,7 +48,9 @@ def _resolve(
                 raise ValueError(
                     f"Distance correction unsupported for {part.driver_id}"
                 )
-            return resolved
+            return ResolvedDriver(
+                driver=resolved.driver, polarity=version.element_polarity(part)
+            )
     raise ValueError(f"Missing driver assignment for {component_id}")
 
 

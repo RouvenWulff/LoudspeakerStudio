@@ -11,7 +11,6 @@ import numpy as np
 
 from loudspeakerstudio.models import (
     AcousticMeasurement,
-    Circuit,
     DriverElement,
     MeasurementPlane,
     Project,
@@ -23,6 +22,7 @@ from .acoustic import AcousticReference, AcousticResponse, acoustic_response
 from .electrical import ElectricalResponse, _phase
 from .impedance import SimulationDiagnostic
 from .network import NetworkError
+from .topology import driven_branches
 
 
 @dataclass(frozen=True, slots=True)
@@ -133,45 +133,6 @@ def _total(responses: Sequence[AcousticResponse]) -> AcousticTotal:
         level.tobytes(),
         phase.tobytes(),
     )
-
-
-def _driven_branches(circuit: Circuit, source: UUID) -> set[UUID]:
-    """Find the edge block containing the source in a validated single-source solve.
-
-    Traverse the source edge first. A subtree without a back edge above its
-    attachment node cannot lie on a simple path between source terminals.
-    Track edge UUIDs rather than parent nodes to retain parallel branches.
-    """
-    graph: dict[UUID, list[tuple[UUID, UUID]]] = {}
-    for part in circuit.components:
-        p, n = part.positive_node_id, part.negative_node_id
-        assert p is not None and n is not None
-        graph.setdefault(p, []).append((n, part.component_id))
-        graph.setdefault(n, []).append((p, part.component_id))
-    root = next(
-        c.positive_node_id for c in circuit.components if c.component_id == source
-    )
-    assert root is not None
-    start = next(n for n, key in graph[root] if key == source)
-    order = {root: 0}
-
-    def visit(node: UUID, parent_edge: UUID) -> tuple[int, set[UUID]]:
-        low = order[node] = len(order)
-        edges = {parent_edge}
-        for other, key in graph[node]:
-            if key == parent_edge:
-                continue
-            if other not in order:
-                child_low, child = visit(other, key)
-                if child_low < order[node]:
-                    edges.update(child)
-                low = min(low, child_low)
-            elif order[other] < order[node]:
-                low = min(low, order[other])
-                edges.add(key)
-        return low, edges
-
-    return visit(start, source)[1]
 
 
 type Status = Literal["complete", "incomplete", "unavailable", "invalid"]
@@ -306,7 +267,7 @@ def coherent_sum(
         notes.append(SummationDiagnostic("no_drivers"))
         return result("unavailable")
 
-    driven = _driven_branches(circuit, electrical.source_component_id)
+    driven = driven_branches(circuit, electrical.source_component_id)
     invalid = False
     incomplete = False
     for part in parts:

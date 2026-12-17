@@ -333,7 +333,7 @@ def test_splitter_properties_and_explicit_reset(window: MainWindow) -> None:
     assert split.orientation() == Qt.Orientation.Horizontal
     assert split.widget(0) is window.crossover
     assert split.widget(1) is window.diagrams
-    assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(0.35, abs=0.03)
+    assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(0.4, abs=0.03)
     assert window.crossover.properties.isVisible()
     window.crossover.toggle.click()
     assert not window.crossover.properties.isVisible()
@@ -344,7 +344,7 @@ def test_splitter_properties_and_explicit_reset(window: MainWindow) -> None:
     assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(0.5, abs=0.04)
     _action(window, "Reset Workspace Layout").trigger()
     assert window.crossover.properties.isVisible()
-    assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(0.35, abs=0.03)
+    assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(0.4, abs=0.03)
     assert not window.session.modified
 
 
@@ -352,23 +352,25 @@ def test_six_empty_log_frequency_plots(window: MainWindow) -> None:
     panels = window.diagrams.panels
     assert [p.title.text() for p in panels] == [
         "SPL",
-        "Power & DI",
-        "Impedance",
         "Acoustic Phase",
+        "Impedance",
+        "Power & DI",
         "Horizontal Directivity",
         "Vertical Directivity",
     ]
     assert [p.unit.text() for p in panels] == [
         "dB SPL",
-        "",
-        "Ω",
         "°",
-        "Angle (°)",
-        "Angle (°)",
+        "Ω",
+        "",
+        "dB",
+        "dB",
     ]
     for panel in panels:
         assert panel.isVisible() and panel.empty.isVisible()
-        assert panel.empty.text() == "No data"
+        assert panel.empty.text() and panel.empty.text() != "No data"
+        if panel.title.text() == "Power & DI":
+            assert panel.empty.text() == "Not implemented"
         assert not panel.plot.getPlotItem().listDataItems()
         assert panel.frequency.logMode
         assert panel.plot.viewRange()[0] == pytest.approx(
@@ -493,9 +495,10 @@ def test_vertical_split_and_keyboard_collapse(window: MainWindow) -> None:
     assert split.widget(0) is left.canvas
     assert split.widget(1) is left.panel
     assert left.properties.isVisible() and left.toggle.isChecked()
-    assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(0.65, abs=0.03)
+    assert split.sizes()[1] == pytest.approx(left.default_height(), abs=2)
     horizontal = window.splitter.sizes()
-    split.setSizes([400, 600])
+    height = sum(split.sizes())
+    split.setSizes([round(height * 0.4), round(height * 0.6)])
     before = split.sizes()
     assert before[0] / sum(before) == pytest.approx(0.4, abs=0.03)
     QTest.keyClick(left.toggle, Qt.Key.Key_Space)
@@ -512,11 +515,12 @@ def test_vertical_split_and_keyboard_collapse(window: MainWindow) -> None:
     assert not window.session.modified
 
 
-def test_resize_while_collapsed_preserves_expanded_proportion(
+def test_resize_while_collapsed_preserves_expanded_height(
     window: MainWindow,
 ) -> None:
     left = window.crossover
-    left.splitter.setSizes([480, 520])
+    left.splitter.setSizes([480, 230])
+    expanded = left.splitter.sizes()[1]
     window.properties_action.trigger()
     window.resize(980, 620)
     window.light_action.trigger()
@@ -527,11 +531,11 @@ def test_resize_while_collapsed_preserves_expanded_proportion(
     left.toggle.click()
     QApplication.processEvents()
     sizes = left.splitter.sizes()
-    assert sizes[0] / sum(sizes) == pytest.approx(0.48, abs=0.03)
+    assert sizes[1] == pytest.approx(expanded, abs=2)
     window.resize(1250, 900)
     QApplication.processEvents()
     sizes = left.splitter.sizes()
-    assert sizes[0] / sum(sizes) == pytest.approx(0.48, abs=0.03)
+    assert sizes[1] == pytest.approx(expanded, abs=2)
 
 
 def test_both_splits_survive_theme_change_and_reset_together(
@@ -558,10 +562,9 @@ def test_both_splits_survive_theme_change_and_reset_together(
     _action(window, "Reset Workspace Layout").trigger()
     QApplication.processEvents()
     assert left.properties.isVisible() and window.properties_action.isChecked()
-    for split, expected in ((window.splitter, 0.35), (left.splitter, 0.65)):
-        assert split.sizes()[0] / sum(split.sizes()) == pytest.approx(
-            expected, abs=0.03
-        )
+    sizes = window.splitter.sizes()
+    assert sizes[0] / sum(sizes) == pytest.approx(0.4, abs=0.03)
+    assert left.splitter.sizes()[1] == pytest.approx(left.default_height(), abs=2)
     assert window.session.project is project
     assert window.session.modified
     assert left.versions.currentData() == project.active_version.version_id
@@ -574,8 +577,8 @@ def test_grid_coordinates_and_empty_plots_survive_resizing(window: MainWindow) -
         "Power & DI": range(0),
         "Impedance": range(0, 41, 5),
         "Acoustic Phase": range(-180, 181, 45),
-        "Horizontal Directivity": range(-180, 181, 30),
-        "Vertical Directivity": range(-180, 181, 30),
+        "Horizontal Directivity": range(60, 111, 5),
+        "Vertical Directivity": range(60, 111, 5),
     }
     for small in (False, True):
         if small:
@@ -583,7 +586,7 @@ def test_grid_coordinates_and_empty_plots_survive_resizing(window: MainWindow) -
             window.light_action.trigger()
             QApplication.processEvents()
         for panel in window.diagrams.panels:
-            expected = scales[panel.title.text()]
+            expected = scales[panel.accessibleName()]
             assert panel.frequency.logMode
             assert panel.plot.viewRange()[0] == pytest.approx(
                 [log10(20), log10(20000)], abs=1e-10

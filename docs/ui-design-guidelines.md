@@ -113,18 +113,30 @@ spacing across both themes. Scope styling to avoid changing native dialogs.
 
 ### Splitters and properties
 
-In Crossover, apply the initial 35% left / 65% right split after the first window layout.
-Within the left workspace, allocate 65% of the remaining height to the
-schematic and 35% to Component Properties, including its header. Use
+On first launch, divide Crossover's available width 40% left and 60% right,
+excluding the handle. After layout, apply saved proportions when available.
+Persist manual changes to this split, the Drivers columns and the split
+inside Measurements as application-wide preferences. Keep Component
+Properties at its preferred expanded logical height. Honor minima on
+smaller windows and other displays without replacing the saved sizes.
+New Project, Open, version changes, theme changes and workspace navigation
+must preserve the preferred arrangement. Reset only the visible workspace.
+Dragging a splitter must preserve schematic zoom and scene coordinates.
+
+Within the left workspace, reserve the height of the properties header and
+five normal form rows, with room for Custom tolerance. Leave remaining
+space for the schematic. Keep the viewport stable across selection changes.
+Remember a manual height globally in logical pixels. Allow scrolling. Use
 6-pixel handles with directional cursors and hover feedback. Respect minimum
 sizes during window resizing. Do not reset a user's split on resize.
 
 Click anywhere in the flat properties header, press Space when focused or
 use **View → Component Properties**. Show a right chevron when collapsed
 and a down chevron when expanded. Release the content space to the schematic,
-disable the vertical handle while collapsed and restore the previous proportion
+disable the vertical handle while collapsed and restore the expanded height
 when expanded. **View → Reset Workspace Layout** expands the panel and resets
-both proportions. The scroll area currently displays **No component selected**.
+both splits, including the global height preference. An empty selection
+displays **No component selected**.
 
 ### Drivers workspace
 
@@ -213,7 +225,7 @@ accepted. Blank optional quantities mean unknown. Le and Xmax also allow
 explicit zero. Enter Qts independently. The signed level and time offset
 start at zero. The optional target distance is separate from original
 measurement distances. Adjustments belong to this driver across versions
-and have no effect on samples. Polarity remains version-specific.
+and have no effect on samples. Polarity belongs to the symbol in its version.
 
 Return completes a single-line edit. In Notes it inserts a line break.
 Tab moves to the next control. Leaving a field completes the edit. Escape
@@ -273,10 +285,10 @@ artwork while keeping placement centres within the initial drawing limits.
 
 ### Driver placement in Phase 6.4
 
-This approved workflow is pending. Show the proposed driver name in the
+Show the proposed driver name in the
 preview using the active version's first unused **Project Drivers** entry.
 Allow changes in **Component Properties**. When all entries are in use,
-offer **Create new project driver**, **Assign existing project driver**
+offer **Create new driver**, **Assign existing driver**
 and **Cancel** in a compact dialog. Omit assignment for an empty list.
 Keep the user in **Crossover**. Follow the [assignment and confirmation
 rules](product-requirements.md#driver-assignment-in-phase-64).
@@ -345,11 +357,13 @@ value followed immediately by V (2,83V or 2.83V). Omit the reference
 and RMS suffix on the drawing. The electrical value remains RMS.
 Preserve existing placements and routes. Never zoom to fit automatically.
 
-In Phase 6.3.1 zoom at the pointer with the wheel or native pinch from 25% to 500%.
+Zoom at the pointer with Cmd/Ctrl + wheel or native pinch from 25% to 500%.
 Pan with the middle button, two-finger scrolling in both axes or Space
 and primary-button drag. Use a closed hand while dragging. Keep the view
-through workspace and theme changes. Keep the simulation hint and
-applicable References action stationary.
+through workspace and theme changes. Keep the simulation hint stationary.
+Restore the logical upper-left corner and zoom per project and version
+across layout passes. Store them locally. Viewing and selecting a version
+preserve the current modification flag.
 
 Fix the top and left navigation limits at the initial viewport corner.
 For a new design this is grid origin (0, 0). If an existing drawing
@@ -364,15 +378,16 @@ elastic overscroll and respond immediately when the user reverses direction.
 
 Qt device labels and scroll deltas vary by platform. Phased scrolling
 and recognized touchpads pan. Use pixel deltas when available, otherwise
-angle deltas. Unphased angle-only input zooms. With both deltas and no
-phase, a vertical detent in multiples of 120 without horizontal pixel
-movement is treated as a wheel. Other pixel input pans. Ambiguous drivers
-may therefore produce the other action. Process only one delta per event.
+angle deltas. For value changes require an unphased mouse event, no
+synthesis, no buttons or modifiers, no horizontal motion and a nonzero
+vertical detent in multiples of 120. Estimated vertical pixels may occur
+alongside a conventional mouse angle. Treat other unmodified input as
+panning. Devices that emit identical events remain indistinguishable.
 Suppress wheel input during a native gesture sequence and for 50 ms
 after a pinch update to filter overlapping events. A separate scroll
 within that short interval may also be ignored.
 
-**Approved for Phase 6.4 only.** Use Cmd on macOS and Ctrl on Windows
+Use Cmd on macOS and Ctrl on Windows
 and Linux for modified wheel gestures throughout the application.
 Zoom at the pointer with this modifier regardless of selection. Use
 Shift for horizontal schematic scrolling. A plain wheel scrolls vertically
@@ -395,9 +410,12 @@ Larger dots mark actual branches. Bends, joined wire ends and plain
 crossings have no dot.
 
 Keep displayed references and localized engineering values upright on every quarter
-turn. Put them above and below horizontal parts or beside vertical parts.
-Show the assigned driver name where known. Selection updates Component
-Properties. Detailed editing is deferred. Direct wiring starts at
+turn. Stack the bold designation above the secondary value for resistors,
+inductors and capacitors. Center both lines above a horizontal symbol and
+left-align them to the right of a vertical symbol. Use the same layout for
+previews. Clear the symbol and terminals without altering the drawing grid.
+Use the driver's name as its second line. Leave Ground unlabeled. Selection updates Component
+Properties. Direct wiring starts at
 a terminal or junction without a mode switch. See the [interaction
 requirements](product-requirements.md#direct-wiring).
 
@@ -413,14 +431,54 @@ more distinct than grids and leave higher contrast available for future curves.
 | Power & DI | No shared ordinate or assumed power reference | None |
 | Impedance | 0 to 40 Ω | 5 Ω |
 | Acoustic Phase | −180° to +180° | 45° |
-| Horizontal Directivity | −180° to +180° | 30° |
-| Vertical Directivity | −180° to +180° | 30° |
+| Horizontal Directivity | 60 to 110 dB until levels are available | 5 dB |
+| Vertical Directivity | 60 to 110 dB until levels are available | 5 dB |
 
-These are display defaults only. Keep the numerical grid fixed while thinning
-tick labels for limited space. The current workspace uses two columns
-and three rows.
-All six Crossover plots start with **No data**. Empty angular axes imply no measured
-coverage. Keep project status independent of plot availability.
+Keep these initial ranges and increments. The following limits apply only
+to the primary vertical display axis in Drivers and Crossover.
+
+| Quantity | Lowest permitted value | Highest permitted value |
+| --- | ---: | ---: |
+| SPL and both directivity level plots | −150 dB | +150 dB |
+| Impedance magnitude | 0 Ω | 150 Ω |
+| Wrapped Acoustic Phase | −180° | +180° |
+
+Use the same inclusive limits for panning, zooming, upper-limit controls
+and manual axis settings. Preserve the span when panning. Apply only
+complete steps that fit, even in a fast scroll. Discard excess motion
+at a boundary so the first reverse step responds immediately. Disable
+a button if its next step would exceed a limit or collapse the range.
+Reject an invalid manual range with feedback and keep the previous view.
+
+Keep automatic directivity views inside the permitted range. If the
+entire sweep is outside it, retain the previous range and show **Outside
+view**. Preserve all original samples, calculations and physical values.
+Compute extrema over the complete series and label offscreen extrema
+**Outside view**. Keep the separate phase overlays independent so measured
+phase can extend beyond ±180°.
+
+Keep the numerical grid fixed while thinning tick labels for limited
+space. Use two equal columns in this order.
+
+| Left | Right |
+| --- | --- |
+| SPL | Acoustic Phase |
+| Impedance | Power & DI |
+| Horizontal Directivity | Vertical Directivity |
+
+Fit the initial level range to the available angles in each plane. Keep
+manual limits across visibility changes. Show all computable
+system levels against frequency together. Use a compact **Curves** button
+in each header. Include color samples, signed angles, individual toggles,
+**Show All** and concise reasons for unavailable directions. Every current
+and future **Curves** menu should allow individual toggles down to zero
+visible curves and restore them with **Show All**. Omit bulk hiding,
+including keyboard shortcuts. Keep visibility local to the diagram.
+Use consistent hues for equal signed angles across planes and highlight 0°
+with a heavier neutral trace. Shorten Horizontal or Vertical to H or V and
+Acoustic Phase to Phase when necessary. Use H Dir. or V Dir. at minimum width. Keep both columns equally usable.
+Identify Power & DI as unimplemented until Spinorama replaces it in this
+position. Keep project status independent of availability.
 
 ### Verification
 
@@ -430,14 +488,31 @@ switch themes after resizing. Check physical displays and scaling separately
 on macOS, Windows and Linux. Offscreen tests cover behavior but cannot
 establish native appearance, OS menu behavior or display scaling.
 
+## Component Properties
+
+Show fields only for one supported symbol. Use compact labelled rows,
+visible units, full precision in the editor and regional labels on the
+drawing. Keep E6/E12/E24 beside the designation and −/+ beside the nominal
+value. Retain free entry, optional loss and a separate tolerance selector.
+Reveal the percentage field for Custom. Blank DCR or ESR reads Unset.
+Report rejected changes in the status bar and restore the valid text.
+Show the project driver and polarity selectors only for a driver. Use
+**Rotate**, **Invert**, a separator and **Delete** in the driver menu.
+Synchronize the check mark and polarity field. Show upright + above and
+− below for a normal right-facing driver. Reverse the marks on inversion
+and move them with their terminals on rotation. Keep the name unchanged.
+Keep measurement management in Drivers.
+
 ## Future capabilities
 
-Component property editing and configurable diagram layouts remain future work.
-Future fields may include reference, type, nominal value, DCR or ESR, tolerance
-and adjustment mode. Add them only with functional model-backed editing.
+Configurable diagram layouts and calculated tolerance overlays remain future work.
 Keep unimplemented plots inactive.
 
 ### Configurable diagrams in Phase 7
+
+Use **Spinorama** for the [six related curves](product-requirements.md#spinorama-and-spatial-results).
+CTA-2034 names the method. List **Predicted In-Room Response** separately.
+Distinguish standard results, estimates and insufficient coverage.
 
 These are approved future interactions. Use a compact layout selector
 that leaves the plotting area available. Offer one full-size view, two
@@ -465,46 +540,70 @@ angles with assumed data. See [diagram configuration](product-requirements.md#di
 
 ## Drivers and Crossover diagram interactions
 
-Keep direction and Curves in the SPL header. Use a heavier amber line
-for the total and consistent driver colors across directions. Preserve the
-two splitters. Use the empty drafting surface for simulation feedback and
-References. Ordinary FRD and ZMA imports must need no metadata forms.
-Provide one project checkbox for compatible excitation, level and time
-references. Explain the phase assumption when applicable and reuse the
-decision across versions and directions. Do not prompt on routine edits.
-Keep the measurement toolbar focused on import and removal. Defer manual
-calibration, voltage and phase representation controls. Use **References…**
-for the explicit phase interpolation assumption. Preserve **Advanced
-settings** in the import dialog for file parsing and column selection.
+Keep **Curves** in the SPL header and the response at 0°. Start with all
+available active drivers and **Sum** visible. Give each driver a distinct
+color. Draw the sum slightly thicker in a light neutral for dark mode or
+a dark neutral for light mode. Hiding a driver never changes the sum or
+Acoustic Phase. Keep phase out of SPL, including its cursor, axis settings
+and secondary-click menu. Give Acoustic Phase its own **Curves** menu for
+each available driver and the complex sum. Start with all curves visible.
+Use the same driver colors, neutral sum and relative line weights as SPL.
+Leave gaps at wraps and undefined samples. Give blocked results concise
+actionable diagnostics.
+Indicate **Active paths only** when inactive components are excluded.
+
+Ordinary FRD and ZMA imports require no reference dialog or checkbox.
 Use **dB rel.** for uncalibrated predictions. Only calibrated results with
-known excitation may claim dB SPL at a specified voltage.
+known excitation may claim dB SPL at a specified voltage. Keep the
+[scientific assumptions](simulation-workspace.md#recording-metadata-and-assumptions)
+distinct from explicit permissions for separate radiators and range
+reduction. Offer them in SPL **Curves** or the specific angle's options
+inside the directivity **Curves** menu. Keep **Advanced settings** for file parsing and column selection.
 
 Let minimum window dimensions grow with larger system
 fonts to keep room for axis labels and header controls.
 
-Place compact − and + controls in the magnitude headers beside the unit.
-Match Shift + wheel by moving only the upper limit. In Phase 6.4 replace
-Shift with Cmd or Ctrl and retain both buttons. Pan vertically with the
-ordinary wheel in 5 dB or 5 Ω steps. Test with native macOS mice and trackpads.
+Size the shared left margin from the widest signed integer within the
+permitted primary ranges, one fractional digit and the regional decimal
+separator. Measure the actual display font, including proportional digits.
+Allow the tick text offset and rounding clearance. Include the degree sign
+on the optional right axis. Where this axis already clears the last
+frequency label, use the outer margin only once.
+
+Keep the font size and numerical precision. If extra digits or unwrapped
+phase need more room, fit the text horizontally within the reserved space.
+Check the rendered labels for clipping at the minimum window size. Keep
+the plot edges aligned within each column for matching axis configurations.
+Scrolling, changing the range and inspecting curves must leave the data
+rectangle stable. Allow deliberate window and splitter changes.
+
+Place compact − and + controls beside the unit on interactive plots.
+Match Cmd/Ctrl + wheel by moving only the upper limit. Pan vertically with the
+ordinary wheel in 5 dB or 5 Ω steps. Use 45° for Acoustic Phase, staying
+within −180° to +180°. Disable steps that would collapse the range or
+exceed its bounds. Test with native macOS mice and trackpads.
 See [viewport requirements](product-requirements.md#spl-mouse-wheel).
 
-Keep Show All in Frequency Response. Provide a themed secondary-click
-menu and keyboard access to axis settings, reset and phase visibility.
-Use a right-hand degree scale and matching dashed curves when phase is on.
+Keep Show All in Frequency Response. Provide themed secondary-click menus
+and keyboard access to axis settings and reset. Where phase overlays remain
+available (Drivers and Crossover Impedance), use a right-hand degree scale
+and matching dashed curves.
 See [diagram controls](measurement-import.md#diagram-controls) for limits.
 
 ### Diagram inspection
 
-In Drivers and Crossover, toggle **Measurement Cursor** from either plot.
+Toggle **Measurement Cursor** from either Drivers plot or any implemented
+Crossover frequency diagram. Exclude Power & DI.
 Synchronize one frequency in Hz within the workspace. Project the dashed
 vertical line independently onto each logarithmic axis and hide it beyond
-that view. Mark the magnitude with a small curve-colored circle. Omit
+that view. Mark the valid level, impedance or phase with a small
+curve-colored circle. Identify the signed direction on angular traces. Omit
 horizontal crosshairs. Select the nearest visible acoustic level and retain
-it across plots. On impedance entry prefer Total or 0° if no selection
+it across plots. On impedance entry prefer Sum or 0° if no selection
 applies, then the first available visible curve.
 
 Float a compact theme-matched readout beside the pointer, inside the plot.
-Show frequency, angle or driver name or Total, qualified dB and Ω, and
+Show frequency, angle or driver name or Sum, qualified dB and Ω, and
 only enabled, valid phase in degrees. Mark simulated values with Sim.
 Cursor values may be interpolated between available samples. Keep exact
 and interpolated readings visually consistent without a changing prefix.

@@ -1,11 +1,51 @@
 """Adaptive engineering grids for interactive logarithmic frequency views."""
 
+from functools import lru_cache
 from math import ceil, floor, log10
 from sys import float_info
 
-from PySide6.QtGui import QPainterPath
+from PySide6.QtGui import QFont, QFontMetricsF, QPainterPath
 
-from .diagram_view import Limits
+from .diagram_view import IMPEDANCE_LIMITS, LEVEL_LIMITS, WRAPPED_PHASE_LIMITS, Limits
+
+
+@lru_cache(maxsize=16)
+def ordinate_width(font: QFont, decimal: str, suffix: str = "") -> int:
+    """Share a stable width for signed ordinates with one fractional digit."""
+    metrics = QFontMetricsF(font)
+    limits = (LEVEL_LIMITS, IMPEDANCE_LIMITS, WRAPPED_PHASE_LIMITS)
+    low = min(pair[0] for pair in limits)
+    high = max(pair[1] for pair in limits)
+    # With proportional digits the widest number can be inside the range.
+    whole = max(metrics.horizontalAdvance(str(i)) for i in range(low, high + 1))
+    fraction = max(
+        metrics.horizontalAdvance(f"{decimal}{i}{suffix}") for i in range(10)
+    )
+    return ceil(whole + fraction)
+
+
+def tick_font(font: QFont, labels: list[tuple[float, str]], width: int) -> QFont:
+    """Keep the point size and fit extra precision without moving the plot."""
+
+    def fits(candidate: QFont) -> bool:
+        metrics = QFontMetricsF(candidate)
+        return all(metrics.horizontalAdvance(text) <= width for _, text in labels)
+
+    if fits(font):
+        return font
+    # Font substitution can make the requested stretch differ from the
+    # rendered width. Check the actual glyphs, including regional punctuation.
+    result = QFont(font)
+    low, high = 1, 100
+    while high - low > 1:
+        middle = (low + high) // 2
+        result.setStretch(middle)
+        if fits(result):
+            low = middle
+        else:
+            high = middle
+    result.setStretch(low)
+    return result
 
 
 def frequency_grid(bounds: Limits) -> tuple[list[float], list[float]]:
@@ -22,11 +62,10 @@ def frequency_grid(bounds: Limits) -> tuple[list[float], list[float]]:
     return major, minor
 
 
-def linear_grid(bounds: Limits) -> tuple[list[float], list[float]]:
+def linear_grid(bounds: Limits, step: float = 5.0) -> tuple[list[float], list[float]]:
     low, high = bounds
     extent = high - low
-    step = 5.0
-    if extent < 10 or extent > 100:
+    if extent < 2 * step or extent > 20 * step:
         base = 10.0 ** floor(log10(extent / 10))
         step = next(m * base for m in (1, 2, 5, 10, 20) if m * base >= extent / 10)
     indices = range(ceil(low / step - 0.5), floor(high / step) + 1)

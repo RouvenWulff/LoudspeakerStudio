@@ -20,7 +20,9 @@ KEY = Qt.Key
 
 @pytest.fixture
 def window(qtbot: QtBot) -> MainWindow:
-    w = MainWindow()
+    session = ProjectSession()
+    session.add_driver()
+    w = MainWindow(ProjectSession(session.project))
     qtbot.addWidget(w, before_close_func=lambda _: w.session.new_project())
     w.resize(w.minimumSize())
     w.show()

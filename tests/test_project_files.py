@@ -43,7 +43,7 @@ def test_empty(tmp_path: Path) -> None:
     assert q == p and not w.metadata and not w.confirmed and w.direction is None
     with ZipFile(path) as z:
         assert set(z.namelist()) == {"manifest.json", "project.json", "references.json"}
-        assert json.loads(z.read("manifest.json"))["schema"] == 2
+        assert json.loads(z.read("manifest.json"))["schema"] == 3
     subprocess.run(
         [
             sys.executable,
@@ -322,7 +322,9 @@ def test_import_and_invalidation(tmp_path: Path) -> None:
     restored, partial = load_project(moved)
     assert len(partial.confirmed) == 1 and not partial.confirmation(restored).compatible
     result = partial.refresh(restored)
-    assert result.acoustic and result.acoustic.total is None
+    assert result.acoustic and result.acoustic.total
+    assert not result.acoustic.total.absolute
+    assert "assumed_timing" in {d.code for d in result.acoustic.diagnostics}
     assert not partial.confirmation(restored).compatible
 
 
@@ -389,7 +391,7 @@ def _seal(
         "manifest.json",
         {
             "format": "LoudspeakerStudio",
-            "schema": 2,
+            "schema": 3,
             "project_sha256": digest,
             "references_sha256": sha256(files["references.json"]).hexdigest(),
         },
@@ -407,7 +409,7 @@ def saved(tmp_path: Path) -> Path:
     return path
 
 
-@pytest.mark.parametrize("version", [0, -1, 3, "1", None, True, 1.0])
+@pytest.mark.parametrize("version", [0, -1, 4, "1", None, True, 1.0])
 def test_bad_version(saved: Path, version: object) -> None:
     files = _read(saved)
     _json(files, "manifest.json", {"format": "LoudspeakerStudio", "schema": version})
@@ -707,3 +709,27 @@ def test_manifest_and_directory_counts(saved: Path) -> None:
     saved.write_bytes(payload[:-14] + b"\x01\x00" * 2 + payload[-10:])
     with pytest.raises(PersistenceError, match="entry count"):
         load_project(saved)
+
+
+@pytest.mark.parametrize("case", ["missing", "unknown", "boolean", "legacy_extra"])
+def test_symbol_polarity_schema(tmp_path: Path, case: str) -> None:
+    path = tmp_path / "polarity.lss"
+    ProjectSession(crossover(2)[0]).save(path)
+    files = _read(path)
+    obj = json.loads(files["project.json"])
+    driver = next(c for c in obj["versions"][0]["components"] if c["kind"] == "driver")
+    assert driver["polarity"] is None
+    if case == "missing":
+        del driver["polarity"]
+    elif case == "unknown":
+        driver["polarity"] = "reversed"
+    elif case == "boolean":
+        driver["polarity"] = True
+    _seal(files, obj, json.loads(files["references.json"]))
+    if case == "legacy_extra":
+        manifest = json.loads(files["manifest.json"])
+        manifest["schema"] = 2
+        _json(files, "manifest.json", manifest)
+    _write(path, files)
+    with pytest.raises(PersistenceError):
+        load_project(path)

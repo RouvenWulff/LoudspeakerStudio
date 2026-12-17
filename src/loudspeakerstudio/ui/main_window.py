@@ -48,6 +48,7 @@ from .diagrams import DiagramWorkspace
 from .drivers import DriversWorkspace
 from .project_actions import ProjectActions
 from .results import ResultsController
+from .workspace_sizes import SplitPreference
 
 
 def _text_label() -> QLabel:
@@ -107,9 +108,11 @@ class MainWindow(QMainWindow):
         self.splitter.setChildrenCollapsible(False)
         self.splitter.setHandleWidth(HANDLE_WIDTH)
         self.crossover = CrossoverWorkspace(
-            self.version_actions, self.properties_action
+            self.version_actions,
+            self.properties_action,
+            self.session,
+            self.files.settings,
         )
-        self.crossover.canvas.view.session = self.session
         self.crossover.canvas.view.rejected.connect(
             lambda message: self.statusBar().showMessage(message, 8000)
         )
@@ -120,6 +123,16 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.pages.addWidget(self.splitter)
         self.drivers = DriversWorkspace(self.session)
+        settings = self.files.settings
+        self.crossover_width = SplitPreference(
+            self.splitter, settings, "crossover", (40, 60)
+        )
+        self.driver_columns = SplitPreference(
+            self.drivers, settings, "drivers", (20, 35, 45)
+        )
+        self.measurement_rows = SplitPreference(
+            self.drivers.measurements.splitter, settings, "measurements", (70, 30)
+        )
         self.results = ResultsController(
             self.session, self.diagrams, self.crossover, self.drivers.measurements
         )
@@ -168,7 +181,7 @@ class MainWindow(QMainWindow):
         file.addAction(self.open_action)
         self.recent_menu = file.addMenu("Open Recent")
         self.files = ProjectActions(
-            self, self.session, self.recent_menu, lambda: self.drivers.editor.finish()
+            self, self.session, self.recent_menu, self._finish_edits
         )
         file.addSeparator()
         self.save_action = self._action("Save Project", self.files.save)
@@ -278,19 +291,18 @@ class MainWindow(QMainWindow):
 
     def _initial_split(self) -> None:
         if self.pages.currentWidget() is self.drivers:
-            self.drivers.reset_split()
+            self.driver_columns.restore()
+            self.measurement_rows.restore()
         else:
             self._crossover_initialized = True
-            self._default_split()
+            self._restore_split()
 
-    def _default_split(self) -> None:
-        width = self.splitter.width() - self.splitter.handleWidth()
-        left = round(0.35 * width)
-        self.splitter.setSizes([left, width - left])
-        self.crossover.reset_split()
+    def _restore_split(self) -> None:
+        self.crossover_width.restore()
+        self.crossover.restore_split()
 
     def _navigate(self, page: QWidget) -> None:
-        self.drivers.editor.finish()
+        self._finish_edits()
         first = page is self.splitter and not self._crossover_initialized
         self.workspace.setChecked(page is self.splitter)
         self.drivers_button.setChecked(page is self.drivers)
@@ -298,7 +310,8 @@ class MainWindow(QMainWindow):
         if page is self.drivers and not self._drivers_initialized:
             self.drivers.refresh()
             self.pages.setCurrentWidget(page)
-            self.drivers.reset_split()
+            self.driver_columns.restore()
+            self.measurement_rows.restore()
             self._drivers_initialized = True
         else:
             self.pages.setCurrentWidget(page)
@@ -306,14 +319,16 @@ class MainWindow(QMainWindow):
                 self.crossover.canvas.view.setFocus()
             if first:
                 self._crossover_initialized = True
-                self._default_split()
+                self._restore_split()
 
     def _reset_layout(self) -> None:
         if self.pages.currentWidget() is self.drivers:
-            self.drivers.reset_split()
+            self.driver_columns.reset()
+            self.measurement_rows.reset()
             return
         self.properties_action.setChecked(True)
-        self._default_split()
+        self.crossover.reset_split()
+        self.crossover_width.reset()
 
     def _toggle_theme(self) -> None:
         self.apply_theme(LIGHT if self.dark_action.isChecked() else DARK)
@@ -362,6 +377,10 @@ class MainWindow(QMainWindow):
         self.diagrams.apply_theme(theme)
         self.drivers.apply_theme(theme)
 
+    def _finish_edits(self) -> None:
+        self.drivers.editor.finish()
+        self.crossover.properties.finish()
+
     def _refresh(self) -> None:
         project = self.session.project
         version = project.active_version
@@ -369,6 +388,11 @@ class MainWindow(QMainWindow):
             self.drivers.refresh()
             self.drivers.measurements.tabs.setCurrentIndex(0)
             self._navigate(self.splitter if self.session.path else self.drivers)
+        elif (
+            self.pages.currentWidget() is self.splitter
+            and self.drivers.list.count() != len(project.drivers)
+        ):
+            self.drivers.refresh()
         path = self.session.path
         filename = f" — {path.name}" if path else ""
         self.setWindowTitle(f"{project.name}{filename}[*] — {PRODUCT}")
@@ -378,6 +402,8 @@ class MainWindow(QMainWindow):
         self.crossover.canvas.display(
             project, reset=self.results.model is not self.session.simulation
         )
+        if path is not None and not self.session.modified:
+            self.crossover.canvas.capture_saved_views()
         self.results.refresh()
         self.delete_action.setEnabled(len(project.crossover_versions.versions) > 1)
         self.state.setText(
@@ -456,6 +482,7 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event: QCloseEvent) -> None:
         """Protect unsaved edits for window close and Quit alike."""
         if self.files.approve():
+            self.crossover.canvas.remember_view()
             event.accept()
         else:
             event.ignore()

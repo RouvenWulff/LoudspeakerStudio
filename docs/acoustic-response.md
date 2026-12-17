@@ -5,8 +5,12 @@
 Use the [electrical response](electrical-response.md) from the selected
 version's circuit. Both solution stages retain the immutable solved circuit.
 A component UUID identifies a terminal pair, its assignment identifies a
-project driver, and the project resolves settings and version polarity.
-A changed circuit, even a reassignment retaining the component UUID, requires
+project driver, and the project resolves shared settings. The version
+resolves polarity for this component, falling back to the legacy driver
+default when the symbol has no override. Inversion acts independently
+on each contribution even if the recording is shared. Tolerance metadata
+can reuse the nominal solution with an updated circuit snapshot.
+A changed electrical circuit, even a reassignment retaining the component UUID, requires
 a new solve. The caller must also refresh the resolved electrical loads when
 impedance data changes. The circuit alone cannot identify externally supplied
 load samples.
@@ -46,9 +50,13 @@ Keep amplitude reference, phase samples and timing reference separate.
 only how to interpolate phase samples. Neither a finite phase (even 0°)
 nor an absolute pressure proves a common time origin. Phase 4.1 does not
 certify a shared timing reference. [Coherent summation](acoustic-summation.md) requires
-explicit evidence of compatible amplitude and timing references. Treat
-unknown compatibility as unresolved even for two relative results with
-identical labels.
+explicit reference groups. Without evidence or an explicit assumption
+the numerical API treats compatibility as unresolved. The
+[workspace](simulation-workspace.md#recording-metadata-and-assumptions)
+supplies assumed common timing, excitation and amplitude when unspecified.
+Its shortest-arc assumption for unknown phase format applies only to actual
+phase samples. Neither a missing phase nor a half-turn tie can be repaired
+by a reference declaration.
 
 ## API and voltage reference
 

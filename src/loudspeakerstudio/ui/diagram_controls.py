@@ -40,15 +40,15 @@ class WheelSteps:
     def read(self, event: QWheelEvent) -> tuple[int, bool]:
         phase = event.phase()
         modifiers = event.modifiers()
-        shift = modifiers == Qt.KeyboardModifier.ShiftModifier
+        adjust_range = modifiers == Qt.KeyboardModifier.ControlModifier
         if phase not in (Qt.ScrollPhase.ScrollUpdate, Qt.ScrollPhase.NoScrollPhase):
             self.remainder = 0
             self.last = None
         if phase in (Qt.ScrollPhase.ScrollMomentum, Qt.ScrollPhase.ScrollEnd) or (
-            not shift and modifiers != Qt.KeyboardModifier.NoModifier
+            not adjust_range and modifiers != Qt.KeyboardModifier.NoModifier
         ):
             self.remainder = 0
-            return 0, shift
+            return 0, adjust_range
         pixel, angle = event.pixelDelta(), event.angleDelta()
         # Cocoa supplies estimated pixels even for a notched mouse. Prefer
         # its angle for phase-less wheel events, precise pixels for gestures.
@@ -60,22 +60,19 @@ class WheelSteps:
         delta = pixel if precise else angle
         x, y = delta.x(), delta.y()
         if abs(x) >= abs(y):
-            # Some Cocoa devices deliver Shift + vertical as X only.
-            if not (shift and not y and QGuiApplication.platformName() == "cocoa"):
-                return 0, shift
-            y = x
-        key = event.timestamp(), x, y, shift, precise
+            return 0, adjust_range
+        key = event.timestamp(), x, y, adjust_range, precise
         if event.timestamp() and key == self.last:
-            return 0, shift
+            return 0, adjust_range
         self.last = key
-        if self.mode != (shift, precise) or self.remainder * y < 0:
+        if self.mode != (adjust_range, precise) or self.remainder * y < 0:
             self.remainder = 0
-        self.mode = shift, precise
+        self.mode = adjust_range, precise
         threshold = 60 if precise else 120
         self.remainder += y
         steps = trunc(self.remainder / threshold)
         self.remainder -= steps * threshold
-        return steps, shift
+        return steps, adjust_range
 
 
 class AxisDialog(QDialog):
@@ -100,7 +97,10 @@ class AxisDialog(QDialog):
         unit = "Ω" if state.impedance else unit
         rows = [
             ("Frequency (Hz)", state.frequency),
-            (f"Magnitude ({unit})", state.magnitude),
+            (
+                "Acoustic Phase (°)" if unit == "°" else f"Magnitude ({unit})",
+                state.magnitude,
+            ),
         ]
         if state.show_phase:
             rows.append(("Phase (°)", state.phase))
@@ -158,8 +158,9 @@ class DiagramControls(QObject):
         adjust: Callable[[int, bool], None],
         settings: Callable[[], None],
         reset: Callable[[], None],
-        toggle: Callable[[bool], None],
+        toggle: Callable[[bool], None] | None,
         unit: str,
+        increment: int,
     ) -> None:
         super().__init__(plot)
         self.viewport = viewport
@@ -168,10 +169,12 @@ class DiagramControls(QObject):
         self.menu = QMenu(plot)
         self.menu.addAction("Axis Settings…").triggered.connect(settings)
         self.menu.addAction("Reset View").triggered.connect(reset)
-        self.menu.addSeparator()
-        self.phase = self.menu.addAction("Show Phase")
-        self.phase.setCheckable(True)
-        self.phase.triggered.connect(toggle)
+        if toggle is not None:
+            self.menu.addSeparator()
+            self.phase = self.menu.addAction("Show Phase")
+            self.phase.setCheckable(True)
+            self.phase.triggered.connect(toggle)
+        self.increment = increment
         self.minus = self._button("−", "Decrease", -1, unit)
         self.plus = self._button("+", "Increase", 1, unit)
         plot.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -181,9 +184,8 @@ class DiagramControls(QObject):
     def _button(self, text: str, verb: str, step: int, unit: str) -> QToolButton:
         button = QToolButton()
         button.setText(text)
-        description = (
-            f"{verb} upper {'impedance' if unit == 'Ω' else 'SPL'} limit by 5 {unit}"
-        )
+        quantity = {"Ω": "impedance", "°": "phase", "dB": "level"}.get(unit, "SPL")
+        description = f"{verb} upper {quantity} limit by {self.increment} {unit}"
         button.setToolTip(description)
         button.setAccessibleName(description)
         button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -193,14 +195,15 @@ class DiagramControls(QObject):
     def sync(self, state: DiagramView) -> None:
         self.minus.setEnabled(state.adjusted(-1, True) is not None)
         self.plus.setEnabled(state.adjusted(1, True) is not None)
-        self.phase.setChecked(state.show_phase)
+        if hasattr(self, "phase"):
+            self.phase.setChecked(state.show_phase)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if isinstance(event, QWheelEvent):
-            steps, shift = self.wheel.read(event)
+            steps, adjust_range = self.wheel.read(event)
             event.accept()
             if steps:
-                self.adjust(steps, shift)
+                self.adjust(steps, adjust_range)
             return True
         if isinstance(event, QContextMenuEvent):
             pos = (

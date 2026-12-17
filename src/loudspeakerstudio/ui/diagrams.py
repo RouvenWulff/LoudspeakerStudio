@@ -1,10 +1,10 @@
-"""Empty engineering viewports. Ranges and grid spacing describe the display only."""
+"""Engineering viewports with logarithmic frequency grids."""
 
 from math import log10
 
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFontMetrics, QPainterPath, QPen
+from PySide6.QtCore import QLocale, Qt
+from PySide6.QtGui import QColor, QFontMetrics, QPainterPath, QPen, QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
     QGraphicsPathItem,
@@ -16,16 +16,17 @@ from PySide6.QtWidgets import (
 )
 
 from .appearance import Theme, header_height, title_font
+from .diagram_axes import ordinate_width
 
 # Each scaled ordinate specifies its lower limit, upper limit and major step.
-# Power and DI have no common ordinate. Directivity uses frequency vs angle.
+# Power and DI have no common ordinate. Directivity shows one level trace per angle.
 _PANELS = (
     ("SPL", "dB SPL", (60, 110, 5)),
     ("Power & DI", "", None),
     ("Impedance", "Ω", (0, 40, 5)),
     ("Acoustic Phase", "°", (-180, 180, 45)),
-    ("Horizontal Directivity", "Angle (°)", (-180, 180, 30)),
-    ("Vertical Directivity", "Angle (°)", (-180, 180, 30)),
+    ("Horizontal Directivity", "dB", (60, 110, 5)),
+    ("Vertical Directivity", "dB", (60, 110, 5)),
 )
 _MAJOR_HZ = (20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000)
 _MINOR_HZ = tuple(
@@ -52,6 +53,28 @@ def _grid(
     return grid
 
 
+class _DiagramTitle(QLabel):
+    """Keep the plane readable next to an angle selector at minimum width."""
+
+    def __init__(self, title: str) -> None:
+        super().__init__(title)
+        self.full_title = title
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        name = self.full_title
+        if name.endswith(" Directivity") or name == "Acoustic Phase":
+            if self.fontMetrics().horizontalAdvance(name) > self.width():
+                name = "Phase" if name == "Acoustic Phase" else name[0] + " Directivity"
+            if (
+                name.endswith(" Directivity")
+                and self.fontMetrics().horizontalAdvance(name) > self.width()
+            ):
+                name = name[0] + " Dir."
+            self.setText(name)
+            self.setToolTip(self.full_title if name != self.full_title else "")
+
+
 class Diagram(QWidget):
     """Reusable empty plot with a logarithmic frequency viewport in Hz."""
 
@@ -70,7 +93,7 @@ class Diagram(QWidget):
         header = QHBoxLayout(self.header)
         header.setContentsMargins(10, 0, 10, 0)
         header.setSpacing(6)
-        self.title = QLabel(title)
+        self.title = _DiagramTitle(title)
         self.title.setFont(title_font())
         header.addWidget(self.title)
         self.unit = QLabel(unit)
@@ -84,8 +107,8 @@ class Diagram(QWidget):
         self.plot.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         item = self.plot.getPlotItem()
         self.metrics = QFontMetrics(self.font())
-        overhang = self.metrics.horizontalAdvance("20k") // 2 + 5
-        item.layout.setContentsMargins(4, self.metrics.height() // 2 + 3, overhang, 2)
+        self.overhang = self.metrics.horizontalAdvance("20k") // 2 + 5
+        self._plot_margins(secondary=False)
         item.hideButtons()
         item.setMouseEnabled(x=False, y=False)
         item.setLogMode(x=True, y=False)
@@ -95,9 +118,9 @@ class Diagram(QWidget):
         self.ordinate = item.getAxis("left")
         for axis in (self.frequency, self.ordinate):
             axis.setStyle(
-                tickLength=-3, tickFont=self.font(), hideOverlappingLabels=overhang
+                tickLength=-3, tickFont=self.font(), hideOverlappingLabels=self.overhang
             )
-        self.ordinate.setWidth(self.metrics.horizontalAdvance("-180") + 10)
+        self.axis_text_width = self._reserve_ordinate("left")
         self.levels: tuple[int, ...] = ()
         if scale is None:
             # Use the empty ViewBox's unit interval only to span the grid height.
@@ -125,6 +148,19 @@ class Diagram(QWidget):
         self.empty.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         box.addWidget(self.empty, 0, 0, Qt.AlignmentFlag.AlignCenter)
         layout.addLayout(box, 1)
+
+    def _reserve_ordinate(self, side: str, suffix: str = "") -> int:
+        axis = self.plot.getAxis(side)
+        width = ordinate_width(self.font(), QLocale.system().decimalPoint(), suffix)
+        # Ticks point inwards. Allow the renderer's text offset and rounding.
+        axis.setWidth(width + axis.style["tickTextOffset"][0] + 1)
+        return width
+
+    def _plot_margins(self, *, secondary: bool) -> None:
+        # The secondary axis already clears the last frequency label.
+        self.plot.getPlotItem().layout.setContentsMargins(
+            4, self.metrics.height() // 2 + 3, 4 if secondary else self.overhang, 2
+        )
 
     def _label_ticks(self) -> None:
         """Thin labels according to the actual plot area, retaining all grid lines."""
@@ -193,20 +229,51 @@ class DiagramWorkspace(QWidget):
         layout = QGridLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(1)
-        from .result_plots import ResultDiagram
+        from .result_plots import ResultDiagram, TraceDiagram
 
         self.response = ResultDiagram("SPL", "dB SPL", (60, 110, 5))
         self.impedance = ResultDiagram("Impedance", "Ω", (0, 40, 5))
-        self.response.inspection.link(self.impedance.inspection)
+        self.phase = TraceDiagram(*_PANELS[3])
+        self.horizontal = TraceDiagram(*_PANELS[4])
+        self.vertical = TraceDiagram(*_PANELS[5])
+        self.response.inspection.link(
+            self.impedance.inspection,
+            self.phase.inspection,
+            self.horizontal.inspection,
+            self.vertical.inspection,
+        )
+        self.power = Diagram(*_PANELS[1])
+        self.power.empty.setText("Not implemented")
         self.panels = [
-            self.response if i == 0 else self.impedance if i == 2 else Diagram(*spec)
-            for i, spec in enumerate(_PANELS)
+            self.response,
+            self.phase,
+            self.impedance,
+            self.power,
+            self.horizontal,
+            self.vertical,
         ]
         for index, panel in enumerate(self.panels):
             row, column = divmod(index, 2)
             layout.addWidget(panel, row, column)
             layout.setRowStretch(row, 1)
             layout.setColumnStretch(column, 1)
+
+    def reserve_headers(self, curves_width: int) -> None:
+        """Keep both columns equal even when only one has wide controls."""
+        layout = self.layout()
+        assert isinstance(layout, QGridLayout)
+        label = self.horizontal.title.fontMetrics().horizontalAdvance("H Dir.")
+        unit = self.horizontal.unit.fontMetrics().horizontalAdvance("dB SPL")
+        minimum = max(
+            label
+            + unit
+            + curves_width
+            + 2 * self.horizontal.controls.plus.width()
+            + 24,
+            self.response.header.minimumSizeHint().width(),
+        )
+        for column in range(2):
+            layout.setColumnMinimumWidth(column, minimum)
 
     def apply_theme(self, theme: Theme) -> None:
         """Apply the theme to each diagram and its surrounding separators."""

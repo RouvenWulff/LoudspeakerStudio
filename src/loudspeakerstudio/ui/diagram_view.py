@@ -4,13 +4,16 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from math import isclose, isfinite, log10
+from math import isfinite, log10
 
 import numpy as np
 from numpy.typing import NDArray
 
 type Limits = tuple[float, float]
 type Samples = NDArray[np.float64]
+LEVEL_LIMITS = (-150, 150)
+IMPEDANCE_LIMITS = (0, 150)
+WRAPPED_PHASE_LIMITS = (-180, 180)
 _GRAPHICS_MAX = float(np.finfo(np.float32).max)
 
 
@@ -35,6 +38,8 @@ class DiagramView:
     phase: Limits = (-180, 180)
     show_phase: bool = False
     auto_phase: bool = True
+    step: int = 5
+    wrapped_phase: bool = False
 
     def __post_init__(self) -> None:
         if not 0 < self.frequency[0] < self.frequency[1] < float("inf"):
@@ -42,8 +47,19 @@ class DiagramView:
         _check("Frequency", self.log_frequency)
         _check("Magnitude", self.magnitude)
         _check("Phase", self.phase)
-        if self.impedance and self.magnitude[0] < 0:
-            raise ValueError("Impedance magnitude cannot be negative.")
+        low, high = self.vertical_limits
+        if self.magnitude[0] < low or self.magnitude[1] > high:
+            unit = "°" if self.wrapped_phase else "Ω" if self.impedance else "dB"
+            raise ValueError(
+                f"Vertical limits must stay between {low:g} and {high:g} {unit}."
+            )
+
+    @property
+    def vertical_limits(self) -> Limits:
+        """Permitted primary display range, independent of data and secondary phase."""
+        if self.wrapped_phase:
+            return WRAPPED_PHASE_LIMITS
+        return IMPEDANCE_LIMITS if self.impedance else LEVEL_LIMITS
 
     @property
     def log_frequency(self) -> Limits:
@@ -54,13 +70,8 @@ class DiagramView:
         if not steps:
             return None
         low, high = self.magnitude
-        delta = 5 * steps
+        delta = self.step * steps
         new_low = low if upper_only else low + delta
-        # A huge finite coordinate may round a five-unit move to four or eight.
-        if not isclose((high + delta) - high, delta, rel_tol=1e-12) or (
-            not upper_only and not isclose(new_low - low, delta, rel_tol=1e-12)
-        ):
-            return None
         try:
             return replace(self, magnitude=(new_low, high + delta))
         except ValueError:

@@ -343,8 +343,9 @@ def test_equivalence(ways: int, tmp_path: Path) -> None:
     )
     s.move_symbols(owners, (2, 1), disconnect=True)
     result = model.refresh(s.project)
-    assert result is not original and result.problem == "open_terminal"
-    assert result.electrical is None and result.acoustic is None
+    assert result is not original and result.inactive
+    assert result.electrical and result.acoustic and result.acoustic.total
+    assert len(result.electrical.drivers) == ways - 1
 
 
 @pytest.mark.parametrize(

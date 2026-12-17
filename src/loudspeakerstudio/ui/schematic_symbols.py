@@ -2,7 +2,7 @@
 
 from html import escape
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtWidgets import (
     QApplication,
@@ -66,7 +66,7 @@ def symbol_path(kind: type[m.Component] | None) -> QPainterPath:
         path.lineTo(6, -5)
     line(-2 * _ART_GRID, 0, -lead, 0)
     line(lead, 0, 2 * _ART_GRID, 0)
-    if kind in (m.ACVoltageSource, m.DriverElement):
+    if kind is m.ACVoltageSource:
         line(-28, -8, -20, -8)
         line(-24, -12, -24, -4)
     return units.map(path)
@@ -75,9 +75,10 @@ def symbol_path(kind: type[m.Component] | None) -> QPainterPath:
 def value_label(part: m.Component, project: m.Project) -> str:
     """Display engineering units without rounding or modifying the stored value."""
     if isinstance(part, m.DriverElement):
-        return (
+        name = (
             project.get_driver(part.driver_id).name if part.driver_id else "Unassigned"
         )
+        return name
     if isinstance(part, m.ACVoltageSource):
         return number(float(part.voltage_rms_v), significant=6) + "V"
     if isinstance(part, m.Resistor):
@@ -100,6 +101,23 @@ def value_label(part: m.Component, project: m.Project) -> str:
     return f"{number(value, significant=6)} {unit}"
 
 
+def oriented_path(
+    kind: type[m.Component] | None, rotation: int, inverted: bool = False
+) -> QPainterPath:
+    """Rotate the leads first, then draw upright polarity marks in scene axes."""
+    turn = QTransform().rotate(rotation)
+    path = turn.map(symbol_path(kind))
+    if kind is m.DriverElement:
+        for positive, x in ((True, -19), (False, 19)):
+            mark = turn.map(QPointF(x, -7))
+            path.moveTo(mark.x() - 3.5, mark.y())
+            path.lineTo(mark.x() + 3.5, mark.y())
+            if positive != inverted:
+                path.moveTo(mark.x(), mark.y() - 3.5)
+                path.lineTo(mark.x(), mark.y() + 3.5)
+    return path
+
+
 class SymbolItem(QGraphicsPathItem):
     """Selectable symbol. Transform the artwork alone so text stays upright."""
 
@@ -107,7 +125,13 @@ class SymbolItem(QGraphicsPathItem):
         self, part: m.Component | None, project: m.Project, rotation: int, theme: Theme
     ) -> None:
         super().__init__(
-            QTransform().rotate(rotation).map(symbol_path(type(part) if part else None))
+            oriented_path(
+                type(part) if part else None,
+                rotation,
+                isinstance(part, m.DriverElement)
+                and project.active_version.element_polarity(part)
+                is m.Polarity.INVERTED,
+            )
         )
         self.theme = theme
         self.protected = isinstance(part, m.ACVoltageSource)
@@ -120,6 +144,7 @@ class SymbolItem(QGraphicsPathItem):
         self.setToolTip(escape(f"{self.label} {self.value}".strip()))
         if part is not None:
             vertical = rotation in (90, 270)
+            captions = []
             for i, text in enumerate((self.label, self.value)):
                 if not text:
                     continue
@@ -143,21 +168,39 @@ class SymbolItem(QGraphicsPathItem):
                     limit = (6 if vertical else 8) * GRID
                     if caption.boundingRect().width() > limit:
                         caption.setScale(limit / caption.boundingRect().width())
-                bounds = caption.mapRectToParent(caption.boundingRect())
                 if source:
                     self.voltage = caption
                     self.position_voltage()
-                elif vertical:
-                    caption.setPos(
-                        22 if isinstance(part, m.DriverElement) else 18,
-                        (i - 1) * bounds.height(),
-                    )
                 else:
-                    distance = 21 if isinstance(part, m.DriverElement) else 18
-                    caption.setPos(
-                        -bounds.width() / 2,
-                        distance if i else -distance - bounds.height(),
-                    )
+                    captions.append(caption)
+            height = sum(item.boundingRect().height() for item in captions)
+            driver = isinstance(part, m.DriverElement)
+            bounds = self.boundingRect()
+            top = (
+                -height / 2
+                if vertical
+                else min(bounds.top() - 5, -21 if driver else -18) - height
+            )
+            for item in captions:
+                left = (
+                    max(bounds.right() + 5, 22 if driver else 18)
+                    if vertical
+                    else -item.boundingRect().width() / 2
+                )
+                item.setPos(left, top)
+                top += item.boundingRect().height()
+
+    def paint_annotations(
+        self, painter: QPainter, origin: QPointF, viewport: QWidget
+    ) -> None:
+        """Reuse the upright captions in a transient placement or move."""
+        for child in self.childItems():
+            if isinstance(child, QGraphicsSimpleTextItem):
+                painter.save()
+                painter.translate(origin + child.pos())
+                painter.scale(child.scale(), child.scale())
+                child.paint(painter, QStyleOptionGraphicsItem(), viewport)
+                painter.restore()
 
     def position_voltage(self, ground_bottom: float | None = None) -> None:
         """Centre the label below the local source and any direct Ground."""

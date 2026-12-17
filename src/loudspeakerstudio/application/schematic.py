@@ -34,7 +34,8 @@ def toggle_angle(kind: type[m.Component] | None, angle: int) -> int:
     return (angle + step) % 360
 
 
-def _part(tool: Tool, circuit: m.Circuit) -> m.Component:
+def proposed_part(tool: Tool, circuit: m.Circuit) -> m.Component:
+    """Build the same initial reference and value for preview and insertion."""
     used = {c.reference.strip().casefold() for c in circuit.components}
     n = 1
     while f"{tool.name}{n}".casefold() in used:
@@ -79,7 +80,7 @@ def insert(
             layout, grounds=(*layout.grounds, Placement(owner, point, angle))
         )
     else:
-        part = _part(tool, c)
+        part = proposed_part(tool, c)
         owner = part.component_id
         c = replace(c, components=(*c.components, part))
         layout = replace(layout, parts=(*layout.parts, Placement(owner, point, angle)))

@@ -1,23 +1,41 @@
 # Crossover results and development validation
 
 The normal application starts with a grounded source and no driver load.
-Ordinary placement leaves terminals open. Driver elements start unassigned.
-Placing a part can therefore invalidate a previously complete simulation.
-Graphical moves, rotation and redundant junction cleanup preserve results
-when the circuit stays identical. [Direct attachment and wiring](schematic-editor.md),
-insertion, deletion and disconnected movement refresh results when the
-electrical inputs change. A free wire end adds no artificial load. Open
-terminals and incomplete circuits retain the existing diagnostics. Movement
-mode, selection and previews never enter the calculation. Driver assignment
-in the desktop remains pending.
+Ordinary placement leaves terminals open. New driver symbols use the
+[assignment workflow](schematic-editor.md#assign-a-driver).
+With one source the workspace solves the paths that can carry current
+between its terminals. Connectivity comes from node identities. Neither
+a dangling wire nor an open component pin closes a path. Unconnected
+parts, floating groups and loops attached at only one node stay in the
+drawing and file. **Active paths only** identifies a result that excludes
+inactive components. Amber rings continue to describe local open ends.
+
+Only participating drivers require assignments, measured complex loads
+and recordings. Only these drivers contribute curves or constrain frequency
+and angular coverage. Wiring a driver into a path activates the checks
+immediately. A balanced bridge remains part of the calculation even at
+zero current. Invalid drive, missing ground, a shorted source, missing
+active loads and numerical failures still prevent a valid solve. The
+workspace clears affected curves on failure.
+
+Confirmed changes to R, L, C, DCR, ESR, drive, driver assignment or
+polarity refresh the active results. Each wheel event applies all whole
+steps in one update. No partial input enters the calculation. An invalid
+network clears unavailable curves and displays the existing diagnostic.
+An unspecified loss retains its assumed-zero diagnostic. Explicit zero
+has the same nominal impedance without that assumption. Tolerance-only
+changes retain the nominal electrical arrays and acoustic results.
+Per-symbol inversion changes the sign of that pressure contribution
+before summation. The measured load and original recordings stay intact.
+Reusing a definition requires the existing independent-radiator checks.
 
 A completed wire with two free ends can have a node used only by the
 drawing. The workspace ignores those declarations when comparing
 simulation inputs and confirmation scopes. It reuses the computed
 electrical arrays and acoustic results, updating the electrical response's
 circuit snapshot for later consistency checks. Actual input changes still
-invoke the solver on the full validated circuit. Floating wire geometry
-cannot supply missing component connections or suppress diagnostics.
+invoke the solver on the validated active circuit. The original drawing,
+component identities and version data remain untouched.
 
 To exercise a **development-only** circuit in a separate
 in-memory session, run the following command at the repository root with the
@@ -43,24 +61,54 @@ Without arguments the values are 2.83 V RMS, 1 mH, 10 µF, 6.8 µF and
 all parameter names. Relaunch to change the fixture. **New Project** starts
 with a fresh source and Ground after the normal unsaved-change check.
 
+## Workspace layout
+
+The fixed grid has three rows with equal column widths.
+
+| Left | Right |
+| --- | --- |
+| SPL | Acoustic Phase |
+| Impedance | Power & DI |
+| Horizontal Directivity | Vertical Directivity |
+
+The first Crossover split allocates 40% to editing and 60% to diagrams.
+Drag the dividers to customize the arrangement. The application stores
+these proportions, the Drivers columns, the Measurements plot/inventory
+split and the expanded Component Properties height on this computer.
+Temporary size constraints preserve the stored choices. **View → Reset
+Workspace Layout** restores defaults for the visible workspace. Schematic
+zoom and viewing position remain separate per project and version.
+
 ## Using measurements
 
 1. In **Drivers**, select Woofer, then Tweeter. For each, use the usual
    [import review](measurement-import.md) to load actual impedance with phase
    and acoustic recordings with the correct plane and angles. No recordings
    are supplied. Do not infer voltage, calibration or timing from file names.
-2. In **Crossover → References…**, confirm once that the current project
-   recordings have compatible excitation, amplitude and time references.
-   Check the microphone geometry and common time origin first. For unspecified
-   phase formats, this includes confirming less than 180° of phase change
-   between neighboring samples. If unsure, leave the box unchecked and
-   obtain measurements with adequate frequency resolution. Confirmation
-   cannot supply missing phase or resolve a half-turn tie.
-3. Use the SPL header to switch measured directions and **Curves** to identify
-   or hide individual responses and the heavier total. H and V stay separate.
-   Hiding curves never changes the sum. **Show Phase** enables the dashed
-   overlay on either active plot. Electrical results can remain available
-   without a complete acoustic response.
+2. In **Crossover**, connect the sources of acoustic output through the
+   desired filter. The SPL plot shows the measured 0° direction with the
+   most driver coverage, then the most phase data and finally horizontal
+   for a tie. Recordings must match within one plane. Missing 0° data cannot be replaced by another
+   angle. **Curves** toggles the individual responses and the heavier
+   neutral **Sum**. Hiding a curve never changes the complex sum.
+3. SPL contains magnitude alone. **Acoustic Phase** shows the reference-axis
+   phases of the individual drivers and the phase of their complex sum.
+   The colors match SPL. Its **Curves** menu is independent. Undefined
+   samples, exact cancellation and phase wraps interrupt the line.
+   Impedance retains the optional dashed **Show Phase** overlay.
+4. **Horizontal Directivity** and **Vertical Directivity** show all valid
+   system responses together in their respective planes. Read the system
+   level versus frequency. Each angle uses its own coherent sum. A neutral
+   line highlights 0° when measured in that plane. Use the color samples
+   and signed labels in **Curves** to toggle individual angles or choose
+   **Show All**. All **Curves** menus allow the last visible curve to be
+   unchecked individually. Each panel keeps its own visibility.
+   Missing recordings, phase conflicts or insufficient range are identified
+   per angle in the menu. Valid directions remain visible. No direction
+   is mirrored or extrapolated. Measurements and supported frequency
+   intervals may differ between planes. No spatial averages are generated.
+   **Power & DI** has no scientific implementation yet. See the
+   [Phase 7 plan](product-requirements.md#spinorama-and-spatial-results).
 
 No voltage or calibration entry is needed for ordinary FRD and ZMA files.
 **dB rel.** uses imported levels with filter gain and project adjustments.
@@ -70,35 +118,56 @@ voltages on unscaled curves and mixed absolute and relative scales block
 summation. Distinct radiators sharing a driver assignment and range reduction
 still need separate authorization where applicable.
 
-### Recording metadata and confirmations
+### Recording metadata and assumptions
 
-Manual configuration of calibration, measurement voltage and phase
-representation is deferred. The simulation API retains support for known
-metadata. Only calibrated recordings with known RMS voltage qualify for
-absolute pressure scaling. See the [phase and voltage rules](acoustic-response.md).
-The import dialog's **Advanced settings** still control parsing and column
-selection. They do not establish calibration or compatible references.
+The application assumes comparable levels, excitation, microphone geometry,
+phase convention and time origin across ordinary imports. Verify these
+conditions when measuring. Inconsistent timing can turn addition into
+cancellation. No voltage or time offset is inferred. The engine records
+assumed groups separately from known evidence. For an unspecified phase
+format with actual phase samples, assume less than 180° change between
+neighbors and interpolate along the shortest arc. Missing phase and
+ambiguous half turns remain unresolved. Use sufficiently dense measurements.
+See the [phase and voltage rules](acoustic-response.md).
 
-A project confirmation follows the current recordings across angles and
-versions. New or replaced recordings and changed declarations require a new
-confirmation before those recordings participate in a sum. Other unchanged
-directions remain usable. No recurring prompts are shown.
+No reference dialog or compatibility approval is required after import
+or replacement. Existing declarations and legacy confirmation membership
+round-trip with the [project](project-format.md). Automatic assumptions
+never add a confirmation. Manual calibration, voltage and phase format
+controls remain deferred. Import **Advanced settings** apply to parsing.
 
-Changing declarations or confirmations marks the project modified.
-The desktop saves them with the [project](project-format.md) and restores
-applicable decisions on open. Source files and imported samples stay
-unchanged. Saving reuses the current result. Opening recalculates it.
-The global extrema preference remains separate.
+Only when applicable, use SPL **Curves** for the reference axis or the
+angle-specific options under a directivity **Curves** menu to authorize a reduced frequency range or confirm that repeated
+uses of one project driver represent distinct physical radiators. These
+decisions change the project and apply to the specific version, effective
+circuit, recordings, direction and loads. Curve visibility and angle
+navigation remain display choices.
 
 ## Inspecting a curve
 
-Use secondary click or focus a plot and press Shift + F10. The shared
-[diagram controls](measurement-import.md#diagram-controls) apply to Drivers
-and Crossover. **Measurement Cursor** links frequency in Hz within one
-workspace, even across different axis ranges and grids. Move over an
+The shared [diagram controls](measurement-import.md#diagram-controls)
+apply to both Drivers plots and all five implemented Crossover plots.
+Scroll to pan vertically. Cmd + wheel on macOS or Ctrl + wheel on
+Windows/Linux adjusts the upper limit, as do the header buttons.
+Use 5 dB for SPL and both directivity plots, 5 Ω for impedance and
+45° for Acoustic Phase. The wrapped phase view stays within ±180°.
+Reduce its upper limit before panning. SPL and both directivity plots
+permit −150 to +150 dB. Impedance magnitude permits 0 to 150 Ω. A step
+cannot collapse the range or cross either boundary. Reversing the wheel
+works immediately. **Axis Settings…** rejects invalid ranges without
+applying partial edits. Directivity initially fits available directions
+within the display limits. Values beyond them remain in the results.
+Use secondary click, the Menu key or Shift + F10 on a focused plot for
+axis settings, reset and inspection.
+
+**Measurement Cursor** links frequency in Hz within each workspace,
+even across different axis ranges and grids. Move over an
 acoustic curve to select it by level. The impedance plot retains that
-selection or prefers Total or 0° and then the first available curve.
-The floating panel identifies simulated values with Sim. Read phase
+selection or prefers Sum or 0° and then the first available curve.
+SPL and impedance share their compact readout. Acoustic Phase identifies
+the curve and reports phase in degrees. Each directivity readout gives the
+signed measurement direction and level. Each plot uses only its own
+visible curves. The floating panel identifies simulated values with Sim. Read phase
 only when enabled and defined. A dashed line can indicate frequency
 even where no sample or valid interpolation exists.
 
@@ -109,7 +178,7 @@ Only displayed text is rounded.
 Logarithmic axis tick labels keep their abbreviated format.
 
 The hovered plot snaps within about half a logical pixel to the nearest
-sample frequency. Both plots evaluate that same frequency. Use original
+sample frequency. Each linked plot evaluates that frequency. Use original
 values at grid points. Between samples the cursor may show interpolated
 values without a changing prefix. The display follows the straight plotted
 magnitude segment (dB or Ω versus log Hz). Exact and interpolated readings
@@ -135,19 +204,31 @@ An all-silent response remains −∞ dB. No magnitude floor is applied.
 
 ## Planned Phase 7 presentation
 
+Phase 7 calls for optional electrical impedance phase on Impedance and
+electrical transfer magnitude with optional filter phase on Filter Transfer.
+Distinguish both from Acoustic Phase in labels, axes and controls. Future
+two-dimensional sonograms need cursor coordinates for frequency and
+direction, with level read from valid coverage.
+
 The current six-panel arrangement remains fixed. The [approved diagram
 options](product-requirements.md#diagram-configuration) will let users
 choose one, two, four or six diagrams and the type in each position.
 Changing layout or maximizing a panel must preserve existing results and
 inspection settings. Global layout preferences must stay separate from
-measurements and project files. The current angular grids are empty
-views. Future sonograms require actual directional data and a valid
-reference for the selected level representation.
+measurements and project files. Spinorama will occupy the current Power & DI
+position once its scientific implementation is available. Future sonograms require directional coverage
+and a valid reference for the selected level representation. The
+[Spinorama plan](product-requirements.md#spinorama-and-spatial-results)
+specifies the calculation order, coverage requirements and estimate labels.
 
 ## Phase 4.4 — deferred validation
 
-This comparison is still required. Project persistence and schematic editor
-development may proceed before it is complete.
+The project owner reports that the results reviewed so far in a native
+comparison with VituixCAD agreed, using real loudspeaker measurements
+and a self-built crossover. This encouraging practical evidence covers
+only the reviewed example. Independent, systematic numerical validation
+remains intentionally deferred. No general conclusion about other
+topologies or VituixCAD functionality follows from this observation.
 
 Compare LoudspeakerStudio and VituixCAD using identical measurement files,
 circuits, loss values, drive, polarity, level and time settings. Record the
@@ -156,5 +237,4 @@ and complex impedance. Investigate differences in measurement references,
 interpolation and simulation settings before attributing discrepancies to
 either application. Compare against measurements of completed loudspeakers
 where available. Obtain explicit owner approval before publishing any private
-measurement data. Neither external comparison nor physical validation has
-been completed.
+measurement data. Systematic comparison and physical validation remain open.

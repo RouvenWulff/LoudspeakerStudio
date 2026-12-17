@@ -100,13 +100,21 @@ This display safeguard imposes no measurement-domain limit.
 Frequency Response and Impedance have independent session views. Selection,
 driver changes, imports, replacements, removals, themes, window resizing and
 workspace changes preserve manually chosen limits. View changes do not mark
-the project as modified. Only the shared impedance extrema preference survives a restart.
+the project as modified. The shared impedance extrema preference and
+workspace splitter sizes survive a restart. Manual axis limits are local
+to the session. Both primary and optional phase axes reserve label space
+based on the display font. Panning through a change in digit count leaves
+the plotting area in place. The Crossover workspace uses the same controls
+with [quantity-specific increments](simulation-workspace.md#inspecting-a-curve).
 
 - Scroll vertically over the plot to move both magnitude limits by 5 dB or
   5 Ω per step. Up increases and down decreases the displayed values.
-  Hold Shift to move only the upper limit. The − and + header buttons
+  Hold Cmd on macOS or Ctrl on Windows/Linux to move only the upper
+  limit. Shift no longer changes the range. The − and + header buttons
   make the same upper-limit change. Neither gesture moves frequency or
-  phase. Limits cannot cross and impedance cannot go below zero.
+  phase. Limits cannot cross. The primary level axis stays within
+  −150 to +150 dB and impedance magnitude within 0 to 150 Ω.
+  Measured phase on the secondary axis keeps its own range.
 - Open the plot menu with secondary click, the Menu key or Shift + F10
   when focused. **Axis Settings…** edits the frequency limits in Hz,
   magnitude limits and, when visible, phase limits in degrees. Use a
@@ -116,12 +124,15 @@ the project as modified. Only the shared impedance extrema preference survives a
 - **Measurement Cursor** pairs both plots at one frequency. Cursor values
   may be interpolated between samples for display only. **Show Min/Max** on
   impedance uses all samples, including those outside the viewport.
+  A peak above 150 Ω retains its actual value and the **Outside view** label.
   See [diagram inspection](simulation-workspace.md#inspecting-a-curve).
   No action automatically fits the data.
 - **Reset View** restores 20 Hz to 20 kHz and 60–110 dB SPL or 0–40 Ω
   on the targeted plot. It keeps phase visibility and restores automatic
   phase limits.
-- **Show Phase** starts off for each diagram. Dashed lines use the matching
+- **Show Phase** starts off on both Drivers diagrams and on simulated
+  impedance. Crossover SPL uses the separate Acoustic Phase plot for
+  driver and summed phases. Dashed overlays use the matching
   magnitude color and the right-hand degree scale. Automatic scaling starts
   at −180° to +180° and expands for unwrapped data. A manual change
   to phase limits holds the chosen range until reset. Missing phase leaves

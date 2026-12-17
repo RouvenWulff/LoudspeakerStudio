@@ -2,13 +2,12 @@
 
 from html import escape
 
-from PySide6.QtCore import QSignalBlocker, QSize, Qt
+from PySide6.QtCore import QSettings, QSignalBlocker, QSize, Qt
 from PySide6.QtGui import QAction, QIcon, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
     QHBoxLayout,
-    QLabel,
     QPushButton,
     QScrollArea,
     QSizePolicy,
@@ -18,6 +17,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import CrossoverVersions
 
 from .appearance import (
@@ -29,10 +29,11 @@ from .appearance import (
     symbol,
     title_font,
 )
+from .component_properties import ComponentProperties
 from .dropdown import Dropdown
 from .schematic import SchematicCanvas
 
-_DEFAULT_CANVAS_FRACTION = 0.65
+_PANEL_HEIGHT = "schematic/propertiesHeight"
 _MIN_PROPERTIES_HEIGHT = 96
 
 
@@ -61,10 +62,28 @@ class _VersionSelector(Dropdown):
 class CrossoverWorkspace(QWidget):
     """Present versions by UUID and reuse the menu actions in the toolbar."""
 
-    def __init__(self, actions: list[QAction], properties_action: QAction) -> None:
+    def __init__(
+        self,
+        actions: list[QAction],
+        properties_action: QAction,
+        session: ProjectSession,
+        settings: QSettings,
+    ) -> None:
         super().__init__()
         self.theme = DARK
-        self._canvas_fraction = _DEFAULT_CANVAS_FRACTION
+        self.settings = settings
+        saved = settings.value(_PANEL_HEIGHT)
+        self._height = (
+            int(saved)
+            if (
+                isinstance(saved, (int, str))
+                and str(saved).isascii()
+                and str(saved).isdigit()
+                and len(str(saved)) <= 5
+                and int(saved) >= _MIN_PROPERTIES_HEIGHT
+            )
+            else None
+        )
         self.setMinimumWidth(280)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -99,7 +118,7 @@ class CrossoverWorkspace(QWidget):
         self.splitter.setHandleWidth(HANDLE_WIDTH)
         self.splitter.setChildrenCollapsible(False)
         layout.addWidget(self.splitter, 1)
-        self.canvas = SchematicCanvas()
+        self.canvas = SchematicCanvas(settings)
         self.canvas.setMinimumHeight(140)
         self.splitter.addWidget(self.canvas)
 
@@ -118,25 +137,47 @@ class CrossoverWorkspace(QWidget):
         self.properties_area = QScrollArea()
         self.properties_area.setWidgetResizable(True)
         self.properties_area.setFrameShape(QFrame.Shape.NoFrame)
-        self.properties = QLabel("No component selected")
-        self.properties.setTextFormat(Qt.TextFormat.PlainText)
-        self.canvas.selection.connect(self.properties.setText)
-        self.properties.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.canvas.view.session = session
+        self.properties = ComponentProperties(self.canvas, session, settings)
         self.properties_area.setWidget(self.properties)
         panel_layout.addWidget(self.properties_area, 1)
         self.splitter.addWidget(self.panel)
+        self.splitter.setStretchFactor(0, 1)
+        self.splitter.setStretchFactor(1, 0)
+        self.splitter.splitterMoved.connect(self._remember_height)
         properties_action.toggled.connect(self._show_properties)
         self._show_properties(properties_action.isChecked())
 
-    def _resize_panes(self) -> None:
-        height = self.splitter.height() - self.splitter.handleWidth()
-        top = round(self._canvas_fraction * height)
-        self.splitter.setSizes([top, height - top])
+    def _remember_height(self, position: int, index: int) -> None:
+        if self.toggle.isChecked():
+            self._height = self.splitter.sizes()[1]
+            self.settings.setValue(_PANEL_HEIGHT, self._height)
+
+    def default_height(self) -> int:
+        """Reserve five normal rows, including a custom tolerance, at any font."""
+        p = self.properties
+        row = max(p.nominal.sizeHint().height(), p.plus.height())
+        form = 4 * row + p.tolerance.sizeHint().height()
+        margins = p.grid.contentsMargins()
+        return (
+            self.toggle.height()
+            + form
+            + margins.top()
+            + margins.bottom()
+            + 4 * p.grid.verticalSpacing()
+        )
+
+    def restore_split(self) -> None:
+        if self.toggle.isChecked():
+            height = self.splitter.height() - self.splitter.handleWidth()
+            bottom = self._height or self.default_height()
+            self.splitter.setSizes([max(0, height - bottom), bottom])
 
     def reset_split(self) -> None:
-        """Restore the initial proportion after the expanded layout is ready."""
-        self._canvas_fraction = _DEFAULT_CANVAS_FRACTION
-        self._resize_panes()
+        """Explicit layout reset also forgets the user's manual height."""
+        self.settings.remove(_PANEL_HEIGHT)
+        self._height = None
+        self.restore_split()
 
     def _show_properties(self, visible: bool) -> None:
         self.toggle.setChecked(visible)
@@ -155,11 +196,10 @@ class CrossoverWorkspace(QWidget):
             self.panel.setMaximumHeight(self._expanded_maximum)
             self.panel.setMinimumHeight(_MIN_PROPERTIES_HEIGHT)
             self.properties_area.show()
-            self._resize_panes()
+            self.restore_split()
         else:
-            top, bottom = self.splitter.sizes()
-            if top + bottom:
-                self._canvas_fraction = top / (top + bottom)
+            if self.panel.isVisible() and self._height is None:
+                self._height = self.splitter.sizes()[1]
             self.properties_area.hide()
             self.panel.setFixedHeight(self.toggle.height())
             self.splitter.setSizes([self.splitter.height(), self.toggle.height()])
@@ -208,6 +248,4 @@ class CrossoverWorkspace(QWidget):
             f"QPushButton:focus:hover {{border-color: {theme.accent_hover};}}"
         )
         self.canvas.apply_theme(theme)
-        self.properties.setStyleSheet(
-            f"color: {theme.muted}; background: {theme.canvas}"
-        )
+        self.properties.apply_theme(theme)

@@ -308,12 +308,6 @@ class DriverMeasurements(QWidget):
             if page.group is not Group.IMPEDANCE:
                 page.table.itemSelectionChanged.connect(self._display)
 
-    def reset_split(self) -> None:
-        """Divide the usable height equally between plots above a 30% inventory."""
-        height = self.splitter.height() - self.splitter.handleWidth()
-        plots = round(height * 0.7)
-        self.splitter.setSizes([plots, height - plots])
-
     def show_driver(self, driver: ProjectDriver | None) -> None:
         """Keep unassigned records separate from both known planes."""
         target = self.session.measurement_target(driver.driver_id) if driver else None

@@ -11,12 +11,14 @@ from loudspeakerstudio.models import (
     Circuit,
     CircuitNode,
     DriverDefinition,
+    DriverElement,
+    Polarity,
     Project,
     ProjectDriver,
 )
 from loudspeakerstudio.models.schematic import Layout, Placement, Point, Target
 
-from . import schematic, wiring
+from . import component_fields, schematic, wiring
 from .driver_fields import edit_field
 from .measurement_target import MeasurementTarget
 from .project_files import load_project, save_project
@@ -49,7 +51,7 @@ class ProjectSession:
     """Own the current snapshot, reference state and last successful file association.
 
     The caller confirms destructive actions before invoking them. Selecting a
-    different version counts as an edit because the active ID is project data.
+    version changes the current view and preserves outstanding edits.
     """
 
     def __init__(self, project: Project | None = None) -> None:
@@ -139,8 +141,10 @@ class ProjectSession:
         self._apply(self.project.rename(name))
 
     def activate_version(self, version_id: UUID) -> None:
-        """Select a version by stable ID, regardless of its display name."""
-        self._apply(self.project.activate_version(version_id))
+        """Navigate without changing the dirty state. Save the active ID on save."""
+        if self.project.active_version.version_id != version_id:
+            self._project = self.project.activate_version(version_id)
+            self._notify()
 
     def create_version(self) -> None:
         """Create and activate a design with the source and reference only."""
@@ -154,18 +158,66 @@ class ProjectSession:
         *,
         series: bool = False,
         direct: bool = False,
+        driver_id: UUID | None = None,
+        create_driver: bool = False,
     ) -> UUID:
-        """Place one symbol, optionally splicing an eligible wire."""
+        """Publish placement, optional driver creation and assignment together."""
+        project = self.project
+        if driver_id is not None or create_driver:
+            if tool != schematic.Tool.D or (create_driver and driver_id is not None):
+                raise ValueError("Choose one driver assignment for a driver symbol.")
+        elif tool is schematic.Tool.D:
+            # The GUI resolves exhausted lists before calling. Programmatic
+            # construction can still represent an unassigned legacy symbol.
+            proposed = component_fields.proposal(project)
+            driver_id = proposed.driver_id if proposed else None
         version, owner = schematic.insert(
-            self.project.active_version,
+            project.active_version,
             tool,
             point,
             angle,
             series=series,
             direct=direct,
         )
-        self._apply(self.project.update_version(version))
+        if create_driver:
+            driver = self._empty_driver()
+            project = project.add_driver(driver)
+            driver_id = driver.driver_id
+        if driver_id is not None:
+            version = component_fields.assign(project, version, owner, driver_id)
+        self._apply(project.update_version(version))
         return owner
+
+    def edit_component(self, owner: UUID, key: str, text: str) -> None:
+        """Confirm a single engineering field in the active version."""
+        v = self.project.active_version
+        part = component_fields.edit(component_fields.component(v, owner), key, text)
+        self._apply(self.project.update_version(component_fields.update(v, part)))
+
+    def step_component(self, owner: UUID, series: str, steps: int) -> None:
+        """Apply one wheel event as one immutable edit."""
+        v = self.project.active_version
+        part = component_fields.stepped(
+            component_fields.component(v, owner), series, steps
+        )
+        self._apply(self.project.update_version(component_fields.update(v, part)))
+
+    def assign_driver(self, owner: UUID, driver_id: UUID) -> None:
+        """Reassign the recording without changing the wiring."""
+        v = component_fields.assign(
+            self.project, self.project.active_version, owner, driver_id
+        )
+        self._apply(self.project.update_version(v))
+
+    def set_component_polarity(self, owner: UUID, polarity: Polarity) -> None:
+        """Change only this symbol, including when several use one recording."""
+        v = self.project.active_version
+        part = component_fields.component(v, owner)
+        if not isinstance(part, DriverElement) or not isinstance(polarity, Polarity):
+            raise ValueError("Choose a valid driver polarity.")
+        if v.element_polarity(part) != polarity:
+            updated = component_fields.update(v, replace(part, polarity=polarity))
+            self._apply(self.project.update_version(updated))
 
     def connect_wire(
         self,
@@ -256,11 +308,14 @@ class ProjectSession:
             number += 1
         return f"{base} {number}"
 
-    def add_driver(self) -> UUID:
-        """Append an empty project driver and return its selection ID."""
-        driver = ProjectDriver(
+    def _empty_driver(self) -> ProjectDriver:
+        return ProjectDriver(
             name=self._available_name("Driver", 1), definition=DriverDefinition()
         )
+
+    def add_driver(self) -> UUID:
+        """Append an empty project driver and return its selection ID."""
+        driver = self._empty_driver()
         self._apply(self.project.add_driver(driver))
         return driver.driver_id
 

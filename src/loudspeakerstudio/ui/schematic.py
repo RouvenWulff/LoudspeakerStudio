@@ -2,7 +2,7 @@
 
 from uuid import UUID
 
-from PySide6.QtCore import QPoint, QPointF, Qt, Signal
+from PySide6.QtCore import QPoint, QPointF, QSettings, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import QColor, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QGraphicsPathItem,
@@ -23,12 +23,16 @@ from .schematic_symbols import GRID, SymbolItem
 
 
 class SchematicCanvas(QWidget):
-    """Keep feedback and reference review accessible outside the moving scene."""
+    """Keep simulation feedback accessible outside the moving scene."""
 
     selection = Signal(str)
 
-    def __init__(self) -> None:
+    def __init__(self, settings: QSettings | None = None) -> None:
         super().__init__()
+        self.settings = settings
+        self._views: dict[str, str] = {}
+        self._view_key = ""
+        self._saved = False
         self.theme = DARK
         self.view = EditorView(self)
         self.tools = ComponentBar(self.view)
@@ -95,15 +99,46 @@ class SchematicCanvas(QWidget):
         p = self.view.mapToScene(position)
         return round(p.x() / GRID), round(p.y() / GRID)
 
+    def remember_view(self) -> None:
+        """Retain unsaved views in memory and saved views on this computer."""
+        if self._view_key:
+            state = self.view.view_state()
+            self._views[self._view_key] = state
+            if self._saved and self.settings is not None:
+                self.settings.setValue(self._view_key, state)
+
+    def capture_saved_views(self) -> None:
+        """A successful first save associates all visited versions at once."""
+        self._saved = True
+        self.remember_view()
+        if self.settings is not None:
+            for name, state in self._views.items():
+                if name != self._view_key:
+                    self.settings.setValue(name, state)
+
     def display(self, project: Project, *, reset: bool = False) -> None:
         v = project.active_version
         key = (
             v.version_id,
             v.circuit,
+            v.driver_polarities,
             v.layout,
-            tuple(d.name for d in project.drivers),
+            tuple((d.driver_id, d.name) for d in project.drivers),
             self.theme,
         )
+        name = f"schematic/views/{project.project_id}/{v.version_id}"
+        if self._project and self._project.project_id != project.project_id:
+            reset = True
+        if reset or self._view_key != name:
+            self.remember_view()
+            if (
+                reset
+                or self._project is None
+                or self._project.project_id != project.project_id
+            ):
+                self._views.clear()
+                self._saved = False
+            self._view_key = name
         self._project = project
         if key == self._key and not reset:
             return
@@ -117,7 +152,8 @@ class SchematicCanvas(QWidget):
         scene = self.view.scene()
         self.lines.clear()
         self.symbols.clear()
-        scene.clear()
+        with QSignalBlocker(scene):
+            scene.clear()
         layout = v.layout or Layout.inventory(v.circuit)
         parts = {c.component_id: c for c in v.circuit.components}
         anchors = layout.anchors(v.circuit)
@@ -140,7 +176,8 @@ class SchematicCanvas(QWidget):
             symbol.setPos(scene_point(placement.position))
             self.symbols[uid] = symbol
             scene.addItem(symbol)
-            symbol.setSelected(uid in selected)
+            with QSignalBlocker(scene):
+                symbol.setSelected(uid in selected)
         # Suppress the seam only for a Ground already sharing the source node.
         # Both interaction targets survive. Position alone conveys no connection.
         bottoms: dict[tuple[Point, UUID | None], float] = {}
@@ -209,6 +246,11 @@ class SchematicCanvas(QWidget):
                 self.view.start_layout(scene_point(layout.parts[0].position))
             else:
                 self.view.start_layout()
+            state = self._views.get(name)
+            if state is None and self.settings is not None:
+                state = str(self.settings.value(name, ""))
+            if state:
+                self.view.restore_view(state)
         else:
             # Edits at the fixed origin can put a rotated lead or caption
             # beyond it. Make only that excess reachable without recentering.

@@ -39,9 +39,11 @@ to the UI module in the source checkout, independently of the working directory.
 
 `application.session.ProjectSession` holds the single current `Project` and
 a modified flag. It delegates edits to the immutable model and adopts a new
-state only after successful validation. A change to the active version counts
-as an edit because its UUID belongs to project state. Identical names and
-reselecting the same version are no-ops. The flag stays set until successful save, load or New Project.
+state only after successful validation. Selecting an existing version
+updates the active UUID and notifies the view without touching the modified
+flag. Explicit saves still record that UUID. Changes to the version list, properties
+and schematic content use the content edit path. Successful
+save, load and New Project clear the flag.
 The session also owns the associated path and `WorkspaceSimulation`.
 Actual declaration or confirmation changes notify the session. Display
 choices and calculation caches stay outside persisted state. Theme, layout and dialog cancellation leave it unchanged.
@@ -64,7 +66,14 @@ independent Show Min/Max preference.
 The main window keeps Crossover and Drivers mounted in a stack. They share
 one `ProjectSession`. The current workspace, selected driver UUID, measurement
 tab and splitter positions belong to the UI. **View → Reset Workspace Layout**
-affects only the visible workspace.
+affects only the visible workspace. `ui.workspace_sizes.SplitPreference`
+records pane sizes as relative weights in QSettings on manual movement.
+A valid stored split overrides the initial allocation. Apply it to the
+usable span after removing handle widths. Reapply on show and resize,
+leaving Qt to enforce the current minima. Only handle movement and explicit
+reset write or remove these preferences. This covers Crossover width, all
+three Drivers columns and the Measurements plot/inventory split. The
+expanded properties height remains a separate logical-pixel preference.
 
 `ProjectSession.add_driver()` and `duplicate_driver(driver_id)` return the
 new project driver UUID for selection. A duplicate receives a new definition
@@ -85,34 +94,52 @@ to measurements.
 
 ### Crossover workspace
 
-The main splitter starts at about 35% crossover and 65% diagrams after the
-first layout. Resizing preserves the user's split subject to minimum sizes.
-Below the version controls, a separate vertical splitter starts at about
-65% schematic and 35% Component Properties. Collapsing keeps the header
-accessible and remembers the expanded proportion for the session.
-**View → Reset Workspace Layout** restores both splits and expands Component
-Properties. See the [UI design guidelines](ui-design-guidelines.md) for
-interaction requirements, current palette, typography and grid defaults.
-The schematic shows selectable symbols and routed geometry. Component
-Properties reports the selection without editing it. The dark
+On first use the main splitter assigns 40% to schematic editing and 60%
+to the two equal diagram columns after layout. Resizing preserves the user's split subject to minimum sizes.
+Below the version controls, a vertical splitter reserves a compact height
+based on the largest normal form. The schematic absorbs extra height.
+A user adjustment persists in QSettings in logical pixels, independent
+of selection and project. Collapse keeps the header and restores the
+expanded height. **View → Reset Workspace Layout** clears the override.
+See the [UI design guidelines](ui-design-guidelines.md). The dark
 initial theme and optional light theme are session-local presentation choices.
 
 `ui.diagrams.DiagramWorkspace` arranges six independent PyQtGraph panels
 in the [default order](product-requirements.md#simulation-diagrams). Each
 starts without data. Logarithmic frequency spans 20 Hz to 20 kHz as an initial
-viewport only. SPL uses dB SPL, impedance uses ohms and acoustic phase uses
-degrees. Power and DI have no shared vertical scale or assumed power reference.
-The two directivity views show frequency versus angle in degrees for their
-respective planes. Their visible bounds imply no measurement coverage.
-SPL and Impedance use the same interactive viewport as Drivers. Other
-Crossover panels remain inactive.
+viewport only. SPL uses relative dB or calibrated dB SPL. Impedance
+uses ohms and acoustic phase uses degrees. Power and DI have no shared
+vertical scale or assumed power reference.
+All five implemented plots use the same interactive viewport as Drivers.
+The display state supplies the increment and vertical bounds. Axis margins
+depend on font metrics and the presence of a secondary axis. Tick labels
+and mouse-transparent inspection overlays leave the plot rectangle stable. SPL uses
+the best covered measured 0° plane, preferring more phase data and
+then horizontal on ties. The SPL adapter omits the secondary phase view,
+phase menu item, phase layer and phase inspection values.
+`ui.result_plots.TraceDiagram` renders individual and summed principal phase
+at the reference axis. Two further instances display the system levels for
+all valid directions in their respective planes. `ui.results.TraceMenu`
+tracks visibility by component UUID or signed angle independently for each
+instance. Rendering never feeds back into the sum. Empty angular grids imply
+no measured coverage. Power & DI remains unimplemented.
+
+Each workspace links its compatible inspection instances as a group.
+Only frequency is synchronized. Each member selects from its own visible
+series on the original frequency grid and projects through its own axes.
+SPL and impedance retain a paired readout. Primary phase uses the same
+finite-neighbor and half-turn checks as optional phase inspection. Extend
+the group to future frequency plots such as Spinorama, Filter Transfer
+and Group Delay. Sonograms also require direction-specific coordinates.
 
 ### Phase 7 diagram presentation
 
 This assessment concerns future work. The existing `ui.diagrams.Diagram`
 panels provide reusable headers, theme handling, logarithmic frequency
-coordinates, angle axes, grid drawing and tick layout for both directivity
-planes. They currently render empty frames. A sonogram still needs
+coordinates, level axes, grid drawing and tick layout for both directivity
+planes. The [Spinorama plan](product-requirements.md#spinorama-and-spatial-results)
+requires coherent directional solutions before any energetic or spatial
+averaging. A sonogram still needs
 validated level data indexed by frequency and measured angle, coverage
 and reference checks, a color layer, a scale and a legend. Preserve the
 distinction between measured samples, supported interpolation and gaps.
@@ -120,18 +147,75 @@ The visible angular bounds provide no evidence of measured coverage.
 
 Keep the [layout and type preferences](product-requirements.md#diagram-configuration)
 outside the project model. The current fixed six-panel arrangement and
-the inspection link between SPL and Impedance will need to accommodate
+the workspace inspection group will need to accommodate
 the selected instances. Maximization and restoration are view operations.
 Preserve the panel state and reuse numerical results across layout changes.
+An independently switchable tolerance layer will need calculated bounds
+before drawing dashed edges and subtle fill. Keep the statistical and
+worst-case methods separate from presentation.
+
+### Interactive component edits
+
+`ui.component_properties` binds to the active version and selected symbol.
+`application.component_fields` maps editable keys to engineering units
+using the same decimal conversion as the driver editor. Nominal R, L
+and C stay in Ω, H and F. The UI displays Ω, mH and µF. The model
+validates each complete replacement including tolerance endpoints.
+A `ProjectSession` operation publishes a single validated project or
+leaves the old snapshot intact. Placement builds the drawing, optional
+new driver and assignment locally before publishing. The same assignment
+validation applies to existing symbols. Neither temporary choices nor
+intermediate text enter project history.
+
+Preferred values follow the published E6, E12 and E24 rows of the
+[Vishay IEC 60063 table](https://www.vishay.com/docs/28372/e-series.pdf).
+Use integer significands and decimal powers in SI units. Compare each
+candidate as a float64 to the current stored value. Strict comparisons
+skip duplicates at the subnormal limit. Exhausting the representable
+range rejects the event. An entire multi-detent event is one edit.
+The UI stores `schematic/preferredSeries` in application settings.
+The field editor always permits free input.
 
 ### Simulation workspace integration
 
 `ProjectSession` notifies the main window after adopting immutable updates.
-`application.simulation.WorkspaceSimulation` synchronously calculates a single
-current result. Its input key includes project and active version identity,
+For one voltage source, `simulation.topology` builds an undirected multigraph
+of branches with both terminal nodes present. An iterative depth-first
+search retains the source and its biconnected edge block. These edges lie
+on simple paths between source terminals. Edge UUIDs distinguish parallel
+paths. No guessed impedance, minimum current or geometry enters the test.
+A balanced bridge is retained. Passive tails and single-attachment loops
+cannot draw net current. If a ground reference reaches the block through
+such a tail, its attachment supplies the same potential for the reduced
+solve. A truly isolated reference remains an error. Preserve open or
+shorted sources for diagnostics. Do not reduce multiple-source networks.
+
+`application.simulation.effective_project` creates an immutable calculation
+snapshot before load, angle, frequency and reference resolution. Its
+temporary version omits the layout when reduced. The editor retains the
+original model. `Results.inactive` identifies excluded component UUIDs.
+The low-level solver validates its entire input as before.
+
+`WorkspaceSimulation` calculates the reference response synchronously
+and groups recordings of active drivers by exact plane and signed angle.
+`angular_results` reuses the reference direction and caches each additional
+result separately. The key includes its recordings, evidence and scoped
+permissions. A changed nominal reference calculation clears the sweep.
+Removing an angle discards its entry. Each direction requires a complete
+coherent response. A blocked direction retains its diagnostics independently.
+A full-range electrical solve can serve directions with compatible coverage.
+Reduced ranges need their own scoped permission. The calculation key
+includes project and active version identity,
 the circuit, participating recordings, impedance data, active direction,
 recording settings, reference decisions, polarity and driver settings.
-A changed key replaces the result, including on failure. Names, UI selection,
+Compare the nominal circuit without tolerance percentages, symbol
+polarity overrides or isolated drawing nodes. Include effective symbol
+polarities separately in the result key. A tolerance-only change reuses
+the arrays and acoustic result, rebinding the electrical snapshot to the
+effective circuit for later consistency checks. Component designations
+remain relevant to diagnostics. A changed key replaces the result even
+on failure.
+Project and driver names, UI selection,
 curve visibility, inspection, themes and axes do not trigger numerical work.
 Typical passive networks are measured in milliseconds. Reassess worker
 scheduling if interactive loads grow.
@@ -147,13 +231,12 @@ infinite and undefined ordinates to gaps only in graphics arrays.
 
 `ui.inspection` shares a single QSettings preference for impedance extrema.
 Recording declarations live in the session's workspace model, keyed by
-immutable recording identity. One project confirmation covers the set of
-current acoustic recordings. Reuse it for unchanged subsets across directions
-and versions. Revoke membership on removal or changed metadata. Replacement
-objects start unconfirmed. Map the decision to explicit assumed timing,
-amplitude and applicable excitation evidence. For an unspecified format the
-disclosed short-arc assumption applies only to the calculation. Store
-distinct-radiator and reduced-range decisions separately by version, circuit,
+immutable recording identity. Preserve earlier compatibility declarations
+and membership without requiring a new confirmation. Supply assumed
+timing, level and unknown excitation compatibility only at calculation
+time. For unknown formats with phase samples, apply the short-arc
+assumption without modifying the data. Known conflicts still block a sum.
+Store distinct-radiator and reduced-range decisions by version, circuit,
 direction, recordings and loads. See the [workspace guide](simulation-workspace.md)
 for the isolated developer launcher and Phase 4.4 validation plan.
 
@@ -184,10 +267,11 @@ It contains no widgets or measurement references. Each interactive diagram
 owns one instance. A validated replacement updates the whole view.
 No project session command or persistence mechanism participates.
 
-`ui.interactive_diagram` applies the same log10 frequency bounds to two
-coincident ViewBoxes. Each PlotDataItem receives original Hz and applies
-one log transform. The frequency axis remains logarithmic. Both ViewBoxes
-operate on transformed coordinates to avoid PyQtGraph's narrower automatic
+For Drivers and simulated impedance, `ui.interactive_diagram` applies the
+same log10 frequency bounds to two coincident ViewBoxes. SPL uses a single
+ViewBox. Each PlotDataItem receives original Hz and applies one log
+transform. The frequency axis remains logarithmic. ViewBoxes operate on
+transformed coordinates to avoid PyQtGraph's narrower automatic
 log limits. `ui.diagram_axes` builds bounded grids and labels independently
 of curve data. Axes reject non-finite, inverted or indistinguishable bounds
 and ordinates outside the float32 drawing guard. These are rendering limits,
@@ -201,10 +285,10 @@ UI choice consistent with the conversion in the
 See [QWheelEvent](https://doc.qt.io/qt-6/qwheelevent.html) for delivery,
 phases and direction. Keep the delivered sign, discard marked momentum,
 and reset accumulation at gesture boundaries, direction or mode changes.
-Ignore horizontal input except Shift with X-only input on Cocoa, which can
-represent remapped vertical motion. Genuine Shift-horizontal movement with
-identical event data cannot be distinguished. The first momentum event can
-also arrive as a normal update. Verify physical devices separately.
+Ignore horizontal and Shift input in diagrams. Qt ControlModifier maps
+to Cmd on macOS and Ctrl on Windows/Linux. Use it for upper-limit
+adjustment and cursor-centered schematic zoom. The first momentum
+event can arrive as a normal update. Verify physical devices separately.
 
 ### Original measurements
 
@@ -340,7 +424,7 @@ Its finite, signed `level_adjustment_db` defaults to 0 dB and is the only
 level adjustment for that instance across all versions. This approved
 decision supersedes the proposal for per-version gain. The former
 `DriverSimulationSettings.polarity` field has been removed. Use the version's
-`polarity_for(driver_id)` instead.
+`element_polarity(part)` for the effective polarity of a schematic symbol.
 
 The same project-wide settings hold finite, signed
 `time_offset_s` (default 0 s) and optional positive finite `target_distance_m`
@@ -452,6 +536,16 @@ anchors are two intervals left and right of the centre. Ground and junction
 positions are their anchors. A query returns all interaction targets within
 ten logical pixels by Manhattan distance, independent of zoom. No query
 changes a circuit. Selection, viewport and hit testing bypass the solver.
+
+Local QSettings associate logical scene coordinates of the upper-left
+viewport corner and scale with the project and version UUIDs. Unsaved
+projects keep their views in memory. Capture visits on version changes,
+successful saves and close. Restore after establishing scene bounds and
+preserve the corner across subsequent Qt layout and resize passes. Without
+a valid preference, start at 100% near the origin with room for negative
+legacy bounds. No fitting, centering or translation of model data occurs.
+The driver path draws upright polarity marks after rotating the leads.
+Both Invert and the form use the existing per-symbol session edit.
 
 #### Interactive wiring and editing transactions
 
@@ -574,6 +668,8 @@ fixed power assumption. No source impedance or transient behavior is modeled.
 Each R, L or C stores its own `adjustment_mode`. `ValueAdjustmentMode.FREE`
 is the default. `E6`, `E12` and `E24` record an editing preference without
 rounding the nominal value, requiring series membership or setting tolerance.
+Retain these older fields on disk. The interactive editor uses the global
+series choice independently of those per-part fields.
 
 For a nominal value `x` and symmetric `tolerance_percent=p`, the lower and
 upper endpoints are `x * (1 - p/100)` and `x * (1 + p/100)`. A missing
@@ -882,7 +978,7 @@ Represent these distinctions in `models` independently of the storage schema.
 | Scope | Data |
 | --- | --- |
 | Project | Stable project UUID, name, optional notes, driver instances, shared definitions, original measurements, metadata and Thiele-Small parameters, ordered crossover versions, active UUID and next number |
-| Crossover version | Stable UUID, assigned number, name, circuit including connectivity, values, tolerances, adjustment modes and driver assignments, per-driver polarity |
+| Crossover version | Stable UUID, assigned number, name, circuit including connectivity, values, tolerances, adjustment modes and driver assignments, symbol polarities and legacy driver defaults |
 | Project driver instance | Level adjustment and manual time offset shared across versions, provisionally also target distance |
 | Future diagram instance | Applicable axes, smoothing, visible curves and project comparison version selections |
 
@@ -928,8 +1024,9 @@ definitions and immutable measurement buffers.
 settings across versions. `resolve_driver(driver_id, version_id)` requires
 both IDs to exist, even when the driver has yet to be placed. It returns an
 immutable `ResolvedDriver` with the current `driver` (including `definition`
-and `settings`) and that version's effective `polarity`. Missing entries
-resolve to normal. Resolve again after edits. This derived view is never
+and `settings`) and that version's default `polarity` for the driver.
+Missing entries resolve to normal. During acoustic evaluation resolve
+the individual symbol's effective polarity before applying its sign. Resolve again after edits. This derived view is never
 stored in the project and applies no corrections to measurements.
 
 #### Version edits and reference checks
@@ -1000,7 +1097,11 @@ for changes to simulation inputs even when the IDs stay the same.
 one non-nil project driver UUID. Each version accepts at most one entry per
 driver. `version.polarity_for(driver_id)` returns `Polarity.NORMAL` when absent.
 `versions.set_polarity(version_id, driver_id, polarity)` changes only that
-entry. The terminal assignments in the circuit remain independent of this
+entry. A nullable `DriverElement.polarity` overrides that default for one
+component. Null preserves legacy inheritance. New placements start normal,
+and reassignment preserves the effective symbol polarity. Duplicating a
+version copies these choices with the circuit. The terminal assignments
+in the circuit remain independent of this
 setting. A standalone version can contain unresolved IDs. Adding it to a
 project requires every assigned ID to resolve to a project driver.
 
@@ -1067,7 +1168,9 @@ target separately before claiming support.
 
 ## Native project persistence
 
-[Schema 2](project-format.md) adds version-local geometry to portable `.lss` snapshots. Schema 1 remains readable.
+[Schema 3](project-format.md) adds independent driver symbol polarity to
+portable `.lss` snapshots. The reader retains schema 2 drawings and accepts
+schema 1 projects without drawings.
 `application.project_files` maps project-scoped simulation declarations
 and confirmations to the neutral snapshot in `persistence.project`.
 The storage layer imports only domain types from the project. Its explicit

@@ -30,7 +30,7 @@ def test_navigation(qtbot: QtBot, theme: Theme) -> None:
             QPoint(0, pixels),
             QPoint(0, angle),
             Qt.MouseButton.NoButton,
-            Qt.KeyboardModifier.NoModifier,
+            Qt.KeyboardModifier.ControlModifier,
             Qt.ScrollPhase.NoScrollPhase,
             False,
         )
@@ -200,7 +200,9 @@ def _scroll(
         pixels,
         angle,
         Qt.MouseButton.NoButton,
-        Qt.KeyboardModifier.NoModifier,
+        Qt.KeyboardModifier.ControlModifier
+        if pixels.isNull() and not angle.isNull()
+        else Qt.KeyboardModifier.NoModifier,
         phase,
         False,
     )

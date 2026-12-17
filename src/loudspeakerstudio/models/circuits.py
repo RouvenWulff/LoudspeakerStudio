@@ -15,6 +15,7 @@ from uuid import UUID, uuid4
 
 from ._identity import validate_id
 from ._numeric import Scalar, finite_scalar
+from .drivers import Polarity
 
 
 class ValueAdjustmentMode(Enum):
@@ -158,9 +159,13 @@ class DriverElement(_TwoTerminal):
     """
 
     driver_id: UUID | None = None
+    # None inherits the version's legacy per-driver setting.
+    polarity: Polarity | None = None
 
     def __post_init__(self) -> None:
         self._validate_common()
+        if self.polarity is not None and not isinstance(self.polarity, Polarity):
+            raise TypeError("Expected a component polarity")
         if self.driver_id is not None:
             validate_id("driver_id", self.driver_id)
 

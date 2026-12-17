@@ -6,7 +6,13 @@ from loudspeakerstudio.models import DriverElement, Project
 from loudspeakerstudio.persistence import PersistenceError as PersistenceError
 from loudspeakerstudio.persistence import project as storage
 
-from .simulation import AcousticReference, Confirmation, WorkspaceSimulation, scope
+from .simulation import (
+    AcousticReference,
+    Confirmation,
+    WorkspaceSimulation,
+    recordings,
+    scope,
+)
 
 
 def save_project(
@@ -95,7 +101,7 @@ def _restore(snapshot: storage.Snapshot) -> tuple[Project, WorkspaceSimulation]:
             if (
                 context in workspace.context_choices
                 or not (c.repeated or c.reduced)
-                or (c.direction is not None and not context.recordings)
+                or (c.direction is not None and not recordings(version, c.direction))
             ):
                 raise ValueError("Invalid or duplicate confirmation scope")
             workspace.context_choices[context] = Confirmation(

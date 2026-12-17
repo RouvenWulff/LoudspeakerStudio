@@ -188,13 +188,6 @@ class DriversWorkspace(QSplitter):
         layout.addWidget(self.list)
         return browser
 
-    def reset_split(self) -> None:
-        """Restore the three columns and the split within Measurements."""
-        width = self.width() - 2 * self.handleWidth()
-        left, middle = round(width * 0.2), round(width * 0.35)
-        self.setSizes([left, middle, width - left - middle])
-        self.measurements.reset_split()
-
     def refresh(self, selected: UUID | None = None) -> None:
         """Rebuild the list after project replacement or membership changes."""
         drivers = self.session.project.drivers

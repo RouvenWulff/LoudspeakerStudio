@@ -339,7 +339,8 @@ def test_direct_shunt_equivalence(ways: int, tmp_path: Path) -> None:
     s.move_symbols({cap, ground}, (1, 1), disconnect=True)
     assert node(s, pin(cap)) is None
     assert node(s, pin(cap, True)) == circuit.ground_node_id
-    assert s.simulation.refresh(s.project).problem == "open_terminal"
+    partial = s.simulation.refresh(s.project)
+    assert partial.electrical and cap in partial.inactive
     roundtrip(s, tmp_path)
 
 
@@ -526,7 +527,10 @@ def test_reconnected_driver_restores_response_and_identity() -> None:
     original_paths = paths(s)
     for _ in range(2):
         s.move_symbols({driver.component_id}, (6, 0), disconnect=True)
-        assert s.simulation.refresh(s.project).problem == "open_terminal"
+        partial = s.simulation.refresh(s.project)
+        assert partial.electrical and driver.component_id in partial.inactive
+        assert driver.component_id not in partial.electrical.drivers
+        assert partial.acoustic and partial.acoustic.total
         assert paths(s) == original_paths
         s.move_symbols({driver.component_id}, (-6, 0), disconnect=True)
         assert paths(s) == original_paths and s.project.active_version.circuit == before

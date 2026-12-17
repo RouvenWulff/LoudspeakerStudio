@@ -5,7 +5,7 @@ from dataclasses import dataclass, field, replace
 from uuid import UUID, uuid4
 
 from ._identity import validate_id
-from .circuits import Circuit
+from .circuits import Circuit, DriverElement
 from .drivers import Polarity
 from .schematic import Layout
 
@@ -85,6 +85,12 @@ class CrossoverVersion:
             if entry.driver_id == driver_id:
                 return entry.polarity
         return Polarity.NORMAL
+
+    def element_polarity(self, part: DriverElement) -> Polarity:
+        """Resolve the symbol override before the version's driver default."""
+        if part.polarity is not None:
+            return part.polarity
+        return self.polarity_for(part.driver_id) if part.driver_id else Polarity.NORMAL
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

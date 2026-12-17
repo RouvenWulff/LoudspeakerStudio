@@ -31,6 +31,8 @@ def drag_tool(
 @pytest.mark.parametrize("tool", list(Tool))
 def test_toolbar_rotation_and_release(window: MainWindow, tool: Tool) -> None:
     s = window.session
+    if tool is Tool.D:
+        s.add_driver()
     view = window.crossover.canvas.view
     before, result = s.project, s.simulation.current
     edits = []
@@ -144,6 +146,8 @@ def test_turn_auto_aligned_preview(
     window: MainWindow, tool: Tool, insert: bool
 ) -> None:
     s = window.session
+    if tool is Tool.D:
+        s.add_driver()
     view = window.crossover.canvas.view
     a = pin(drawing(s).parts[0].owner)
     b = pin(s.place_symbol(Tool.R, (20, 3)))

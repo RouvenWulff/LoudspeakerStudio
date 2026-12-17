@@ -31,7 +31,6 @@ from loudspeakerstudio.ui.diagram_view import DiagramView
 from loudspeakerstudio.ui.inspection import link_extrema
 from loudspeakerstudio.ui.inspection_overlay import frequency, number
 from loudspeakerstudio.ui.main_window import MainWindow
-from loudspeakerstudio.ui.references import ReferencesDialog
 from loudspeakerstudio.ui.result_plots import Curve, ResultDiagram
 
 H = MeasurementPlane.HORIZONTAL
@@ -73,7 +72,11 @@ def test_display_samples_and_controls(
     total = result.acoustic.total
     w.apply_theme(theme)
     a, z = w.diagrams.response, w.diagrams.impedance
-    assert a.unit.text() == "dB SPL" and w.results.direction.text() == "H 0°"
+    assert (
+        a.unit.text() == "dB SPL"
+        and w.results.model.direction == (H, 0)
+        and not hasattr(w.results, "direction")
+    )
     assert len(a.curves) == 3 and a.curves[-1].total
     for d, levels, phases in [
         (a, total.level_db, total.phase_deg),
@@ -83,9 +86,13 @@ def test_display_samples_and_controls(
             result.electrical.impedance_phase_deg,
         ),
     ]:
-        d.controls.phase.trigger()
         left, right = d.layers[-1]
-        assert right.isVisible()
+        if d is z:
+            d.controls.phase.trigger()
+            assert right is not None and right.isVisible()
+        else:
+            assert right is None and not hasattr(d, "phase_view")
+            right = w.diagrams.phase.traces[-1]
         for item, expected in [(left, levels), (right, phases)]:
             x, y = item.getData()
             np.testing.assert_allclose(x, np.log10(total.frequency_hz), rtol=1e-14)
@@ -99,7 +106,7 @@ def test_display_samples_and_controls(
         assert "Hz" in d.inspection.overlay.text
         assert not d.grab().isNull()
     w.results.legend.menu().aboutToShow.emit()
-    w.results.legend.menu().actions()[0].trigger()
+    next(a for a in w.results.legend.menu().actions() if a.isCheckable()).trigger()
     assert len(a.curves) == 2 and a.curves[-1].total
     np.testing.assert_array_equal(a.curves[-1].magnitude, total.level_db)
     assert w.results.model.current is result
@@ -116,14 +123,16 @@ def test_session_and_direction_invalidation(window: MainWindow) -> None:
     assert before.acoustic and before.acoustic.total
     w.session.rename_project("Monitor")
     assert model.current is before
-    w.results.direction.menu().actions()[1].trigger()
-    assert (
-        model.direction == (H, 15)
-        and model.current.acoustic
-        and model.current.acoustic.total
-    )
-    w.results.select(0)
-    assert model.current.acoustic and model.current.acoustic.total
+    angles = w.results.angle_menus[H]
+    assert list(angles.available) == [0, 15, 30] and model.direction == (H, 0)
+    menu = angles.button.menu()
+    menu.aboutToShow.emit()
+    action = next(a for a in menu.actions() if a.text() == "30°")
+    action.trigger()
+    assert [c.angle for c in w.diagrams.horizontal.curves] == [0, 15]
+    assert model.current is before
+    action.trigger()
+    assert len(w.diagrams.horizontal.traces) == 3 and model.current is before
     d = p.drivers[0]
     w.session.edit_driver_field(d.driver_id, "level_adjustment_db", "-6")
     changed = model.current.acoustic
@@ -167,7 +176,9 @@ def test_version_polarity() -> None:
         )
 
 
-def test_dialog_workflow(window: MainWindow, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_automatic_reference_workflow(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch
+) -> None:
     w = window
     w.drivers_button.click()
     area = w.drivers.measurements
@@ -185,13 +196,8 @@ def test_dialog_workflow(window: MainWindow, monkeypatch: pytest.MonkeyPatch) ->
         model.declare(list(driver.definition.acoustic_measurements), ref)
     assert len(model.metadata) == 6
 
-    def compatible(dialog: ReferencesDialog) -> int:
-        dialog.compatible.setChecked(True)
-        return 1
-
-    monkeypatch.setattr(ReferencesDialog, "exec", compatible)
     w.workspace.click()
-    w.results.references.click()
+    assert not hasattr(w.results, "references") and not model.confirmed
     assert model.current.acoustic and model.current.acoustic.total
     assert (
         not model.current.acoustic.total.absolute
@@ -205,7 +211,8 @@ def test_dialog_workflow(window: MainWindow, monkeypatch: pytest.MonkeyPatch) ->
     w.results.refresh()
     assert sum(m.voltage_rms_v == 2.83 for m in model.metadata.values()) == 1
     assert not model.confirmation(w.session.project).compatible and w.session.modified
-    assert model.current.acoustic and not model.current.acoustic.total
+    assert model.current.acoustic and model.current.acoustic.total
+    assert not model.current.acoustic.total.absolute
 
 
 def test_validation_entry_and_import(tmp_path: Path) -> None:
@@ -353,7 +360,13 @@ def test_mouse_move_and_silent_samples(qtbot: QtBot) -> None:
     QApplication.sendEvent(viewport, event)
     assert "−∞" in info.overlay.text and "°" not in info.overlay.text
     left, right = d.layers[0]
-    assert np.isnan(left.getData()[1][2])
+    assert np.isnan(left.getData()[1][2]) and right is None
+    from loudspeakerstudio.ui.result_plots import TraceDiagram
+
+    dedicated = TraceDiagram("Acoustic Phase", "°", (-180, 180, 45))
+    qtbot.addWidget(dedicated)
+    dedicated.display(d.curves, "", "°")
+    right = dedicated.traces[0]
     np.testing.assert_array_equal(
         right.opts["connect"], [False, False, False, True, False]
     )
@@ -386,7 +399,7 @@ def test_invalid_circuit_and_missing_assignment() -> None:
         assert str(v.version_id) not in feedback(result)
 
 
-def test_ordinary_import_single_project_confirmation(tmp_path: Path) -> None:
+def test_ordinary_import_automatic_sum(tmp_path: Path) -> None:
     """No measurement settings needed for conventional compatible recordings."""
     session = ProjectSession(validation_project(["--volts", "8"]))
     for d in session.project.drivers:
@@ -403,7 +416,8 @@ def test_ordinary_import_single_project_confirmation(tmp_path: Path) -> None:
     p = session.project
     model = WorkspaceSimulation()
     initial = model.refresh(p)
-    assert initial.electrical and initial.acoustic and not initial.acoustic.total
+    assert initial.electrical and initial.acoustic and initial.acoustic.total
+    assert not model.confirmed
     model.confirm(p, Confirmation(compatible=True))
     for project, angle in [
         (p, 0),
@@ -436,7 +450,8 @@ def test_ordinary_import_single_project_confirmation(tmp_path: Path) -> None:
     plan.replace_existing(0, True)
     session.import_measurements(plan)
     replaced = model.refresh(session.project)
-    assert replaced.electrical and replaced.acoustic and not replaced.acoustic.total
+    assert replaced.electrical and replaced.acoustic and replaced.acoustic.total
+    assert not model.confirmation(session.project).compatible
     model.direction = (H, 30)
     unchanged = model.refresh(session.project)
     assert unchanged.acoustic and unchanged.acoustic.total
@@ -463,23 +478,18 @@ def test_project_confirmation_cannot_override_conflicting_drives(
     assert "mixed_scales" in {d.code for d in mixed.acoustic.diagnostics}
 
 
-def test_default_dialog_no_per_record_configuration(
+def test_no_dialog_or_per_record_configuration(
     window: MainWindow, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     w = window
 
-    def accept(dialog: ReferencesDialog) -> int:
-        assert not dialog.compatible.isChecked()
-        assert "less than 180°" in dialog.compatible.accessibleDescription()
-        assert dialog.repeated.isHidden() and dialog.reduced.isHidden()
-        dialog.compatible.setChecked(True)
-        return 1
-
-    monkeypatch.setattr(ReferencesDialog, "exec", accept)
-    w.results.references.click()
+    assert not hasattr(w.results, "references")
     assert w.diagrams.response.unit.text() == "dB rel."
     assert w.diagrams.response.curves[-1].total
-    w.results.select(1)
+    assert not w.session.modified and not w.results.model.confirmed
+    menu = w.results.angle_menus[H].button.menu()
+    menu.aboutToShow.emit()
+    next(a for a in menu.actions() if a.isCheckable()).trigger()
     w.session.duplicate_version()
     assert w.diagrams.response.curves[-1].total and not w.results.model.metadata
 
@@ -542,13 +552,15 @@ def test_synchronized_grids_and_interpolation(window: MainWindow) -> None:
     assert ai.overlay.hz == zi.overlay.hz == 200
     assert ai.overlay.dot and ai.overlay.dot[0] == pytest.approx(90, abs=1e-12)
     assert zi.overlay.dot and zi.overlay.dot[0] == 5
-    assert f"{number(90)} dB rel.  -60°" in zi.overlay.text
+    assert f"{number(90)} dB rel." in zi.overlay.text and "-60°" not in zi.overlay.text
     assert f"{number(5)} Ω  179°" in zi.overlay.text
     assert ai.overlay.point(x, 90).x() != zi.overlay.point(x, 5).x()
     ai.inspect(np.log10(400.0), 99)
     assert ai.overlay.hz == zi.overlay.hz == 400
-    assert f"{number(100)} dB rel.  -120°" in ai.overlay.text
-    assert f"{number(7)} Ω" in ai.overlay.text and ai.overlay.text.count("°") == 1
+    assert (
+        f"{number(100)} dB rel." in ai.overlay.text and "-120°" not in ai.overlay.text
+    )
+    assert f"{number(7)} Ω" in ai.overlay.text and ai.overlay.text.count("°") == 0
     ai.inspect(np.log10(150.0), 85)
     assert zi.overlay.hz == pytest.approx(150) and zi.overlay.dot is None
     assert "Ω" not in ai.overlay.text
@@ -572,7 +584,7 @@ def test_cursor_prefers_visible_curve_and_retains_selection(window: MainWindow) 
     ai, zi = a.inspection, z.inspection
     zi.cursor.trigger()
     zi.inspect(3, 8)
-    assert "Total" in zi.overlay.text
+    assert "Sum" in zi.overlay.text
     first = a.curves[0]
     i = 400
     x = np.log10(first.hz[i])
@@ -584,9 +596,9 @@ def test_cursor_prefers_visible_curve_and_retains_selection(window: MainWindow) 
     assert first.name in zi.overlay.text
     menu = window.results.legend.menu()
     menu.aboutToShow.emit()
-    menu.actions()[0].trigger()
+    next(a for a in menu.actions() if a.isCheckable()).trigger()
     zi.inspect(x, 8)
-    assert first.name not in zi.overlay.text and "Total" in zi.overlay.text
+    assert first.name not in zi.overlay.text and "Sum" in zi.overlay.text
     a.display([a.curves[0]], "dB SPL")
     zi.inspect(x, 8)
     assert a.curves[0].name in zi.overlay.text
@@ -859,10 +871,11 @@ def test_regional_readout_and_sample_transition(
         reading = ai.series[0].read(ai.overlay.hz, True)
         assert reading and reading.exact is exact
         assert reading.magnitude == pytest.approx(62.82, abs=1e-12)
-        assert reading.phase == pytest.approx(-45.6789, abs=1e-12)
+        assert reading.phase is None
+        assert a.curves[0].phase[1] == pytest.approx(-45.6789, abs=1e-12)
         assert ai.overlay.text.splitlines() == [
             f"Sim · 1{group}486{decimal}9 Hz · Total",
-            f"62{decimal}82 {unit}  -45{decimal}68°",
+            f"62{decimal}82 {unit}",
             f"5{decimal}86 Ω  1{group}234°",
         ]
         assert not ai.overlay.panel.isEmpty()
@@ -894,7 +907,7 @@ def test_analysis_special_numbers() -> None:
         ("20 80\n20000 90", "missing_phase"),
     ],
 )
-def test_imported_phase_confirmation(
+def test_imported_phase_assumptions(
     qtbot: QtBot,
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -915,24 +928,11 @@ def test_imported_phase_confirmation(
     w = MainWindow(ProjectSession(project))
     qtbot.addWidget(w, before_close_func=lambda _: w.session.new_project())
     model = w.results.model
-    before = model.current
-    assert before.electrical and before.acoustic and before.acoustic.total is None
-
-    def review(dialog: ReferencesDialog) -> int:
-        assert not dialog.compatible.isChecked()
-        assert "less than 180°" in dialog.compatible.accessibleDescription()
-        dialog.compatible.setChecked(True)
-        return int(accept)
-
-    monkeypatch.setattr(ReferencesDialog, "exec", review)
-    accept = False
-    w.results.references.click()
-    assert model.current is before and not model.confirmation(project).compatible
-    accept = True
-    w.results.references.click()
     result = model.current
     assert result.electrical and result.acoustic and not model.metadata
-    assert w.session.project is project and w.session.modified
+    assert not model.confirmation(project).compatible
+    assert w.session.project is project and not w.session.modified
+    assert not hasattr(w.results, "references")
     if problem:
         assert result.acoustic.total is None
         assert problem in {d.code for d in result.acoustic.diagnostics}

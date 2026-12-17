@@ -76,11 +76,11 @@ allowed imports and the testing strategy.
 [`pyproject.toml`](pyproject.toml) pins these eight versions and configures
 pytest, Ruff and mypy. Indirect dependency versions may change on reinstall.
 The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
-The full suite for Phases 6.3 and 6.3.1 passed all 1,550 tests on Intel
-macOS with Qt offscreen and no skips. The project owner approved the
-schematic editor after a native visual and functional review on the iMac.
-See [development status](docs/development-status.md) for the remaining
-platform checks and deferred real-world comparison.
+The Phase 6.4.1 suite passed all 1,704 tests on Intel macOS with Qt
+offscreen and no skips. The owner completed native visual and functional
+acceptance of Phases 6.4 and 6.4.1 on the Intel iMac. See the
+[Apple Silicon handover](docs/development-status.md#handover-to-the-apple-silicon-macbook-air)
+for the remaining platform checks and deferred systematic comparison.
 See [Continuous integration](#continuous-integration) for CI coverage.
 
 In [VS Code](https://code.visualstudio.com/docs/python/environments), open
@@ -114,7 +114,10 @@ In **Crossover**, new designs contain a 2.83 V RMS source with its negative
 terminal connected to Ground. The positive terminal is open.
 Use **File** to start, open, save or rename a project. Use the version selector and **Version** menu
 to switch, create, duplicate, rename or delete crossover versions. Drag the
-dividers to resize panels. **View** controls Crossover's properties area,
+dividers to resize panels. Crossover initially divides the available
+width 40% for editing and 60% for diagrams. Both workspaces remember
+manual divider positions on this computer across projects and restarts.
+**View** controls Crossover's properties area,
 the active workspace's layout reset and the light or dark theme.
 
 Open **Drivers** and use **+** to add an empty project driver. Edit its
@@ -131,7 +134,9 @@ that file. **Save Project As…** switches to the new file after a successful
 save. Both keep your workspace and editable project name. You can move the
 [self-contained `.lss` file](docs/project-format.md) without the original
 measurements. **Open Project…** and **Open Recent** open it in Crossover
-with its active version and applicable reference confirmations.
+with its saved version and recording metadata. Switching existing versions
+preserves the current modified state. This computer remembers the logical
+schematic position and zoom separately for each project and version.
 
 Before starting another project, opening a file or quitting, choose **Save**,
 **Don’t Save** or **Cancel** for unsaved changes. Cancelling a save or a
@@ -139,15 +144,33 @@ failed save stops the pending action. There is no autosave or backup.
 Open Recent keeps up to ten local paths. Use **Clear Recent Projects** to
 forget them. Startup never reopens a file automatically.
 
-Click a symbol to inspect it. Zoom at the pointer with the wheel or a
-supported trackpad pinch. Pan with a middle-button drag, two-finger scroll
+Click a symbol to inspect it. Hold Cmd on macOS or Ctrl on Windows/Linux
+and turn the wheel to zoom at the pointer. A supported trackpad pinch
+also zooms. A plain wheel scrolls vertically. Shift scrolls horizontally.
+With one resistor, inductor or capacitor selected, a plain wheel over the
+schematic steps its nominal value. Pan with a middle-button drag, two-finger scroll
 or Space and primary-button drag. In Crossover, drag a tool onto the canvas.
 Keep the left button down and right-click to rotate. Release the left
 button to place the previewed component.
 Alternatively, click a tool or focus the canvas and press R, L, C, G or D.
 Right-click to rotate the preview, click once to place or press Escape to cancel. Drag a symbol to
 move it. Right-click a placed symbol for rotation or deletion. Sources
-are protected from deletion. Value editing and driver assignment remain pending.
+are protected from deletion.
+
+Use **Component Properties** below the drawing to edit values, optional
+DCR or ESR, tolerance, source voltage, driver assignment or symbol polarity.
+Drag the divider to set the panel height across projects. Right-click a
+driver and choose **Invert** to swap its + and − markings and reverse its
+acoustic contribution while keeping its wires and load.
+Enter arbitrary valid values with a decimal point or comma. Press Return
+to confirm or Escape to revert. E6, E12 (default) and E24 set the step
+size for preferred values. The choice follows the application across projects.
+Tolerances are stored per part. Calculations use nominal values.
+
+Driver placement proposes the first unused project driver in this version.
+When none remain, create an empty driver or deliberately reuse one. Cancel
+leaves the project unchanged. Manage measurements in **Drivers**. See the
+[editing and assignment guide](docs/schematic-editor.md#edit-component-properties).
 
 Click a pin, Ground, branch dot or amber wire end to start wiring.
 To draw before placing components, double-click an empty grid point.
@@ -178,13 +201,22 @@ To inspect a routed example and a symbol sheet, run
 Switch versions and zoom out to inspect the full drawings. This separate
 development project contains no measurements.
 
-New saves use [schema 2](docs/project-format.md). Phase 5 files open
-without topology changes. Use Save As to keep a copy for older builds.
+New saves use [schema 3](docs/project-format.md) for per-symbol polarity.
+Schema 1 and 2 files open without topology changes. Use Save As to keep
+a copy for older builds.
 
 The [results workspace guide](docs/simulation-workspace.md)
 explains the separate two-way development entry point. For conventional
-FRD and ZMA measurements with phase, confirm compatible references once
-in Crossover. Relative design requires no calibration or voltage entry.
+FRD and ZMA measurements with phase, relative simulation starts automatically
+on electrically active paths. Ordinary imports assume a common measurement
+setup and comparable excitation. Verify timing and level consistency before
+relying on a sum. SPL shows 0° magnitude beside Acoustic Phase. Each
+has its own **Curves** menu for individual drivers and **Sum**. The second
+row holds Impedance and Power & DI. The two directivity plots below show
+all valid measured directions together, with separate horizontal and
+vertical visibility menus. Restore visible curves with **Show All**.
+The [Measurement Cursor](docs/simulation-workspace.md#inspecting-a-curve)
+links the five implemented diagrams by frequency. Power & DI remains future work.
 Manual calibration and measurement voltage controls are deferred.
 The [Python impedance API](docs/architecture.md#complex-impedance-foundations)
 evaluates individual passive components and converts measured impedance
@@ -209,7 +241,8 @@ Select rows to isolate curves. Press Escape in the table or use **Show All**
 in the Frequency Response header to show the whole plane again. Impedance remains
 visible across tabs. The plots apply no project corrections.
 
-Scroll over either plot to pan vertically. Use Shift + scroll or the header
+Scroll over either plot to pan vertically. Use Cmd + wheel on macOS,
+Ctrl + wheel on Windows/Linux or the header
 − and + buttons to change its upper limit. Right-click or press Shift + F10
 on the focused plot for [axis settings, reset, phase and inspection](docs/measurement-import.md#diagram-controls).
 View changes are local to the diagram and leave the project unchanged.

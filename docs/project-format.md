@@ -2,13 +2,26 @@
 
 The desktop uses the Qt-independent Phase 5.1 file API through
 `ProjectSession.save` and `ProjectSession.open_project`. The session passes
-its measurement reference state on every save. The active crossover
-version is project data. Selecting another version marks the file modified.
+its measurement reference state on every save. Explicit saves include the
+current active version UUID. Opening uses this saved selection. Viewing
+another version neither dirties a clean project nor clears pending edits.
 File association, recent paths, current workspace, global preferences and
 calculation caches remain outside the project file.
 This separation also applies to the [Phase 7 diagram layout and type
 preferences](product-requirements.md#diagram-configuration). They are
-planned user preferences and add no fields to schema 2.
+planned user preferences and add no fields to schema 3. The global E-series
+preference, Component Properties height and all splitter proportions likewise
+stay outside the archive. They apply across projects and versions. Angular
+and phase curve visibility is local to the current workspace session.
+
+All placement, orientation, route vertices, junctions and free ends remain
+version content. Viewing preferences are local to the computer. QSettings
+keys under `schematic/views/<project UUID>/<version UUID>` store logical
+top-left scene coordinates and zoom. Copies with the same identifiers
+share a view on that computer. Moving the file to another computer need
+not carry this preference. In its absence, including for older projects,
+use normal zoom and the initial top-left bounds with clearance for legacy
+geometry. No layout is translated. Schema 3 is unchanged.
 
 ## Application interface
 
@@ -41,7 +54,7 @@ Its `code` distinguishes filesystem errors (`io`, `cleanup`), invalid containers
 identifies an archive member where available. Keep the existing session
 until the entire load succeeds.
 
-## Schema 2
+## Schema 3
 
 The format version is independent of the application release. A file is
 a single uncompressed ZIP with ASCII member names, no archive comment,
@@ -53,7 +66,7 @@ versions are errors.
 
 | Member | Contents |
 | --- | --- |
-| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 2, `project_sha256` and `references_sha256` |
+| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 3, `project_sha256` and `references_sha256` |
 | `project.json` | Project graph and ordered measurement descriptors |
 | `references.json` | Project digest, recording declarations and confirmed assumptions |
 | `samples/N.f64` | One planar numerical payload for measurement index N |
@@ -68,18 +81,30 @@ They do not authenticate authors or prevent deliberate rewriting.
 
 ### Version-local drawings and backward compatibility
 
-The writer emits schema 2. The reader accepts schema 1 with its exact
-original fields and schema 2 with an additional required `layout` field
-on each version. The measurement payload, checksums and reference binding
-remain unchanged. The project digest also covers the drawing.
+The writer emits schema 3. The reader accepts schema 1 with its original
+fields and schema 2 with a required `layout` field on each version.
+Schema 3 keeps that layout and requires one additional field on every
+driver element. Its `polarity` is `normal`, `inverted` or null. A null
+value inherits the version's setting for the assigned project driver,
+defaulting to normal. Schema 1 and 2 omit this field and use inheritance.
+Their per-driver table alone cannot represent opposite polarities for
+two symbols using one recording. Saving writes the new schema, while
+opening alone leaves the original bytes intact. The same project digest
+covers the drawing and symbol polarity. Measurement storage is unchanged.
+
+R, L and C already include `tolerance_percent` and `adjustment_mode`.
+Preserve the latter for compatibility. Stepping uses the application
+preference. Null tolerance and null DCR/ESR retain their unspecified
+meaning. Explicit zero persists independently in each field.
 
 A schema 1 version has no layout. Treat it as null without inserting
 components, Ground, junctions or wires. The same rule applies to explicit
-null in schema 2. Show an unrouted inventory in stored order, with component
+null in schemas 2 and 3. Show an unrouted inventory in stored order, with component
 index i at grid position (9 × ((i mod 3) − 1), 7 × floor(i / 3)) and
 rotation zero. This fallback never changes the circuit or dirty flag.
 Saving preserves null until a real layout is supplied. Older releases
-cannot read schema 2. Use Save As to retain the original schema 1 file.
+that support only schemas 1 or 2 cannot read schema 3. Use Save As to
+retain the original file for those releases.
 
 A non-null layout has four arrays, each limited to 8,192 entries. The
 existing JSON and archive limits also apply.
@@ -104,8 +129,8 @@ source-to-Ground routes remain valid. Fresh designs use separate placements
 at a shared terminal position with an explicit electrical reference and
 no zero-length route. Neither representation requires a schema change.
 
-[Editor transactions](schematic-editor.md) use the existing schema 2
-fields. A branch splits a route at an explicit junction. A series insertion
+[Editor transactions](schematic-editor.md) retain the drawing fields
+introduced in schema 2. A branch splits a route at an explicit junction. A series insertion
 removes the span between the pins. Zero, one or two routes can remain
 depending on whether either pin reaches a route endpoint. Direct contacts
 at the boundaries need no zero-length route. Electrical
@@ -168,15 +193,19 @@ lists the exact permitted scalar fields and component tags.
 
 `declarations` maps acoustic recording indices to calibration, RMS voltage,
 phase representation and the relative level policy. `confirmed` lists the
-exact acoustic indices covered by the explicit compatibility confirmation
+exact acoustic indices covered by a legacy compatibility confirmation
 for excitation, level, timing and, where required, the short-arc assumption.
 It is separate from known metadata. Replacing a recording, even with an
-identical copy, excludes the new object until confirmed. Changing a
+identical copy, excludes the new object from that set. Changing a
 declaration via `workspace.declare` revokes the affected confirmation.
+These records round-trip independently of ordinary relative simulation.
+Automatic compatibility assumptions never create stored confirmations.
 
 `decisions` stores distinct-radiator and reduced-range permissions by
 version UUID and direction (plane and angle or null). On save only exact
-matches to the original circuit, assignments, recordings and loads survive.
+matches to the effective nominal circuit, assignments, recordings and loads survive.
+The scope excludes tolerance metadata, symbol polarity and drawing-only
+floating nodes. A polarity change still updates the acoustic result.
 Loading reconstructs the scope from the bound project. Existing simulation
 checks still reject incompatible scales, conflicting known drives, unavailable
 phase and ambiguous interpolation. See [reference rules](simulation-workspace.md).

@@ -1,0 +1,97 @@
+"""Source-terminal paths in an ideal-wire, single-source passive network."""
+
+from dataclasses import replace
+from uuid import UUID
+
+from loudspeakerstudio.models import ACVoltageSource, Circuit
+
+
+def driven_branches(circuit: Circuit, source: UUID) -> set[UUID]:
+    """Return the biconnected edge block containing the source.
+
+    Traverse the source first. A subtree without a back edge above its
+    attachment cannot be part of a simple path between source terminals.
+    Use edge IDs for parallel branches. The editor can contain arbitrarily
+    long inactive tails before solver size checks, so avoid recursion.
+    """
+    graph: dict[UUID, list[tuple[UUID, UUID]]] = {}
+    for part in circuit.components:
+        p, n = part.positive_node_id, part.negative_node_id
+        if p is None or n is None:
+            continue
+        graph.setdefault(p, []).append((n, part.component_id))
+        graph.setdefault(n, []).append((p, part.component_id))
+    drive = next(c for c in circuit.components if c.component_id == source)
+    root, start = drive.positive_node_id, drive.negative_node_id
+    if root is None or start is None or root == start:
+        return {source}
+    order = {root: 0, start: 1}
+    low = order.copy()
+    edges = [source]
+    stack = [(start, source, iter(graph[start]))]
+    while stack:
+        node, parent, neighbors = stack[-1]
+        for other, edge in neighbors:
+            if edge == parent:
+                continue
+            if other not in order:
+                order[other] = low[other] = len(order)
+                edges.append(edge)
+                stack.append((other, edge, iter(graph[other])))
+                break
+            if order[other] < order[node]:
+                low[node] = min(low[node], order[other])
+                edges.append(edge)
+        else:
+            stack.pop()
+            if stack:
+                above = stack[-1][0]
+                low[above] = min(low[above], low[node])
+                if low[node] >= order[above]:
+                    while edges.pop() != parent:
+                        continue
+    return set(edges)
+
+
+def driven_circuit(circuit: Circuit) -> Circuit:
+    """Project an editing snapshot without changing the strict network solver.
+
+    Keep invalid sources for diagnostics. Never drop a branch on a driven
+    path on account of its parameters, measurements or solved current.
+    """
+    sources = [c for c in circuit.components if isinstance(c, ACVoltageSource)]
+    if len(sources) != 1:
+        return circuit
+    source = sources[0]
+    active = driven_branches(circuit, source.component_id)
+    if len(active) == len(circuit.components):
+        return circuit
+    parts = tuple(c for c in circuit.components if c.component_id in active)
+    nodes = {
+        n
+        for c in parts
+        for n in (c.positive_node_id, c.negative_node_id)
+        if n is not None
+    }
+    ground = circuit.ground_node_id
+    if ground is not None and ground not in nodes:
+        # A ground reached through a passive, single-attachment stub
+        # fixes the potential at that attachment (no current in the stub).
+        # A truly isolated reference must still fail the solver check.
+        links: dict[UUID, set[UUID]] = {}
+        for c in circuit.components:
+            p, n = c.positive_node_id, c.negative_node_id
+            if p is not None and n is not None and c.component_id not in active:
+                links.setdefault(p, set()).add(n)
+                links.setdefault(n, set()).add(p)
+        seen = {ground}
+        pending = [ground]
+        while pending:
+            here = pending.pop()
+            if here in nodes:
+                ground = here
+                break
+            for neighbor in links.get(here, set()) - seen:
+                seen.add(neighbor)
+                pending.append(neighbor)
+    return replace(circuit, components=parts, ground_node_id=ground)

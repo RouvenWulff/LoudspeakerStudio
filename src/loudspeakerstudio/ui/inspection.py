@@ -1,12 +1,12 @@
 """Workspace-local frequency inspection over independent original grids."""
 
 from dataclasses import dataclass
-from math import isfinite, log10
+from math import isfinite, isnan, log10
 from sys import float_info
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PySide6.QtCore import QEvent, QObject, QSettings
+from PySide6.QtCore import QEvent, QObject, QSettings, QSignalBlocker
 from PySide6.QtGui import QColor, QMouseEvent
 
 from .appearance import APP_NAME, Theme
@@ -35,6 +35,7 @@ class Series:
     hz: Samples
     values: Samples
     phase: Samples | None
+    primary_phase: bool = False
 
     def read(self, f: float, phase_enabled: bool) -> Reading | None:
         """Follow the log-axis magnitude segment. Never bridge a gap or wrap."""
@@ -43,6 +44,8 @@ class Series:
             return None
         exact = bool(self.hz[i] == f)
         value = float(self.values[i])
+        if isnan(value) or (self.primary_phase and not isfinite(value)):
+            return None
         angle = None
         if phase_enabled and self.phase is not None and isfinite(self.phase[i]):
             angle = float(self.phase[i])
@@ -54,7 +57,12 @@ class Series:
             if not width:
                 return None
             t = (log10(f) - log10(a)) / width
-            value = (1 - t) * float(self.values[i - 1]) + t * value
+            previous = float(self.values[i - 1])
+            if self.primary_phase:
+                if abs(value - previous) >= 180:
+                    return None
+                t = (f - a) / (b - a)
+            value = (1 - t) * previous + t * value
             if angle is not None and self.phase is not None:
                 start = float(self.phase[i - 1])
                 angle = (
@@ -68,12 +76,14 @@ class Series:
 
 
 class Inspection(QObject):
-    """Both actions in a workspace control one cursor, independent of axes."""
+    """Workspace panels share one frequency, retaining their own axes and data."""
 
     def __init__(self, diagram: "InteractiveDiagram") -> None:
         super().__init__(diagram)
         self.diagram = diagram
-        self.peer: Inspection | None = None
+        self.group: tuple[Inspection, ...] = (self,)
+        self.readout: tuple[Inspection, ...] = (self,)
+        self.anchor: tuple[float, float] | None = None
         self.selection: str | None = None
         self.simulated = False
         self.series: list[Series] = []
@@ -90,31 +100,34 @@ class Inspection(QObject):
         viewport.setMouseTracking(True)
         viewport.installEventFilter(self)
 
-    def link(self, impedance: "Inspection") -> None:
-        self.peer = impedance
-        impedance.peer = self
+    def link(self, impedance: "Inspection", *others: "Inspection") -> None:
+        """Keep the compact SPL/impedance readout within a wider marker group."""
+        group = (self, impedance, *others)
+        for panel in group:
+            panel.group = group
+        self.readout = impedance.readout = (self, impedance)
 
     def apply_theme(self, theme: Theme) -> None:
         self.overlay.theme = theme
         self.refresh()
 
     def enable(self, enabled: bool) -> None:
-        if self.peer:
-            self.peer.cursor.setChecked(enabled)
+        for panel in self.group:
+            with QSignalBlocker(panel.cursor):
+                panel.cursor.setChecked(enabled)
+            panel.selection = None
         self.clear()
-        self.selection = None
 
     def clear(self) -> None:
-        self.overlay.clear_cursor()
-        if self.peer:
-            self.peer.overlay.clear_cursor()
+        for panel in self.group:
+            panel.anchor = None
+            panel.overlay.clear_cursor()
 
     def refresh(self) -> None:
-        self.clear()
         d = self.diagram
         old = self.series
         self.series = [
-            Series(*key, *row)
+            Series(*key, *row, d.primary_phase)
             for key, row in zip(d.inspection_keys(), d.samples(), strict=True)
         ]
         if not any(
@@ -124,6 +137,12 @@ class Inspection(QObject):
         ):
             self.selection = None
         self.update_extrema()
+        for panel in self.group:
+            if panel.anchor is not None:
+                f, fraction = panel.anchor
+                low, high = panel.diagram.state.magnitude
+                panel._show(f, low + fraction * (high - low))
+                break
 
     def update_extrema(self) -> None:
         overlay = self.overlay
@@ -194,11 +213,16 @@ class Inspection(QObject):
         options = [r for s in self.series if (r := s.read(f, state.show_phase))]
         if not options:
             return None
+        lo, hi = state.magnitude
         if y is None:
             return min(
-                options, key=lambda r: (r.name != self.selection, not r.preferred)
+                options,
+                key=lambda r: (
+                    not lo <= r.magnitude <= hi,
+                    r.name != self.selection,
+                    not r.preferred,
+                ),
             )
-        lo, hi = state.magnitude
         chosen = min(
             options,
             key=lambda r: (
@@ -221,26 +245,52 @@ class Inspection(QObject):
             self.clear()
             return
         f = self._frequency(x, snap)
-        lines = [("Sim · " if self.simulated else "") + frequency(f)]
-        for panel in (self.peer, self) if state.impedance else (self, self.peer):
-            if panel is None:
-                continue
+        self._show(f, y)
+
+    def _show(self, f: float, y: float) -> None:
+        state = self.diagram.state
+        if not state.frequency[0] <= f <= state.frequency[1]:
+            self.clear()
+            return
+        readings = {}
+        for panel in self.group:
+            panel.anchor = None
             d = panel.diagram
-            r = panel._select(f, y if panel is self else None)
             overlay = panel.overlay
-            overlay.clear_cursor()
+            if panel is not self and overlay.text:
+                overlay.clear_cursor()
+            overlay.hz = None
+            overlay.dot = None
             if d.state.frequency[0] <= f <= d.state.frequency[1]:
                 overlay.hz = f
-                if r and d.state.magnitude[0] <= r.magnitude <= d.state.magnitude[1]:
-                    overlay.dot = (r.magnitude, r.color)
-            if r:
-                if not d.state.impedance:
-                    lines[0] += " · " + " ".join(r.name.split())
+                reading = panel._select(f, y if panel is self else None)
+                if reading:
+                    readings[panel] = reading
+                    if overlay.in_view(f, reading.magnitude):
+                        overlay.dot = (reading.magnitude, reading.color)
+            overlay.update()
+
+        low, high = state.magnitude
+        self.anchor = (f, (y - low) / (high - low))
+        lines = [("Sim · " if self.simulated else "") + frequency(f)]
+        for panel in self.readout:
+            if (r := readings.get(panel)) is None:
+                continue
+            d = panel.diagram
+            if not d.state.impedance:
+                label = " ".join(r.name.split())
+                if self.simulated and len(self.readout) == 1:
+                    lines.append(label)
+                else:
+                    lines[0] += " · " + label
+            if d.primary_phase:
+                lines.append(number(r.magnitude, significant=4) + "°")
+            else:
                 phase = (
                     "" if r.phase is None else f"  {number(r.phase, significant=4)}°"
                 )
                 lines.append(f"{number(r.magnitude)} {d.unit.text()}{phase}")
-        self.overlay.pointer = (x, y)
+        self.overlay.pointer = (log10(f), y)
         self.overlay.text = "\n".join(lines)
         self.overlay.setAccessibleName(self.overlay.text)
         self.overlay.update()

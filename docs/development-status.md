@@ -1,13 +1,124 @@
 # Development status
 
-## Handover to the Intel iMac
+## Handover to the Apple Silicon MacBook Air
 
-**Phases 6.3 and 6.3.1 are complete and approved.** The owner completed
-the final native visual and functional review of the combined schematic
-editor on the Intel iMac. Phase 6.4 is next. Neither Phase 6.4 nor Phase 7
-has started. Preserve the local iMac backup stash.
+**Phases 6.4 and 6.4.1 are complete and approved.** The owner completed
+native visual and functional acceptance on the Intel iMac. The combined
+feature commit follows `3b6bcc8` on `main`. See [committed milestones](#committed-milestones)
+for its subject. Phase 7 has not started.
 
-The final combined validation on Intel macOS 15.5 (x86_64), Python 3.13.3,
+### Resume on the MacBook Air
+
+1. Read [AGENTS.md](../AGENTS.md) and check `git status --short --branch`.
+   Only on clean local `main`, run `git pull --ff-only origin main`.
+   Preserve local changes and skip the pull on a dirty tree or another
+   branch. Stop on unexpected divergence or conflicts. Leave the local
+   iMac backup stash on that machine untouched.
+2. Check `git log -1 --oneline` and re-read updated instructions and this
+   handover. Use the MacBook Air's own [virtual environment](../README.md).
+   Check Python and `platform.machine()` (expect `arm64`), dependency
+   versions and `.venv/bin/python -m pip check`. Keep settings local.
+3. For platform validation, run
+   `QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -W error -ra`.
+   Record actual NumPy `longdouble` precision and exponent range and
+   inspect any skips. Earlier ARM64 runs skipped eight cases requiring
+   wider precision or range. Do not assume the Intel result or relax
+   the criteria. Session setup alone needs no full rerun. Obtain approval
+   before visible native tests. Leave GitHub Actions independent.
+
+### Release decisions
+
+- The [schematic editor](schematic-editor.md#edit-component-properties)
+  accepts free values and E6/E12/E24 stepping. Unset DCR or ESR contributes
+  zero nominal loss and remains distinct from explicit zero. Tolerances
+  are metadata. Driver assignment uses the first unused driver or an
+  explicit creation or reuse decision. Acoustic polarity is per symbol.
+- The [project format](project-format.md) preserves original measurements.
+  The reader supports schemas 1 and 2 with inherited polarity. Saving
+  writes schema 3. Editing content marks a project
+  modified. Switching versions alone leaves that flag unchanged. Explicit
+  saves record the active version. Viewports are local per project and
+  version. Splitter preferences and E-series selection are application-wide.
+- The [architecture](architecture.md) keeps the solver independent of Qt.
+  The [workspace](simulation-workspace.md) selects closed source paths by
+  connectivity before resolving loads. Inactive objects stay in the
+  drawing. Missing required data on an active path still blocks the
+  affected result.
+- Ordinary relative simulation assumes compatible timing, level and
+  excitation without a References confirmation. These assumptions confer
+  no absolute calibration. [Coherent summation](acoustic-summation.md)
+  uses complex responses independently in each available direction.
+  See the sections below for phase, multi-angle curves, Measurement Cursor,
+  display limits and stable axis spacing.
+
+### Intel validation
+
+The Intel iMac used Qt 6.12.1, SciPy 1.18.1, PyQtGraph
+0.14.0, pytest 9.2.0, pytest-qt 4.5.0, Ruff 0.17.7 and mypy 2.4.1.
+NumPy `longdouble` reported 18 decimal digits of precision, 63 explicit
+mantissa bits, `minexp = -16382` and `maxexp = 16384`.
+
+The final plot width run on Intel macOS 15.5 (x86_64), Python 3.13.3,
+PySide6 6.12.1 and NumPy 2.5.5 passed all 1,704 cases in 228.83 s with
+Qt offscreen and warnings as errors. No failures or skips. This includes
+all eight extended precision cases and eight new font and rendering
+regressions. A separate 2× run passed all 58 UI consistency and measurement
+plot cases in 28.72 s. Additional cursor and splitter checks covered
+192 offscreen captures at 1×, 1.5× and 2×. Dependency consistency, Ruff
+lint and format, strict mypy, Git whitespace and documentation checks passed.
+
+The final review reused the full run because source and tests were
+unchanged. Collection confirmed 1,704 cases. All 136 targeted checks of
+component fields, topology and project compatibility passed, as did a
+separate rerun of the eight extended precision cases. Independent path
+enumeration agreed on all 1,024 five-node network variants. A synthetic
+two-way crossover with series losses, one inverted radiator and an open
+branch matched analytical input impedance, complex pressure sum and phase
+at 8,622 points across three directions and three states (initial,
+tolerance edit and schema 3 reload). Frequency, level and phase arrays
+survived the round trip byte for byte.
+
+### Earlier validation runs
+
+The previous axis limit run on Intel macOS 15.5 (x86_64), Python 3.13.3,
+PySide6 6.12.1 and NumPy 2.5.5 passed all 1,696 cases in 218.49 s with
+Qt offscreen and warnings as errors. No failures or skips. All eight
+extended precision cases passed. Ten new cases cover navigation in
+seven plots, both directional ranges and measured out-of-view extrema.
+An additional 2× run passed all 50 UI consistency and measurement plot
+cases in 28.32 s. The offscreen review covered 272 captures across both
+themes, normal and minimum sizes, standard and enlarged fonts and 1×
+and 2× scaling. A separate check compared 30,000 multi-step gestures
+with single-step reference adjustments, including fractional limits.
+All matched. Dependency consistency, Ruff lint and format, strict mypy,
+Git whitespace and documentation checks passed.
+
+The preceding UI consistency run on Intel macOS 15.5 (x86_64), Python 3.13.3,
+PySide6 6.12.1 and NumPy 2.5.5 passed all 1,686 tests in 236.27 s with
+offscreen Qt and warnings treated as errors. All 1,671 earlier cases
+remain, including all eight extended precision cases. No failures or skips.
+The 15 new cases also passed separately at 2× in 11.76 s. The offscreen
+review covered 240 captures across both themes, minimum and normal
+window sizes, standard and 35% larger fonts and 1× and 2× scaling.
+It included the actual plotting rectangles, active markers, placement
+previews, menus and splitter restoration. Dependency, Ruff lint and
+format, strict mypy, Git whitespace and documentation checks passed.
+
+The preceding workspace refinement run on Intel macOS 15.5 (x86_64),
+Python 3.13.3, PySide6 6.12.1 and NumPy 2.5.5 passed all 1,671 cases
+in 206.20 s with Qt offscreen and warnings as errors. No failures or
+skips. All eight extended precision cases passed. The two native review
+regression modules also passed all 38 cases at 2× in 25.92 s. Dependency,
+Ruff lint and format, strict mypy, Git whitespace and documentation
+checks passed.
+
+The earlier 6.4.1 run on Intel macOS 15.5 (x86_64), Python 3.13.3,
+PySide6 6.12.1 and NumPy 2.5.5 passed all 1,656 tests in 186.64 s
+with offscreen Qt and warnings as errors. No failures or skips. All
+eight extended precision tests ran. Dependency, Ruff lint and format,
+strict mypy, Git whitespace and local documentation checks passed.
+
+The approved 6.3 and 6.3.1 validation on Intel macOS 15.5 (x86_64), Python 3.13.3,
 PySide6 6.12.1 and NumPy 2.5.5 passed all 1,550 tests in 160.20 s with Qt
 offscreen and warnings as errors. No failures or skips. All eight extended
 precision cases ran. Dependency, Ruff lint and format, strict mypy, Git
@@ -15,65 +126,250 @@ whitespace and documentation checks passed. The closing review reused
 that run because only documentation changed afterward. The smaller
 test counts below describe earlier stages of development.
 
-Read [AGENTS.md](../AGENTS.md) and check `git status --short --branch`.
-On clean local `main`, run `git pull --ff-only origin main` and re-read
-any updated instructions and handover notes. Preserve local changes and
-skip the pull if dirty. Stop on unexpected divergence or conflicts.
-Use the iMac clone's own `.venv`. The ARM64 results below apply to the
-MacBook Air. No full rerun is needed just to resume work.
+### Outstanding validation
 
 The [Phase 4.4 comparison](simulation-workspace.md#phase-44--deferred-validation)
-with VituixCAD and measured loudspeakers remains deferred. The combined
-editor still needs validation on Apple Silicon, Windows and Linux.
-Keep physical wheel and Shift-wheel checks on both measurement plots,
-trackpad, display scaling and native focus checks separate from the
-Intel schematic approval.
+with VituixCAD and measured loudspeakers remains intentionally deferred.
+The owner reports agreement in an initial native comparison using real
+measurements and a self-built crossover. This is positive practical evidence
+for the reviewed case. Independent systematic validation remains outstanding.
+The combined editor still needs validation on Apple Silicon, Windows and
+Linux. Check scaling, native focus and physical input with the scenarios
+below. Qt can report identical events for different pointing devices.
+Only plain, unsynthesized vertical wheel detents in multiples of 120 angle
+units step a selected R, L or C. Phased gestures and recognized trackpads
+pan. Fine wheels may pan too. Use the adjustment buttons if needed.
+See the [wheel conventions](product-requirements.md#wheel-navigation-and-value-editing-in-phase-64).
 
-### Approved Phase 6.4 navigation and value editing
+### Phase 6.4.1 — Plot area width
 
-Implement [interactive value editing](product-requirements.md#component-values)
-with Free value, E6, E12 and E24, using published preferred values.
-Changing series must preserve the current value until the user edits it.
-The current wheel and trackpad behavior is unchanged.
-In Phase 6.4 use Cmd on macOS and Ctrl on Windows/Linux with the wheel
-for pointer-anchored schematic zoom regardless of selection. Shift scrolls
-horizontally. A plain wheel scrolls vertically or, with exactly one R, L
-or C selected, adjusts its value in the selected E-series. Synchronize
-properties, labels and simulation. Preserve middle-button panning,
-two-finger scrolling and pinch zoom. Trackpad scrolling must never edit
-values. In diagrams move the Shift range gesture to Cmd/Ctrl, preserving
-vertical scrolling, upper-limit rules, 5 dB and 5 Ω steps and −/+ buttons.
-See the [approved wheel behavior](product-requirements.md#wheel-navigation-and-value-editing-in-phase-64).
+Drivers and Crossover share [font-based axis spacing](ui-design-guidelines.md#drivers-and-crossover-diagram-interactions).
+Measure the ViewBox in scene coordinates at the same window and splitter
+sizes. These offscreen results are in logical pixels on the Intel iMac.
+The impedance column includes the optional phase overlay.
 
-### Approved Phase 6.4 driver assignment workflow
+| Window | Font | Crossover SPL | Crossover impedance with phase | Drivers frequency response |
+| --- | --- | ---: | ---: | ---: |
+| 1320 × 940 | Standard | 315 → 329 | 256 → 290 | 509 → 523 |
+| 820 × 600 | Standard | 165 → 179 | 106 → 140 | 284 → 298 |
+| 1320 × 940 | 35% larger | 301 → 317 | 230 → 269 | 495 → 511 |
+| 828 × 630 | 35% larger | 153 → 169 | 82 → 121 | 317 → 333 |
 
-Documentation only. Keep new driver symbols unassigned until Phase 6.4.
-Then propose the first unused Project Drivers entry in list order for
-the active version, show it in the preview and allow later changes in
-Component Properties. If none are unused, offer creation, intentional
-reuse or cancellation. Omit reuse if the list is empty. Create a named
-empty definition in Drivers and assign it in one placement transaction
-without leaving Crossover. Never create entries for previews or cancelled
-placements. Preserve distinct electrical identities, shared measurements
-and independent-source confirmations. See the [approved requirements](product-requirements.md#driver-assignment-in-phase-64).
+The comparison covered 160 matched plot widths and 192 captures per
+revision across both themes and 1× and 2× scaling. Each panel retained
+its outer size and the same plot rectangle throughout range changes.
+The default 40:60 workspace split was unchanged. On other platforms,
+inspect negative and decimal labels at minimum size, toggle phase and
+scroll through 95 to 100 dB with the cursor enabled.
+
+### Phase 6.4.1 — Vertical display limits
+
+The [primary display limits](ui-design-guidelines.md#engineering-grids-and-plot-ranges)
+apply across Drivers and Crossover. Level plots allow ±150 dB, impedance
+magnitude 0 to 150 Ω and wrapped Acoustic Phase ±180°. Default views
+and step sizes are unchanged. Automatic directional views respect the same
+boundaries. Original data, secondary phase axes and full-series extrema
+remain independent of navigation. Check physical wheel reversal at each
+boundary and the **Outside view** label for peaks above 150 Ω on each platform.
+
+### Phase 6.4.1 — Final UI consistency
+
+The schematic and placement previews stack the reference and value above
+horizontal RLC symbols or to the right of vertical ones. The five active
+Crossover plots share axis controls and frequency inspection. Drivers retains
+its separate paired cursor. Tick changes leave plot geometry stable. Phase
+moves in 45° steps inside ±180°. Directivity uses 5 dB steps. **Curves**
+menus allow individual deselection down to zero and **Show All**.
+
+On other platforms, check caption clearance during placement and rotation,
+the 95 to 100 dB transition, synchronized cursor values and gaps, and all
+four visibility menus. Check physical wheel and Cmd/Ctrl gestures, keyboard
+access, both themes, enlarged fonts and splitter restoration.
+
+See the approved [electrical and acoustic phase displays](product-requirements.md#electrical-and-acoustic-phase-in-phase-7)
+and the future [VituixCAD import feasibility study](product-requirements.md#future-import-export-and-interoperability).
+Both remain future work.
+
+### Phase 6.4.1 — Final workspace and diagram refinements
+
+The [fixed six-panel workspace](simulation-workspace.md#workspace-layout)
+pairs SPL with Acoustic Phase, Impedance with Power & DI and Horizontal
+with Vertical Directivity. SPL has no secondary phase axis or phase
+controls. The adjacent plot has independent visibility for individual
+driver phases and the phase of the complex sum. Both directivity plots
+display all valid signed directions simultaneously. Use the independent
+**Curves** menus to identify colors, toggle directions, restore all
+and inspect unavailable directions. Measured 0° is neutral and heavier.
+No direction is inferred. Power & DI remains unimplemented. Spinorama
+will take its place in the default grid once scientifically available.
+
+Crossover defaults to 40% editing and 60% diagrams. All four existing
+workspace splitters persist locally across projects. The properties panel
+retains a logical height and the others use relative weights. Temporary
+clamping leaves the preferences intact. Reset applies to the visible
+workspace. No schema or dependency changes were needed.
+
+The 15 added regression cases cover the grid, magnitude-only SPL, phase
+curves, coherent horizontal and vertical sums, visibility, missing data,
+cancellation, range consent, invalid preferences and separate Qt processes.
+Existing checks now use the dedicated phase plot for wraps, the new grid
+and split defaults and multi-angle visibility in place of single selection.
+No numerical tolerance changed.
+
+An independent divider calculation checked two synthetic drivers at four
+directions in each plane. A full-range solve supplied eight separate sums
+at 958 frequencies per state. Changing series resistance and then polarity
+gave 22,992 samples across three states. Maximum relative complex error
+was below 6.2 × 10⁻¹⁶. Displayed levels agreed exactly in this comparison.
+Maximum absolute phase error was below 3.2 × 10⁻¹⁴ degrees.
+
+Offscreen automation checked 96 states with seven measured angles per
+plane, three phase curves and all three new menus. Coverage included both
+themes, normal and minimum sizes, 35% larger fonts, 1× and 2× scaling and
+restored splits. A separate process test wrote settings at 1×, temporarily
+clamped them at 2× and read them back at 1×. On each new platform,
+check menu readability, angular overlays, input gestures and
+the restored arrangement after restarting with a different project.
+
+### Phase 6.4.1 — Native acceptance corrections
+
+The first native review of 6.4 led to these changes, superseding older
+workflow descriptions below.
+
+- The desktop previously resolved every load before checking for closed
+  electrical paths. A dangling wire provided a node where a bare pin
+  failed validation. The [workspace](simulation-workspace.md) now checks
+  single-source topology first. **Active paths only** identifies excluded
+  objects. No drawing or measurement data are removed.
+- The previous compatibility gate blocked ordinary sums. The desktop now
+  supplies assumed common timing, excitation and amplitude, with shortest
+  arcs for unspecified phase formats. It does not confirm evidence. Known
+  conflicts, missing required phase and ambiguous interpolation still block
+  the sum. Deliberate radiator reuse and range reduction remain explicit.
+- SPL now shows 0° with **Curves**, a neutral **Sum** and individual colors.
+  The phase and directional panels previously had grids without result
+  bindings. The initial correction showed summed phase and one direction
+  per plane. The final refinements above supersede that presentation.
+  **Power & DI** still needs scientific implementation.
+- A five-row form height replaces the proportional properties allocation.
+  The divider stores a global preference. Driver **Invert** and the form
+  share schema 3 polarity. Upright + and − replace the name prefix.
+- Version selection bypasses the content edit flag. Explicit saves still
+  record the active UUID. Reopening previously centered the scene despite
+  identical layout data. A two-way offscreen reproduction at 1220 × 930
+  moved the source from y = 75 to 190 logical pixels. It now remains at
+  75. Local preferences preserve the scene corner and zoom per project
+  and version. See [file boundaries](project-format.md).
+
+Validation covers all 1,618 Phase 6.4 tests plus 38 new cases. Earlier
+expectations for inactive components, explicit reference review, direction
+selection, split height and empty diagrams changed to match the approved
+workflow. Numerical criteria are unchanged. Independent path enumeration
+covers all 64 four-node edge subsets with a parallel branch. A 10 µF series
+capacitor and an 8 Ω measured load matched the analytical high-pass over
+958 frequencies. Maximum relative errors were below 2.2 × 10⁻¹⁵ for input
+impedance, 4.6 × 10⁻¹⁶ for transfer and 1.6 × 10⁻¹⁵ for the complex
+acoustic result. Quadrature sources verify coherent level and phase.
+
+The first full run exposed three remaining expectations for detached
+components in the schematic edit tests. These now verify the open source
+diagnostic and unchanged impedance and acoustic sum with a loose inductor.
+The final run also covers the choice between two measured 0° planes with
+different phase availability.
+
+Offscreen checks covered 192 states in both themes at normal and minimum
+size, with default and 35% larger fonts and scale factors 1 and 2. A
+separate 2× run passed all 23 new UI cases in 10.49 s. Restarting across
+three processes at scales 1×, 2× and 1× retained both logical corners,
+zoom factors (1.73 and 1.25) and drawing coordinates. Offscreen checks
+cannot establish native menu behavior or physical input handling.
+
+On other platforms, repeat the open branch and disconnected driver
+examples, then reconnect. Check Sum, phase, both planes, menu and form
+inversion, selection stability, manual height, version switching and
+the saved view after a restart. Repeat in both themes. The
+[rotation during movement refinement](schematic-editor.md#future-refinement)
+remains future work.
+
+### Phase 6.4 — Interactive component values and driver assignment
+
+Use [Component Properties](schematic-editor.md#edit-component-properties)
+for free nominal input, optional loss, tolerance, drive, designation,
+driver assignments and independent symbol polarity. E6/E12/E24 stepping
+uses a global preference, initially E12. Tolerance edits reuse nominal
+calculations. Confirmed circuit edits refresh the existing workspace.
+The first unused driver in the active version appears in the preview.
+Creation or deliberate reuse and placement are atomic.
+
+The owner approved [schema 3](project-format.md) for per-symbol polarity.
+Schemas 1 and 2 load with inherited polarity and their original drawing
+semantics. Use Save As to preserve copies readable by older builds.
+
+Intel macOS 15.5, Python 3.13.3, PySide6 6.12.1 and NumPy 2.5.5 passed
+1,618 tests in 202.92 s offscreen with warnings as errors, including the
+eight extended-precision cases. All 1,550 previous cases were retained
+with updated interaction and schema expectations. The 68 additions cover
+component fields, stepping, preferences, assignments, navigation, archive
+validation and integration. No failures or skips. Independent complex
+divider checks include resistive, RC, RL and second-order filters. Synthetic
+two- and three-way projects check impedance, transfer, pressure sums and
+round trips. Repeated radiators still require explicit confirmation.
+Dependency consistency, Ruff lint and format, strict mypy, Git whitespace
+and local documentation checks passed.
+
+Offscreen review captured 96 states at minimum size in both themes,
+with normal and 35% larger fonts at scale factors 1 and 2. A separate
+2× run passed all 22 selected UI and diagram checks in 12.31 s. The loss
+placeholder reads Unset to fit the narrow form. Separate offscreen timing
+of 20 alternating wheel edits per design after warm-up, including Qt
+event processing, gave medians of 52.7 ms (two ways) and 66.7 ms (three).
+These offscreen timings do not establish native performance.
+
+For cross-platform review, build a passive two-way crossover with imported
+measurements. Check live updates, invalid input, independent polarity,
+driver reuse, persistence and both themes. Test plain, Shift and Cmd/Ctrl
+wheel gestures, two-finger pan and pinch. In measurement and simulation
+diagrams check ordinary pan and Cmd/Ctrl upper-limit adjustment. See the
+[wheel conventions](product-requirements.md#wheel-navigation-and-value-editing-in-phase-64).
 
 ### Approved Phase 7 diagram presentation
 
-Future work only. Offer a compact selector for one, two, four or six
-diagrams. Proposed arrangements are full size, a vertical pair, 2 × 2
+After Apple Silicon validation, the recommended next step is a scientific
+review of [Spinorama and spatial results](product-requirements.md#spinorama-and-spatial-results).
+Use the applicable CTA-2034 methodology for On Axis, Listening Window,
+Early Reflections, Sound Power and both directivity indices. Calculate the
+complex sum per direction before spatial averaging. Investigate defensible,
+clearly identified estimates for restricted angular coverage. Plan a
+separate selectable Predicted In-Room Response. Establish the scientific
+basis before adding diagram types, sonograms, configurable layouts and
+final integration and acceptance. Finalize subdivisions after review.
+
+Offer a compact selector for one, two, four or six diagrams. Proposed arrangements are full size, a vertical pair, 2 × 2
 and two columns by three rows. Let each position show a working diagram
 type. Restore the user's global layout and type choices at startup and
 across projects. Double-clicking a header or using a compact icon should
 maximize or restore that diagram without losing axes, curves or inspection
 settings or changing any calculation.
 
+Plan group delay and keep impedance phase optional. Give Filter Transfer
+an electrical magnitude and optional electrical filter phase. Distinguish both phase
+quantities from acoustic phase in labels and controls.
+
 Plan horizontal and vertical frequency-angle sonograms with a color scale
 and legend. Use absolute or on-axis-normalized levels only where supported.
 Distinguish measurements, interpolation and gaps. Never invent angular data.
-The current directivity panels supply axes and grids. Data preparation,
-coverage handling and color rendering remain future work. See the
+The current directivity panels overlay available measured directions.
+Two-dimensional coverage handling and color rendering remain future work. See the
 [Phase 7 requirements](product-requirements.md#diagram-configuration)
 and [reuse assessment](architecture.md#phase-7-diagram-presentation).
+
+Future calculated tolerance envelopes need an independent display
+toggle, dashed boundaries and subtle shading. Wait for scientific support
+before displaying any envelope. Retain the [multi-component analysis
+requirements](product-requirements.md#component-tolerances) for worst-case
+and Monte Carlo analysis. Other approved future work includes right-click
+rotation while moving placed components, Undo/Redo and the long-term
+[VituixCAD import and interoperability study](product-requirements.md#future-import-export-and-interoperability).
 
 ## Phase 6.3.1 — Schematic editing refinements
 
@@ -320,7 +616,8 @@ Apple Silicon, Windows and Linux remains outstanding for this phase.
 | Desktop file management and compact measurement import dialogs (5.2) | `c420287` |
 | Schematic editor foundation and version-specific graphical layouts (6.1) | `584e3b9` |
 | Interactive placement and manipulation (6.2) | `8243ab0` |
-| [Interactive wiring and advanced schematic editing](schematic-editor.md) (6.3 and 6.3.1) | `feat: implement interactive schematic wiring and advanced component editing` |
+| [Interactive wiring and advanced schematic editing](schematic-editor.md) (6.3 and 6.3.1) | `3b6bcc8` |
+| Component editing and simulation workspace (6.4 and 6.4.1) | `feat: implement component editing, topology-aware simulation and interactive multi-angle analysis` |
 
 ## Phase 6.2 — Interactive Component Placement (completed and approved)
 
@@ -774,8 +1071,9 @@ or other-platform results for this numerical phase.
 - Revisit optional classification-specific icons with the owner during
   personal driver library development. No design decision has been made.
 
-- Verify physical mouse wheel behavior on the Intel iMac, including
-  ordinary scrolling and Shift + scrolling on both measurement diagrams.
+- Check physical wheel and trackpad behavior on both measurement diagrams
+  across devices. The legacy Shift + wheel combination was not separately
+  verified on the iMac. The current upper-limit gesture uses Cmd/Ctrl.
 - Previously observed sporadic native Qt focus failures remain unresolved.
   See the Phase 2.5.1 and 2.6 validation notes below.
 

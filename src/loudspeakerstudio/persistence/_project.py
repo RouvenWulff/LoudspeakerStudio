@@ -22,7 +22,7 @@ _PARTS: dict[type[m.Component], tuple[str, str]] = {
         "capacitance_f esr_ohm tolerance_percent adjustment_mode",
     ),
     m.Inductor: ("inductor", "inductance_h dcr_ohm tolerance_percent adjustment_mode"),
-    m.DriverElement: ("driver", "driver_id"),
+    m.DriverElement: ("driver", "driver_id polarity"),
     m.ACVoltageSource: ("source", "voltage_rms_v phase_deg"),
 }
 _TERMINALS = "reference component_id positive_node_id negative_node_id"
@@ -43,7 +43,7 @@ def _values(model: object, names: str) -> Object:
         v = getattr(model, name)
         if isinstance(v, UUID):
             v = str(v)
-        elif isinstance(v, m.ValueAdjustmentMode):
+        elif isinstance(v, (m.ValueAdjustmentMode, m.Polarity)):
             v = v.value
         result[name] = v
     return result
@@ -74,11 +74,13 @@ def _version(v: m.CrossoverVersion) -> Object:
     }
 
 
-def _part(data: Any) -> m.Component:
+def _part(data: Any, schema: int) -> m.Component:
     check(isinstance(data, dict), "Expected component")
     for cls, (tag, names) in _PARTS.items():
         if data.get("kind") != tag:
             continue
+        if cls is m.DriverElement and schema < 3:
+            names = "driver_id"
         row = fields(data, "kind " + _TERMINALS + " " + names)
         args: Object = {}
         for name, value in row.items():
@@ -88,6 +90,8 @@ def _part(data: Any) -> m.Component:
                 args[name] = None if value is None else uid(value)
             elif name == "adjustment_mode":
                 args[name] = m.ValueAdjustmentMode(value)
+            elif name == "polarity" and value is not None:
+                args[name] = m.Polarity(value)
             elif name == "reference" or value is None:
                 args[name] = value
             else:
@@ -107,7 +111,7 @@ def _read_version(data: Any, schema: int) -> m.CrossoverVersion:
     v = fields(
         data,
         "id number name nodes ground components polarities"
-        + (" layout" if schema == 2 else ""),
+        + (" layout" if schema >= 2 else ""),
     )
     return m.CrossoverVersion(
         version_id=uid(v["id"]),
@@ -116,7 +120,7 @@ def _read_version(data: Any, schema: int) -> m.CrossoverVersion:
         number=v["number"],
         circuit=m.Circuit(
             nodes=[m.CircuitNode(node_id=uid(n)) for n in sequence(v["nodes"])],
-            components=[_part(p) for p in sequence(v["components"])],
+            components=[_part(p, schema) for p in sequence(v["components"])],
             ground_node_id=uid(v["ground"]) if v["ground"] is not None else None,
         ),
         driver_polarities=[_polarity(p) for p in sequence(v["polarities"])],

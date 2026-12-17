@@ -4,12 +4,12 @@ from collections.abc import Iterable
 from dataclasses import replace
 
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QLocale, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QLabel
 
 from .appearance import Theme, header_height
-from .diagram_axes import frequency_grid, grid_path, linear_grid, ticks
+from .diagram_axes import frequency_grid, grid_path, linear_grid, tick_font, ticks
 from .diagram_controls import AxisDialog, DiagramControls
 from .diagram_view import DiagramView, Samples, phase_limits
 from .diagrams import Diagram
@@ -19,31 +19,48 @@ from .inspection import Inspection
 class InteractiveDiagram(Diagram):
     """Reuse the engineering plot without enabling automatic zoom or resampling."""
 
-    def __init__(self, title: str, unit: str, scale: tuple[int, int, int]) -> None:
+    def __init__(
+        self,
+        title: str,
+        unit: str,
+        scale: tuple[int, int, int],
+        *,
+        phase_overlay: bool = True,
+    ) -> None:
         super().__init__(title, unit, scale)
-        self.defaults = DiagramView((scale[0], scale[1]), impedance=unit == "Ω")
+        self.primary_phase = unit == "°"
+        self.defaults = DiagramView(
+            (scale[0], scale[1]),
+            impedance=unit == "Ω",
+            step=scale[2],
+            wrapped_phase=self.primary_phase,
+        )
         self.state = self.defaults
         # ViewBox alone clamps logarithmic coordinates to [-307.6, 308.2].
         # Both views receive already transformed coordinates. Keep log mode
         # on the frequency axis and each PlotDataItem, without that clamp.
         self.view.setLogMode("x", False)
-        self.phase_view = pg.ViewBox(enableMenu=False)
-        self.phase_view.setMouseEnabled(x=False, y=False)
-        self.phase_view.disableAutoRange()
-        self.plot.scene().addItem(self.phase_view)
-        self.right = self.plot.getAxis("right")
-        self.right.linkToView(self.phase_view)
-        self.right.enableAutoSIPrefix(False)
-        self.right.setStyle(tickLength=-3, tickFont=self.font())
-        self.view.sigResized.connect(self._sync_geometry)
+        self.phase_overlay = phase_overlay
+        if phase_overlay:
+            self.phase_view = pg.ViewBox(enableMenu=False)
+            self.phase_view.setMouseEnabled(x=False, y=False)
+            self.phase_view.disableAutoRange()
+            self.plot.scene().addItem(self.phase_view)
+            self.right = self.plot.getAxis("right")
+            self.phase_text_width = self._reserve_ordinate("right", "°")
+            self.right.linkToView(self.phase_view)
+            self.right.enableAutoSIPrefix(False)
+            self.right.setStyle(tickLength=-3, tickFont=self.font())
+            self.view.sigResized.connect(self._sync_geometry)
         self.controls = DiagramControls(
             self.plot,
             self.plot.viewport(),
             self.adjust,
             self.settings,
             self.reset,
-            self.toggle_phase,
+            self.toggle_phase if phase_overlay else None,
             unit,
+            self.defaults.step,
         )
         header = self.header.layout()
         assert isinstance(header, QHBoxLayout)
@@ -59,6 +76,7 @@ class InteractiveDiagram(Diagram):
         for button in (self.controls.minus, self.controls.plus):
             button.setFixedSize(header_height() - 4, header_height() - 4)
             header.addWidget(button)
+        self.controls.sync(self.state)
         self._axes()
         self.inspection = Inspection(self)
 
@@ -84,16 +102,17 @@ class InteractiveDiagram(Diagram):
 
     def adjust(self, steps: int, upper_only: bool) -> None:
         proposed = self.state.adjusted(steps, upper_only)
-        if proposed is None and steps < -1:
+        if proposed is None and abs(steps) > 1:
             # Apply the valid prefix of a multi-notch gesture at a boundary.
-            first, last = 0, -steps
+            sign = 1 if steps > 0 else -1
+            first, last = 0, abs(steps)
             while last - first > 1:
                 count = (first + last) // 2
-                if self.state.adjusted(-count, upper_only) is None:
+                if self.state.adjusted(sign * count, upper_only) is None:
                     last = count
                 else:
                     first = count
-            proposed = self.state.adjusted(-first, upper_only)
+            proposed = self.state.adjusted(sign * first, upper_only)
         if proposed is not None:
             self.apply_view(proposed)
 
@@ -104,7 +123,14 @@ class InteractiveDiagram(Diagram):
         self.apply_view(replace(self.defaults, show_phase=self.state.show_phase))
 
     def apply_view(self, state: DiagramView) -> None:
-        self.state = state
+        # A replacement view can change the range, never the plot quantity.
+        self.state = replace(
+            state,
+            impedance=self.defaults.impedance,
+            wrapped_phase=self.defaults.wrapped_phase,
+            step=self.defaults.step,
+            show_phase=self.phase_overlay and state.show_phase,
+        )
         self.update_display()
 
     def update_display(self) -> None:
@@ -123,17 +149,20 @@ class InteractiveDiagram(Diagram):
 
     def _axes(self) -> None:
         state = self.state
-        self.right.setVisible(state.show_phase)
-        self.phase_view.setVisible(state.show_phase)
         self.view.setRange(
             xRange=state.log_frequency, yRange=state.magnitude, padding=0
         )
-        self.phase_view.setRange(
-            xRange=state.log_frequency, yRange=state.phase, padding=0
-        )
-        self._sync_geometry()
+        if self.phase_overlay:
+            if self.right.isVisible() != state.show_phase:
+                self._plot_margins(secondary=state.show_phase)
+            self.right.setVisible(state.show_phase)
+            self.phase_view.setVisible(state.show_phase)
+            self.phase_view.setRange(
+                xRange=state.log_frequency, yRange=state.phase, padding=0
+            )
+            self._sync_geometry()
         self.x_grid, x_minor = frequency_grid(state.log_frequency)
-        self.y_grid, y_minor = linear_grid(state.magnitude)
+        self.y_grid, y_minor = linear_grid(state.magnitude, state.step)
         for item, xs, ys in (
             (self.major_grid, self.x_grid, self.y_grid),
             (self.minor_grid, x_minor, y_minor),
@@ -152,23 +181,26 @@ class InteractiveDiagram(Diagram):
         self.frequency.setTicks(
             [ticks(state.log_frequency, self.x_grid, horizontal, True)]
         )
-        for axis, bounds, grid in (
-            (self.ordinate, state.magnitude, self.y_grid),
-            (self.right, state.phase, [0.0]),
-        ):
+        axes = [(self.ordinate, state.magnitude, self.y_grid, self.axis_text_width)]
+        if self.phase_overlay:
+            axes.append((self.right, state.phase, [0.0], self.phase_text_width))
+        locale = QLocale.system()
+        for axis, bounds, grid, width in axes:
             labels = ticks(bounds, grid, vertical)
-            if axis is self.right:
-                labels = [(pos, text + "°") for pos, text in labels]
-            axis.setWidth(
-                max(self.metrics.horizontalAdvance(text) for _, text in labels) + 10
-            )
+            suffix = "" if axis is self.ordinate else "°"
+            labels = [
+                (pos, text.replace(".", locale.decimalPoint()) + suffix)
+                for pos, text in labels
+            ]
+            axis.setStyle(tickFont=tick_font(self.font(), labels, width))
             axis.setTicks([labels])
 
     def apply_theme(self, theme: Theme) -> None:
         super().apply_theme(theme)
         self.inspection.apply_theme(theme)
-        self.right.setPen(theme.muted)
-        self.right.setTextPen(theme.muted)
+        if self.phase_overlay:
+            self.right.setPen(theme.muted)
+            self.right.setTextPen(theme.muted)
         self.feedback.setStyleSheet(f"color: {theme.text};background:{theme.header};")
         self.controls.menu.setStyleSheet(
             f"QMenu {{background:{theme.header};color:{theme.text};"
