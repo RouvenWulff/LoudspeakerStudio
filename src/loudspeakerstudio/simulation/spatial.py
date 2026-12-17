@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from enum import Enum
 from math import log, pi, remainder, sin
 from typing import Self, cast
 
@@ -16,6 +17,14 @@ from .summation import ReferenceGroup, SummationResult
 
 type Real = NDArray[np.float64]
 type PhysicalKey = tuple[str, float]
+
+
+class InputKind(Enum):
+    """Caller evidence for a directly supplied whole-system spectrum."""
+
+    UNSPECIFIED = "unspecified"
+    MEASURED = "measured"
+    ANALYTICAL = "analytical"
 
 
 @dataclass(frozen=True, slots=True)
@@ -82,6 +91,7 @@ class DirectionalResponse:
     direction: Direction
     reference: SpatialReference
     source: SummationResult | None
+    input_kind: InputKind
     supports: tuple["DirectionalResponse", ...]
     _hz: bytes = field(repr=False)
     _db: bytes = field(repr=False)
@@ -94,12 +104,18 @@ class DirectionalResponse:
         level_db: Samples,
         *,
         source: SummationResult | None = None,
+        input_kind: InputKind = InputKind.UNSPECIFIED,
         supports: tuple["DirectionalResponse", ...] = (),
     ) -> None:
         if not isinstance(direction, Direction) or not isinstance(
             reference, SpatialReference
         ):
             raise TypeError("Expected a direction and spatial reference")
+        if not isinstance(input_kind, InputKind) or (
+            (source is not None or supports) and input_kind is not InputKind.UNSPECIFIED
+        ):
+            raise ValueError("Only direct system inputs can declare their origin")
+        object.__setattr__(self, "input_kind", input_kind)
         hz = evaluation_frequencies(frequency_hz)
         if np.any(hz[1:] <= hz[:-1]):
             raise ValueError("Frequencies must be strictly increasing")
@@ -149,6 +165,7 @@ class DirectionalResponse:
         object.__setattr__(result, "direction", Direction(self.direction.plane, -angle))
         object.__setattr__(result, "reference", self.reference)
         object.__setattr__(result, "source", None)
+        object.__setattr__(result, "input_kind", InputKind.UNSPECIFIED)
         object.__setattr__(result, "supports", (self,))
         object.__setattr__(result, "_hz", self._hz)
         object.__setattr__(result, "_db", self._db)

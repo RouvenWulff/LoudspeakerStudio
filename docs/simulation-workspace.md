@@ -217,13 +217,23 @@ within easy reach of crossover editing. **Assume horizontal symmetry**
 and **Assume vertical symmetry** start off independently. Explain that
 missing angles may use the opposite response in the same plane, with
 original measurements always taking priority. Recalculate affected live
-and spatial results on change without repeated confirmation. Project or
-version storage requires architecture and compatibility review.
+and spatial results on change without repeated confirmation. All three
+scientific settings belong to the active crossover version and are copied
+on duplication. Review schema compatibility and migration before storage
+changes. View preferences remain independent of project edits.
 
 **Estimate rear radiation** will also start off independently. Explain
 its restriction to suitable conventional front radiators. Identify both
 [E90 curves](rear-energy.md) as estimates and let users select
 **Available-Angle Energy Average** independently of Sound Power.
+
+Use the [per-result report](result-quality.md) for contextual diagnostics
+and optional details. Phase 7.4 will [remove redundant status messages](product-requirements.md#simulation-diagnostics-in-phase-74).
+Keep ordinary, estimated and unavailable curves distinct
+and preserve gaps at undefined samples. Present each index's input
+coverages separately. Follow the [live integration plan](architecture.md#planned-spatial-integration-in-714)
+when refreshing the active circuit. No live spatial calculation or
+quality display is connected to the workspace yet.
 
 Each Directivity header will filter its own **Curves** selection by
 **Positive**, **Negative** or **Both**. Switching preserves selections,

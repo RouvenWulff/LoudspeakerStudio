@@ -331,6 +331,8 @@ changes, angular coverage and calculation assumptions alongside independent
 references. Agreement with a single tool cannot establish correctness.
 
 Separate research is required for a directional 180° estimate, partial
-rear coverage and much later diffraction-informed models. The general
-quality framework, live integration, [spatial settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714),
+rear coverage and much later diffraction-informed models. The
+[quality report](result-quality.md) distinguishes integrated rear weight
+from supported individual directions. Live integration,
+[spatial settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714),
 Spinorama diagrams, sonograms and configurable workspace remain future work.

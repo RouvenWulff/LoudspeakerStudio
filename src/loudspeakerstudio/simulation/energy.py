@@ -1,7 +1,7 @@
 """Supplementary system energy metrics. See docs/rear-energy.md."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 from math import fsum, log
 
@@ -54,6 +54,8 @@ class EnergyAnalysis:
     invalid: tuple[Direction, ...]
     off_grid: tuple[Direction, ...]
     missing_front: tuple[Direction, ...]
+    symmetry: Symmetry | None = None
+    max_gap_deg: float | None = None
 
     @property
     def supported(self) -> tuple[Direction, ...]:
@@ -236,4 +238,8 @@ def analyze_sweep(
         symmetry=symmetry,
         unavailable=unavailable,
     )
-    return analyze_energy(queries, estimation=estimation)
+    return replace(
+        analyze_energy(queries, estimation=estimation),
+        symmetry=symmetry,
+        max_gap_deg=float(max_gap_deg),
+    )

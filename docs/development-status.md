@@ -1,5 +1,52 @@
 # Development status
 
+## Phase 7.1.3-D completed and approved
+
+Based on `5898ab8` on Intel macOS 15.5 with Python 3.13.3, NumPy 2.5.5
+and Qt 6.12.1. The [scientific quality report](result-quality.md) inspects
+the seven regular curves, five reflection groups, two optional E90
+estimates and AAEA. It separates availability, bin validity, actual
+derivations, assumptions, dependencies and spatial weights. Existing
+scientific formulas and default assumptions are unchanged. This work
+adds no live integration, UI, storage or dependency changes.
+
+All 2,036 tests passed in 343.02 s with offscreen Qt and warnings
+treated as errors. No failures or skips. This preserves 1,999 cases,
+including all eight Intel extended-precision checks, and adds 37 cases.
+Ruff lint and format, strict mypy, pip check and isolated imports of all
+14 simulation modules passed. The five measured examples and corrected
+synthetic direction counts of 281/288 and 228/288 reproduced.
+
+The checkpoint repeated 357 scientific and package tests and all eight
+Intel precision tests successfully. Curve and failure digests matched
+C.2 in six cases. Across 160 shuffled inputs, 2,400 paired results
+retained their classifications and coverage. [Report generation](result-quality.md#processing-cost-on-the-intel-imac)
+took 0.336–1.026 ms median across six cases with 958 frequency bins.
+The E90 case took 0.540 ms median and 0.790 ms P95, retaining 57.1 KiB.
+These measurements exclude the live solver and UI.
+
+With both symmetries and 15° front sweeps, 37 of 70 positions support
+53.94% of the Sound Power weight. E90 estimates integrated rear energy
+for the remaining 46.06% without reconstructing individual directions.
+The [five comparisons](rear-energy.md) from 500 Hz to 16 kHz gave mean
+absolute Sound Power errors of 0.371 dB across the three conventional
+examples and 1.002 dB across all five. These results establish neither
+general accuracy nor CTA-2034-A compliance.
+
+**Next, pending separate authorization.** [Phase 7.1.4 – Live Simulation Integration](architecture.md#planned-spatial-integration-in-714)
+will use independent, initially disabled horizontal symmetry, vertical
+symmetry and rear estimation settings per crossover version. Copy them
+on duplication. Review processing order, schema and migration before
+implementation. The quality display still requires visual approval.
+
+The [roadmap](spinorama.md#approved-roadmap) also records contextual
+simulation diagnostics in 7.4, future inductor labels and specifications,
+and Schematic Export & Bill of Materials (BOM). No UI changes are included.
+[Phase 4.4](simulation-workspace.md#phase-44--deferred-validation), including
+practical VituixCAD comparisons and the observed phase differences, more
+real and sub-500 Hz measurements, other platforms and live performance
+remain open. Preserve both local research archives outside Git.
+
 ## Phase 7.1.3-C.2 completed and approved
 
 The owner approved the C.2 implementation and scientific validation
@@ -23,9 +70,9 @@ and 53 new tests. No failures or skips. Ruff lint and format, strict
 mypy, pip check and isolated imports of all 13 simulation modules passed.
 This run establishes no other platform or native UI acceptance.
 
-The next [scientific phase](spinorama.md#approved-roadmap) is
-**7.1.3-D – Result Quality and Provenance**. Live integration and the
-three independent spatial settings follow in 7.1.4. Separate 180°
+The [scientific roadmap](spinorama.md#approved-roadmap) places
+result quality and provenance before live integration and the
+three independent spatial settings in 7.1.4. Separate 180°
 estimation, partial rear coverage and diffraction models remain future
 research. Phase 4.4 includes the [observed phase difference](simulation-workspace.md#phase-44--deferred-validation)
 with VituixCAD. Further real measurements, validation below 500 Hz and

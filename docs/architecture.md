@@ -239,6 +239,62 @@ when planning Phase 7.1.4.
   Preserve failed and off-grid directions. Never send estimated energy
   back into angular interpolation, coherent summation or a driver model.
   No application, UI or persistence integration is in place.
+- Call [`simulation.quality.assess`](result-quality.md) on an existing
+  spatial snapshot. Keep its references to immutable inputs and computed
+  curves. The numerical modules never import the quality or UI layer.
+
+### Planned spatial integration in 7.1.4
+
+1. Extend the existing `WorkspaceSimulation.refresh` and `angular_results`
+   boundary. Use `effective_project` to project the driven circuit. Retain
+   the original inactive component IDs in `Results.inactive`. Do not
+   silently include inactive drivers in coverage or discard failed active
+   paths. Work from one version and one consistent circuit snapshot.
+2. Resolve duplicate physical keys including both shared axes explicitly.
+   Validate recording references, excitation and common frequency coverage
+   across active impedances and acoustic records. Obtain any required
+   range consent before reuse. A display filter cannot authorize a shorter
+   grid. Reuse the topology-aware electrical solve on compatible grids.
+3. Use `coherent_sum` for exact recorded directions after applying transfers,
+   adjustments and per-symbol polarity. Keep failed sums. For differing
+   driver sweeps, first establish scientifically supported complex responses
+   per driver, with compatible timing, phase and explicit dataset-specific
+   assumptions. A future adapter for those derived inputs needs review.
+   The current exact-recording API cannot accept synthetic recordings.
+   Follow the [angular integration order](spinorama.md#integration-order-for-714).
+4. Wrap complete system sums via `DirectionalResponse.from_sum` and
+   `Observation`. For system interpolation call `analyze_sweep` with the
+   justified gap limit, explicit system symmetry, rear policy and reserved
+   failures. For prepared system queries use `analyze_energy` directly.
+   Preserve the whole inventory. Both paths provide regular metrics, AAEA
+   and eligible E90 estimates. Attach `assess(snapshot, failed_sums=...)`
+   once, retaining other upstream failures alongside the report.
+5. On a component edit invalidate affected electrical transfers, filtered
+   paths, sums, angular queries, metrics and reports. Reuse unchanged
+   measurement alignment, topology and loads only where their inputs
+   remain valid. Include grid, reference evidence, consent, circuit values,
+   driver settings, polarity and applicable spatial assumptions in reuse
+   decisions. Reject stale work before publishing a snapshot. Inspection
+   and view changes reuse the report without recomputing the science.
+
+**Approved settings architecture for 7.1.4.** Each crossover version
+owns its [Spatial Calculation Settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714).
+Horizontal symmetry, vertical symmetry and rear estimation are independent
+and default to off. Duplicate the values with the version and allow each
+copy to change independently. Preserve the scientific behavior of existing
+files with no implicit assumptions. Review any schema changes and migration
+strategy before implementation. Keep visual preferences outside scientific
+state so view changes never mark a project modified.
+
+**Open integration decisions.** Investigate the ordering of angular
+interpolation, electrical transfer functions, coherent summation and
+system-level symmetry before adopting the processing sequence above.
+Test mismatched sweeps and cancellation. A system assumption cannot
+establish symmetry for individual drivers. Preserve measured responses
+and give them priority over derived values at the same direction.
+Review dataset identity, any driver policies, the derived-driver interface,
+presentation and any range-consent changes separately. Phase 7.1.3-D
+introduces no live integration or persistence changes.
 
 ### Phase 7 diagram presentation
 

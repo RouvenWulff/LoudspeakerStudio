@@ -45,6 +45,17 @@ _GROUPS = {
     "rear": _horizontal(-90, 90, 180),
 }
 
+# Shared definitions also describe the support of an unavailable curve.
+ON_AXIS_WEIGHTS = ((_AXIS, 1.0),)
+WINDOW_WEIGHTS = tuple((d, 1.0) for d in _WINDOW)
+GROUP_WEIGHTS = MappingProxyType(
+    {name: tuple((d, 1.0) for d in group) for name, group in _GROUPS.items()}
+)
+# The disjoint groups have equal totals, equivalent to the nested power mean.
+REFLECTION_WEIGHTS = tuple(
+    (d, 1 / len(group)) for group in _GROUPS.values() for d in group
+)
+
 
 def _quadrant(boundary: int) -> float:
     """Fraction of a sphere in one quarter of a square pyramid."""
@@ -115,6 +126,7 @@ class Spinorama:
     pir: Curve
     groups: Mapping[str, Curve]
     duplicate_keys: frozenset[PhysicalKey]
+    observations: tuple[DirectionalResponse, ...] = ()
 
 
 def _difference(window: SpatialAverage, other: SpatialAverage) -> Real:
@@ -189,19 +201,11 @@ def spinorama(observations: Sequence[DirectionalResponse]) -> Spinorama:
         except ValueError as error:
             return Curve(name, reason=str(error))
 
-    axis = evaluate("On Axis", [(_AXIS, 1)])
-    window = evaluate("Listening Window", [(d, 1) for d in _WINDOW])
+    axis = evaluate("On Axis", ON_AXIS_WEIGHTS)
+    window = evaluate("Listening Window", WINDOW_WEIGHTS)
     power = evaluate("Sound Power", SOUND_POWER_WEIGHTS)
-    groups = {
-        name: evaluate(name, [(d, 1) for d in directions])
-        for name, directions in _GROUPS.items()
-    }
-    # Disjoint groups. Equal totals per group give the nested power mean
-    # while validating all underlying evidence in a single spatial query.
-    early = evaluate(
-        "Early Reflections",
-        [(d, 1 / len(group)) for group in _GROUPS.values() for d in group],
-    )
+    groups = {name: evaluate(name, weights) for name, weights in GROUP_WEIGHTS.items()}
+    early = evaluate("Early Reflections", REFLECTION_WEIGHTS)
     return Spinorama(
         axis,
         window,
@@ -212,4 +216,5 @@ def spinorama(observations: Sequence[DirectionalResponse]) -> Spinorama:
         _derive("PIR", window, early, power),
         MappingProxyType(groups),
         frozenset(duplicates),
+        tuple(observations),
     )

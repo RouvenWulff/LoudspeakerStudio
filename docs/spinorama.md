@@ -10,6 +10,8 @@ add [local interpolation](#angular-interpolation-713-a) and
 [optional reflection](#independent-plane-symmetry-713-b). The
 [rear-energy investigation and supplementary metrics](rear-energy.md)
 in 7.1.3-C.1 and C.2 leave all seven regular calculations unchanged.
+Phase 7.1.3-D adds [per-result quality and provenance](result-quality.md)
+for the regular curves, reflection groups and supplementary results.
 
 ## From drivers to directions
 
@@ -605,6 +607,13 @@ symmetries alone cannot establish system symmetry under arbitrary
 placement. Never propagate a system choice to individual drivers,
 swap drivers or reconstruct acoustic centers.
 
+Before live integration, investigate the processing order below with
+measured directions, mismatched driver grids and near-cancelling sums.
+Compare interpolation before filtering and summation with interpolation
+of complete system responses. Check where system symmetry can safely
+fill gaps. Preserve originals and prefer genuine measurements to derived
+responses at the same direction.
+
 Establish compatible grids, references and electrical transfers. Use
 supported driver interpolation where necessary with separate justification
 for any driver symmetry. Apply transfer and polarity and sum complex
@@ -643,7 +652,9 @@ metric calculation, plotting or application overhead is included.
    is complete and approved for independent horizontal and vertical
    symmetry. **7.1.3-C.1** investigated incomplete rear coverage.
    **7.1.3-C.2** is complete and approved with a [separate subset average and optional E90](rear-energy.md).
-   **7.1.3-D – Result Quality and Provenance** is next.
+   **7.1.3-D – Result Quality and Provenance** is complete and approved.
+   The [quality report](result-quality.md) identifies the actual support
+   of each curve.
    Together these phases must support practical 0°, 15°, 30°, 45°, 60°, 75°, 90°
    measurements without demanding a complete standard set for useful
    analysis. Support arbitrary signed regular and irregular sweeps in both
@@ -652,11 +663,13 @@ metric calculation, plotting or application overhead is included.
    Validate angular interpolation of amplitude and phase, including wrapped
    phase, artificial cancellation and effects on coherent driver summation.
    Reuse this work for sonograms.
-4. **7.1.4** will integrate validated results into live simulation using
-   the [combined simulation architecture](architecture.md#spatial-analysis-boundary).
+4. **7.1.4 – Live Simulation Integration** is next. Review the
+   [processing order](#integration-order-for-714) and
+   [version settings and migration](architecture.md#planned-spatial-integration-in-714).
    Add [Spatial Calculation Settings and independent Directivity filters](product-requirements.md#spatial-settings-and-directivity-in-phase-714).
-   Keep all three scientific assumptions off by default and separate from local
-   Positive, Negative and Both view preferences.
+   Keep all three scientific assumptions off by default, copy them with
+   the crossover version and separate them from local Positive, Negative
+   and Both view preferences.
 5. **7.2** will replace Power & DI with Spinorama. **7.3** will add
    horizontal and vertical sonograms. **7.3.1** will add selectable
    [Group Delay and Excess Group Delay](#delay-validation-in-phase-731).
@@ -667,6 +680,10 @@ metric calculation, plotting or application overhead is included.
    Carry angular provenance through the diagram phases. Retain the Curves
    selector and sign filters and coordinate [context menu grouping](ui-design-guidelines.md#planned-context-menu-consistency)
    across diagrams and schematic editing during 7.4 and general UI refinement.
+   Replace redundant success messages with [contextual diagnostics](product-requirements.md#simulation-diagnostics-in-phase-74).
+
+Separate future schematic work includes [inductor labels and component specifications](product-requirements.md#future-inductor-labels-and-component-specifications)
+and the unnumbered package [Schematic Export & Bill of Materials (BOM)](product-requirements.md#schematic-export--bill-of-materials-bom).
 
 Future symmetry controls must be independent per plane. Measured values
 on either side take priority. Never infer vertical symmetry or substitute

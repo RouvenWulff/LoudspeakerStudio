@@ -508,6 +508,18 @@ Keep measurement management in Drivers.
 Configurable diagram layouts and calculated tolerance overlays remain future work.
 Keep unimplemented plots inactive.
 
+### Future schematic labels and export
+
+For [inductors](product-requirements.md#future-inductor-labels-and-component-specifications),
+place explicit DCR directly below inductance, including 0 Ω. Omit the
+line when unset. Keep the stack upright, centered above horizontal
+symbols and left-aligned beside vertical ones. Apply the same spacing
+in previews. Edit inductance, DCR and wire diameter independently.
+Keep optional part specifications distinct from simulation inputs.
+For [schematic export and parts lists](product-requirements.md#schematic-export--bill-of-materials-bom),
+use the complete drawing independently of the current view, selection
+and theme.
+
 ### Configurable diagrams in Phase 7
 
 Use **Spinorama** for the [six related curves](product-requirements.md#spinorama-and-spatial-results).
@@ -581,6 +593,16 @@ orientations. Avoid overlap, clipping and unnecessary truncation of
 controls. Include the Directivity sign selectors in these checks.
 Refine the exact responsive behavior during Phase 7.4.
 
+#### Simulation feedback in Phase 7.4
+
+Remove [generic status tooltips and the permanent area below the schematic](product-requirements.md#simulation-diagnostics-in-phase-74).
+Keep the global project status bar. Show missing inputs and corrective
+actions where they matter, without resizing the workspace, repeating
+modal prompts or warning about harmless inactive components. Mark
+estimated curves concisely. Keep scientific context available on demand.
+Preserve the Measurement Cursor, diagram-specific Data Tips and dynamic
+curve highlighting.
+
 #### Planned spatial controls in Phase 7.1.4
 
 Make **Spatial Calculation Settings** easy to reach while editing a
@@ -588,8 +610,9 @@ crossover. Offer **Assume horizontal symmetry** and **Assume vertical
 symmetry** independently, initially off. Explain that an available
 opposite response may fill a missing direction in that plane and that
 originals always take precedence. Update affected calculations on change
-without repeated dialogs. Treat these as project or version decisions
-pending persistence review.
+without repeated dialogs. Reflect the active crossover version's settings
+and copy them on duplication. Keep view preferences independent so
+changing the display never modifies the project.
 
 Add **Estimate rear radiation** as a third independent setting, also
 initially off. Explain that it estimates missing rear energy for suitable
@@ -601,6 +624,18 @@ Never fill an unavailable Sound Power trace with another quantity.
 Show the assumption, supported directions and weight, original measurements,
 reflections by plane, interpolation and [model limitations](rear-energy.md).
 Avoid invented uncertainty bands or accuracy promises.
+
+Use a short primary label such as **Estimated** next to Sound Power.
+Keep simultaneous derivations in the [scientific detail](result-quality.md).
+An optional information view could show E90, the conventional front
+radiator assumption, 37 of 70 directions, 53.94% supported weight and
+46.06% estimated rear-region weight. Show horizontal symmetry, vertical
+symmetry and angular interpolation as used only when they contributed.
+Distinguish measured inputs from a simulated system. Use **Unavailable**
+with the blocking cause for a missing curve and identify undefined bins
+locally. Do not equate either with zero energy. Preserve cursor, Data Tips
+and dynamic highlighting without extra permanent paragraphs or repeated
+alerts. The exact layout still requires visual approval.
 
 In each Directivity header, place a compact segmented control or equivalent
 beside **Curves**. **Positive** includes 0° and positive angles,

@@ -135,6 +135,7 @@ class AcousticResponse:
     _hz: bytes = field(repr=False)
     _level: bytes = field(repr=False)
     _values: bytes = field(repr=False)
+    frequency_interpolated: bool = False
 
     @property
     def frequency_hz(self) -> Real:
@@ -173,7 +174,7 @@ def _align(
     hz: Real,
     ref: AcousticReference,
     issues: list[AcousticIssue],
-) -> tuple[Real, Real]:
+) -> tuple[Real, Real, bool]:
     f = m.frequency_hz
     if hz[0] < f[0] or hz[-1] > f[-1]:
         raise ValueError("Acoustic extrapolation is not supported")
@@ -185,7 +186,7 @@ def _align(
     if measured is None:
         issues.append("missing_phase")
     if not between.any():
-        return level, phase
+        return level, phase, False
 
     hi = right[between]
     lo = hi - 1
@@ -196,11 +197,11 @@ def _align(
         level[between] - m.spl_db[lo]
     )
     if measured is None:
-        return level, phase
+        return level, phase, True
     if ref.phase_mode == "unknown":
         issues.append("unknown_phase_mode")
         phase[between] = np.nan
-        return level, phase
+        return level, phase, True
 
     # A pure propagation delay has constant slope in Hz, not log Hz.
     delta = measured[hi] - measured[lo]
@@ -214,7 +215,7 @@ def _align(
             issues.append("ambiguous_half_turn")
             delta[ambiguous] = np.nan
     phase[between] = measured[lo] + delta * ((x - f[lo]) / (f[hi] - f[lo]))
-    return level, phase
+    return level, phase, True
 
 
 def acoustic_response(
@@ -235,7 +236,7 @@ def acoustic_response(
     issues: list[AcousticIssue] = []
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
-            level, phase = _align(measurement, hz, reference, issues)
+            level, phase, interpolated = _align(measurement, hz, reference, issues)
             level += float(settings.level_adjustment_db)
             if reference.voltage_rms_v is None:
                 issues.append("unknown_voltage")
@@ -272,4 +273,5 @@ def acoustic_response(
         hz.tobytes(),
         level.tobytes(),
         values.tobytes(),
+        interpolated,
     )

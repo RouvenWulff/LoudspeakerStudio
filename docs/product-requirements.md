@@ -422,6 +422,25 @@ controls, keyboard adjustment and direct interaction in the schematic.
 Switching series must leave the current value intact. The user decides whether
 to round it. Series selection and tolerance are independent.
 
+### Future inductor labels and component specifications
+
+In a future schematic-editor package, show explicit inductor DC resistance
+(DCR) directly below the inductance in either orientation. Include explicit
+zero and omit the line when DCR is unspecified.
+
+For **new placements only**, start with 1 mH, 0.5 Ω DCR, 1.0 mm wire
+diameter and unspecified tolerance. The editable DCR is a practical
+starting value with no calculation behind it. Edit inductance, DCR and
+wire diameter independently. Neither inductance nor wire diameter may
+change DCR automatically. Require no coil geometry or resistance estimate.
+Preserve all saved electrical properties, including absent DCR values.
+
+A future component-model extension will support optional resistor power
+rating (W), capacitor voltage rating (V), inductor wire diameter (mm),
+manufacturer and manufacturer part number. These describe parts for
+documentation and purchasing. Keep them separate from electrical inputs
+such as DCR. Leave unknown specifications unspecified.
+
 ### Wheel navigation and value editing in Phase 6.4
 
 Use the same modified wheel gesture over schematic and diagram surfaces.
@@ -678,6 +697,14 @@ from the regular results. Identify assumptions, measured coverage and
 gaps. Never label unmeasured directions as measured or imply unsupported
 standards compliance. Explain insufficient data if a result cannot be justified.
 
+Use the [quality report](result-quality.md) for each result independently.
+Separate configured options from actual contributions, including through
+dependent curves. Identify estimates at a glance and make coverage, source
+measurements, assumptions, limitations and diagnostic causes inspectable
+on demand. A calculated sum can depend entirely on measured drivers.
+Distinguish unavailable curves from undefined points and valid silence.
+Spatial weight conveys neither accuracy nor confidence.
+
 Follow the [Phase 7 roadmap](spinorama.md#approved-roadmap) for practical
 15° sweeps, independent horizontal and vertical symmetry and subsequent
 estimation. The following scope includes future diagram work.
@@ -705,8 +732,12 @@ conventional front-radiating loudspeakers. When symmetry is enabled,
 missing directions can use their opposite in that plane. Originals
 always take priority. Preserve recordings.
 Refresh affected live and spatial results on change without recurring
-modal prompts. Store scientific choices with the relevant project or
-crossover version after architecture and persistence compatibility review.
+modal prompts. Store the three choices per crossover version for
+reproducibility. Copy them when duplicating a version, then edit each
+version independently. Preserve the behavior of existing projects.
+Review schema and migration needs before implementation. A system
+symmetry choice cannot establish symmetry for individual drivers.
+Follow the [integration review](architecture.md#planned-spatial-integration-in-714).
 
 Label Estimated Sound Power and Estimated SPDI as estimates. Offer
 Available-Angle Energy Average as a separate optional curve. Keep gaps
@@ -787,6 +818,22 @@ preferences. Restore them at application startup and when opening another
 project. Allow a return to the default arrangement. Keep temporary
 maximization separate from the preferred layout. Neither a layout change
 nor a type selection may modify project data or original recordings.
+
+#### Simulation diagnostics in Phase 7.4
+
+Remove generic simulation-status tooltips from every diagram, including
+“Complete simulation · relative levels”, and remove the permanent status
+area immediately below the crossover editor. Successful calculations
+need no persistent confirmation. Keep the application-wide project status
+bar with save status, crossover version and relevant project statistics.
+
+Explain what prevents calculation and how to resolve it. Identify missing
+data in the affected diagram. Avoid warnings for electrically inactive
+components that leave results valid. Keep scientifically relevant context,
+including relative levels, available on demand and clearly mark estimated
+Spinorama results. Preserve the Measurement Cursor, diagram-specific Data
+Tips and dynamic highlighting. Avoid disruptive layout changes and
+repeated modal dialogs.
 
 #### Frequency axes in Phase 7.4
 
@@ -1004,6 +1051,26 @@ Full conversion cannot be assumed before the feasibility study.
 - Independently compare scientific results before and after conversion.
 
 This is a long-term feasibility study. No importer is available.
+
+## Schematic Export & Bill of Materials (BOM)
+
+This approved future package has no phase number yet. Offer vector PDF,
+lossless PNG and JPG export independent of viewport, zoom, selection and
+application theme. Provide options for the project title, crossover
+version, complete schematic and either or both optional lists.
+
+- **Component list.** Identify each component individually and sort
+  designations naturally, for example R1, R2, R10.
+- **Consolidated shopping list.** Retain the original designations and
+  combine quantities only for identical relevant specifications. Compare
+  component type, nominal value, DCR and other electrical properties,
+  power and voltage ratings, wire diameter, tolerance, manufacturer and
+  part number where applicable. An unspecified property cannot confirm a
+  match to a specified one. Two otherwise identical 4.7 Ω, 10 W resistors
+  give one entry with quantity two. A 4.7 Ω, 20 W resistor stays separate.
+- **Loudspeaker count.** Multiply purchasing quantities for a stereo pair
+  or larger build. Leave the individual component list, schematic and
+  electrical simulation unchanged.
 
 ## Deferred features
 
