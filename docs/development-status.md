@@ -1,6 +1,19 @@
 # Development status
 
-## Handover to the Intel iMac
+## Phases 7.1.1 through 7.1.3-A on the isolated Spinorama branch
+
+[Spatial foundations](spinorama.md) are implemented on
+`feature/phase-7.1-spinorama` from `3b6bcc8`. ARM64 offscreen validation
+with warnings as errors passed 1,600 tests including 58 new cases, with
+eight existing extended-precision skips. Phase 7.1.2 adds seven independent
+curves and 88 tests. The same ARM64 checks passed 1,688 tests with the same
+eight skips. Phase 7.1.3-A adds local angular interpolation and 29 tests.
+The full ARM64 offscreen run with warnings as errors passed 1,717 tests
+with the same eight skips. No integration yet. Await approval for 7.1.3-B.
+The owner reports 6.4 and 6.4.1 completed on
+the iMac in `5574bfd`, unavailable here. Recheck integration when available.
+
+## Historical handover to the Intel iMac
 
 **Phases 6.3 and 6.3.1 are complete and approved.** The owner completed
 the final native visual and functional review of the combined schematic
