@@ -14,6 +14,7 @@ from loudspeakerstudio.application.measurement_target import Group, Measurement
 from loudspeakerstudio.models import AcousticMeasurement
 
 from .appearance import DARK, Theme
+from .curve_highlight import Layer
 from .diagram_view import Samples
 from .inspection_overlay import number
 from .interactive_diagram import InteractiveDiagram
@@ -137,6 +138,10 @@ class MeasurementDiagram(InteractiveDiagram):
             if isinstance(record, AcousticMeasurement)
             else record.magnitude_ohm
         )
+
+    def inspection_layers(self) -> Iterator[Layer]:
+        for trace in self._traces.values():
+            yield trace.item, trace.phase_item
 
     def inspection_keys(self) -> Iterator[tuple[str, QColor, bool]]:
         for trace in self._traces.values():

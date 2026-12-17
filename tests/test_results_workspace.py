@@ -552,15 +552,25 @@ def test_synchronized_grids_and_interpolation(window: MainWindow) -> None:
     assert ai.overlay.hz == zi.overlay.hz == 200
     assert ai.overlay.dot and ai.overlay.dot[0] == pytest.approx(90, abs=1e-12)
     assert zi.overlay.dot and zi.overlay.dot[0] == 5
-    assert f"{number(90)} dB rel." in zi.overlay.text and "-60°" not in zi.overlay.text
-    assert f"{number(5)} Ω  179°" in zi.overlay.text
+    assert not ai.overlay.text
+    assert zi.overlay.text.splitlines() == [
+        frequency(200),
+        "System",
+        f"{number(5)} Ω",
+        f"{number(179)}°",
+    ]
     assert ai.overlay.point(x, 90).x() != zi.overlay.point(x, 5).x()
     ai.inspect(np.log10(400.0), 99)
     assert ai.overlay.hz == zi.overlay.hz == 400
     assert (
         f"{number(100)} dB rel." in ai.overlay.text and "-120°" not in ai.overlay.text
     )
-    assert f"{number(7)} Ω" in ai.overlay.text and ai.overlay.text.count("°") == 0
+    assert "Ω" not in ai.overlay.text and ai.overlay.text.count("°") == 0
+    assert (
+        not zi.overlay.text and zi.overlay.dot and zi.overlay.dot[0] == pytest.approx(7)
+    )
+    zi.inspect(np.log10(400.0), 7)
+    assert f"{number(7)} Ω" in zi.overlay.text and "°" not in zi.overlay.text
     ai.inspect(np.log10(150.0), 85)
     assert zi.overlay.hz == pytest.approx(150) and zi.overlay.dot is None
     assert "Ω" not in ai.overlay.text
@@ -584,24 +594,28 @@ def test_cursor_prefers_visible_curve_and_retains_selection(window: MainWindow) 
     ai, zi = a.inspection, z.inspection
     zi.cursor.trigger()
     zi.inspect(3, 8)
-    assert "Sum" in zi.overlay.text
+    assert "System" in zi.overlay.text and "Sum" not in zi.overlay.text
+    assert ai.overlay.dot and ai.overlay.dot[1] == a.curves[-1].color(a.theme)
     first = a.curves[0]
     i = 400
     x = np.log10(first.hz[i])
     ai.inspect(x, float(first.magnitude[i]))
-    assert first.name in ai.overlay.text
+    assert first.name.split(" · ")[0] in ai.overlay.text
     assert ai.overlay.dot and ai.overlay.dot[1] == first.color(a.theme)
     ai.clear()
     zi.inspect(x, 8)
-    assert first.name in zi.overlay.text
+    assert first.name not in zi.overlay.text and "System" in zi.overlay.text
+    assert ai.overlay.dot and ai.overlay.dot[1] == first.color(a.theme)
     menu = window.results.legend.menu()
     menu.aboutToShow.emit()
     next(a for a in menu.actions() if a.isCheckable()).trigger()
     zi.inspect(x, 8)
-    assert first.name not in zi.overlay.text and "Sum" in zi.overlay.text
+    assert first.name not in zi.overlay.text and "Sum" not in zi.overlay.text
+    assert ai.overlay.dot and ai.overlay.dot[1] == a.curves[-1].color(a.theme)
     a.display([a.curves[0]], "dB SPL")
     zi.inspect(x, 8)
-    assert a.curves[0].name in zi.overlay.text
+    assert a.curves[0].name not in zi.overlay.text
+    assert ai.overlay.dot and ai.overlay.dot[1] == a.curves[0].color(a.theme)
     a.display([], "dB SPL")
     zi.inspect(x, 8)
     assert "dB" not in zi.overlay.text and ai.overlay.dot is None
@@ -614,11 +628,15 @@ def test_angle_inspection(window: MainWindow) -> None:
     ai, zi = area.response.inspection, area.impedance.inspection
     zi.cursor.trigger()
     zi.inspect(3, 6)
-    assert zi.overlay.text.startswith(f"{frequency(1000)} · 0°\n")
+    assert zi.overlay.text.startswith(f"{frequency(1000)}\nDriver\n")
+    assert "0°" not in zi.overlay.text.splitlines()
+    assert ai.overlay.dot and ai.overlay.dot[1] == ai.series[0].color
     ai.inspect(3, 87)
-    assert ai.overlay.text.startswith(f"{frequency(1000)} · 30°\n")
+    assert ai.overlay.text.startswith(f"{frequency(1000)}\n30°\n")
+    selected = ai.overlay.dot
     zi.inspect(3, 6)
-    assert zi.overlay.text.startswith(f"{frequency(1000)} · 30°\n")
+    assert zi.overlay.text.startswith(f"{frequency(1000)}\nDriver\n")
+    assert selected is not None and ai.overlay.dot == selected and not ai.overlay.text
     assert not window.diagrams.impedance.inspection.cursor.isChecked()
 
 
@@ -874,12 +892,19 @@ def test_regional_readout_and_sample_transition(
         assert reading.phase is None
         assert a.curves[0].phase[1] == pytest.approx(-45.6789, abs=1e-12)
         assert ai.overlay.text.splitlines() == [
-            f"Sim · 1{group}486{decimal}9 Hz · Total",
+            f"1{group}486{decimal}9 Hz",
+            "Total",
             f"62{decimal}82 {unit}",
-            f"5{decimal}86 Ω  1{group}234°",
         ]
         assert not ai.overlay.panel.isEmpty()
         sizes.append(ai.overlay.panel.size())
+        zi.inspect(np.log10(hz), 5)
+        assert zi.overlay.text.splitlines() == [
+            f"1{group}486{decimal}9 Hz",
+            "System",
+            f"5{decimal}86 Ω",
+            f"1{group}234{decimal}00°",
+        ]
     assert sizes[0] == sizes[1]
     z.grab()
     minimum, maximum = zi.overlay.labels

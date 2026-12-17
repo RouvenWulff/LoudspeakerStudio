@@ -160,20 +160,28 @@ within the display limits. Values beyond them remain in the results.
 Use secondary click, the Menu key or Shift + F10 on a focused plot for
 axis settings, reset and inspection.
 
+Move within five logical pixels of a visible trace to emphasize the entire
+curve without enabling **Measurement Cursor**. Move away to clear it.
+This also works on the secondary phase axis. With the cursor enabled,
+the emphasized curve follows the Data Tip's selection even beyond that
+distance. Only the active diagram emphasizes a trace.
+
 **Measurement Cursor** links frequency in Hz within each workspace,
 even across different axis ranges and grids. Move over an
 acoustic curve to select it by level. The impedance plot retains that
 selection or prefers Sum or 0° and then the first available curve.
-SPL and impedance share their compact readout. Acoustic Phase identifies
-the curve and reports phase in degrees. Each directivity readout gives the
-signed measurement direction and level. Each plot uses only its own
-visible curves. The floating panel identifies simulated values with Sim. Read phase
-only when enabled and defined. A dashed line can indicate frequency
+Only the hovered diagram shows a [Data Tip](ui-design-guidelines.md#diagram-inspection).
+SPL and Acoustic Phase identify the selected driver or coherent Sum and
+show only the respective level or phase. Directivity reports the signed
+direction and level. Impedance reports the total **System** magnitude and
+available electrical phase even with the phase trace hidden. The Drivers
+workspace distinguishes measured **Driver** impedance. A dashed line can indicate frequency
 even where no sample or valid interpolation exists.
 
 Cursor and extrema readouts use one decimal place for Hz and two for
-acoustic levels and impedance magnitude. Phase retains four significant
-digits. Regional settings determine grouping and decimal separators.
+acoustic levels, phase and ordinary impedance magnitude. Data Tips retain
+four significant digits for positive impedance below 0.01 Ω.
+Regional settings determine grouping and decimal separators.
 Only displayed text is rounded.
 Logarithmic axis tick labels keep their abbreviated format.
 

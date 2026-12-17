@@ -76,9 +76,10 @@ allowed imports and the testing strategy.
 [`pyproject.toml`](pyproject.toml) pins these eight versions and configures
 pytest, Ruff and mypy. Indirect dependency versions may change on reinstall.
 The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
-The Phase 6.4.1 suite passed all 1,704 tests on Intel macOS with Qt
-offscreen and no skips. The owner completed native visual and functional
-acceptance of Phases 6.4 and 6.4.1 on the Intel iMac. See the
+All 1,905 tests passed on Intel macOS with Qt offscreen, warnings treated
+as errors and no skips. The owner completed native visual and functional
+acceptance of Phases 6.4 and 6.4.1, the optimized Measurement Cursor,
+diagram-specific Data Tips and curve highlighting on the Intel iMac. See the
 [combined validation and handover](docs/development-status.md)
 for Spinorama coverage, remaining platform checks and the deferred
 systematic comparison.
@@ -216,8 +217,12 @@ has its own **Curves** menu for individual drivers and **Sum**. The second
 row holds Impedance and Power & DI. The two directivity plots below show
 all valid measured directions together, with separate horizontal and
 vertical visibility menus. Restore visible curves with **Show All**.
-The [Measurement Cursor](docs/simulation-workspace.md#inspecting-a-curve)
-links the five implemented diagrams by frequency. Power & DI remains future work.
+Hover near a curve in **Crossover** or **Drivers** to highlight its full
+visible trace. Enable [Measurement Cursor](docs/simulation-workspace.md#inspecting-a-curve)
+from a plot's context menu to inspect values. The five Crossover plots
+share a frequency, as do the two Drivers plots in their own workspace.
+Only the active plot highlights the selected curve and shows its Data Tip.
+Power & DI remains future work.
 Manual calibration and measurement voltage controls are deferred.
 
 The [Spinorama Python modules](docs/spinorama.md) provide spatial

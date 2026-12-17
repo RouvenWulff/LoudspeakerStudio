@@ -127,10 +127,69 @@ no measured coverage. Power & DI remains unimplemented.
 Each workspace links its compatible inspection instances as a group.
 Only frequency is synchronized. Each member selects from its own visible
 series on the original frequency grid and projects through its own axes.
-SPL and impedance retain a paired readout. Primary phase uses the same
+Only the hovered member builds a [Data Tip](ui-design-guidelines.md#diagram-inspection).
+Primary phase uses the same
 finite-neighbor and half-turn checks as optional phase inspection. Extend
 the group to future frequency plots such as Spinorama, Filter Transfer
 and Group Delay. Sonograms also require direction-specific coordinates.
+
+While a diagram is visible, `ui.plot_cache.PlotCache` uses a Qt graphics
+effect to retain one device-resolution pixmap per plot. It captures the
+PyQtGraph widget, including curves, axes and grid. The mouse-transparent
+sibling overlay draws the selected trace, markers, extrema, the cursor and
+the Data Tip separately.
+It can repaint over the saved pixels without rendering the scene again.
+Both inspection modes can use the same background. Switching modes under
+a stationary pointer preserves it. Disabling the cursor away from a trace
+with no active pointer releases idle images. Hiding a plot releases its
+images and picking geometry. A failed background capture falls back to
+normal drawing.
+
+Invalidate the plot on inspection refresh (including replacement data,
+project, version, component, visibility, axis or theme changes), scene
+changes, view resizing and viewport geometry, show, style, font, screen
+or pixel ratio changes. Check size and device pixel ratio again at paint
+time. Keep extrema placement separate and invalidate it on annotation
+or geometry changes. No graphical cache supplies numerical values.
+
+Process the first movement immediately. Within one event loop turn keep
+only the latest replacement pixel, flushing on a zero-interval timer or
+before an earlier queued window paint. Leaving, disabling, changing
+source, refreshing data or changing geometry cancels obsolete positions.
+Compare both pixel coordinates within the current presentation, then
+compare projected frequency, marker, pointer, text and color per overlay.
+This keeps vertical curve selection active at a fixed frequency.
+
+### Curve highlighting
+
+The shared `ui.curve_highlight.CurveHighlight` receives primary and optional
+secondary PyQtGraph items in sample order through `inspection_layers()`.
+The active Data Tip's series index identifies the item even with duplicate
+names or colors. Within that series a visible, valid secondary phase can
+be emphasized according to the pointer's vertical distance to the two
+readings on their respective axes. This does not change the reading,
+frequency, primary marker or choice of series.
+
+With the cursor off, pick against the displayed samples without calling
+scientific lookup. Use the existing log-transformed item coordinates,
+finite adjacent pairs and the renderer's explicit connection mask.
+Map both axes independently into logical viewport pixels, clip segments
+to the plot, and cache their endpoints and direction vectors. A binary
+search on the ordered frequency coordinates restricts distance tests to
+segments within five pixels horizontally. Compare the squared distance to
+the nearest point on each candidate segment or isolated symbol. Treat
+dashed lines as continuous for proximity along a valid segment. Keep
+actual gaps in coverage. Resolve ties in series order, primary axis first.
+
+Rasterize the selected item's original Qt path and symbols with a wider
+copy of its pen, respecting the plot clip, device pixel ratio and dash
+lengths. Retain up to four recently used transparent images per diagram
+to cover rapid switches without repeated drawing of wrapped phase paths.
+Clear geometry and images on data, style, view or geometry changes.
+The images sit below cursor annotations and never enter the static plot
+cache. Future curve diagrams such as Spinorama can supply the same ordered
+item pairs. This assumes monotonically increasing frequencies and aligned,
+rectangular views, as used by the current adapters.
 
 ### Spatial analysis boundary
 

@@ -10,6 +10,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 
 from .appearance import DARK, Theme
+from .curve_highlight import Layer
 from .diagram_view import DiagramView, Samples
 from .interactive_diagram import InteractiveDiagram
 
@@ -49,6 +50,9 @@ class _SolvedDiagram(InteractiveDiagram):
         self.curves: list[Curve] = []
         self.layers: list[tuple[pg.PlotDataItem, pg.PlotDataItem | None]] = []
         self.theme = DARK
+
+    def inspection_layers(self) -> Iterator[Layer]:
+        yield from self.layers
 
     def inspection_keys(self) -> Iterator[tuple[str, QColor, bool]]:
         for c in self.curves:

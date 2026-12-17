@@ -320,9 +320,10 @@ def test_workspace_cursor(qtbot: QtBot, theme: Theme) -> None:
         assert overlay.dot[1] == curve.color(theme)
         assert frequency(1000) in overlay.text
         if panel is not d.impedance:
-            assert curve.name in overlay.text
+            expected = " · ".join(dict.fromkeys(curve.name.split(" · ")))
+            assert expected in overlay.text.splitlines()
         if phase:
-            assert number(value, significant=4) + "°" in overlay.text
+            assert number(value) + "°" in overlay.text
         else:
             assert number(value) + " " + panel.unit.text() in overlay.text
         if panel in (d.horizontal, d.vertical):

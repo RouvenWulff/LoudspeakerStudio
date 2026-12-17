@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QLabel
 
 from .appearance import Theme, header_height
+from .curve_highlight import Layer
 from .diagram_axes import frequency_grid, grid_path, linear_grid, tick_font, ticks
 from .diagram_controls import AxisDialog, DiagramControls
 from .diagram_view import DiagramView, Samples, phase_limits
@@ -87,6 +88,10 @@ class InteractiveDiagram(Diagram):
 
     def inspection_keys(self) -> Iterable[tuple[str, QColor, bool]]:
         """Yield public labels, colors and preferred status in sample order."""
+        raise NotImplementedError
+
+    def inspection_layers(self) -> Iterable[Layer]:
+        """Yield primary and optional secondary items in the same order as samples."""
         raise NotImplementedError
 
     def samples(self) -> Iterable[tuple[Samples, Samples, Samples | None]]:

@@ -19,6 +19,7 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QWidget
 
 from .appearance import DARK
+from .curve_highlight import CurveHighlight
 
 if TYPE_CHECKING:
     from .interactive_diagram import InteractiveDiagram
@@ -133,6 +134,7 @@ class Overlay(QWidget):
     def __init__(self, diagram: "InteractiveDiagram") -> None:
         super().__init__(diagram)
         self.diagram = diagram
+        self.highlight = CurveHighlight(diagram)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.theme = DARK
         self.extrema: list[tuple[str, float, float, QColor]] = []
@@ -141,15 +143,39 @@ class Overlay(QWidget):
         self.hz: float | None = None
         self.dot: tuple[float, QColor] | None = None
         self.text = ""
+        self.tip_color: QColor | None = None
         self.pointer = (0.0, 0.0)
         self.panel = QRectF()
         diagram.view.sigResized.connect(self.update)
 
     def clear_cursor(self) -> None:
-        self.hz = self.dot = None
-        self.text = ""
-        self.setAccessibleName("")
-        self.panel = QRectF()
+        self.set_cursor(None, None)
+
+    def set_cursor(
+        self,
+        hz: float | None,
+        dot: tuple[float, QColor] | None,
+        pointer: tuple[float, float] = (0.0, 0.0),
+        text: str = "",
+        color: QColor | None = None,
+        item: pg.PlotDataItem | None = None,
+    ) -> None:
+        """Invalidate only when the projected marker or the active tip changes."""
+        if self.highlight.current is item and (hz, dot, pointer, text, color) == (
+            self.hz,
+            self.dot,
+            self.pointer,
+            self.text,
+            self.tip_color,
+        ):
+            return
+        self.highlight.current = item
+        self.hz, self.dot, self.pointer, self.tip_color = hz, dot, pointer, color
+        if self.text != text:
+            self.text = text
+            self.setAccessibleName(text)
+        if not text:
+            self.panel = QRectF()
         self.update()
 
     def point(self, x: float, y: float) -> QPointF:
@@ -245,7 +271,7 @@ class Overlay(QWidget):
                 break
 
     def paintEvent(self, event: QPaintEvent) -> None:
-        if not self.extrema and self.hz is None:
+        if not self.extrema and self.hz is None and self.highlight.current is None:
             return
         state = self.diagram.state
         left, right = state.log_frequency
@@ -255,6 +281,9 @@ class Overlay(QWidget):
         if bounds.width() < 40 or bounds.height() < 20:
             return
         with QPainter(self) as painter:
+            self.highlight.paint(painter)
+            if not self.extrema and self.hz is None:
+                return
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             font = QFont(self.font())
             font.setPixelSize(max(10, round(self.fontMetrics().height() * 0.68)))
@@ -308,7 +337,7 @@ class Overlay(QWidget):
                 mouse = self.point(*self.pointer)
                 occupied.append(QRectF(mouse.x() - 7, mouse.y() - 7, 14, 14))
                 self.panel = self._box(self.text, metrics, bounds, mouse, occupied)
-                self._draw(painter, self.text, self.panel)
+                self._draw(painter, self.text, self.panel, self.tip_color)
 
     @staticmethod
     def _box(
@@ -319,7 +348,7 @@ class Overlay(QWidget):
         occupied: list[QRectF],
     ) -> QRectF:
         lines = text.splitlines()
-        width = max(map(metrics.horizontalAdvance, lines)) + 10
+        width = max(map(metrics.horizontalAdvance, lines)) + 15
         height = metrics.height() * len(lines) + 6
         return _place(
             bounds,
@@ -329,26 +358,39 @@ class Overlay(QWidget):
             occupied,
         )
 
-    def _draw(self, painter: QPainter, text: str, rect: QRectF) -> None:
+    def _draw(
+        self, painter: QPainter, text: str, rect: QRectF, color: QColor | None = None
+    ) -> None:
         painter.setBrush(QColor(self.theme.header))
         painter.setPen(QPen(QColor(self.theme.border), 1))
         painter.drawRoundedRect(rect, 4, 4)
         painter.setPen(QColor(self.theme.text))
         lines = text.splitlines()
         step = (rect.height() - 4) / len(lines)
+        if color is not None:
+            # Keep text contrast independent of the selected curve hue.
+            painter.fillRect(
+                QRectF(
+                    rect.left() + 4, rect.top() + 3 + step, 3, rect.height() - 6 - step
+                ),
+                color,
+            )
+        metrics = painter.fontMetrics()
         for i, line in enumerate(lines):
+            inset = 5 if color is not None and i else 0
             row = QRectF(
-                rect.left() + 4, rect.top() + 2 + step * i, rect.width() - 8, step
+                rect.left() + 4 + inset,
+                rect.top() + 2 + step * i,
+                rect.width() - 8 - inset,
+                step,
             )
             # Fit units and phase even when the right axis leaves little
             # horizontal room. Only long names may be elided.
             painter.save()
-            metrics = painter.fontMetrics()
-            if " · " not in line and metrics.horizontalAdvance(line) > row.width():
+            width = metrics.horizontalAdvance(line)
+            if " · " not in line and width > row.width():
                 font = painter.font()
-                font.setStretch(
-                    max(1, int(99 * row.width() / metrics.horizontalAdvance(line)))
-                )
+                font.setStretch(max(1, int(99 * row.width() / width)))
                 painter.setFont(font)
             short = painter.fontMetrics().elidedText(
                 line, Qt.TextElideMode.ElideRight, int(row.width())

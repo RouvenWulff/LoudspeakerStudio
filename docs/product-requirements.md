@@ -705,8 +705,9 @@ presentation controls. Use the same interaction conventions throughout.
 
 ### Diagram configuration
 
-**Approved for Phase 7.** Provide a compact layout selector that preserves
-plot space. The following arrangements are proposed defaults.
+**Approved for Phase 7.4 – Configurable Diagram Workspace.** Provide a
+compact layout selector that preserves plot space. The following
+arrangements are proposed defaults.
 
 | Diagram count | Arrangement |
 | ---: | --- |
@@ -735,6 +736,15 @@ preferences. Restore them at application startup and when opening another
 project. Allow a return to the default arrangement. Keep temporary
 maximization separate from the preferred layout. Neither a layout change
 nor a type selection may modify project data or original recordings.
+
+#### Consistent diagram headers and controls
+
+Phase 7.4 will standardize headers across measurement and simulation
+diagrams. Prefer three aligned regions with the title on the left,
+**Curves** and other diagram-specific selectors in the center, and units
+and axis controls on the right. Keep **Curves** in a consistent position
+regardless of title length. Refine the responsive layout during Phase 7.4
+using the [header design guidelines](ui-design-guidelines.md#diagram-headers-in-phase-74).
 
 #### Directivity sonograms
 
@@ -810,12 +820,16 @@ distinction between exact samples and interpolated display values internally.
 Use the same visible format for both to avoid cursor flicker. Never invent
 missing phase. Keep the readout clear of the curves wherever possible.
 
-**Pending refinement.** Preserve frequency synchronization. Review each
-diagram's Data Tip for compact, relevant values with consistent formatting
-and clear curve identification. Omit driver names from total system
-impedance and show magnitude and phase where available. Improve cursor
-responsiveness only after a separate read-only performance investigation
-and review of its findings.
+Share frequency across plots and show one [diagram-specific Data Tip](ui-design-guidelines.md#diagram-inspection)
+on the active plot. Distinguish total system and measured driver impedance.
+Include valid phase even when the secondary trace is hidden. Reuse unchanged
+plot content during motion, retain the last pointer position and keep
+inspection independent of simulation and project modification.
+
+Automatically emphasize one trace in the active plot. With the cursor
+enabled, follow the Data Tip selection. With it disabled, use independent
+five-pixel proximity in logical display coordinates. Preserve all original
+curve colors, gaps, references and other plots' marker behavior.
 
 Reuse frequency inspection for future Spinorama, Filter Transfer and
 Group Delay plots. Sonograms require additional coordinate-specific

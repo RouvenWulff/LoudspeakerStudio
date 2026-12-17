@@ -6,12 +6,14 @@ from sys import float_info
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PySide6.QtCore import QEvent, QObject, QSettings, QSignalBlocker
+import pyqtgraph as pg  # type: ignore[import-untyped]
+from PySide6.QtCore import QEvent, QObject, QPointF, QSettings, QSignalBlocker, QTimer
 from PySide6.QtGui import QColor, QMouseEvent
 
 from .appearance import APP_NAME, Theme
 from .diagram_view import Samples
 from .inspection_overlay import Overlay, frequency, number
+from .plot_cache import PlotCache
 
 if TYPE_CHECKING:
     from .interactive_diagram import InteractiveDiagram
@@ -25,6 +27,7 @@ class Reading:
     magnitude: float
     phase: float | None
     exact: bool
+    index: int
 
 
 @dataclass(eq=False)
@@ -36,6 +39,7 @@ class Series:
     values: Samples
     phase: Samples | None
     primary_phase: bool = False
+    index: int = 0
 
     def read(self, f: float, phase_enabled: bool) -> Reading | None:
         """Follow the log-axis magnitude segment. Never bridge a gap or wrap."""
@@ -72,7 +76,9 @@ class Series:
                 )
         if not isfinite(value):
             angle = None
-        return Reading(self.name, self.color, self.preferred, value, angle, exact)
+        return Reading(
+            self.name, self.color, self.preferred, value, angle, exact, self.index
+        )
 
 
 class Inspection(QObject):
@@ -82,12 +88,20 @@ class Inspection(QObject):
         super().__init__(diagram)
         self.diagram = diagram
         self.group: tuple[Inspection, ...] = (self,)
-        self.readout: tuple[Inspection, ...] = (self,)
         self.anchor: tuple[float, float] | None = None
         self.selection: str | None = None
         self.simulated = False
         self.series: list[Series] = []
         self.overlay = Overlay(diagram)
+        self.cache = PlotCache()
+        diagram.plot.setGraphicsEffect(self.cache)
+        diagram.plot.scene().changed.connect(self.cache.invalidate)
+        self._pixel: QPointF | None = None
+        self._pending: QPointF | None = None
+        self._turn = QTimer(self)
+        self._turn.setSingleShot(True)
+        self._turn.timeout.connect(self._flush)
+        diagram.view.sigResized.connect(self._geometry_changed)
         menu = diagram.controls.menu
         self.cursor = menu.addAction("Measurement Cursor")
         self.cursor.setCheckable(True)
@@ -96,39 +110,63 @@ class Inspection(QObject):
         self.extrema.setCheckable(True)
         self.extrema.setVisible(diagram.state.impedance)
         self.extrema.toggled.connect(self.update_extrema)
-        viewport = diagram.plot.viewport()
-        viewport.setMouseTracking(True)
-        viewport.installEventFilter(self)
+        self._viewport = diagram.plot.viewport()
+        self._viewport.setMouseTracking(True)
+        self._viewport.installEventFilter(self)
 
     def link(self, impedance: "Inspection", *others: "Inspection") -> None:
-        """Keep the compact SPL/impedance readout within a wider marker group."""
+        """Share the frequency across plots, keeping each readout local."""
         group = (self, impedance, *others)
         for panel in group:
             panel.group = group
-        self.readout = impedance.readout = (self, impedance)
 
     def apply_theme(self, theme: Theme) -> None:
         self.overlay.theme = theme
         self.refresh()
 
     def enable(self, enabled: bool) -> None:
+        # Carry a stationary pointer across mode changes. Discard a pending
+        # burst rather than replaying a position from the previous mode.
+        stationary = [(p, p._pixel) for p in self.group if p._pending is None]
+        self.clear()
         for panel in self.group:
             with QSignalBlocker(panel.cursor):
                 panel.cursor.setChecked(enabled)
             panel.selection = None
-        self.clear()
+            if enabled and panel.cache.image.isNull():
+                panel.overlay.update()
+        for panel, point in stationary:
+            if point is not None:
+                panel._move(point)
+                return
+        if not enabled:
+            for panel in self.group:
+                panel.cache.release()
+                panel.overlay.highlight.invalidate()
+
+    def _cancel_moves(self) -> None:
+        for panel in self.group:
+            panel._turn.stop()
+            panel._pending = panel._pixel = None
 
     def clear(self) -> None:
+        self._cancel_moves()
         for panel in self.group:
             panel.anchor = None
             panel.overlay.clear_cursor()
 
     def refresh(self) -> None:
+        self._cancel_moves()
+        self.cache.invalidate()
         d = self.diagram
+        self.overlay.highlight.invalidate()
+        self.overlay.highlight.layers = tuple(d.inspection_layers())
         old = self.series
         self.series = [
-            Series(*key, *row, d.primary_phase)
-            for key, row in zip(d.inspection_keys(), d.samples(), strict=True)
+            Series(*key, *row, d.primary_phase, index)
+            for index, (key, row) in enumerate(
+                zip(d.inspection_keys(), d.samples(), strict=True)
+            )
         ]
         if not any(
             s.name == self.selection
@@ -171,22 +209,80 @@ class Inspection(QObject):
             overlay.setAccessibleDescription(text)
         overlay.invalidate_labels()
 
+    def _geometry_changed(self) -> None:
+        self._cancel_moves()
+        self.cache.invalidate()
+        self.overlay.highlight.invalidate()
+        self.overlay.invalidate_labels()
+        if self.anchor is not None:
+            f, fraction = self.anchor
+            low, high = self.diagram.state.magnitude
+            self._show(f, low + fraction * (high - low))
+
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if watched is not self._viewport:
+            # A window paint can already be in the queue ahead of our timer.
+            if event.type() == QEvent.Type.UpdateRequest and self._pending is not None:
+                self._flush()
+            return False
         if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Move):
+            if event.type() == QEvent.Type.Show:
+                self.diagram.window().installEventFilter(self)
+                self.cache.setEnabled(True)
+            self._geometry_changed()
             self.overlay.setGeometry(self.diagram.plot.geometry())
             self.overlay.raise_()
-        elif event.type() in (QEvent.Type.Leave, QEvent.Type.Hide):
-            if self.overlay.text:
-                self.clear()
-        elif (
-            event.type() == QEvent.Type.MouseMove
-            and isinstance(event, QMouseEvent)
-            and self.cursor.isChecked()
+        elif event.type() in (
+            QEvent.Type.DevicePixelRatioChange,
+            QEvent.Type.ScreenChangeInternal,
+            QEvent.Type.FontChange,
+            QEvent.Type.StyleChange,
         ):
-            d = self.diagram
-            pos = d.view.mapSceneToView(d.plot.mapToScene(event.position().toPoint()))
-            self.inspect(pos.x(), pos.y(), snap=True)
+            self._geometry_changed()
+        elif event.type() in (QEvent.Type.Leave, QEvent.Type.Hide):
+            if event.type() == QEvent.Type.Hide:
+                self.diagram.window().removeEventFilter(self)
+                self.cache.setEnabled(False)
+                self.cache.release()
+                self.overlay.highlight.invalidate()
+            if (
+                self.anchor is not None
+                or self._pixel is not None
+                or self.overlay.highlight.current is not None
+            ):
+                self.clear()
+        elif event.type() == QEvent.Type.MouseMove and isinstance(event, QMouseEvent):
+            # Deliver the leading position immediately. Within a burst keep
+            # only the latest replacement, without restarting a delay.
+            point = event.position()
+            if self.cursor.isChecked():
+                point = QPointF(point.toPoint())
+            if self._turn.isActive():
+                self._pending = point if point != self._pixel else None
+            elif point != self._pixel:
+                self._move(point)
+                if self._pixel is not None:
+                    self._turn.start(0)
         return False
+
+    def _flush(self) -> None:
+        if self._pending is not None:
+            self._move(self._pending)
+
+    def _move(self, point: QPointF) -> None:
+        if not self.cursor.isChecked():
+            self._cancel_moves()
+            for panel in self.group:
+                if panel is not self and panel.overlay.highlight.current is not None:
+                    panel.overlay.clear_cursor()
+            self.overlay.set_cursor(None, None, item=self.overlay.highlight.pick(point))
+            self._pixel = point
+            return
+        d = self.diagram
+        pos = d.view.mapSceneToView(d.plot.mapToScene(point.toPoint()))
+        self.inspect(pos.x(), pos.y(), snap=True)
+        if self.anchor is not None:
+            self._pixel = point
 
     def _frequency(self, x: float, snap: bool) -> float:
         # Capture actual points within half a logical pixel on the hovered plot.
@@ -210,7 +306,9 @@ class Inspection(QObject):
 
     def _select(self, f: float, y: float | None) -> Reading | None:
         state = self.diagram.state
-        options = [r for s in self.series if (r := s.read(f, state.show_phase))]
+        # The hovered curve can supply phase independently of trace visibility.
+        # Magnitude-only simulation panels already exclude it from samples().
+        options = [r for s in self.series if (r := s.read(f, y is not None))]
         if not options:
             return None
         lo, hi = state.magnitude
@@ -235,6 +333,7 @@ class Inspection(QObject):
         return chosen
 
     def inspect(self, x: float, y: float, *, snap: bool = False) -> None:
+        self._cancel_moves()
         state = self.diagram.state
         low, high = state.log_frequency
         if not (
@@ -252,48 +351,71 @@ class Inspection(QObject):
         if not state.frequency[0] <= f <= state.frequency[1]:
             self.clear()
             return
-        readings = {}
         for panel in self.group:
             panel.anchor = None
-            d = panel.diagram
             overlay = panel.overlay
-            if panel is not self and overlay.text:
+            left, right = panel.diagram.state.frequency
+            if not left <= f <= right:
                 overlay.clear_cursor()
-            overlay.hz = None
-            overlay.dot = None
-            if d.state.frequency[0] <= f <= d.state.frequency[1]:
-                overlay.hz = f
-                reading = panel._select(f, y if panel is self else None)
-                if reading:
-                    readings[panel] = reading
-                    if overlay.in_view(f, reading.magnitude):
-                        overlay.dot = (reading.magnitude, reading.color)
-            overlay.update()
-
-        low, high = state.magnitude
-        self.anchor = (f, (y - low) / (high - low))
-        lines = [("Sim · " if self.simulated else "") + frequency(f)]
-        for panel in self.readout:
-            if (r := readings.get(panel)) is None:
                 continue
-            d = panel.diagram
-            if not d.state.impedance:
-                label = " ".join(r.name.split())
-                if self.simulated and len(self.readout) == 1:
-                    lines.append(label)
-                else:
-                    lines[0] += " · " + label
-            if d.primary_phase:
-                lines.append(number(r.magnitude, significant=4) + "°")
-            else:
-                phase = (
-                    "" if r.phase is None else f"  {number(r.phase, significant=4)}°"
+            reading = panel._select(f, y if panel is self else None)
+            dot = None
+            if reading and overlay.in_view(f, reading.magnitude):
+                dot = (reading.magnitude, reading.color)
+            if panel is self:
+                low, high = state.magnitude
+                self.anchor = (f, (y - low) / (high - low))
+                overlay.set_cursor(
+                    f,
+                    dot,
+                    (log10(f), y),
+                    self._tip(f, reading),
+                    reading.color if reading else None,
+                    self._trace(reading, y) if reading else None,
                 )
-                lines.append(f"{number(r.magnitude)} {d.unit.text()}{phase}")
-        self.overlay.pointer = (log10(f), y)
-        self.overlay.text = "\n".join(lines)
-        self.overlay.setAccessibleName(self.overlay.text)
-        self.overlay.update()
+            else:
+                overlay.set_cursor(f, dot)
+
+    def _trace(self, reading: Reading, y: float) -> pg.PlotDataItem | None:
+        """Only resolve the axis within the already selected Data Tip series."""
+        primary, phase = self.overlay.highlight.layers[reading.index]
+        if phase is not None and phase.isVisible() and reading.phase is not None:
+            state = self.diagram.state
+            bottom, top = state.phase
+            low, high = state.magnitude
+            position = low + (reading.phase - bottom) / (top - bottom) * (high - low)
+            if bottom <= reading.phase <= top and (
+                not primary.isVisible()
+                or abs(position - y) < abs(reading.magnitude - y)
+            ):
+                return phase
+        return primary if primary.isVisible() else None
+
+    def _tip(self, f: float, reading: Reading | None) -> str:
+        """Describe only the inspected quantity, using the original precision."""
+        lines = [frequency(f)]
+        if reading is None:
+            return lines[0]
+        d = self.diagram
+        value = reading.magnitude
+        if d.state.impedance:
+            lines.append("System" if self.simulated else "Driver")
+            magnitude = (
+                number(value, significant=4) if 0 < value < 0.01 else number(value)
+            )
+            lines.append(f"{magnitude} Ω")
+        else:
+            label = " ".join(reading.name.split())
+            reference, _, name = label.partition(" · ")
+            if label and label != "Unknown angle":
+                lines.append(reference if name == reference else label)
+            if d.primary_phase:
+                lines.append(number(value) + "°")
+            else:
+                lines.append(f"{number(value)} {d.unit.text()}")
+        if reading.phase is not None:
+            lines.append(number(reading.phase) + "°")
+        return "\n".join(lines)
 
 
 def link_extrema(

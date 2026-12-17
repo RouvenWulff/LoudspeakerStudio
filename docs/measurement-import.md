@@ -121,8 +121,14 @@ with [quantity-specific increments](simulation-workspace.md#inspecting-a-curve).
   decimal point or comma. Press OK to apply all fields together. Cancel
   retains the prior view. Frequency must be positive and each maximum
   must exceed its minimum. Unrenderable ranges are rejected.
-- **Measurement Cursor** pairs both plots at one frequency. Cursor values
-  may be interpolated between samples for display only. **Show Min/Max** on
+- Hover near a measurement or visible phase trace to thicken it temporarily.
+  With the cursor off, the closest trace within five logical pixels wins.
+  With the cursor on, the emphasis follows the Data Tip's measurement.
+- **Measurement Cursor** pairs both plots at one frequency. Only the hovered
+  plot shows a Data Tip. Frequency Response gives the known direction and
+  level. Impedance shows the measured **Driver** magnitude. Both include
+  valid corresponding phase even with **Show Phase** off. Values may be
+  interpolated between samples for display only. **Show Min/Max** on
   impedance uses all samples, including those outside the viewport.
   A peak above 150 Ω retains its actual value and the **Outside view** label.
   See [diagram inspection](simulation-workspace.md#inspecting-a-curve).

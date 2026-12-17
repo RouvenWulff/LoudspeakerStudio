@@ -476,7 +476,8 @@ unchanged. No cache or worker was introduced.
    the [combined simulation architecture](architecture.md#spatial-analysis-boundary).
 5. **7.2** will replace Power & DI with Spinorama. **7.3** will add
    horizontal and vertical sonograms. **7.4** will provide configurable
-   layouts, individual diagram choices and maximization.
+   layouts, individual diagram choices, maximization and
+   [consistent diagram headers and controls](product-requirements.md#consistent-diagram-headers-and-controls).
 
 Future symmetry controls must be independent per plane. Measured values
 on either side take priority. Never infer vertical symmetry or substitute

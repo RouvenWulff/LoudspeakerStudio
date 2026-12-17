@@ -1,5 +1,244 @@
 # Development status
 
+## Measurement Cursor, Data Tips and curve highlighting approved
+
+The owner completed native visual and functional acceptance on the Intel
+iMac. The Measurement Cursor responded with practically no perceptible
+latency. The owner rated the appearance of the dynamic highlighting as
+excellent and found it very helpful when following curves. Acceptance
+covers the combined cursor, diagram-specific Data Tips and independent
+hover interaction. See the [interaction rules](ui-design-guidelines.md#diagram-inspection)
+for all seven plots and the [rendering architecture](architecture.md#curve-highlighting).
+
+The next scientific phase remains [7.1.3-B](spinorama.md#approved-roadmap),
+independent horizontal and vertical symmetry. Phase 7.4 now also includes
+[consistent diagram headers and controls](product-requirements.md#consistent-diagram-headers-and-controls).
+Header layout changes remain future work.
+
+### Comparison with the optimized cursor
+
+The same offscreen three-way project, 1320 × 940 window, 23 visible curves,
+seven directions per plane and event sequence as in the preceding study
+were used. These are warm complete cycles in ms, with 16 initial moves
+followed by three runs of 60 moves. Pending updates were drained and the
+last frequency checked. The comparison baseline includes the local Data
+Tips. The largest median increase was 0.153 ms. This includes compositing
+the selected line and normal run-to-run variation.
+
+| Theme and scale | Prior median | Handler | Qt processing | Median | P95 | P99 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dark 1× | 2.209 | 0.443 | 1.776 | 2.239 | 2.960 | 3.191 |
+| Light 1× | 2.246 | 0.490 | 1.877 | 2.351 | 3.305 | 4.436 |
+| Dark 2× | 3.285 | 0.492 | 2.911 | 3.438 | 4.362 | 4.973 |
+| Light 2× | 3.191 | 0.476 | 2.844 | 3.331 | 4.215 | 4.613 |
+
+With the cursor off, the light SPL sweep took 0.197 / 0.508 / 0.922 ms
+at 1× and 0.198 / 0.658 / 1.125 ms at 2× (median / P95 / P99).
+Alternating two curves took 0.449 / 0.851 / 0.965 ms at 1× and
+0.556 / 0.964 / 1.069 ms at 2×.
+
+Separate dark interaction trials measured the complete cycle, including
+events with no effective visual change. Entries give median / P95 / P99
+in ms. The two toggle columns start in their indicated modes and alternate
+on each step. The hover radius applies only with the cursor off.
+
+| Scenario | Cursor 1× | Hover 1× | Cursor 2× | Hover 2× |
+| --- | --- | --- | --- | --- |
+| SPL sweep | 2.47 / 4.86 / 7.77 | 0.22 / 0.55 / 0.96 | 4.25 / 5.61 / 6.73 | 0.21 / 0.68 / 0.89 |
+| Follow one trace | 1.20 / 3.32 / 4.08 | 0.22 / 0.39 / 0.54 | 1.65 / 4.78 / 9.36 | 0.20 / 0.33 / 0.49 |
+| Alternate two traces | 1.47 / 2.58 / 3.11 | 0.56 / 1.33 / 3.78 | 1.95 / 3.03 / 5.65 | 0.74 / 1.13 / 1.64 |
+| Vertical motion | 1.27 / 2.08 / 2.56 | 0.23 / 0.62 / 0.85 | 1.56 / 2.59 / 3.51 | 0.19 / 0.67 / 0.89 |
+| Alternate panels | 2.68 / 5.95 / 8.68 | 0.69 / 1.50 / 2.38 | 3.96 / 5.47 / 6.13 | 1.03 / 1.89 / 2.42 |
+| Empty space | 2.55 / 4.13 / 6.03 | 0.20 / 0.31 / 0.43 | 4.12 / 5.98 / 6.95 | 0.20 / 0.28 / 0.45 |
+| Enter and exit | 2.39 / 3.46 / 4.54 | 0.41 / 0.63 / 0.92 | 3.81 / 5.12 / 6.25 | 0.56 / 0.95 / 1.24 |
+| Overlapping directions (seven) | 2.64 / 3.67 / 4.40 | 0.28 / 0.56 / 0.76 | 3.82 / 4.95 / 5.21 | 0.26 / 0.46 / 0.58 |
+| Wrapped phase switches | 2.55 / 3.76 / 5.09 | 0.59 / 1.05 / 8.49 | 3.87 / 5.34 / 6.25 | 0.80 / 1.25 / 1.46 |
+| Toggle and move | 2.56 / 4.99 / 6.49 | 2.62 / 4.62 / 6.35 | 3.51 / 5.20 / 6.18 | 3.45 / 5.24 / 5.89 |
+| One direction | 2.50 / 4.03 / 4.46 | 0.13 / 0.31 / 0.56 | 3.81 / 5.00 / 6.09 | 0.14 / 0.29 / 0.49 |
+| Thirteen directions | 2.92 / 4.25 / 5.96 | 0.38 / 0.61 / 0.82 | 3.59 / 4.65 / 5.27 | 0.39 / 0.68 / 0.89 |
+
+The dark instrumented run counted zero static viewport, curve or axis
+paints over 100 movements in either mode, with 500 overlay paints for
+the synchronized cursor and 13 for hover. At 1× / 2×, median lookup
+across five plots including snapping took 0.212 / 0.201 ms. Independent
+hover picking took 0.111 / 0.106 ms without invoking measurement selection.
+A cached highlight paint on a hover change took 0.044 / 0.090 ms.
+Repainting a whole path directly on every event would be especially
+costly for Acoustic Phase. A forced first overlay render of the dense
+wrapped sum took 9.52 / 20.19 ms compared with 2.55 / 4.86 ms for SPL.
+
+The mixed seven-direction scenarios retained 2.61 / 10.43 MiB of
+highlight pixels and 0.64 MiB of segment arrays after visiting SPL,
+Acoustic Phase and horizontal directivity. The five visible backgrounds
+use another 1.94 / 7.74 MiB, now also available in hover mode. These
+are observed buffer sizes excluding Qt and Python overhead. Each diagram
+retains at most four highlight images. Segment storage depends on visible
+sample count. Hiding the workspace releases the rendering caches.
+
+On actual changes, median cumulative background capture time was
+7.29 / 8.01 ms for visibility, 12.63 / 17.86 ms for an axis step,
+149.04 / 257.39 ms for a theme change and 140.64 / 249.01 ms for a
+resize. Subsequent ordinary moves required zero further captures.
+
+### Continuous input and limitations
+
+Both modes and themes ran three 1.2 s trials per input rate at each scale.
+The table gives approximate CPU as a percentage of one core including the
+event producer, and time in ms from posting the represented event to the
+last overlay paint in the group. Each pair is cursor / independent hover.
+Hover needs a paint only when the emphasized item changes. The times
+exclude physical input and display latency.
+
+| Dark input | 1× CPU % | 1× median ms | 2× CPU % | 2× median ms |
+| --- | --- | --- | --- | --- |
+| 10 Hz | 4 / 2 | 2.881 / 0.711 | 6 / 2 | 3.952 / 1.107 |
+| 60 Hz | 17 / 5 | 2.555 / 0.734 | 27 / 5 | 4.461 / 0.998 |
+| 125 Hz | 33 / 7 | 2.506 / 0.704 | 50 / 8 | 3.849 / 0.940 |
+| 500 Hz | 101 / 20 | 2.984 / 0.565 | 101 / 24 | 4.454 / 0.780 |
+
+In the light theme, 125 Hz used 34 / 8% at 1× and 50 / 8% at 2×.
+All final positions and highlights agreed with the last input. At 500 Hz
+intermediate positions coalesced and the synchronized cursor still used
+about one core. Occasional longer cycles occurred, including a 75.84 ms
+outlier in the 2× same-curve trial. Warm percentile results do not guarantee
+frame times after changes, cache misses or during system load.
+
+### Local validation and native review
+
+On Intel macOS 15.5 with Python 3.13.3, PySide6 6.12.1 and NumPy 2.5.5,
+all 1,905 tests passed in 269.82 s with offscreen Qt and warnings as
+errors, including the previous 1,893 and 12 new cases. No failures or
+skips. Ruff lint and formatting, strict mypy and dependency checks passed.
+All eight extended precision cases passed separately. All 38 selected
+cursor, highlight and workspace cases passed at 2×. Visual checks covered
+112 offscreen states across both modes, themes, scales and seven plots
+at normal and minimum sizes including enlarged fonts. Another 26 cases
+passed at 1.5×. Across 700 moves in the seven panels, neither mode
+called application or numerical code or changed the project, results
+or dirty flag. A newly enabled secondary axis can defer its first static
+capture until the next overlay paint. Existing background images remained
+stable throughout the warm audit.
+
+For further platform validation, check proximity and overlap selection,
+dual axes, fast transitions, stationary toggles, dense phase and annotation
+contrast. Repeat after changing visibility, themes, views, splitters,
+project and version. The Intel acceptance does not establish behavior on
+Apple Silicon, Windows or Linux.
+
+## Preceding Measurement Cursor and Data Tip optimization
+
+Based on integrated main `da00c20`. The [inspection architecture](architecture.md)
+keeps the original frequency grids, sample lookup, snapping and interpolation.
+Only the active diagram shows its [Data Tip](ui-design-guidelines.md#diagram-inspection).
+No solver, summation, project edit or result replacement occurred during motion
+in the instrumented run. Cursor inspection remains independent of the planned
+Spinorama and sonogram UI.
+
+### Intel offscreen measurements
+
+Synthetic three-way, seven directions per plane, complex loads and wrapped
+acoustic phase, 958 frequencies, 23 visible curves across five linked views.
+The Qt offscreen window measured 1320 × 940 logical pixels with a 329 × 208
+SPL view. Each timed case used 16 warm-up moves and three runs of 60 cycles
+with identical positions and data across revisions. Wall time includes
+event delivery and Qt processing through painting. The optimized runs
+also explicitly drain posted update requests and check the final position.
+Separate instrumented runs counted paints and checked synchronized frequencies.
+These are warm software rendering measurements on one Intel iMac. They
+exclude physical mouse, compositor and monitor latency.
+
+The original 1× dark median split was 0.459 ms in the handler and 59.781 ms
+in subsequent Qt processing. Acoustic Phase took about 56% of instrumented
+plot painting. A narrow repaint strip still drew 23 curves (18.02 ms).
+An effect without retained pixels took 63.96 ms. Device caching per curve
+took 5.98 ms but retained five viewport paints and scaled with curve count.
+The per-plot prototype took 2.34 ms. These short trials informed the choice
+of one static image per plot and separate dynamic overlays.
+
+Full cycle times in milliseconds follow. Part A includes rendering and event
+handling. Part B adds local Data Tips. Individual stage medians need not sum
+to the cycle median.
+
+| Theme and scale | Revision | Handler | Qt processing | Median | P95 | P99 | Max |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Dark 1× | Original | 0.459 | 59.781 | 60.328 | 64.647 | 66.407 | 72.889 |
+| Dark 1× | A | 0.481 | 1.845 | 2.343 | 3.546 | 5.429 | 5.796 |
+| Dark 1× | B | 0.441 | 1.740 | 2.209 | 3.860 | 4.713 | 6.053 |
+| Light 1× | Original | 0.454 | 58.386 | 58.837 | 63.488 | 80.531 | 150.764 |
+| Light 1× | A | 0.478 | 1.813 | 2.294 | 3.830 | 5.470 | 7.542 |
+| Light 1× | B | 0.465 | 1.779 | 2.246 | 3.680 | 4.482 | 5.015 |
+| Dark 2× | Original | 0.463 | 118.216 | 118.694 | 130.459 | 146.566 | 185.443 |
+| Dark 2× | A | 0.499 | 2.812 | 3.329 | 5.363 | 6.883 | 6.981 |
+| Dark 2× | B | 0.471 | 2.797 | 3.285 | 4.167 | 4.621 | 4.906 |
+| Light 2× | Original | 0.463 | 114.714 | 115.190 | 121.088 | 127.117 | 194.275 |
+| Light 2× | A | 0.480 | 2.748 | 3.249 | 4.144 | 5.895 | 7.469 |
+| Light 2× | B | 0.460 | 2.696 | 3.191 | 3.889 | 4.116 | 4.572 |
+
+The gain came primarily from part A. The small differences between A and B
+include run-to-run variation. For 100 distinct movements the viewport,
+curve and axis paint counts fell from 500, 2,300 and 1,000 to zero. Overlay
+paints remained at 500 and requests fell from 600 to 500. A separate set
+of 144 identical events produced only five overlay paints in total.
+
+| Other dark cases | Original 1× median | Final 1× median | Final 2× median |
+| --- | ---: | ---: | ---: |
+| Two-way | 46.361 | 2.166 | 3.190 |
+| One direction per plane | 44.162 | 2.131 | 3.236 |
+| Thirteen directions per plane | 73.269 | 2.216 | 3.258 |
+| Missing vertical results | 50.296 | 2.186 | 3.249 |
+| Empty | 4.295 | 1.931 | 2.918 |
+| Drivers | 6.248 | 1.988 | 2.110 |
+| Same position | 59.561 | 0.061 | 0.062 |
+| Subpixel horizontal motion within one pixel | 59.902 | 0.062 | 0.063 |
+| Vertical motion | 59.745 | 1.055 | 1.315 |
+| Twelve moves per cycle | 63.395 | 3.070 | 4.164 |
+
+Continuous input used three 1.2 s runs per rate in the dark theme. Times
+measure posting the represented event through completion of its fifth
+overlay. CPU is approximate process time as a percentage of one core,
+including the event producer. Each cell gives original 1× / final 1× / final 2×.
+
+| Hz | Events | Paint groups | Median ms | CPU % |
+| ---: | ---: | --- | --- | --- |
+| 10 | 36 | 36 / 36 / 36 | 60.532 / 2.505 / 3.522 | 62 / 4 / 5 |
+| 60 | 216 | 61 / 216 / 216 | 62.163 / 2.493 / 3.469 | 96 / 17 / 23 |
+| 125 | 450 | 59 / 450 / 450 | 64.559 / 2.490 / 3.501 | 100 / 34 / 46 |
+| 500 | 1,800 | 48 / 1,336 / 862 | 67.446 / 3.001 / 4.256 | 100 / 102 / 103 |
+
+At 125 Hz the median gap on a 5 ms event loop timer fell from 64.96 ms
+to 4.95 ms at both scales. At 500 Hz intermediate positions coalesced.
+All final positions were drawn with zero frequency mismatches or stale
+handled positions. Native timing and uninterrupted frame delivery are
+unverified.
+
+Five retained 32-bit images occupied 1.94 MiB at 1× and 7.74 MiB at 2×,
+excluding Qt internals and temporary buffers. Real changes still incur
+scene drawing. Median cumulative time in capture draws over eight trials
+was 6.42 / 8.53 ms for one visibility change, 11.79 / 16.77 ms for an
+axis step, 131.05 / 251.71 ms for a theme change and 127.31 / 246.29 ms
+for a resize (1× / 2×). Layout changes could require two draws per plot.
+Subsequent warm movements needed no further captures.
+
+### Validation before curve highlighting
+
+Intel macOS 15.5, Python 3.13.3, PySide6 6.12.1 and NumPy 2.5.5.
+All 1,893 tests passed in 269.03 s with offscreen Qt and warnings as
+errors, including 14 new regression cases. No failures or skips. All
+eight extended precision tests passed separately, as did 26 selected
+inspection and workspace tests at 2×. Ruff lint and formatting, strict
+mypy and dependency checks passed. Offscreen checks covered both themes
+at 1× and 2×, all seven plots, window minimums and enlarged fonts. The
+252 inspected positions had one active tip inside the panel and synchronized
+frequencies. Regression checks compared cached pixels against fresh renders.
+
+The owner accepted the native responsiveness of this optimization. For
+future platform reviews, check both workspaces and themes with
+normal and enlarged fonts. Move rapidly between diagrams and vertically
+between curves, reverse direction, stop, leave and toggle the cursor.
+Check phase gaps, hidden phase, extrema, wheel zoom, panning, axes,
+splitters, project and version changes, and moving between displays.
+Look for stale pixels, clipping, blur or changes to the modified flag.
+
 ## Combined Phase 6.4 and Spinorama baseline
 
 The integration branch `integration/phase-6.4-spinorama` brings together
@@ -59,11 +298,6 @@ Follow the [scientific roadmap](spinorama.md#approved-roadmap). Phase
 7.1.3-B addresses horizontal and vertical symmetry independently. Preserve
 measured values and gaps. Later phases address incomplete coverage,
 provenance and live integration. Phase 4.4 remains deliberately deferred.
-
-The [Measurement Cursor refinements](product-requirements.md#optional-measurement-cursor)
-are pending. Start with a separate read-only performance investigation
-and submit findings for review before optimizing responsiveness. No cursor
-investigation or UI changes are part of this integration.
 
 ## Handover to the Apple Silicon MacBook Air
 
@@ -864,9 +1098,9 @@ for the isolated two-way development circuit. No measurements are bundled.
 The normal application still starts empty.
 
 Extrema annotations stay in the plot, including Outside view labels.
-When space runs out, hovering over Ω provides the values. Regional
-readouts show one decimal place for Hz, two for dB and Ω and up to four
-significant digits for phase. Interpolation retains its internal flag
+When space runs out, hovering over Ω provides the values. See the current
+[regional formatting rules](ui-design-guidelines.md#diagram-inspection).
+Interpolation retains its internal flag
 without a visible prefix.
 
 Full combined offscreen validation on macOS ARM64 with Python 3.13.18

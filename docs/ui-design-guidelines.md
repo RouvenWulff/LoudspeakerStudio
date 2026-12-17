@@ -538,6 +538,20 @@ views only with suitable data. Distinguish measured regions, supported
 interpolation and missing coverage in both themes. Do not fill missing
 angles with assumed data. See [diagram configuration](product-requirements.md#diagram-configuration).
 
+#### Diagram headers in Phase 7.4
+
+For the future configurable workspace, align measurement and simulation
+headers in three regions. Place the title on the left, **Curves** and
+other diagram-specific selectors in the center, and units and axis
+adjustment controls on the right. Anchor the center region independently
+of title length so selectors line up across diagrams of equal width.
+
+Check narrow and wide diagrams, long titles, minimum window dimensions,
+enlarged fonts, high-DPI scaling and both themes. Cover configurable
+layouts, maximized individual diagrams, Spinorama and both sonogram
+orientations. Avoid overlap, clipping and unnecessary truncation of
+controls. Refine the exact responsive behavior during Phase 7.4.
+
 ## Drivers and Crossover diagram interactions
 
 Keep **Curves** in the SPL header and the response at 0°. Start with all
@@ -592,6 +606,20 @@ See [diagram controls](measurement-import.md#diagram-controls) for limits.
 
 ### Diagram inspection
 
+Highlight one trace in the active diagram automatically. Keep its original
+color, solid or dashed style and visible coverage. Widen it by up to 1.2
+logical pixels, capped at 75% of the original cosmetic pen width. This keeps
+an emphasized individual driver thinner than the normal system sum.
+Enlarge isolated sample dots without joining them. Keep cursor markers and
+the Data Tip above the emphasis. Leave all other traces unchanged.
+
+With **Measurement Cursor** off, emphasize only the closest visible trace
+within five logical pixels of the pointer, including secondary phase.
+Use screen distance on the respective axes. For exact ties use the first
+series in display order, preferring its primary trace. Clear emphasis in
+empty space or on leaving the plot. Hover alone shows no measurement
+markers, Data Tip or synchronized lines.
+
 Toggle **Measurement Cursor** from either Drivers plot or any implemented
 Crossover frequency diagram. Exclude Power & DI.
 Synchronize one frequency in Hz within the workspace. Project the dashed
@@ -602,17 +630,37 @@ horizontal crosshairs. Select the nearest visible acoustic level and retain
 it across plots. On impedance entry prefer Sum or 0° if no selection
 applies, then the first available visible curve.
 
-Float a compact theme-matched readout beside the pointer, inside the plot.
-Show frequency, angle or driver name or Sum, qualified dB and Ω, and
-only enabled, valid phase in degrees. Mark simulated values with Sim.
+With the cursor on, emphasize the same series as the active Data Tip,
+without the proximity limit. Where both magnitude and phase are shown,
+emphasize the vertically closer valid trace of that series. Keep the
+primary measurement marker and the synchronized diagrams unchanged.
+Remove emphasis when the selected trace is unavailable or the pointer
+leaves. Reevaluate a stationary pointer when the mode changes.
+
+Float one compact Data Tip beside the pointer inside the active plot.
+Show frequency first. Use the curve color for the marker and a narrow
+accent beside the associated values. Keep text in the theme foreground.
+Show only the selected curve, omitting duplicate names and identifiers.
+
+| Diagram | Additional Data Tip content |
+| --- | --- |
+| Crossover SPL | Component and driver or Sum, level in dB SPL or relative dB |
+| Acoustic Phase | Component and driver or Sum, acoustic phase in degrees |
+| Crossover Impedance | System, total magnitude in Ω and valid electrical phase |
+| Horizontal or Vertical Directivity | Signed angle in that plane and level with its reference |
+| Drivers Frequency Response | Known measurement direction, dB SPL and valid acoustic phase |
+| Drivers Impedance | Driver, measured magnitude in Ω and valid electrical phase |
+
+Include valid corresponding phase even with the secondary trace hidden.
+Omit unavailable phase. When no reading is available show frequency alone.
 Cursor values may be interpolated between available samples. Keep exact
 and interpolated readings visually consistent without a changing prefix.
 Omit filenames and internal identifiers.
 Never extrapolate. Keep the overlay transparent to pointer input.
 
-Use exactly one decimal place for Hz and two for dB SPL, relative dB
-and Ω in inspection readouts. Retain four significant digits for phase,
-omitting unnecessary trailing zeros. Apply
+Use one decimal place for Hz and two for dB SPL, relative dB, Ω and
+phase in degrees. In Data Tips use four significant digits for positive
+impedance below 0.01 Ω to preserve small nonzero values. Apply
 the operating system's regional decimal and thousands separators even
 when the interface is English. For example, display 1486.88 Hz as
 1.486,9 Hz in German and 1,486.9 Hz in US English. Keep full precision
