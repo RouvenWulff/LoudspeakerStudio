@@ -729,9 +729,11 @@ estimation. The following scope includes future diagram work.
 2. Add electrical filter transfers and electrical phase. Retain the
    independent Acoustic Phase diagram. Separate directivity and Sound
    Power where appropriate.
-3. After native acceptance and the combined Git checkpoint, prioritize
-   [incomplete coverage research](spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
-   before adding horizontal and vertical sonograms.
+3. Support [limited measurement sets](spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
+   before adding horizontal and vertical sonograms. Phase 7.2.2-B provides
+   a partial window, available-angle index and horizontal and partial-rear
+   reflection levels and indices. Use no implicit full-space estimate.
+   Keep estimated PIR and H_decay as future research candidates.
 4. Add selectable Group Delay and Excess Group Delay in 7.3.1.
 5. Add configurable layouts, global preferences and maximize/restore.
 6. Integrate and validate the science and complete native acceptance.

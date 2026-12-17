@@ -16,6 +16,9 @@ from PySide6.QtWidgets import (
 
 from loudspeakerstudio.application.spatial import SpatialSettings
 from loudspeakerstudio.models import MeasurementPlane
+from loudspeakerstudio.simulation.partial import LW_PARTIAL, PARTIAL_NAMES
+
+_OPTIONAL = frozenset(PARTIAL_NAMES) - {LW_PARTIAL}
 
 
 class Side(StrEnum):
@@ -76,14 +79,28 @@ class Preferences:
             except ValueError:
                 self.sides[plane] = Side.POSITIVE
 
-    def hidden_spinorama(self) -> set[str]:
-        values = self.store.value("spinorama/hidden")
+    def _names(self, key: str) -> set[str]:
+        values = self.store.value(key)
         # QSettings INI stores a one-element string list as a scalar.
         if isinstance(values, str):
             return {values} if values else set()
         if isinstance(values, list) and all(isinstance(v, str) for v in values):
             return set(values)
         return set()
+
+    def hidden_spinorama(self) -> set[str]:
+        return self._names("spinorama/hidden")
+
+    def spinorama_selection(self) -> set[str]:
+        # Old profiles contain only explicit hides. Missing optional keys
+        # default off without changing any saved regular curve selection.
+        return self.hidden_spinorama() | set(
+            _OPTIONAL - self._names("spinorama/shownOptional")
+        )
+
+    def save_spinorama_selection(self, hidden: set[str]) -> None:
+        self.save_hidden_spinorama(hidden - _OPTIONAL)
+        self.store.setValue("spinorama/shownOptional", sorted(_OPTIONAL - hidden))
 
     def save_hidden_spinorama(self, hidden: set[str]) -> None:
         self.store.setValue("spinorama/hidden", sorted(hidden))

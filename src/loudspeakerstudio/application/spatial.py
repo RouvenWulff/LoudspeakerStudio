@@ -42,6 +42,15 @@ from loudspeakerstudio.simulation.directional import (
 )
 from loudspeakerstudio.simulation.energy import RearEstimation, analyze_energy
 from loudspeakerstudio.simulation.frequency import RangeHz, frequency_grid
+from loudspeakerstudio.simulation.partial import (
+    AVAILABLE_DI,
+    HORIZONTAL,
+    HORIZONTAL_DI,
+    LW_PARTIAL,
+    REAR,
+    REAR_DI,
+    partial_metrics,
+)
 from loudspeakerstudio.simulation.quality import QualityReport, ResultQuality, assess
 from loudspeakerstudio.simulation.spatial import (
     Direction,
@@ -586,11 +595,33 @@ class _Calculation:
         queries, initial = self._evaluate()
         reports = [initial]
         quality = dict(initial.results)
+        # Only the existing metrics request grids. Derive each partial
+        # and both of its index inputs on one already solved band.
+        quality.update(partial_metrics(initial))
         for band, names in _bands(queries, initial).items():
             _, report = self._evaluate(band)
             reports.append(report)
             for name in names:
                 quality[name] = report[name]
+            aligned = partial_metrics(report)
+            for name, anchor in (
+                (LW_PARTIAL, "Listening Window"),
+                (AVAILABLE_DI, "Available-Angle Energy Average"),
+                (HORIZONTAL, "Early Reflections"),
+                (HORIZONTAL_DI, "Early Reflections"),
+                (REAR, "Early Reflections"),
+                (REAR_DI, "ERDI"),
+            ):
+                if anchor not in names:
+                    continue
+                # Preserve a wider valid restricted band unless alignment
+                # makes a more complete definition available.
+                if (
+                    not quality[name].available
+                    or report[anchor].available
+                    or (name in (HORIZONTAL, HORIZONTAL_DI) and aligned[REAR].available)
+                ):
+                    quality[name] = aligned[name]
         # Directional views can have more bandwidth than an aggregate metric.
         for key, query in queries.items():
             if query.diagnostics == ("common_frequency_grid_required",):

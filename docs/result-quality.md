@@ -69,6 +69,41 @@ and failed directions. See the [calculation contract](rear-energy.md#inputs-and-
   Frozen objects, read-only mappings, tuples and frozen sets link existing
   evidence. Immutable spectrum buffers are shared.
 
+## Restricted results in Phase 7.2.2-B
+
+Pass a complete energy assessment, including any failed sums, to the
+[partial API](../src/loudspeakerstudio/simulation/partial.py). For example,
+given the original observations, inspect a single common grid with
+
+```python
+from loudspeakerstudio.simulation.energy import analyze_sweep
+from loudspeakerstudio.simulation.partial import AVAILABLE_DI, partial_metrics
+from loudspeakerstudio.simulation.quality import assess
+
+report = assess(analyze_sweep(observations, max_gap_deg=15))
+restricted = partial_metrics(report)
+index = restricted[AVAILABLE_DI]
+window, average = index.dependencies
+```
+
+The read-only mapping adds six named records without mutating the input.
+For a [live snapshot](live-spatial.md), read `snapshot.quality` directly.
+`partial` identifies the restricted definition even if unavailable.
+`estimated` remains reserved for modeled quantities. Existing AAEA still
+reports its actual subset. The two inputs of an index have separate
+coverage and the same grid when successful.
+
+`domain.template` identifies the matched sector, empty when unmatched.
+For a window or reflection mean, compare its own required weights and
+supported evidence with `domain.complete`, the full definition's coverage.
+`included_groups`, `excluded_groups` and `partial_groups` distinguish a
+missing plane from a retained but incomplete group. Inspect index inputs
+for actual source angles, the reference window and AAEA subset. Follow
+the [selection rules](spinorama.md#practical-spinorama-with-incomplete-angular-coverage).
+`UNSUPPORTED_DOMAIN` rejects a mask and `SUPERSEDED` names the preferred
+definition. A full metric retains its own missing or failed directions.
+A fraction computed within a restricted mask cannot express accuracy.
+
 ## Directional evidence
 
 The physical key uses the [existing coordinate rules](spinorama.md#coordinates-and-support).

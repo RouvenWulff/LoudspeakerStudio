@@ -68,6 +68,8 @@ class Reason(StrEnum):
     INSUFFICIENT_FRONT = auto()
     ESTIMATION_DISABLED = auto()
     COMPLETE_POWER = auto()
+    SUPERSEDED = auto()
+    UNSUPPORTED_DOMAIN = auto()
     PARTIAL_REAR = auto()
     DUPLICATE = auto()
     REFERENCE = auto()
@@ -203,6 +205,17 @@ _E90_LIMITS = (
 
 
 @dataclass(frozen=True, slots=True)
+class PartialDomain:
+    """Named restricted definition alongside the corresponding full support."""
+
+    template: str
+    complete: Coverage | None = None
+    included_groups: tuple[str, ...] = ()
+    excluded_groups: tuple[str, ...] = ()
+    partial_groups: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class ResultQuality:
     """Inspect one curve. Derived indices have separate dependency coverages."""
 
@@ -213,6 +226,11 @@ class ResultQuality:
     assumptions: frozenset[str]
     diagnostics: tuple[Diagnostic, ...]
     estimation: RearEstimation | None = None
+    domain: PartialDomain | None = None
+
+    @property
+    def partial(self) -> bool:
+        return self.domain is not None
 
     @property
     def available(self) -> bool:
@@ -457,6 +475,7 @@ def _result(
     dependencies: tuple[ResultQuality, ...] = (),
     operation: Origin | None = None,
     estimation: RearEstimation | None = None,
+    domain: PartialDomain | None = None,
 ) -> ResultQuality:
     origins: set[Origin] = set()
     assumptions: set[str] = set()
@@ -488,6 +507,7 @@ def _result(
         frozenset(assumptions),
         tuple(dict.fromkeys(notes)),
         estimation,
+        domain,
     )
 
 

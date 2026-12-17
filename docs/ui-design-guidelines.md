@@ -668,6 +668,16 @@ Show the assumption, supported directions and weight, original measurements,
 reflections by plane, interpolation and [model limitations](rear-energy.md).
 Avoid invented uncertainty bands or accuracy promises.
 
+Group the six [restricted results](spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
+with their existing level or index peers. Keep the explicit Partial,
+Partial Rear and Available-Angle qualifiers in selection and inspection.
+Initially show the partial window when eligible. Keep the other five
+opt-in. Preserve each choice through changes of domain. Hide superseded
+alternatives from the active list and explain them in Result details.
+Keep the independent DI range, dB values, hover behavior and existing
+plot headers. Use direction counts and distinguish missing groups from
+groups with incomplete support.
+
 Use a short primary label such as **Estimated** next to Sound Power.
 Keep simultaneous derivations in the [scientific detail](result-quality.md).
 An optional information view could show E90, the conventional front

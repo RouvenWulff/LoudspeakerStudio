@@ -642,42 +642,135 @@ metric calculation, plotting or application overhead is included.
 
 ## Practical Spinorama with incomplete angular coverage
 
-Phase 7.2.2-A takes priority after the combined 7.2.1 checkpoint,
-before Phase 7.3. Its scope is research only. The goal
-is useful analysis with ordinary horizontal-only measurements, without
-mandatory extra measurements or calibration.
+Phase 7.2.2-B implements [six restricted definitions](../src/loudspeakerstudio/simulation/partial.py)
+based on the approved Phase 7.2.2-A holdout study. They describe a
+particular measured or explicitly supported domain. They have no
+CTA-2034-A completeness claim. Compare designs on the **same domain**,
+with the same symmetry, band, reference and method.
 
-Compare horizontal 0° to 90° sweeps, signed horizontal front sweeps,
-horizontal and vertical 0° to 90° sweeps, other partial and irregular
-sets and complete references. Include native 15° increments. Record the
-directions actually available and any declared symmetry separately.
+### Direction selection
 
-- Evaluate a Listening Window over available directions and directivity
-  indices restricted to supported angles. Define each domain, reference
-  and normalization explicitly. Study how useful these quantities remain
-  when vertical data are entirely absent.
-- Evaluate explicit estimates of missing vertical energy and rear
-  hemisphere energy and their effect on SPDI. Test the limitations of
-  cross-plane inference. Horizontal and vertical responses cannot be
-  assumed interchangeable. Do not extend E90 automatically to one plane.
-- Examine missing rear reflection-group contributions, Early Reflections
-  and ERDI. Consider estimated PIR only after evaluating its required
-  inputs and the propagation of their individual errors.
+Use the coherently summed system pressure at each direction. For a sweep,
+evaluate the existing 10° targets directly from original brackets. The
+desktop interpolates system magnitude with a maximum gap of 15°. The
+optional independent plane symmetries can fill missing support. Actual
+measurements win. No extrapolation or cross-plane substitution is allowed.
+Count the shared axis once. A failed or duplicate target still occupies
+its slot when choosing a template and cannot supply valid energy. Reject
+incompatible references or frequency grids. Evaluate both index inputs
+together on a [permitted common band](live-spatial.md).
 
-Retain the complete-data CTA-2034-A-based interpretations and [E90-v1](rear-energy.md)
-unchanged. Label every reduced-domain quantity and estimate separately.
-Never manufacture measured directions, individual rear curves or missing
-phases. Specify when to withhold each candidate result.
+Here H and V denote horizontal and vertical, s is either sign, and ranges
+use 10° steps inclusive. Test each definition on its own target set.
+Extra observations outside that definition cannot repair it. Off-grid
+observations can support interpolation but have no independent grid
+weight. Use only these templates, never an arbitrary dropout mask.
 
-Use complete measured datasets with selected directions withheld and
-analytical reference systems. Compare candidates with reference results
-by frequency, coverage and radiation pattern. Report bias, error spread
-and failure cases. Include systems with different horizontal and vertical
-radiation. The owner's preliminary visual match between AAEA and a
-VituixCAD curve is encouraging. It cannot establish numerical equivalence
-or identical algorithms. When matching exports become available, check
-inputs, angular support, reference levels and frequency grids before
-comparing the curves numerically.
+- **Listening Window (Partial)** uses the exact intersection with the
+  nine regular window positions. Accept 0° and H s10…s30 (four), both
+  horizontal sides and 0° (seven), or the four plus V s10 on the same
+  side (five, the two-plane one-sided study case or its sign reversal).
+  A lone axis, a gap or an additional unmatched window position fails.
+  Nine valid positions give the regular window instead.
+- **Available-Angle DI** requires the original valid
+  [AAEA](rear-energy.md) and its matching window. For 0° and H s10…s90,
+  signed H through ±90°, or 0° and both planes s10…s90, require exactly
+  that weighted sector and the four-, seven- or five-point window
+  respectively. With all 37 front targets use the full nine-point window.
+  In this last case retain **all** additional supported rear weights in
+  AAEA, including a measured 180° if present. Inspect the actual subset
+  before comparing. Full Sound Power retires this index in favor of SPDI.
+  AAEA itself retains its broader eligibility and normalization.
+- **Horizontal Reflections (Partial)** requires 0° and H s10…s90 or
+  both complete horizontal sides through ±90°. The front group contains
+  0° and 10…30 on the supported side(s), side contains 40…80 and rear
+  contains the corresponding 90° boundary or boundaries plus the shared
+  180° if present. A failed 180° cannot be treated as absent. With H+
+  alone the rear term is just +90°. It conveys no knowledge of radiation
+  behind the speaker. Exclude floor and ceiling entirely.
+- **Horizontal Reflections DI (Partial)** always uses that horizontal
+  front group as its window, even if a separately displayed window
+  includes vertical angles. Its denominator is the horizontal result.
+- **Early Reflections (Partial Rear)** requires all 25 regular reflection
+  positions other than the absent 180° (26 in the full definition).
+  Use the bilateral front and side groups above, rear H ±90°, floor
+  V −20, −30, −40° and ceiling V +40, +50, +60°. A rejected 180° or
+  any other gap fails. Other rear angles do not substitute for 180°.
+- **ERDI (Partial Rear)** requires the complete nine-point window and
+  the five-group partial rear result. V ±10° are needed for the index
+  even though they are outside the reflection groups.
+
+### Energy and precedence
+
+At each frequency let qᵢ = 10^(Lᵢ/10) in a common reference. For a group
+or window use Q(g) = Σ qᵢ / n_g. For reflections use Q = Σ Q(g) / G
+with G = 3 or 5. Thus each direction has weight 1/(G n_g). A single flat
+directional mean would overweight larger groups. The level is
+10 log₁₀ Q. Each index is its stated window level minus its averaging
+level in dB. The available-angle denominator uses Σ wᵢ qᵢ / Σ wᵢ with
+the unchanged supported Table 7 weights. The implementation uses stable
+logarithmic sums. Reuse the correction before adding the peak to preserve
+small differences under extreme common offsets. Silence is −∞ dB,
+one-sided zero ratios give signed infinity and 0/0 is undefined.
+
+Resolve window, reflection and power availability independently. For
+reflections prefer regular ER, then five groups missing only 180°, then
+the three horizontal groups. Retire the corresponding lower-priority
+indices as well. A missing window can still block the selected index.
+Regular ER and ERDI can return with 180° before Sound Power returns.
+[E90-v1](rear-energy.md) remains an independent, explicitly enabled
+estimate on its original eligible front domain. It may coexist with
+partial results. No partial result or estimate feeds a regular curve or
+PIR. Keep H_hold, H_decay, vertical proxies and estimated PIR outside
+production pending further research.
+
+### Evidence and limits
+
+The archive `LoudspeakerStudio-Research-7.2.2-A-20261217` is separate
+from the repository. See its REPORT.md, study.py, coverage.csv,
+domain.csv, holdout tables and curves.npz. The production replay used
+the five original 5° orbit datasets and the archived gate, bands and 121
+frequencies from 500 Hz to 16 kHz. Independently reduce each orbit to
+10° and 15° in A (H+), B (mirrored H+), C (signed H), D (positive H/V),
+Dm (both mirrored), E (signed H/V), F (E plus H ±120°), F180 (E plus
+180°) and G (complete orbits). Check availability as well as values.
+The archive uses linear energy arithmetic, production uses centered log
+reductions. Maximum absolute differences in dB are roundoff.
+
+| Result | Matching curves | Maximum absolute difference |
+| --- | ---: | ---: |
+| Listening Window (Partial) | 40 | 7.11e-15 |
+| Available-Angle DI | 80 | 1.03e-14 |
+| Horizontal Reflections (Partial) | 40 | 7.11e-15 |
+| Horizontal Reflections DI (Partial) | 40 | 4.45e-15 |
+| Early Reflections (Partial Rear) | 30 | 7.11e-15 |
+| ERDI (Partial Rear) | 30 | 7.33e-15 |
+
+These 31,460 samples check reproduction of the restricted definitions.
+The archive control also checked 250 existing curves within 1.78e-14 dB.
+A separate comparison against 3ea7f04 used the same 12 serialized
+one- to four-way projects and 60 seeded extreme front/full inputs.
+All 756 prior output arrays (177,768 values) matched byte for byte.
+[Independent regressions](../tests/test_partial.py) use analytical and
+linear-energy references without the external data.
+
+Seven H+ measurements at 15° give four exact and six interpolated grid
+directions, covering 13.53% of the prescribed power weight. In the five
+systems, 15° versus native 10° on that same sector gave pooled mean
+absolute differences of 0.055 dB for the window, 0.039 for horizontal
+reflections, 0.047 for AAEA, 0.058 for its index and 0.025 for the
+horizontal index. AAEA versus full Sound Power instead differed by
+2.067 dB. Identical front data can hide very different rear radiation.
+Sparse measurements can miss narrow nulls. Even the ±90° approximation
+to the rear group alone missed by up to 33.377 dB in case E. These are
+study observations, with analytical evidence only below 500 Hz. They
+give no general accuracy bound or confidence probability.
+
+The preliminary visual AAEA match with VituixCAD still needs numerical
+exports. Match source data, coverage, sign convention, calibration,
+frequency bins, interpolation, mirroring, normalization, weights, room
+options and DI reference. Compare raw differences and constant offsets
+separately, then repeat with asymmetric controls.
 
 ## Approved roadmap
 
@@ -709,8 +802,8 @@ comparing the curves numerically.
    **7.2.1** shows supported AAEA by default, keeps an independent internal
    DI scale and clarifies coverage and display controls. The owner approved
    the combined desktop implementation after native visual inspection.
-   After the checkpoint, prioritize the
-   [incomplete coverage investigation](#practical-spinorama-with-incomplete-angular-coverage).
+   **7.2.2-A** evaluated incomplete measurements. **7.2.2-B** adds
+   [restricted metrics](#practical-spinorama-with-incomplete-angular-coverage) for native review.
    **7.3** will add
    horizontal and vertical sonograms. **7.3.1** will add selectable
    [Group Delay and Excess Group Delay](#delay-validation-in-phase-731).

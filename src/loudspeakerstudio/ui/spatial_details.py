@@ -6,11 +6,20 @@ from PySide6.QtWidgets import QComboBox, QDialog, QTextBrowser, QVBoxLayout, QWi
 
 from loudspeakerstudio.application.spatial import SpatialSnapshot
 from loudspeakerstudio.simulation.energy import FRONT
-from loudspeakerstudio.simulation.quality import Reason, ResultQuality
+from loudspeakerstudio.simulation.partial import (
+    AVAILABLE_DI,
+    HORIZONTAL,
+    HORIZONTAL_DI,
+    LW_PARTIAL,
+    PARTIAL_NAMES,
+    REAR,
+    REAR_DI,
+)
+from loudspeakerstudio.simulation.quality import Origin, Reason, ResultQuality
 from loudspeakerstudio.simulation.spatial import PhysicalKey
 
 AAEA = "Available-Angle Energy Average"
-INDEX = {"SPDI", "ERDI", "Estimated SPDI"}
+INDEX = {"SPDI", "ERDI", "Estimated SPDI", AVAILABLE_DI, HORIZONTAL_DI, REAR_DI}
 GROUPS = {
     "Acoustic levels": (
         "On Axis",
@@ -19,10 +28,24 @@ GROUPS = {
         "Sound Power",
         "Estimated Sound Power",
         "PIR",
+        LW_PARTIAL,
+        HORIZONTAL,
+        REAR,
     ),
-    "Directivity indices (independent scale, dB)": ("SPDI", "Estimated SPDI", "ERDI"),
+    "Directivity indices (independent scale, dB)": (
+        "SPDI",
+        "Estimated SPDI",
+        "ERDI",
+        AVAILABLE_DI,
+        HORIZONTAL_DI,
+        REAR_DI,
+    ),
     "Additional": (AAEA,),
 }
+# Keep the original ten hues stable regardless of new menu entries.
+_ORDER = [k for names in GROUPS.values() for k in names]
+_PALETTE = [k for k in _ORDER if k not in PARTIAL_NAMES] + list(PARTIAL_NAMES)
+RANKS = {k: _PALETTE.index(k) for k in _ORDER}
 NAMES = {
     "Estimated Sound Power": "Sound Power (Estimated)",
     "Estimated SPDI": "SPDI (Estimated)",
@@ -34,6 +57,8 @@ def curve_hint(q: ResultQuality) -> str:
     if q.curve.name == AAEA:
         return "Dotted line · Energy average over supported directions only."
     notes = []
+    if q.domain:
+        notes.append("Partial coverage · " + q.domain.template)
     if q.estimated:
         notes.append("Experimental E90-v1 estimate.")
     if q.curve.name in INDEX:
@@ -72,6 +97,11 @@ _REASONS = {
 def unavailable_reason(q: ResultQuality) -> str:
     """Explain the engine's decision using its actual front-grid support."""
     reasons = {d.code for d in q.diagnostics}
+    for note in q.diagnostics:
+        if note.code == Reason.SUPERSEDED:
+            return f"Use {_label(note.detail)} instead."
+        if note.code == Reason.UNSUPPORTED_DOMAIN:
+            return note.detail
     if Reason.INSUFFICIENT_FRONT in reasons:
         power = next(
             (
@@ -98,6 +128,14 @@ def unavailable_reason(q: ResultQuality) -> str:
             if len(missing) == 1:
                 return f"Incomplete {next(iter(missing))} front coverage."
         return "Incomplete front coverage."
+    if reasons <= {Reason.DEPENDENCY, Reason.MISSING_DIRECTION}:
+        dependencies = [_label(d.curve.name) for d in q.dependencies if not d.available]
+        if dependencies:
+            return "Missing " + ", ".join(dependencies) + "."
+        if q.curve.name == "Sound Power":
+            return "Needs all 70 directions in both planes."
+        if q.curve.name == "Listening Window":
+            return "Needs both horizontal sides and vertical ±10°."
     return next(
         (text for code, text in _REASONS.items() if code in reasons),
         "See result details for required inputs.",
@@ -114,6 +152,32 @@ def describe(q: ResultQuality) -> str:
         else "Unavailable"
     )
     lines = [_label(name) + " — " + status]
+    if q.available and q.domain:
+        domain = q.domain
+        lines.append("Partial coverage · " + domain.template)
+        if domain.included_groups:
+            lines.append("Equal group weights · " + ", ".join(domain.included_groups))
+        if domain.excluded_groups:
+            lines.append("Excluded · " + ", ".join(domain.excluded_groups))
+        if domain.partial_groups:
+            lines.append("Partial groups · " + ", ".join(domain.partial_groups))
+        if (
+            "rear" in domain.partial_groups
+            and domain.complete
+            and ("axis", 180) in domain.complete.missing
+        ):
+            lines.append("Rear group uses the 90° boundary only. No rear estimate.")
+        if domain.complete and q.coverage:
+            absent = domain.complete.missing | domain.complete.invalid
+            if absent:
+                lines.append(
+                    "Missing from full definition · "
+                    + ", ".join(map(_angle, sorted(absent)))
+                )
+        if name == AVAILABLE_DI:
+            lines.append(
+                "Window minus available-angle energy average. Compare like coverage."
+            )
     if not q.available:
         lines.append(unavailable_reason(q))
         if any(d.code == Reason.INSUFFICIENT_FRONT for d in q.diagnostics):
@@ -150,10 +214,27 @@ def describe(q: ResultQuality) -> str:
             lines.append("Check suitability for " + ", ".join(exclusions) + ".")
     if q.coverage:
         c = q.coverage
-        lines.append(
-            f"{len(c.supported)}/{len(c.required)} directions · "
-            f"{c.supported_weight:.2%} supported weight (not accuracy)"
-        )
+        if q.domain and q.domain.complete and q.available:
+            lines.append(
+                f"{len(c.supported)} directions used from "
+                f"{len(q.domain.complete.required)} in the full definition."
+            )
+        else:
+            lines.append(
+                f"{len(c.supported)}/{len(c.required)} directions · "
+                f"{c.supported_weight:.2%} supported weight (not accuracy)"
+            )
+        if q.partial and q.available:
+            originals = {
+                source.direction.key
+                for item in c.supported.values()
+                for source in item.originals
+            }
+            lines.append(
+                "Original directions · " + ", ".join(map(_angle, sorted(originals)))
+            )
+            if not {Origin.HORIZONTAL_SYMMETRY, Origin.VERTICAL_SYMMETRY} & q.origins:
+                lines.append("No symmetry used.")
         lines.append("\nDirection support")
         for kind in sorted({e.kind for e in c.supported.values()}):
             angles = sorted(key for key, e in c.supported.items() if e.kind == kind)
@@ -182,7 +263,7 @@ def describe(q: ResultQuality) -> str:
                 title + " · " + ", ".join(sorted(x.replace("_", " ") for x in items))
             )
     for note in q.diagnostics:
-        if note.code in (Reason.DEPENDENCY, Reason.INSUFFICIENT_FRONT):
+        if note.code not in _REASONS or note.code == Reason.DEPENDENCY:
             continue
         reason = _REASONS[note.code]
         if reason not in lines:

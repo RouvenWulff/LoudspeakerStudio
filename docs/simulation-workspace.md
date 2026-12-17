@@ -107,7 +107,7 @@ zoom and viewing position remain separate per project and version.
    per angle in the menu. Valid directions remain visible. Original
    responses take precedence over enabled system reflections.
 5. **Spinorama** presents each supported result independently. Read
-   acoustic levels on the left. Dashed SPDI, estimated SPDI and ERDI use
+   acoustic levels on the left. All dashed directivity indices use
    an independent range, initially −10 to +20 dB. There are no right-hand
    ticks. Read the actual index in dB with **Measurement Cursor** and edit
    **Directivity index (dB)** separately in **Axis Settings**.
@@ -232,6 +232,23 @@ estimates integrated rear energy for mainly forward-radiating designs.
 With horizontal measurements alone, **Curves → Result details → Sound
 Power (Estimated)** identifies missing vertical front coverage. Both
 planes need support through ±90°. Enabling E90 alone cannot supply it.
+
+For seven horizontal measurements from 0° to +90° in 15° steps, start
+with the three assumptions off. With fresh preferences the plot shows
+**On Axis**, **Listening Window (Partial)** and **Available-Angle Energy
+Average**. Under **Curves**, optionally select **Available-Angle DI**,
+**Horizontal Reflections (Partial)** or **Horizontal Reflections DI
+(Partial)**. Inspect the latter's inputs in **Result details**. The
+rear group uses +90° alone. No floor or ceiling is included. Complete
+Early Reflections and the full window lack required directions. ERDI,
+SPDI and PIR still need their complete inputs.
+
+With all required reflection angles except 180°, **Early Reflections
+(Partial Rear)** becomes selectable, as does **ERDI (Partial Rear)**
+with the regular window. Both start hidden. More complete definitions
+take precedence even when hidden. If coverage changes back, each entry
+recovers its own choice. Display changes apply across designs, crossover
+versions and restarts without editing the project or rerunning the solver.
 
 To restore the new display defaults on an existing installation, check
 **Available-Angle Energy Average** in Spinorama's **Curves** menu when

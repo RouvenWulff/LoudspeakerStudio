@@ -46,7 +46,9 @@ establish an error bound. Select a smaller limit for rapid changes.
   calculated sum does not mean a measured loudspeaker. Follow the sum's
   individual paths and the [support classifications](result-quality.md).
 - `quality` maps the seven regular curve names, five reflection groups,
-  AAEA and two estimated metrics to their own `ResultQuality` objects.
+  AAEA, two estimated metrics and six [restricted definitions](spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
+  to 21 `ResultQuality` objects. Each energy report retains its original
+  15 entries. The additional six use that same report as input.
   Read the curve's **own** grid. Read dependencies from that result when
   inspecting an index or PIR. A dependency can use a narrower grid than
   its standalone counterpart. `reports` retains the initial assessment
@@ -175,6 +177,16 @@ paths on each necessary overlap and retain the relevant report entry.
 A narrow rear sweep cannot reduce the standalone Listening Window.
 Retry individual mixed-grid brackets on their own overlaps for the
 directional view. Never resample a completed dB curve through a null.
+
+Only the original definitions request common grids. Derive the partial
+window on the Listening Window report and Available-Angle DI on the
+AAEA report. Use the ER report for the horizontal pair and partial rear
+level, and ERDI for the partial rear index. Keep a wider valid restricted
+band unless a more complete definition takes priority. Each index uses
+the two dependencies from a single assessment. If the existing solved
+bands cannot support both inputs, leave the index unavailable. No new
+electrical solve, independent resampling or implicit consent is involved.
+See the [live comparison](#phase-722-b-live-comparison).
 
 The input model rejects nonfinite and mismatched sample arrays. There
 is no marker for an undocumented gap between finite original samples.
@@ -540,3 +552,113 @@ no worker requests. After each burst the final AAEA samples matched a
 fresh calculation exactly. Median times were similar, with somewhat
 higher full-set cursor and edit P95. A short offscreen test cannot
 resolve small timing differences or establish native responsiveness.
+
+## Phase 7.2.2-B live comparison
+
+Apple Silicon, Python 3.13.18, Qt 6.12.1 Offscreen, 1440 × 900. Compare
+3ea7f04 to the working implementation with the same serialized projects,
+component IDs, fresh local settings and warmed windows. The 7 inputs are
+H+ at 15° intervals through 90°. The 13 inputs add V+ with both plane
+symmetries and E90 enabled. The 70 inputs are complete. All other cases
+leave the three options off. Values are **median / P95 / maximum in ms**.
+
+### Restricted calculation only
+
+On an already assessed 958-frequency report, five warm-ups then 50 calls
+to `partial_metrics` per cell. The baseline had no such stage. This
+includes all six decisions, calculations and quality records. It excludes
+network, interpolation, event scheduling and rendering.
+
+| Ways | 7 | 13 | 70 |
+| --- | ---: | ---: | ---: |
+| 1 | 0.966 / 1.027 / 1.093 | 1.639 / 1.714 / 1.808 | 0.315 / 0.333 / 0.369 |
+| 2 | 1.017 / 1.170 / 1.501 | 1.794 / 2.146 / 2.207 | 0.320 / 0.339 / 0.393 |
+| 3 | 0.995 / 1.048 / 1.099 | 1.735 / 1.931 / 2.110 | 0.333 / 0.352 / 0.405 |
+| 4 | 1.014 / 1.119 / 1.160 | 1.798 / 1.901 / 1.913 | 0.345 / 0.371 / 0.412 |
+
+Profiling found repeated log-energy reductions in the index calculation.
+Keeping the immutable correction from each mean before adding its peak
+reduced initial 7/13 input medians of about 2.2/4.9 ms. The existing
+centered calculation remains available for means without the stored term.
+[Reference checks](spinorama.md#evidence-and-limits) verified identical
+existing outputs. Complete coverage skips the redundant partial curves.
+
+### Rapid editing and overlapping requests
+
+Five bursts of eight E24 steps on L0 per case, down on steps 1, 4 and 7,
+otherwise up. Process events after each step without waiting for the
+worker. Edit measures the synchronous callback. Settle measures from the
+last edit through publication and three event passes. Grab measures a
+separate capture of all six panels after each burst. Worker times span
+the background request including thread scheduling. Depending on
+replacement, 15 to 40 jobs completed per 40 edits. The last published
+curves matched a fresh calculation exactly. These intervals overlap
+and cannot be summed.
+
+| Ways / inputs | Edit before | Edit after | Settle before | Settle after |
+| --- | ---: | ---: | ---: | ---: |
+| 1 / 7 | 13.06 / 13.64 / 14.64 | 13.35 / 19.38 / 26.58 | 51.11 / 54.03 / 54.08 | 54.17 / 59.64 / 60.88 |
+| 1 / 13 | 9.69 / 13.06 / 13.18 | 10.06 / 12.57 / 12.84 | 63.28 / 66.68 / 67.29 | 56.44 / 65.44 / 66.42 |
+| 1 / 70 | 11.76 / 14.75 / 16.18 | 11.85 / 14.42 / 15.61 | 129.51 / 134.61 / 135.73 | 121.14 / 123.06 / 123.50 |
+| 2 / 7 | 17.40 / 18.47 / 19.43 | 17.47 / 18.67 / 19.88 | 58.36 / 58.79 / 58.84 | 58.10 / 59.24 / 59.32 |
+| 2 / 13 | 11.86 / 17.48 / 19.35 | 12.64 / 17.04 / 17.35 | 63.84 / 76.56 / 79.05 | 68.46 / 75.63 / 77.41 |
+| 2 / 70 | 16.28 / 21.25 / 21.85 | 16.03 / 20.36 / 21.20 | 149.93 / 156.65 / 156.83 | 136.29 / 141.04 / 141.21 |
+| 3 / 7 | 25.67 / 27.86 / 27.97 | 25.51 / 27.27 / 28.04 | 74.65 / 79.05 / 79.75 | 76.95 / 79.60 / 79.68 |
+| 3 / 13 | 16.20 / 24.52 / 26.30 | 16.13 / 25.08 / 25.44 | 80.22 / 98.10 / 101.37 | 80.49 / 83.56 / 84.23 |
+| 3 / 70 | 25.52 / 31.62 / 32.89 | 25.13 / 32.39 / 35.25 | 188.53 / 194.95 / 195.39 | 193.56 / 198.18 / 198.49 |
+| 4 / 7 | 31.82 / 33.71 / 33.96 | 31.89 / 33.11 / 33.64 | 83.19 / 83.71 / 83.77 | 84.22 / 85.43 / 85.49 |
+| 4 / 13 | 19.74 / 29.43 / 29.73 | 19.84 / 29.68 / 30.18 | 84.99 / 85.64 / 85.77 | 84.54 / 111.27 / 117.80 |
+| 4 / 70 | 31.08 / 36.82 / 39.80 | 30.80 / 40.55 / 73.40 | 221.00 / 222.43 / 222.69 | 218.96 / 227.13 / 229.12 |
+
+| Ways / inputs | Worker before | Worker after | Grab before | Grab after |
+| --- | ---: | ---: | ---: | ---: |
+| 1 / 7 | 27.30 / 35.48 / 36.79 | 7.01 / 37.11 / 37.58 | 3.87 / 4.03 / 4.05 | 4.36 / 4.55 / 4.59 |
+| 1 / 13 | 33.28 / 56.60 / 57.94 | 35.50 / 56.97 / 57.32 | 9.97 / 10.03 / 10.03 | 10.01 / 10.15 / 10.17 |
+| 1 / 70 | 96.58 / 125.30 / 126.17 | 93.50 / 118.46 / 120.58 | 19.18 / 20.34 / 20.58 | 19.22 / 19.46 / 19.49 |
+| 2 / 7 | 7.69 / 39.84 / 40.08 | 8.82 / 40.45 / 41.47 | 3.79 / 4.27 / 4.38 | 4.25 / 4.51 / 4.58 |
+| 2 / 13 | 37.33 / 63.51 / 63.96 | 36.95 / 57.55 / 61.01 | 10.08 / 10.88 / 10.89 | 9.85 / 10.36 / 10.41 |
+| 2 / 70 | 118.33 / 151.47 / 165.86 | 114.07 / 138.78 / 141.87 | 20.39 / 23.10 / 23.30 | 19.76 / 20.84 / 20.86 |
+| 3 / 7 | 11.46 / 45.69 / 48.47 | 12.65 / 46.99 / 49.63 | 4.10 / 4.73 / 4.86 | 4.50 / 5.27 / 5.42 |
+| 3 / 13 | 46.30 / 63.39 / 68.59 | 45.93 / 60.95 / 63.50 | 10.83 / 15.52 / 16.05 | 10.57 / 13.22 / 13.79 |
+| 3 / 70 | 159.05 / 209.99 / 217.12 | 157.83 / 198.91 / 225.48 | 20.31 / 25.46 / 26.42 | 20.39 / 25.23 / 26.20 |
+| 4 / 7 | 13.52 / 49.56 / 51.11 | 14.57 / 50.78 / 51.44 | 4.18 / 4.71 / 4.80 | 4.52 / 4.70 / 4.74 |
+| 4 / 13 | 49.53 / 69.11 / 73.70 | 51.09 / 66.10 / 72.54 | 10.97 / 11.20 / 11.22 | 10.94 / 11.18 / 11.20 |
+| 4 / 70 | 182.54 / 234.94 / 236.81 | 178.53 / 216.04 / 217.14 | 21.12 / 23.09 / 23.30 | 21.10 / 26.13 / 27.12 |
+
+### Project and version replacement
+
+For three ways, alternate two versions four times before waiting, six
+bursts. For project replacement open the two-way and then the three-way
+file without waiting between opens, five pairs. Include publication and
+check the final version or project identity.
+
+| Ways / inputs | Versions before | Versions after | Projects before | Projects after |
+| --- | ---: | ---: | ---: | ---: |
+| 3 / 7 | 139.30 / 140.57 / 140.85 | 142.01 / 143.51 / 143.76 | 105.13 / 106.16 / 106.26 | 114.85 / 115.11 / 115.16 |
+| 3 / 13 | 136.69 / 141.47 / 142.72 | 137.48 / 138.71 / 138.88 | 136.47 / 137.01 / 137.13 | 137.25 / 137.40 / 137.42 |
+| 3 / 70 | 277.16 / 282.22 / 282.87 | 269.48 / 273.31 / 274.15 | 326.67 / 350.04 / 350.68 | 323.34 / 326.88 / 327.01 |
+
+### Interpreting variability
+
+The first comparison saw a 73.40 ms four-way full-set edit and a
+117.80 ms four-way front-set settle. Reversing run order for one and
+four ways with ten bursts gave a 41.68 ms full-set edit maximum versus
+59.30 before, but the four-way front-set settle maximum reached
+139.72 versus 86.36 ms. That run also showed longer tails in event
+processing and capture. A focused repeat with 30 bursts (240 edits per
+build, four ways, 13 inputs) measured the following.
+
+| Interval | Before | After |
+| --- | ---: | ---: |
+| Edit | 19.22 / 29.39 / 34.68 | 19.24 / 29.32 / 29.94 |
+| Edit including event processing | 42.40 / 49.06 / 62.67 | 43.29 / 50.06 / 64.62 |
+| Worker | 48.85 / 71.75 / 82.53 | 49.86 / 68.63 / 80.26 |
+| Settle | 85.18 / 95.28 / 95.57 | 86.02 / 94.16 / 95.12 |
+| Grab | 10.94 / 11.55 / 11.72 | 10.98 / 11.34 / 11.62 |
+
+178 versus 177 worker jobs completed. The longer run did not reproduce
+the earlier large spikes. The short runs have few tail observations and
+variable overlap. Their worst cases remain relevant for native review.
+No consistent large callback slowdown emerged. Offscreen timings cannot
+establish perceived latency on a physical display. Check rapid edits,
+wiring and project changes under normal native display load.

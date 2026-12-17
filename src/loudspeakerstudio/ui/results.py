@@ -26,6 +26,7 @@ from loudspeakerstudio.application.simulation import (
 )
 from loudspeakerstudio.application.spatial import SpatialSettings, SpatialSnapshot
 from loudspeakerstudio.models import DriverElement, MeasurementPlane
+from loudspeakerstudio.simulation.quality import Reason
 from loudspeakerstudio.simulation.spatial import Direction as Polar
 
 from .appearance import Theme
@@ -41,6 +42,7 @@ from .spatial_details import (
     GROUPS,
     INDEX,
     NAMES,
+    RANKS,
     curve_hint,
     details,
     unavailable_reason,
@@ -321,8 +323,8 @@ class ResultsController:
         self._requested: SpatialSettings | None = None
         self.preferences = Preferences(settings, self._schedule, self._mode)
         self.spin_menu = TraceMenu[str](diagrams.power)
-        self.spin_menu.hidden = self.preferences.hidden_spinorama()
-        self.spin_menu.save_selection = self.preferences.save_hidden_spinorama
+        self.spin_menu.hidden = self.preferences.spinorama_selection()
+        self.spin_menu.save_selection = self.preferences.save_spinorama_selection
         self.spin_menu.details = self._details
         self.settings_button = QToolButton()
         self.settings_button.setText("⚙")
@@ -567,14 +569,15 @@ class ResultsController:
         absolute = set()
         problems = []
         if self.snapshot:
-            for rank, name in enumerate(k for names in GROUPS.values() for k in names):
+            for name, rank in RANKS.items():
                 q = self.snapshot.quality[name]
                 c = q.curve
                 hz, db = c.frequency_hz, c.level_db
                 if not q.available or hz is None or db is None:
-                    problems.append(
-                        NAMES.get(name, name) + " · " + unavailable_reason(q)
-                    )
+                    if not any(d.code == Reason.SUPERSEDED for d in q.diagnostics):
+                        problems.append(
+                            NAMES.get(name, name) + " · " + unavailable_reason(q)
+                        )
                     continue
                 if name not in INDEX and c.reference:
                     absolute.add(c.reference.absolute)

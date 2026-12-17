@@ -1,5 +1,48 @@
 # Development status
 
+## Phase 7.2.2-B checkpoint authorized, native acceptance pending
+
+Implementation and automated scientific and technical validation are
+complete. The owner authorized the Git checkpoint on main and the push
+to origin/main before native acceptance. Native review is deferred to
+the next session on 18 December 2026.
+
+Starting point on main was 3ea7f04 with a clean tree and matching remote.
+The owner approved the 7.2.2-A research. Its local archive is the sibling
+directory `LoudspeakerStudio-Research-7.2.2-A-20261217/` outside this
+checkout. All 21 entries in MANIFEST.sha256 verified before and after
+replay, 22 files including the manifest, 378,135,163 bytes. Manifest SHA-256
+`b410d31253b3788257d5235009781b5b43b158a6120c6a5b26de09e04e95d023`.
+No independent backup was verified. Neither raw data nor generated study
+datasets are distributed with the application.
+
+The [six restricted metrics](spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
+use the existing summed system directions and solved grids. The
+[quality records](result-quality.md#restricted-results-in-phase-722-b)
+keep complete, partial and estimated definitions distinct. For seven H+
+measurements, [Spinorama](simulation-workspace.md#spatial-analysis) starts
+with On Axis, Listening Window (Partial) and the existing dotted AAEA.
+The three additional horizontal results and the two partial rear results
+are opt-in when supported. All six choices persist locally. Schema 3,
+scientific settings, dependencies and pixel criteria are unchanged.
+
+On Apple Silicon with Python 3.13.18 and PySide6 6.12.1, the baseline
+passed 2,088 of 2,096 tests. Phase 7.2.2-B passed 2,120 of 2,128 tests
+with Qt Offscreen and warnings as errors. Each run skipped the same
+eight longdouble precision and range cases. All 203 targeted UI tests
+passed at 2×. Ruff lint and format, strict mypy, pip check and isolated
+imports of 16 simulation modules passed. [Research comparisons](spinorama.md#evidence-and-limits)
+reproduced 260 partial curves. [Live measurements](live-spatial.md#phase-722-b-live-comparison)
+include overlapping edits and version and project replacement.
+
+Native acceptance remains pending. Check seven H+ angles, asymmetric
+bilateral and complete projects, changing coverage with saved selections,
+actual DI readings, light and dark themes, narrow windows, rapid schematic
+changes, version switching and closing during an update. Offscreen checks
+do not establish native latency. The VituixCAD comparison still needs
+matched numerical exports. After native acceptance, the next development
+phase is [7.3 – Sonograms](spinorama.md#approved-roadmap). It has not begun.
+
 ## Phases 7.1.4-B, 7.1.4-C, 7.2 and 7.2.1 completed
 
 The owner approved the combined implementation after native visual
@@ -41,9 +84,8 @@ The visual approval does not establish quantitative native performance.
 Check rendering latency during overlapping calculations, rapid schematic
 edits, cursor motion, project changes and shutdown on the native display.
 Phase 7.4 will simplify [diagram headers](ui-design-guidelines.md#diagram-headers-in-phase-74).
-After the checkpoint prioritize Phase 7.2.2-A research on
-[practical analysis with incomplete angular coverage](spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
-before Phase 7.3. Neither package has started.
+The subsequent 7.2.2-A investigation and 7.2.2-B implementation are
+covered above.
 
 ## Initial combined package for phases 7.1.4-B, 7.1.4-C and 7.2
 

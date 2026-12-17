@@ -233,8 +233,15 @@ Only the active plot highlights the selected curve and shows its Data Tip.
 Manual calibration and measurement voltage controls are deferred.
 
 The [Spinorama Python modules](docs/spinorama.md) provide spatial
-averaging, seven metrics, local angular interpolation and optional
+averaging, seven regular metrics, local angular interpolation and optional
 horizontal and vertical symmetry. Both assumptions default to off.
+Seven horizontal measurements from 0° to +90° at 15° intervals support
+**Listening Window (Partial)** by default. In **Curves**, optionally show
+**Available-Angle DI**, **Horizontal Reflections (Partial)** and its DI.
+With both planes and only 180° missing from the reflection groups,
+**Early Reflections (Partial Rear)** and its DI have separate entries.
+These [limited domains](docs/spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
+cannot supply full Sound Power or PIR.
 The [supplementary energy API](docs/rear-energy.md) provides an
 Available-Angle Energy Average. For suitable conventional front radiators,
 explicitly enabling E90 adds Estimated Sound Power and Estimated SPDI

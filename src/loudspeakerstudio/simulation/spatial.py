@@ -200,6 +200,7 @@ class SpatialAverage:
 
     contributions: tuple[tuple[DirectionalResponse, float], ...]
     _db: bytes = field(repr=False)
+    _correction: bytes | None = field(default=None, repr=False)
 
     @property
     def reference(self) -> SpatialReference:
@@ -214,7 +215,7 @@ class SpatialAverage:
         return np.frombuffer(self._db, np.float64)
 
 
-def _mean(levels: Real, weights: Real) -> Real:
+def _mean(levels: Real, weights: Real, *, correction: Real | None = None) -> Real:
     # Center before logarithmic weight addition. A tiny weight can still
     # dominate if it belongs to a loud direction. Never form w / sum(w).
     peak = levels.max(axis=0)
@@ -230,7 +231,12 @@ def _mean(levels: Real, weights: Real) -> Real:
         offsets = (levels[:, active] - peak[active]) / db_per_neper
         numerator = np.logaddexp.reduce(offsets + log_w[:, None], axis=0)
         denominator = np.logaddexp.reduce(log_w)
-        peak[active] += db_per_neper * (numerator - denominator)
+        offset = db_per_neper * (numerator - denominator)
+        if correction is not None:
+            # Keep the pre-addition term. Subtracting rounded absolute
+            # levels later would lose small contrasts at extreme offsets.
+            correction[active] = offset
+        peak[active] += offset
     if not np.isfinite(peak[active]).all():
         raise ValueError("Spatial mean outside numerical range")
     return peak
@@ -314,8 +320,9 @@ def energetic_average(
         selected.append((response, weight))
     _check_sources(selected)
     levels = np.stack([r.level_db for r, _ in selected])
-    result = _mean(levels, np.array([w for _, w in selected]))
-    return SpatialAverage(tuple(selected), result.tobytes())
+    correction = np.zeros(levels.shape[1])
+    result = _mean(levels, np.array([w for _, w in selected]), correction=correction)
+    return SpatialAverage(tuple(selected), result.tobytes(), correction.tobytes())
 
 
 def solid_angle_sr(

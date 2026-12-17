@@ -36,6 +36,7 @@ from loudspeakerstudio.simulation import (
 from loudspeakerstudio.simulation.acoustic import prepare_recording
 from loudspeakerstudio.simulation.angular import Observation, Symmetry, interpolate
 from loudspeakerstudio.simulation.energy import RearEstimation, analyze_sweep
+from loudspeakerstudio.simulation.partial import PARTIAL_NAMES, partial_metrics
 from loudspeakerstudio.simulation.quality import BinState, Origin, Reason, assess
 from loudspeakerstudio.simulation.spatial import Direction, DirectionalResponse
 from loudspeakerstudio.simulation.spinorama import SOUND_POWER_WEIGHTS
@@ -170,8 +171,11 @@ def test_passive_response_and_full_grid(ways: int) -> None:
         assert solves.call_count == 1
     assert len(r.directions) == 142
     assert all(
-        v.available for k, v in r.quality.items() if not k.startswith("Estimated")
+        v.available
+        for k, v in r.quality.items()
+        if not k.startswith("Estimated") and k not in PARTIAL_NAMES
     )
+    assert all(not r.quality[k].available for k in PARTIAL_NAMES)
     assert not r.quality[EST].available
     assert not r.quality[SP].estimated
     assert Origin.HORIZONTAL_SYMMETRY not in r.quality[SP].origins
@@ -245,11 +249,13 @@ def test_front_sweeps_and_legacy_results(h: bool, v: bool, count: int) -> None:
             estimation=RearEstimation.E90_V1,
         )
     )
+    expected = {**direct.results, **partial_metrics(direct)}
+    assert r.quality.keys() == expected.keys()
     for k, q in r.quality.items():
-        assert q.available == direct[k].available
+        assert q.available == expected[k].available
         if q.available:
-            assert_array_equal(q.curve.level_db, direct[k].curve.level_db)
-            assert q.origins == direct[k].origins
+            assert_array_equal(q.curve.level_db, expected[k].curve.level_db)
+            assert q.origins == expected[k].origins
     coverage = r.quality[AA].coverage
     assert coverage and len(coverage.supported) == count
     assert r.quality[EST].estimated == (h and v)

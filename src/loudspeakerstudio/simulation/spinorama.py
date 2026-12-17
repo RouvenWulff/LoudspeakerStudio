@@ -135,6 +135,8 @@ def _difference(window: SpatialAverage, other: SpatialAverage) -> Real:
     def components(mean: SpatialAverage) -> tuple[Real, Real]:
         levels = np.stack([r.level_db for r, _ in mean.contributions])
         peak = levels.max(axis=0)
+        if mean._correction is not None:
+            return peak, np.frombuffer(mean._correction, np.float64)
         active = np.isfinite(peak)
         with np.errstate(over="ignore"):
             levels[:, active] -= peak[active]

@@ -124,7 +124,8 @@ at the reference axis. Two further instances display the system levels for
 all valid directions in their respective planes. `ui.results.TraceMenu`
 tracks visibility by component UUID, signed angle or Spinorama result
 name independently for each instance. Spinorama saves explicit hidden
-names in local preferences. Rendering never feeds back into the sum. Empty angular grids imply
+names and explicit opt-ins for optional partial results in separate local
+preferences. Rendering never feeds back into the sum. Empty angular grids imply
 no measured coverage. Spinorama uses an independent internal DI scale.
 
 Each workspace links its compatible inspection instances as a group.
@@ -289,6 +290,12 @@ the scope of frequency consent require separate review.
 background work and replaces queued requests. The GUI thread refreshes
 conventional results and publishes only the current spatial snapshot.
 See [ownership and scheduling](live-spatial.md#desktop-analysis).
+
+The Qt-free [partial calculations](../src/loudspeakerstudio/simulation/partial.py)
+consume the existing energy inventory and quality report on each solved
+band. They own no cache, request or network solver. The snapshot exposes
+their quality entries beside regular and estimated results. Stable names
+retain separate visibility choices when a definition takes precedence.
 
 The Spinorama adapter reuses TraceDiagram, the logarithmic frequency
 view, curve layers, finite-sample masks, plot cache, cursor and hover.
