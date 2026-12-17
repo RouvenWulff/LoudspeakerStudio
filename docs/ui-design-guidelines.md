@@ -550,7 +550,50 @@ Check narrow and wide diagrams, long titles, minimum window dimensions,
 enlarged fonts, high-DPI scaling and both themes. Cover configurable
 layouts, maximized individual diagrams, Spinorama and both sonogram
 orientations. Avoid overlap, clipping and unnecessary truncation of
-controls. Refine the exact responsive behavior during Phase 7.4.
+controls. Include the Directivity sign selectors in these checks.
+Refine the exact responsive behavior during Phase 7.4.
+
+#### Planned spatial controls in Phase 7.1.4
+
+Make **Spatial Calculation Settings** easy to reach while editing a
+crossover. Offer **Assume horizontal symmetry** and **Assume vertical
+symmetry** independently, initially off. Explain that an available
+opposite response may fill a missing direction in that plane and that
+originals always take precedence. Update affected calculations on change
+without repeated dialogs. Treat these as project or version decisions
+pending persistence review.
+
+In each Directivity header, place a compact segmented control or equivalent
+beside **Curves**. **Positive** includes 0° and positive angles,
+**Negative** includes 0° and negative angles and **Both** includes all
+signs. Keep 0° neutral, distinct and initially visible. Remember individual
+visibility choices even for 0° when switching modes. Start with original
+and available reflected angles. Allow supported interpolated curves
+without showing every 5° point by default. Omit unavailable traces.
+Measured negative angles need no symmetry setting.
+
+Match colors by absolute angle. In Both draw positive angles solid and
+negative angles dashed. Either single side may be solid. Use labels or
+Data Tips for measured, reflected, interpolated and combined origins.
+Keep hover highlighting effective for every style. Preserve this distinction
+in Spinorama, sonograms and configurable diagrams. Restore the two sign
+filters independently across project changes and restarts from local
+settings. All display and inspection choices leave calculations and
+project modification state intact.
+
+#### Planned context menu consistency
+
+Coordinate shared conventions in Phase 7.4 and general UI refinement.
+Use separators between populated groups only. Keep common actions in
+the same order throughout the application.
+
+- In current and future diagrams, including Spinorama and sonograms,
+  group **Axis Settings** and **Reset View** first. Separate applicable
+  tools such as **Show Phase**, **Measurement Cursor** and **Show Min/Max**.
+- In component, driver, wire, multi-selection and other schematic menus,
+  place destructive actions last in their own group. For a passive
+  component show **Rotate**, a separator and **Delete**. For a driver
+  show **Rotate** and **Invert**, then a separator and **Delete**.
 
 ## Drivers and Crossover diagram interactions
 

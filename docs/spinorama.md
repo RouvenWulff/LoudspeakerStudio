@@ -5,7 +5,9 @@ and [analytical tests](../tests/test_spatial.py). Import directly from
 `loudspeakerstudio.simulation.spatial`. This Qt-free module has no application,
 file format or diagram integration. Phase 7.1.2 adds
 [seven calculations](../src/loudspeakerstudio/simulation/spinorama.py) and
-[metric tests](../tests/test_spinorama.py).
+[metric tests](../tests/test_spinorama.py). Phases 7.1.3-A and 7.1.3-B
+add [local interpolation](#angular-interpolation-713-a) and
+[optional reflection](#independent-plane-symmetry-713-b).
 
 ## From drivers to directions
 
@@ -457,13 +459,187 @@ live processing could reuse unchanged raw driver estimates across crossover
 edits when supports, references, frequency grids and phase policies remain
 unchanged. No cache or worker was introduced.
 
+## Independent plane symmetry (7.1.3-B)
+
+For one specified dataset and plane, assume complex pressure
+`p(f, −θ) = p(f, θ)` only where the opposite direction is missing.
+The acoustic assumption applies in either direction. A real +120° sample
+can supply −120°. Neither +60° nor +90° supplies a rear angle. Use
+`Symmetry(horizontal=True)`, `Symmetry(vertical=True)`, both flags or
+neither. Both default to false. Never infer them from geometry, driver
+placement, filenames or gaps. In particular, vertical driver spacing
+and crossover interference can produce strongly asymmetric radiation.
+
+Use the existing physical keys. Full turns, signed zero, the shared
+forward axis and the shared ±180° rear axis retain their identities.
+Resolve duplicate acquisitions explicitly before processing, including
+two recordings of 0°. Neither axis produces a copy. Both signs of any
+measured pair survive unchanged even when they disagree. Such disagreement
+casts doubt on the assumption elsewhere. No level or phase threshold
+can establish validity for other angles or frequencies.
+
+### Using the angular API
+
+Call `apply_symmetry(originals, symmetry=policy, unavailable=failed)`
+for a deterministic inventory in physical key order. For target angles,
+query the originals directly. For example, given compatible system
+observations and a justified 15° maximum spacing, use
+
+```python
+from loudspeakerstudio.simulation.angular import Symmetry, interpolate
+from loudspeakerstudio.simulation.spinorama import SOUND_POWER_WEIGHTS, spinorama
+
+policy = Symmetry(horizontal=True, vertical=True)
+results = interpolate(
+    originals,
+    [d for d, _ in SOUND_POWER_WEIGHTS],
+    max_gap_deg=15,
+    symmetry=policy,
+    unavailable=failed,
+)
+metrics = spinorama([r.spectrum for r in results if r.spectrum is not None])
+```
+
+Keep all results and the upstream causes of failed observations. Supply
+their physical directions in `unavailable` so they block replacement
+and adjacent interpolation (`unusable_original`). Omitting a failed
+acquisition would make it indistinguishable from an unmeasured angle.
+Duplicate keys raise an error. A copy retains the source reference,
+calibration state, frequency grid, magnitude, phase and timing evidence.
+Read-only buffers are shared. There is no conjugation, delay, polarity
+change, normalization or phase reconstruction. Missing phase stays missing,
+and a coherent null retains its zero pressure and undefined phase.
+Combining responses still requires compatible grids, references and
+engine evidence. Reflection cannot repair a conflict.
+
+| Result | Evidence |
+| --- | --- |
+| Exact original | `method == "measured"` identifies the original input, which can itself be a calculated sum. Inspect its source. |
+| Direct reflection | `method == "symmetry"`, target in `requested`, original in `observations` and `spectrum.reflected_from` |
+| Local interpolation | Original observations, interpolation method and `interval_deg`, empty `symmetry_sources` |
+| Both operations | Interpolation with nonempty `symmetry_sources` giving the original plane and angles reflected into the bracket |
+
+Spatial contributions retain the two interpolation supports and any
+underlying reflection links. The inventory records `shared_axis`,
+`symmetry_disabled`, `opposite_measured`, `opposite_generated` or
+`opposite_unusable` on originals. Inspect the requested result for
+missing phase, unsupported coverage, excessive spacing and conflicts.
+No processing step turns a generated spectrum into a new observation.
+
+### Order and independent references
+
+1. Reserve every original and failed direction. Return any exact original
+   first. Use an exact reflection for a missing counterpart to avoid
+   another interpolation.
+2. At intermediate angles prefer adjacent originals within the allowed
+   spacing, even when a reflected sample lies between them. Preserve
+   incompatibility diagnostics on that interval.
+3. Only for absent or too-wide brackets try adjacent supports including
+   direct reflections. Never bridge a missing forward axis with a
+   reflected pair. Retain the open rear seam, gap limit, linear pressure
+   magnitude and phase rules of 7.1.3-A. No extrapolation is permitted.
+
+The [symmetry tests](../tests/test_symmetry.py) compare three routes on
+5° and 10° targets from 15° samples. For a synthetic symmetric field,
+let a be the absolute angle in degrees and f the frequency in Hz.
+The reference pressure is
+`(1 − a f / 1440000) exp(−2πi f (0.0007 + a / 360000))`.
+Reflecting samples before interpolation, evaluating the original side
+then assigning that value to the opposite target, and interpolating a
+separately sampled two-sided field agree within 2 × 10⁻¹⁴ absolute
+complex pressure. This equivalence relies on the symmetric field and
+matching support. It does not justify recursive processing.
+
+For unit pressure at 0° and +15° but four units at −15°, the measured
+bracket gives three at −10° (9.5424 dB). Reflecting the interpolated +10°
+would give one (0 dB). An extra +6° observation can supply −6° directly
+without displacing the measured bracket at −10°. In a two-driver vertical
+test the system cancels at −15° and gives 0.4 Pa at +15°. Both survive.
+Only the absent −30° receives the +30° sum of 0.2 + 0.2i Pa.
+
+For isotropic and signed ideal dipole pressure (cos θ), 36 unique
+originals including the rear axis plus 34 reflections reproduce all
+seven curves of the full 70-direction references exactly. The dipole
+checks include zero pressure at ±90° and the rear sign change.
+
+### Practical coverage
+
+Use 0° through +90° in 15° steps per plane with one shared 0° and a 15°
+gap limit. H and V denote horizontal and vertical. Counts refer to unique
+supported directions on the prescribed 70-point grid. Each case supplies
+On Axis. Angles in the last two columns are missing, in degrees.
+
+| Input and enabled planes | Supported | Missing LW | Missing Early Reflections |
+| --- | ---: | --- | --- |
+| Both sweeps, neither enabled | 19 | H −10 to −30, V −10 | H −10 to −90, floor, 180 |
+| A. H sweep only, H enabled | 19 | V ±10 | Floor, ceiling, 180 |
+| B. Both sweeps, H enabled | 28 | V −10 | Floor, 180 |
+| C. Both sweeps, both enabled | 37 | None | 180 |
+| D. C plus asymmetric V −15 and −30 | 37 | None | 180 |
+| E. Irregular, both enabled | 7 | H ±30, V ±10 | H ±30, both side sets, floor, ceiling, 180 |
+
+Floor and ceiling denote the complete groups above. In D the two added
+pressures are 2 and 3 against unit background. LW is 10 log10(97/81) dB.
+E uses H {0, −27, 12, 43, 90} and V {−17, 49}. Only 0 and H ±10, ±20,
+±90 are supported on the metric grid.
+
+C expands 13 originals to 25 directions. The forward 5° grid has 73
+points (13 original, 12 reflected, 24 interpolated, 24 combined).
+The 10° queries use the originals directly and yield 37 points (7, 6,
+12, 12 respectively). Neither grid increases measurement resolution.
+Every row lacks at least H and V ±100° through ±170° at 10° steps and
+the rear axis. Sound Power therefore lacks 51, 51, 42, 33, 33 and 63
+directions respectively. SPDI requires LW and Sound Power, ERDI needs
+LW and Early Reflections, and PIR needs all three. No incomplete group
+is renormalized. These exercises establish no formal CTA-2034-A compliance.
+
+### Integration order for 7.1.4
+
+Scope each call to one driver, one filtered driver or one complete
+system. A symmetric sum can contain asymmetric sources. Individual
+symmetries alone cannot establish system symmetry under arbitrary
+placement. Never propagate a system choice to individual drivers,
+swap drivers or reconstruct acoustic centers.
+
+Establish compatible grids, references and electrical transfers. Use
+supported driver interpolation where necessary with separate justification
+for any driver symmetry. Apply transfer and polarity and sum complex
+pressures per direction. Apply an explicit system assumption only to the
+system dataset, retaining failed originals. Interpolation of summed
+responses has the cancellation limitations discussed above. Only then
+average directional energies and evaluate the seven metrics. Live use
+and persistence still require separate integration.
+
+### Local processing costs
+
+Intel iMac, macOS 15.5, Python 3.13.3, 958 logarithmically spaced bins
+from 20 Hz to 20 kHz with unwrapped phase. Both flags were enabled.
+Five warm-ups preceded 51 timed calls. Separate `tracemalloc` runs measured
+retained and peak additional allocations in KiB, excluding input creation.
+Complex projection rows retain the resulting complex arrays. No solving,
+metric calculation, plotting or application overhead is included.
+
+| Operation | Median ms | P95 ms | Retained / peak KiB |
+| --- | ---: | ---: | ---: |
+| H only, 7 to 13 | 0.165 | 0.285 | 7.9 / 9.7 |
+| Both sweeps, 13 to 25 | 0.344 | 0.469 | 14.0 / 16.9 |
+| Complete, 70 unchanged | 0.460 | 0.618 | 31.6 / 40.8 |
+| Irregular mixed signs, 21 to 35 | 0.375 | 0.482 | 18.3 / 22.0 |
+| Irregular, 70 queries | 4.903 | 5.909 | 612.5 / 644.7 |
+| Both sweeps, 70 queries | 4.808 | 5.641 | 565.7 / 596.1 |
+| Including complex projection | 10.393 | 11.544 | 572.6 / 1228.9 |
+| Both sweeps, 142 queries | 8.341 | 9.635 | 1120.8 / 1150.3 |
+| Including complex projection | 19.741 | 22.300 | 1121.1 / 2327.2 |
+
 ## Approved roadmap
 
 1. **7.1.1** implements the spatial primitives above.
 2. **7.1.2** implements the seven independent Spinorama calculations.
 3. **7.1.3-A** implements supported angular interpolation. **7.1.3-B**
-   will address independent symmetry, **7.1.3-C** rear radiation research
-   and estimation, and **7.1.3-D** consolidated quality and provenance.
+   is complete and approved for independent horizontal and vertical
+   symmetry. **7.1.3-C** will begin with a separate scientific investigation
+   of incomplete rear-hemisphere coverage before any estimation model is
+   selected or implemented. **7.1.3-D** will consolidate quality and provenance.
    Together these phases must support practical 0°, 15°, 30°, 45°, 60°, 75°, 90°
    measurements without demanding a complete standard set for useful
    analysis. Support arbitrary signed regular and irregular sweeps in both
@@ -474,17 +650,24 @@ unchanged. No cache or worker was introduced.
    Reuse this work for sonograms.
 4. **7.1.4** will integrate validated results into live simulation using
    the [combined simulation architecture](architecture.md#spatial-analysis-boundary).
+   Add [Spatial Calculation Settings and independent Directivity filters](product-requirements.md#spatial-settings-and-directivity-in-phase-714).
+   Keep both scientific assumptions off by default and separate from local
+   Positive, Negative and Both view preferences.
 5. **7.2** will replace Power & DI with Spinorama. **7.3** will add
    horizontal and vertical sonograms. **7.4** will provide configurable
    layouts, individual diagram choices, maximization and
    [consistent diagram headers and controls](product-requirements.md#consistent-diagram-headers-and-controls).
+   Carry angular provenance through all three phases. Retain the Curves
+   selector and sign filters and coordinate [context menu grouping](ui-design-guidelines.md#planned-context-menu-consistency)
+   across diagrams and schematic editing during 7.4 and general UI refinement.
 
 Future symmetry controls must be independent per plane. Measured values
 on either side take priority. Never infer vertical symmetry or substitute
 one plane for another. Interpolation between samples gives no evidence
-for the unmeasured rear hemisphere. The first incomplete-angle estimates
-should work with ordinary relative measurements, without mandatory
-absolute calibration or enclosure geometry. Document the assumptions,
+for the unmeasured rear hemisphere. Keep the workflow practical for
+crossover development with ordinary relative 0° to 90° measurements
+in 15° steps. Require no additional measurement procedure, calibration
+or enclosure dimensions. Document the assumptions,
 frequency dependence and limits for low-frequency radiation, dipoles
 and other radiation patterns. Defer advanced diffraction-based estimation
 using enclosure geometry to separate research. Never silently assume

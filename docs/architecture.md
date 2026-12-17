@@ -220,6 +220,18 @@ when planning Phase 7.1.4.
   estimates. Preserve the original supports and method. Reuse the existing
   transfer, polarity and summation logic before energetic averaging.
   Keep estimates separate from original measurement records.
+- Keep [independent plane symmetry](spinorama.md#independent-plane-symmetry-713-b)
+  in `simulation.angular`. Both flags default to false for each dataset.
+  The inventory and target queries share one physical index. Pass failed
+  directions explicitly and preserve upstream reasons. The caller owns
+  dataset identity and must keep driver, filtered driver and complete
+  system assumptions separate. Never infer one from another.
+- A reflected `DirectionalResponse` shares immutable buffers and links
+  to its original through `reflected_from`. Interpolation can reference
+  two original or directly reflected supports. Inspect underlying sums
+  for conflicts even through these links. Keep `AngularResult` for phase,
+  timing, provenance and diagnostics. Feed only original observations to
+  subsequent queries. Curve filters must never select scientific inputs.
 
 ### Phase 7 diagram presentation
 

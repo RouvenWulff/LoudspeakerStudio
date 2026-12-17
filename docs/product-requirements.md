@@ -172,9 +172,9 @@ angles or assign missing ones manually. Report duplicate measurements within
 the same driver and plane, including conflicts with existing measurements.
 Never silently overwrite data.
 
-**Open decision.** If mirroring is offered, default it to off and require
-explicit opt-in separately for each plane. Distinguish mirrored data from
-measurements. Never assume symmetric radiation automatically.
+Keep imported measurements intact. The [scientific symmetry options](spinorama.md#independent-plane-symmetry-713-b)
+require separate opt-in per plane. Never infer acoustic symmetry or label
+a derived response as measured.
 
 ## Data and settings
 
@@ -647,7 +647,7 @@ both plots. Preserve gaps at undefined phase and principal phase wraps.
 Show all valid directional system levels simultaneously in each directivity
 panel, with 0° highlighted when present. Calculate a coherent sum separately
 at each exact measured plane and signed angle. Keep each valid frequency
-range. Never mirror, extrapolate or fill missing data. Identify blocked
+range. The current workspace uses exact directions only. Identify blocked
 directions individually while retaining other valid results. Each plane
 has an independent compact **Curves** menu. All such menus offer individual
 toggles and **Show All**, with no bulk hide command. Allow an empty selection.
@@ -694,6 +694,33 @@ estimation. The following scope includes future diagram work.
 
 Retain the future worst-case and Monte Carlo analyses and display of
 scientifically calculated tolerance envelopes.
+
+### Spatial settings and Directivity in Phase 7.1.4
+
+Provide readily accessible **Spatial Calculation Settings** with independent
+**Assume horizontal symmetry** and **Assume vertical symmetry** options,
+both off by default. Explain that missing directions can use their opposite
+in the same plane and originals always take priority. Preserve recordings.
+Refresh affected live and spatial results on change without recurring
+modal prompts. Store scientific choices with the relevant project or
+crossover version after architecture and persistence compatibility review.
+
+Give each Directivity header its own compact **Positive**, **Negative**
+and **Both** filter. Include 0° in every mode, initially visible. Preserve
+individual **Curves** choices across switches, including a hidden 0°.
+Show originals and available reflected counterparts by default within
+the filter. Support interpolated angles without listing the entire 5°
+grid by default. Omit unavailable traces. Measured negative angles must
+work even with symmetry off.
+
+Match colors at equal absolute angles. In Both use positive solid and
+negative dashed lines and a distinctive neutral 0°. Single sides may
+use solid lines. Indicate provenance separately in labels or Data Tips.
+Retain dynamic highlighting. Persist the two filters independently in
+local settings across projects and restarts. Filters, visibility, line
+style, cursor and hover must preserve project state and the complete
+scientific inputs and results. Carry provenance into Spinorama, sonograms
+and the configurable workspace.
 
 ### Electrical and acoustic phase in Phase 7
 
@@ -745,6 +772,14 @@ diagrams. Prefer three aligned regions with the title on the left,
 and axis controls on the right. Keep **Curves** in a consistent position
 regardless of title length. Refine the responsive layout during Phase 7.4
 using the [header design guidelines](ui-design-guidelines.md#diagram-headers-in-phase-74).
+Allow room for the independent Directivity filters.
+
+Coordinate [context menus](ui-design-guidelines.md#planned-context-menu-consistency)
+in Phase 7.4 and general UI refinement. Use consistent action order and
+separate general view actions from diagram-specific tools, including in
+Spinorama and sonograms. Group schematic component, driver, wire and
+multi-selection actions consistently. Put destructive commands last after
+a separator. Omit empty groups and redundant separators throughout.
 
 #### Directivity sonograms
 

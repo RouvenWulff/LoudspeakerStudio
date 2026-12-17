@@ -212,6 +212,31 @@ An all-silent response remains −∞ dB. No magnitude floor is applied.
 
 ## Planned Phase 7 presentation
 
+Phase 7.1.4 will add [Spatial Calculation Settings](product-requirements.md#spatial-settings-and-directivity-in-phase-714)
+within easy reach of crossover editing. **Assume horizontal symmetry**
+and **Assume vertical symmetry** start off independently. Explain that
+missing angles may use the opposite response in the same plane, with
+original measurements always taking priority. Recalculate affected live
+and spatial results on change without repeated confirmation. Project or
+version storage requires architecture and compatibility review.
+
+Each Directivity header will filter its own **Curves** selection by
+**Positive**, **Negative** or **Both**. Switching preserves selections,
+including the initially visible neutral 0° eligible in every mode.
+Show originals and available reflected counterparts by default. Support
+measured negatives with symmetry off and interpolated directions without
+automatically showing the full 5° grid. Keep gaps. Match colors at ±θ
+and use solid positive and dashed negative curves in Both. Single sides
+may be solid. Identify provenance separately in labels or Data Tips
+and preserve dynamic highlighting across styles.
+
+Restore each plane's mode from local settings across projects and restarts.
+Display filters, visibility, styling, cursor and hover leave the project
+and the full scientific dataset unchanged. Preserve provenance for
+Spinorama, sonograms and the configurable workspace. Phase 7.4 will
+accommodate these controls alongside **Curves** and coordinate
+[context menu groups](ui-design-guidelines.md#planned-context-menu-consistency).
+
 Phase 7 calls for optional electrical impedance phase on Impedance and
 electrical transfer magnitude with optional filter phase on Filter Transfer.
 Distinguish both from Acoustic Phase in labels, axes and controls. Future

@@ -1,5 +1,45 @@
 # Development status
 
+## Phase 7.1.3-B completed and approved
+
+The owner approved independent horizontal and vertical symmetry and
+its automated validation. External validation with real measurements
+remains open. This approval establishes no formal CTA-2034-A compliance.
+
+Based on `0bbb621` on Intel macOS 15.5, Python 3.13.3, NumPy 2.5.5 and
+PySide6 6.12.1. The [scientific angular API](spinorama.md#independent-plane-symmetry-713-b)
+now supports independent horizontal and vertical symmetry. Both are off
+by default. Original measurements and failed observations take priority.
+Retain upstream failures and pass their directions in `unavailable`.
+Reflection and interpolation preserve separate provenance. No live
+simulation, UI, project format or metric weights changed.
+
+Two 0° to 90° sweeps in 15° steps with a shared forward response, both
+assumptions and supported interpolation yield 37 of 70 required directions.
+On Axis and Listening Window are available. The rear axis is missing for
+Early Reflections and 33 directions are missing for Sound Power. Both
+indices and the room prediction remain unavailable. See the [reference
+cases and timings](spinorama.md#practical-coverage).
+
+All 1,946 tests passed in 326.02 s with offscreen Qt and warnings treated
+as errors. No failures or skips. This retains 1,905 existing cases,
+including all eight extended-precision checks, and adds 41 symmetry
+cases. Ruff lint and format, strict mypy, pip check and isolated imports
+of all twelve simulation modules passed. No new native UI or other
+platform acceptance is implied.
+
+The [next scientific phase](spinorama.md#approved-roadmap) is 7.1.3-C.
+After separate authorization, first investigate incomplete rear-hemisphere
+coverage before choosing or implementing an estimation model. Preserve
+ordinary 0° to 90° sweeps in 15° steps for crossover development without
+requiring additional measurements, calibration or enclosure dimensions.
+Distinguish measurements, derived responses and estimates explicitly.
+
+The [7.1.4 settings and Directivity filters](product-requirements.md#spatial-settings-and-directivity-in-phase-714)
+and [shared menu conventions](ui-design-guidelines.md#planned-context-menu-consistency)
+are documented future work. Preserve angular provenance through 7.2 to
+7.4. Phase 4.4 and further platform validation remain outstanding.
+
 ## Measurement Cursor, Data Tips and curve highlighting approved
 
 The owner completed native visual and functional acceptance on the Intel
@@ -10,8 +50,7 @@ covers the combined cursor, diagram-specific Data Tips and independent
 hover interaction. See the [interaction rules](ui-design-guidelines.md#diagram-inspection)
 for all seven plots and the [rendering architecture](architecture.md#curve-highlighting).
 
-The next scientific phase remains [7.1.3-B](spinorama.md#approved-roadmap),
-independent horizontal and vertical symmetry. Phase 7.4 now also includes
+Phase 7.4 also includes
 [consistent diagram headers and controls](product-requirements.md#consistent-diagram-headers-and-controls).
 Header layout changes remain future work.
 
@@ -294,9 +333,8 @@ on the combined revision.
 
 ### Next work requiring separate approval
 
-Follow the [scientific roadmap](spinorama.md#approved-roadmap). Phase
-7.1.3-B addresses horizontal and vertical symmetry independently. Preserve
-measured values and gaps. Later phases address incomplete coverage,
+Follow the [scientific roadmap](spinorama.md#approved-roadmap). Preserve
+measured values and gaps. Remaining phases address incomplete coverage,
 provenance and live integration. Phase 4.4 remains deliberately deferred.
 
 ## Handover to the Apple Silicon MacBook Air
@@ -1407,8 +1445,8 @@ No new platform results for Intel, Windows or Linux.
 - Circuit assignments identify the required measurements.
   Zero driver impedance currently prevents solving. Distance correction and
   derived metrics remain open. Reference evidence requires caller input.
-  See [product requirements](product-requirements.md) for open
-  decisions on mirroring, editor controls, diagrams and smoothing.
+  See [product requirements](product-requirements.md) for the approved
+  symmetry policy and remaining editor, diagram and smoothing decisions.
 
 ## Phase 2.5.1 local validation
 

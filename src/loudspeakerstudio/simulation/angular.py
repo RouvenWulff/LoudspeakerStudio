@@ -1,10 +1,10 @@
-"""Local angular interpolation on original, frequency-aligned polar sweeps."""
+"""Optional reflection and local interpolation of frequency-aligned polar sweeps."""
 
 from __future__ import annotations
 
 from bisect import bisect_left
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from math import log
 from typing import Literal
 
@@ -19,6 +19,25 @@ from .spatial import Direction, DirectionalResponse, PhysicalKey, Real
 from .summation import ReferenceGroup
 
 type PhaseMode = Literal["unknown", "wrapped", "unwrapped"]
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Symmetry:
+    """Explicit pressure symmetry assumptions scoped to one input dataset."""
+
+    horizontal: bool = False
+    vertical: bool = False
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.horizontal, bool) or not isinstance(self.vertical, bool):
+            raise TypeError("Explicit boolean symmetry options required")
+
+    def enabled(self, plane: MeasurementPlane) -> bool:
+        if not isinstance(plane, MeasurementPlane):
+            raise TypeError("Expected a measurement plane")
+        return (
+            self.horizontal if plane == MeasurementPlane.HORIZONTAL else self.vertical
+        )
 
 
 @dataclass(frozen=True, slots=True, init=False, eq=False)
@@ -90,10 +109,25 @@ class AngularResult:
         phase = self.phase_deg
         if s is None or phase is None:
             return None
-        if s.source is not None and s.source.total is not None:
-            return s.source.total.values
+        source = (s.reflected_from or s).source
+        if source is not None and source.total is not None:
+            return source.total.values
         amplitude = _amplitude(s.level_db, 20e-6 if s.reference.absolute else 1.0)
         return _complex_response(amplitude, phase)
+
+    @property
+    def symmetry_sources(self) -> tuple[Direction, ...]:
+        """Actual original directions used under reflection, in support order."""
+        s = self.spectrum
+        if s is None:
+            return ()
+        if s.reflected_from is not None:
+            return (s.reflected_from.direction,)
+        return tuple(
+            r.reflected_from.direction
+            for r in s.supports
+            if r.reflected_from is not None
+        )
 
     @property
     def timing(self) -> ReferenceGroup | None:
@@ -155,71 +189,167 @@ def _phase_between(
     return method, phase.tobytes(), tuple(notes)
 
 
+def _index(
+    observations: Sequence[Observation],
+    symmetry: Symmetry,
+    unavailable: Sequence[Direction],
+) -> dict[PhysicalKey, AngularResult]:
+    if not isinstance(symmetry, Symmetry):
+        raise TypeError("Expected explicit symmetry options")
+    points: dict[PhysicalKey, AngularResult] = {}
+    for obs in observations:
+        if not isinstance(obs, Observation):
+            raise TypeError("Expected original observations")
+        d = obs.spectrum.direction
+        if d.key in points:
+            raise ValueError(f"Multiple observations for {d.key}")
+        points[d.key] = AngularResult(
+            d,
+            (obs,),
+            None,
+            obs.spectrum,
+            "measured",
+            ("missing_phase",) if obs._phase is None else (),
+            obs._phase,
+        )
+    for d in unavailable:
+        if not isinstance(d, Direction):
+            raise TypeError("Expected an unavailable direction")
+        if d.key in points:
+            raise ValueError(f"Multiple observations for {d.key}")
+        points[d.key] = AngularResult(
+            d, (), None, None, "unavailable", ("unusable_original",)
+        )
+    # Only originals participate. Reserve all measured and failed keys first.
+    for (plane, angle), original in tuple(points.items()):
+        if (
+            original.spectrum is None
+            or plane == "axis"
+            or not symmetry.enabled(original.requested.plane)
+            or (plane, -angle) in points
+        ):
+            continue
+        reflected = original.spectrum._reflect()
+        points[reflected.direction.key] = replace(
+            original,
+            requested=reflected.direction,
+            spectrum=reflected,
+            method="symmetry",
+        )
+    return points
+
+
+def apply_symmetry(
+    observations: Sequence[Observation],
+    *,
+    symmetry: Symmetry = Symmetry(),
+    unavailable: Sequence[Direction] = (),
+) -> tuple[AngularResult, ...]:
+    """Expand one dataset, without interpolation, in physical key order.
+
+    Reserve known failed directions in unavailable. Inspect the returned
+    method, diagnostics and original observations for the decision per key.
+    """
+    points = _index(observations, symmetry, unavailable)
+    results = []
+    for (plane, angle), point in sorted(points.items()):
+        if point.method == "measured":
+            if plane == "axis":
+                note = "shared_axis"
+            elif not symmetry.enabled(point.requested.plane):
+                note = "symmetry_disabled"
+            else:
+                opposite = points[plane, -angle]
+                note = {
+                    "measured": "opposite_measured",
+                    "unavailable": "opposite_unusable",
+                    "symmetry": "opposite_generated",
+                }[opposite.method]
+            point = replace(point, diagnostics=point.diagnostics + (note,))
+        results.append(point)
+    return tuple(results)
+
+
+class _Sweep:
+    """One signed plane. Keep failed observations as interval boundaries."""
+
+    def __init__(
+        self, points: Sequence[AngularResult], plane: MeasurementPlane
+    ) -> None:
+        self.samples: dict[float, AngularResult] = {}
+        for point in points:
+            d = point.requested
+            kind, angle = d.key
+            if kind == "axis" or d.plane == plane:
+                self.samples[angle] = point
+                if angle == 180:
+                    self.samples[-180] = point
+        self.angles = sorted(self.samples)
+
+    def bracket(self, x: float) -> tuple[float, float] | None:
+        i = bisect_left(self.angles, x)
+        if i == 0 or i == len(self.angles):
+            return None
+        return self.angles[i - 1], self.angles[i]
+
+
 def interpolate(
     observations: Sequence[Observation],
     requested: Sequence[Direction],
     *,
     max_gap_deg: float,
     assume_shortest_arc: bool = False,
+    symmetry: Symmetry = Symmetry(),
+    unavailable: Sequence[Direction] = (),
 ) -> tuple[AngularResult, ...]:
     """Evaluate one radiator or system at the requested directions, in order.
 
-    Supply the largest justified measurement spacing for this sweep. Never
-    join the ends of an incomplete circle. A shared axis can anchor either
-    plane but cannot supply an off-axis direction by itself.
+    Exact originals precede exact reflections. For intermediate targets
+    prefer a local original bracket within the maximum supported spacing.
+    Never bypass incompatible evidence or use estimates as new observations.
     """
     limit = finite_scalar("max_gap_deg", max_gap_deg)
     if not 0 < limit < 180 or not isinstance(assume_shortest_arc, bool):
         raise ValueError("Specify a positive gap below 180 degrees and boolean policy")
-    points: dict[PhysicalKey, Observation] = {}
-    planes: dict[MeasurementPlane, dict[float, Observation]] = {
-        p: {} for p in MeasurementPlane
+    points = _index(observations, symmetry, unavailable)
+    originals = [p for p in points.values() if p.method != "symmetry"]
+    measured = {p: _Sweep(originals, p) for p in MeasurementPlane}
+    expanded = {
+        p: _Sweep(tuple(points.values()), p)
+        for p in MeasurementPlane
+        if symmetry.enabled(p)
     }
-    for obs in observations:
-        if not isinstance(obs, Observation):
-            raise TypeError("Expected original observations")
-        d = obs.spectrum.direction
-        key = d.key
-        if key in points:
-            raise ValueError(f"Multiple observations for {key}")
-        points[key] = obs
-        if key[0] == "axis":
-            for sweep in planes.values():
-                sweep[key[1]] = obs
-                if key[1] == 180:
-                    sweep[-180] = obs
-        else:
-            planes[d.plane][key[1]] = obs
-    angles = {p: sorted(sweep) for p, sweep in planes.items()}
 
     def evaluate(target: Direction) -> AngularResult:
         key = target.key
         if key in points:
-            obs = points[key]
-            phase = obs.phase_deg
-            return AngularResult(
-                target,
-                (obs,),
-                None,
-                obs.spectrum,
-                "measured",
-                ("missing_phase",) if phase is None else (),
-                None if phase is None else phase.tobytes(),
+            exact = points[key]
+            return (
+                exact if exact.requested is target else replace(exact, requested=target)
             )
         x = key[1]
-        grid = angles[target.plane]
-        i = bisect_left(grid, x)
-        if i == 0 or i == len(grid):
+        sweep = measured[target.plane]
+        interval = sweep.bracket(x)
+        if target.plane in expanded and (
+            interval is None or interval[1] - interval[0] > limit
+        ):
+            candidate = expanded[target.plane]
+            pair = candidate.bracket(x)
+            # Do not manufacture a forward anchor or bridge a missing
+            # forward axis using a sample and its own reflection.
+            if pair is not None and not pair[0] < 0 < pair[1]:
+                sweep, interval = candidate, pair
+        if interval is None:
             return AngularResult(
                 target, (), None, None, "unavailable", ("outside_coverage",)
             )
-        low, high = grid[i - 1], grid[i]
-        sweep = planes[target.plane]
-        a, b = sweep[low], sweep[high]
-        supports = (a, b)
-        interval = (low, high)
-        lft, rgt = a.spectrum, b.spectrum
+        low, high = interval
+        left, right = sweep.samples[low], sweep.samples[high]
+        supports = left.observations + right.observations
+        lft, rgt = left.spectrum, right.spectrum
         try:
+            if lft is None or rgt is None:
+                raise ValueError("unusable_original")
             if high - low > limit:
                 raise ValueError("angular_gap_exceeds_limit")
             if lft.reference != rgt.reference:
@@ -235,7 +365,7 @@ def interpolate(
                 target, supports, interval, None, "unavailable", (str(error),)
             )
         method, values, notes = _phase_between(
-            a, b, (x - low) / (high - low), assume_shortest_arc
+            supports[0], supports[1], (x - low) / (high - low), assume_shortest_arc
         )
         return AngularResult(target, supports, interval, result, method, notes, values)
 

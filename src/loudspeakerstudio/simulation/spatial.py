@@ -109,13 +109,13 @@ class DirectionalResponse:
                 source is not None
                 or len(supports) != 2
                 or any(
-                    r.supports
+                    (r.supports and r.reflected_from is None)
                     or r.reference != reference
                     or not np.array_equal(hz, r.frequency_hz)
                     for r in supports
                 )
             ):
-                raise ValueError("Expected two compatible original supports")
+                raise ValueError("Expected two compatible non-interpolated supports")
             _check_sources([(r, 1.0) for r in supports])
         object.__setattr__(self, "supports", tuple(supports))
         if source is not None:
@@ -134,6 +134,25 @@ class DirectionalResponse:
         object.__setattr__(self, "source", source)
         object.__setattr__(self, "_hz", hz.tobytes())
         object.__setattr__(self, "_db", levels.tobytes())
+
+    @property
+    def reflected_from(self) -> "DirectionalResponse | None":
+        """A single support records an exact reflection of an original."""
+        return self.supports[0] if len(self.supports) == 1 else None
+
+    def _reflect(self) -> Self:
+        """Share immutable buffers without relabelling a coherent sum."""
+        plane, angle = self.direction.key
+        if self.supports or plane == "axis":
+            raise ValueError("Only original off-axis responses can be reflected")
+        result = object.__new__(type(self))
+        object.__setattr__(result, "direction", Direction(self.direction.plane, -angle))
+        object.__setattr__(result, "reference", self.reference)
+        object.__setattr__(result, "source", None)
+        object.__setattr__(result, "supports", (self,))
+        object.__setattr__(result, "_hz", self._hz)
+        object.__setattr__(result, "_db", self._db)
+        return result
 
     @classmethod
     def from_sum(cls, result: SummationResult, group: ReferenceGroup) -> Self:
@@ -203,10 +222,10 @@ def _mean(levels: Real, weights: Real) -> Real:
 def _check_sources(selected: Sequence[tuple[DirectionalResponse, float]]) -> None:
     """A spatial assertion cannot override conflicting engine evidence."""
     sources = [
-        r.source
+        source
         for observation, _ in selected
-        for r in observation.supports or (observation,)
-        if r.source is not None
+        for support in observation.supports or (observation,)
+        if (source := (support.reflected_from or support).source) is not None
     ]
     if len({(s.project_id, s.version_id) for s in sources}) > 1:
         raise ValueError("Different project or version")
