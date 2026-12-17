@@ -1,11 +1,77 @@
 # Development status
 
+## Combined Phase 6.4 and Spinorama baseline
+
+The integration branch `integration/phase-6.4-spinorama` brings together
+two independently approved commits based on `3b6bcc8`. The desktop and
+schema 3 come from `5574bfd` on `main`. The Qt-independent
+[Spinorama calculations](spinorama.md) come from `ea5dae1` on
+`feature/phase-7.1-spinorama`. The only overlapping file was this handover.
+Both sets of source files and tests are preserved. The workspace still
+shows measured directions and has no live Spinorama calculation or display.
+
+### Scientific branch validation on Apple Silicon
+
+The feature branch started from the 1,550 tests of Phase 6.3.1. Each
+ARM64 run used offscreen Qt with warnings as errors. All eight skips per
+run were the existing platform-dependent extended precision cases.
+
+| Phase | Added tests | Passed | Skipped |
+| --- | ---: | ---: | ---: |
+| 7.1.1 spatial responses and energetic averaging | 58 | 1,600 | 8 |
+| 7.1.2 seven Spinorama metrics | 88 | 1,688 | 8 |
+| 7.1.3-A local angular interpolation | 29 | 1,717 | 8 |
+
+These 175 additions complement the 1,704 Intel tests below. The ARM64
+results describe the scientific branch before integration.
+
+### Combined validation on the Intel iMac
+
+On Intel macOS 15.5 (x86_64), Python 3.13.3, PySide6 6.12.1 and NumPy
+2.5.5, all 1,879 tests passed in 236.21 s with Qt offscreen and warnings
+as errors. No failures or skips. All eight extended precision cases also
+passed separately. Dependency checks, Ruff lint and format, strict mypy,
+Git whitespace and local documentation checks passed. All twelve simulation
+modules imported with Qt, UI and application imports blocked. The integration
+involved no new native UI session.
+
+An independent synthetic two-way check used two 8 Ω loads, inductor DCR,
+capacitor ESR, one inverted symbol and an open branch. At 70 directions
+and 958 frequencies the maximum relative errors were below 5.6 × 10⁻¹⁵
+for input impedance and 4.0 × 10⁻¹⁵ for the coherent sum. Opposite
+directions had complementary energies. All seven metrics agreed with
+analytical expectations within 4.3 × 10⁻¹⁴ dB. Original measurement
+identities and assumed references survived conversion to spatial responses.
+Duplicate axes, incomplete sums, unequal grids and conflicting known
+excitation could not silently enter a spatial average.
+
+A separate 0° to 90° sweep at 15° spacing preserved seven originals and
+produced twelve supported intermediate values on a 5° grid. Wrapped
+angular phase required an explicit shortest-arc assumption. Targets outside
+the sweep remained unavailable. These checks exercise the numerical APIs
+without connecting them to live diagrams. The previous 1,024 path checks
+and 8,622 analytical comparisons including schema 3 reload also passed
+on the combined revision.
+
+### Next work requiring separate approval
+
+Follow the [scientific roadmap](spinorama.md#approved-roadmap). Phase
+7.1.3-B addresses horizontal and vertical symmetry independently. Preserve
+measured values and gaps. Later phases address incomplete coverage,
+provenance and live integration. Phase 4.4 remains deliberately deferred.
+
+The [Measurement Cursor refinements](product-requirements.md#optional-measurement-cursor)
+are pending. Start with a separate read-only performance investigation
+and submit findings for review before optimizing responsiveness. No cursor
+investigation or UI changes are part of this integration.
+
 ## Handover to the Apple Silicon MacBook Air
 
 **Phases 6.4 and 6.4.1 are complete and approved.** The owner completed
-native visual and functional acceptance on the Intel iMac. The combined
-feature commit follows `3b6bcc8` on `main`. See [committed milestones](#committed-milestones)
-for its subject. Phase 7 has not started.
+native visual and functional acceptance on the Intel iMac for `5574bfd`.
+The following handover and Intel runs describe that desktop baseline.
+The combined revision still needs separate platform validation on ARM64,
+Windows and Linux.
 
 ### Resume on the MacBook Air
 
@@ -250,7 +316,7 @@ workflow descriptions below.
   The phase and directional panels previously had grids without result
   bindings. The initial correction showed summed phase and one direction
   per plane. The final refinements above supersede that presentation.
-  **Power & DI** still needs scientific implementation.
+  **Power & DI** remains a placeholder pending live integration.
 - A five-row form height replaces the proportional properties allocation.
   The divider stores a global preference. Driver **Invert** and the form
   share schema 3 polarity. Upright + and − replace the name prefix.
@@ -334,15 +400,13 @@ diagrams check ordinary pan and Cmd/Ctrl upper-limit adjustment. See the
 
 ### Approved Phase 7 diagram presentation
 
-After Apple Silicon validation, the recommended next step is a scientific
-review of [Spinorama and spatial results](product-requirements.md#spinorama-and-spatial-results).
-Use the applicable CTA-2034 methodology for On Axis, Listening Window,
-Early Reflections, Sound Power and both directivity indices. Calculate the
-complex sum per direction before spatial averaging. Investigate defensible,
-clearly identified estimates for restricted angular coverage. Plan a
-separate selectable Predicted In-Room Response. Establish the scientific
-basis before adding diagram types, sonograms, configurable layouts and
-final integration and acceptance. Finalize subdivisions after review.
+The [Spinorama calculations](spinorama.md#spinorama-sources-and-scope)
+use CTA-2034-A for On Axis, Listening Window, Early Reflections, Sound
+Power, both directivity indices and Predicted In-Room Response. Keep the
+room estimate separately selectable in the future UI. Calculate the
+complex sum per direction before spatial averaging. Retain the
+[coverage and presentation requirements](product-requirements.md#spinorama-and-spatial-results)
+for estimates, sonograms, configurable layouts and final acceptance.
 
 Offer a compact selector for one, two, four or six diagrams. Proposed arrangements are full size, a vertical pair, 2 × 2
 and two columns by three rows. Let each position show a working diagram
@@ -617,7 +681,8 @@ Apple Silicon, Windows and Linux remains outstanding for this phase.
 | Schematic editor foundation and version-specific graphical layouts (6.1) | `584e3b9` |
 | Interactive placement and manipulation (6.2) | `8243ab0` |
 | [Interactive wiring and advanced schematic editing](schematic-editor.md) (6.3 and 6.3.1) | `3b6bcc8` |
-| Component editing and simulation workspace (6.4 and 6.4.1) | `feat: implement component editing, topology-aware simulation and interactive multi-angle analysis` |
+| Component editing and simulation workspace (6.4 and 6.4.1) | `5574bfd` |
+| [Spatial analysis, Spinorama and angular interpolation](spinorama.md) (7.1.1 through 7.1.3-A) | `ea5dae1` |
 
 ## Phase 6.2 — Interactive Component Placement (completed and approved)
 

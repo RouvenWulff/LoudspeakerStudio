@@ -106,9 +106,9 @@ zoom and viewing position remain separate per project and version.
    Missing recordings, phase conflicts or insufficient range are identified
    per angle in the menu. Valid directions remain visible. No direction
    is mirrored or extrapolated. Measurements and supported frequency
-   intervals may differ between planes. No spatial averages are generated.
-   **Power & DI** has no scientific implementation yet. See the
-   [Phase 7 plan](product-requirements.md#spinorama-and-spatial-results).
+   intervals may differ between planes. The workspace generates no spatial
+   averages. **Power & DI** remains a placeholder. The standalone
+   [Spinorama calculations](spinorama.md) have no live connection yet.
 
 No voltage or calibration entry is needed for ordinary FRD and ZMA files.
 **dB rel.** uses imported levels with filter gain and project adjustments.
@@ -216,7 +216,7 @@ choose one, two, four or six diagrams and the type in each position.
 Changing layout or maximizing a panel must preserve existing results and
 inspection settings. Global layout preferences must stay separate from
 measurements and project files. Spinorama will occupy the current Power & DI
-position once its scientific implementation is available. Future sonograms require directional coverage
+position after live integration. Future sonograms require directional coverage
 and a valid reference for the selected level representation. The
 [Spinorama plan](product-requirements.md#spinorama-and-spatial-results)
 specifies the calculation order, coverage requirements and estimate labels.

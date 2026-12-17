@@ -655,8 +655,8 @@ Visibility never changes simulation participation or marks the project modified.
 
 ### Spinorama and spatial results
 
-Use **Spinorama** as the diagram title. CTA-2034 identifies the calculation
-and evaluation method. Support the applicable methodology with sufficient
+Use **Spinorama** as the diagram title. The [scientific reference](spinorama.md#spinorama-sources-and-scope)
+is ANSI/CTA-2034-A. Support the applicable methodology with sufficient
 measurements and angular coverage. Offer these six curves together.
 
 - On Axis
@@ -679,7 +679,9 @@ assumptions, measured coverage and gaps. Never label unmeasured directions
 as measured or imply unsupported standards compliance. Explain insufficient
 data if a result cannot be justified.
 
-Plan Phase 7 in this order, refining the subdivision after scientific review.
+Follow the [Phase 7 roadmap](spinorama.md#approved-roadmap) for practical
+15° sweeps, independent horizontal and vertical symmetry and subsequent
+estimation. The following scope includes future diagram work.
 
 1. Establish Spinorama, Sound Power, directivity indices and estimated
    in-room response calculations.
@@ -807,6 +809,13 @@ angle for directional traces. Identify simulated curves. Retain the
 distinction between exact samples and interpolated display values internally.
 Use the same visible format for both to avoid cursor flicker. Never invent
 missing phase. Keep the readout clear of the curves wherever possible.
+
+**Pending refinement.** Preserve frequency synchronization. Review each
+diagram's Data Tip for compact, relevant values with consistent formatting
+and clear curve identification. Omit driver names from total system
+impedance and show magnitude and phase where available. Improve cursor
+responsiveness only after a separate read-only performance investigation
+and review of its findings.
 
 Reuse frequency inspection for future Spinorama, Filter Transfer and
 Group Delay plots. Sonograms require additional coordinate-specific

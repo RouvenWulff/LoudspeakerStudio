@@ -132,6 +132,36 @@ finite-neighbor and half-turn checks as optional phase inspection. Extend
 the group to future frequency plots such as Spinorama, Filter Transfer
 and Group Delay. Sonograms also require direction-specific coordinates.
 
+### Spatial analysis boundary
+
+The [spatial analysis modules](spinorama.md) depend only on the numerical
+and model layers. They consume spectra and expose no workspace state.
+The desktop does not yet invoke these modules. Preserve these boundaries
+when planning Phase 7.1.4.
+
+- Since Phase 6.4.1, the workspace projects the active circuit before
+  resolving loads. Reuse its electrical solution on a compatible grid and
+  its coherent sum with per-symbol polarity. Keep the inactive component
+  list from the workspace alongside the sum. The sum alone describes the
+  active snapshot. Never infer inactivity from a zero response.
+- `DirectionalResponse.from_sum` accepts a complete `SummationResult` and
+  retains its original references, measurements and complex values.
+  Preserve failed directions and diagnostics separately. Project and
+  version IDs survive edits, so check the same circuit and settings too.
+  An assumed relative reference grants no calibration or evidence for
+  angular phase continuity.
+- The workspace indexes exact plane and angle pairs. Spatial queries
+  share the physical axes at 0° and 180° and identify full turns.
+  Explicitly resolve duplicate observations. Direction-specific range
+  consent can produce unequal grids. Establish common coverage and
+  consent upstream before combining responses. Never trim implicitly.
+- For different driver sweeps, distinguish interpolation of an individual
+  radiator from interpolation of a summed system. Interpolate only
+  supported intervals with explicit timing and phase evidence for complex
+  estimates. Preserve the original supports and method. Reuse the existing
+  transfer, polarity and summation logic before energetic averaging.
+  Keep estimates separate from original measurement records.
+
 ### Phase 7 diagram presentation
 
 This assessment concerns future work. The existing `ui.diagrams.Diagram`

@@ -79,8 +79,9 @@ The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
 The Phase 6.4.1 suite passed all 1,704 tests on Intel macOS with Qt
 offscreen and no skips. The owner completed native visual and functional
 acceptance of Phases 6.4 and 6.4.1 on the Intel iMac. See the
-[Apple Silicon handover](docs/development-status.md#handover-to-the-apple-silicon-macbook-air)
-for the remaining platform checks and deferred systematic comparison.
+[combined validation and handover](docs/development-status.md)
+for Spinorama coverage, remaining platform checks and the deferred
+systematic comparison.
 See [Continuous integration](#continuous-integration) for CI coverage.
 
 In [VS Code](https://code.visualstudio.com/docs/python/environments), open
@@ -218,6 +219,11 @@ vertical visibility menus. Restore visible curves with **Show All**.
 The [Measurement Cursor](docs/simulation-workspace.md#inspecting-a-curve)
 links the five implemented diagrams by frequency. Power & DI remains future work.
 Manual calibration and measurement voltage controls are deferred.
+
+The [Spinorama Python modules](docs/spinorama.md) provide spatial
+averaging, seven metrics and local angular interpolation independently
+of the desktop. Live simulation and diagram integration are pending.
+
 The [Python impedance API](docs/architecture.md#complex-impedance-foundations)
 evaluates individual passive components and converts measured impedance
 with phase independently of the desktop. The

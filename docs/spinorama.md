@@ -1,0 +1,497 @@
+# Spinorama scientific foundations
+
+Phase 7.1.1 supplies [spatial.py](../src/loudspeakerstudio/simulation/spatial.py)
+and [analytical tests](../tests/test_spatial.py). Import directly from
+`loudspeakerstudio.simulation.spatial`. This Qt-free module has no application,
+file format or diagram integration. Phase 7.1.2 adds
+[seven calculations](../src/loudspeakerstudio/simulation/spinorama.py) and
+[metric tests](../tests/test_spinorama.py).
+
+## From drivers to directions
+
+Use the existing [electrical solution](electrical-response.md) on one grid
+with unchanged circuit, driver settings, loads and excitation. For each
+observation point, obtain the [coherent sum](acoustic-summation.md) of
+the complex RMS driver contributions. This retains interference. For two
+equal unit contributions the squared magnitude is four in phase, two in
+quadrature and zero with exact polarity cancellation. An average of driver
+levels would lose all three distinctions.
+
+`DirectionalResponse.from_sum(result, group)` accepts only a complete
+`SummationResult`. The source retains its phasors, diagnostic evidence,
+recordings and project/version identifiers. Incomplete, unavailable and
+invalid sums stay with the caller for diagnosis. The adapter rejects them.
+For a directly measured whole system or analytical magnitude spectrum,
+construct a `DirectionalResponse` from direction, spatial reference,
+frequency in Hz and level in dB. Its source is absent. This path requires
+no phase and cannot establish a multi-driver sum from separate magnitudes.
+Both paths snapshot read-only float64 vectors.
+
+`SpatialReference` pairs an absolute flag with a caller-supplied
+`ReferenceGroup`. Its name identifies compatible system state, excitation,
+distance, measurement geometry and gain across directions. Its origin
+records known evidence or an explicit assumption. All contributing
+references must match, including origin. Relative levels use one agreed
+amplitude scale. Absolute levels use RMS pressure relative to 20 µPa.
+The module checks project/version identity across engine sources, relative
+amplitude group names and known excitation conflicts for preserved levels.
+Identifiers alone cannot prove unchanged settings or compatible recordings.
+Timing compatibility is essential within each coherent sum. Spatial
+averaging consumes no phase across directions.
+
+## Coordinates and support
+
+Use signed degrees on horizontal and vertical great circles with a common
+forward axis, consistent sign conventions within each plane and a shared
+rear axis. Supply only data expressed in that geometry. The original
+`Direction` remains intact. Its physical key uses the IEEE remainder modulo
+360° on stored float64 coordinates. Both planes share 0° and 180°, including
+full turns, signed zero and either sign of 180°. Other angles retain the
+plane and signed remainder. There is no tolerance, rounding to a grid or
+symmetry assumption. Decimal coordinates that differ after binary reduction
+remain distinct. Resolve ambiguous coordinates explicitly before use.
+
+Pass `energetic_average(required, observations)` an independent sequence of
+(direction, weight) pairs and the available system responses for this query.
+An equivalent coordinate can satisfy a request. Repeated physical keys
+in either sequence raise an error even for agreeing observations. Inspect
+the originals and select one explicitly. No original recording is rewritten.
+Unrequested observations also raise an error. A zero weight needs no
+observation and contributes to neither sum. Only positive-weight entries
+participate in reference and grid comparisons. Returned contributions retain
+their original weights and source responses in physical key order.
+
+A missing positive-weight direction fails the whole request. A successful
+mean covers only the declared support. It establishes no full-sphere
+coverage. Do not construct required directions by filtering to available
+data. Future metrics must define their own requirements independently.
+
+## Frequency coverage
+
+Use `common_frequency_coverage` across all required impedance and acoustic
+records before solving. Obtain consent for any reduction, then evaluate
+all directions on the same supported grid using the existing
+[frequency and phase rules](acoustic-response.md#frequency-alignment).
+The spatial module requires positive, strictly increasing finite Hz with
+at least one sample and exact grid equality for contributors. Overlapping
+ranges with different samples also fail. There is no extrapolation,
+per-bin reweighting, frequency resampling or angular interpolation.
+Callers supplying system magnitudes attest coverage at every supplied bin.
+
+## Energy and units
+
+At each frequency let L be the vector of compatible pressure levels and w
+the non-negative weights with positive sum. Compute
+
+```text
+q_i = 10^(L_i / 10)
+q_mean = sum(w_i q_i) / sum(w_i)
+L_mean = 10 log10(q_mean)
+```
+
+For calibrated data q is mean-square pressure divided by (20 µPa)².
+The corresponding equivalent RMS pressure is 20 µPa times sqrt(q_mean).
+Relative values retain their agreed reference. The resulting level describes
+a spatial energy average. The normalized Spinorama Sound Power curve
+additionally requires its prescribed spatial sample and weighting procedure.
+Acoustic power in watts requires integration of outward acoustic intensity
+over a physical surface. No conversion to watts is provided.
+
+Zero mean-square pressure corresponds to negative infinity in dB. Its
+positive weight stays in the denominator. All-silent bins return negative
+infinity exactly. Zero dB represents unit relative energy. Missing values,
+masked samples, NaN and positive infinity are invalid. No level floor applies.
+
+For each non-silent bin subtract its largest level before conversion to
+natural log energy. Shift log weights by their largest value. Reduce both
+weighted numerator and denominator with log-add-exp, subtract the resulting
+logs, multiply by 10 / ln(10) and restore the peak level. This avoids
+overflow in a raw sum of weights and premature loss of tiny weights paired
+with high levels. A negative overflow in the difference of opposite finite
+extremes has negligible energy even at the largest float64 weight ratio.
+Arithmetic uses binary64, including its rounding limits near cancellation
+and at extreme offsets. No extended precision is needed. Tests use an
+independent decimal power sum for extreme ratios.
+
+## Explicit spherical cells
+
+For colatitude bounds a and b in [0, π] with a < b and azimuth width d in
+(0, 2π], all in radians, integrate the unit-sphere element
+sin(θ) dθ dφ. The result in steradians is
+
+```text
+Ω = d (cos(a) − cos(b)) = 2 d sin((a+b)/2) sin((b−a)/2).
+```
+
+`solid_angle_sr` uses the product form with the midpoint measured from the
+nearer pole to avoid subtracting nearly equal cosines. A result rounded
+to zero raises an error. The caller supplies boundaries and must verify
+non-overlap and coverage. Two orthogonal sweeps alone define no cells.
+
+## Spinorama sources and scope
+
+The approved source is [ANSI/CTA-2034-A, February 2015](https://dastereo.ru/uploads/short-url/6QcQrWoqVtKsv21fKxDujux92Th.pdf).
+No equivalence with revision B or formal compliance is assumed.
+
+- Section 5.1 describes two 10° sweeps with 72 acquisitions and 70 unique
+  directions. Sections 5.1 and 5.3 distinguish acquisition at 2 m from
+  reporting at 1 m and specify drive and presentation conditions. A relative
+  design curve cannot establish those conditions.
+- Sections 5.2 and 13 define the composites and the room estimate.
+  Appendix F is explanatory. Appendix C Table 7 supplies 10° weights.
+  Table 8 for 5° is separate.
+- [KLIPPEL Robotics, CEA2034](https://docs.klippel.de/db-lab/latest/tools/robotics/robotics.html)
+  supports the power domain with explicit equations for unweighted and
+  weighted RMS. Its rear-wall list differs from the primary source.
+- [Devantier, AES paper 5639 (2002)](https://aes.org/publications/elibrary-page/?id=11234)
+  provides background on direct sound, early arrivals and reverberation.
+  Only the public abstract was used. It does not settle group weights.
+
+### Calculation contract
+
+Call `spinorama(observations)` in `loudspeakerstudio.simulation.spinorama`.
+Supply complete directional system spectra. Use degrees with positive
+vertical up and negative down. Horizontal pairs use both signs. The
+full-space procedure covers no special boundary-mounted modes.
+
+Each curve has a name, read-only levels and frequencies, the input pressure
+reference and either a spatial average with original contributions or links
+to its input curves. The forward contribution retains the exact original
+response including complex evidence when available. `groups` exposes the
+five reflection curves without another electrical solve.
+
+Each query selects its exact support independently. Extra angles do not
+alter results. `duplicate_keys` reports every ambiguous coordinate, including
+unused ones. Required duplicates, missing directions, incompatible references
+or unequal grids invalidate the affected query. Inspect `reason` on a curve
+with no data. Derived curves retain their inputs and report the first failed
+dependency. Availability never propagates backwards. For example, removing
+vertical −150° leaves both reflection and window results usable but removes
+Sound Power, SPDI and PIR. On this grid a complete valid Sound Power set
+contains every required reflection angle. No computation substitutes a
+different direction or guesses missing data.
+
+### On Axis and Listening Window
+
+Write q for squared pressure relative to the agreed reference, as above.
+All averages below operate per frequency in q. Report 10 log10 of the
+result. On Axis uses the shared forward direction. Listening Window (LW)
+uses equal weights on that axis, horizontal ±10°, ±20°, ±30° and vertical
+±10°. Section 5.2 specifies power averaging for composites. For eight unit
+pressures and one magnitude of ten, the mean square is 12, yielding
+10.7918 dB. Averaging pressure magnitudes gives 6.0206 dB and averaging
+dB gives 2.2222 dB.
+
+### Early Reflections
+
+Use the five first-bounce sets from section 5.2.
+
+| Group | Plane | Angles in degrees |
+|---|---|---|
+| Floor | Vertical | −20, −30, −40 |
+| Ceiling | Vertical | +40, +50, +60 |
+| Front | Horizontal | 0, ±10, ±20, ±30 |
+| Side | Horizontal | ±40, ±50, ±60, ±70, ±80 |
+| Rear | Horizontal | ±90, 180 |
+
+Appendix F describes an average of five averages. Combined with the power
+rule this supports q_ER = sum_g(mean_g(q)) / 5. For disjoint groups the
+implementation uses the equivalent normalized directional weights 1/(5 n_g)
+where n_g is group size. The standard gives no separate numerical vector
+of group weights. Equal group influence is our reading of that structure.
+No independent basis for another unequal group vector was identified.
+
+Pooling all 26 directions would give the sides 10/26 and the floor 3/26
+of the result. For constant group energies 1, 2, 3, 4 and 5 in table order,
+the selected result is 3 (4.7712 dB). Pooling gives 85/26 (5.1445 dB).
+The wider 19-point horizontal rear diagnostic would change the sampled
+region too. KLIPPEL lists that wider set under rear bounce, whereas both
+section 5.2 and Appendix F separate it from the three first-bounce points.
+The implementation follows revision A here.
+
+### Sound Power
+
+Use the two complete 10° orbits, keeping both signs off axis and counting
+each shared axis once. The result is a normalized spatial pressure level.
+For each direction apply the Table 7 factor once to q, then divide the sum
+by the actual sum of factors. Section 5.2 describes RMS and Appendix C
+associates weights with areas. An area multiplies energy linearly, as in
+KLIPPEL's weighted equation. Squaring the area factors would distort the
+angular distribution.
+
+The following geometric reconstruction is an independent way to recover
+the coefficients. It is not a derivation prescribed in the standard.
+A [square pyramid](https://astro.tobias-westmeier.de/tools_spherical.php)
+of half-angle t subtends 4 asin(sin² t) steradians. Divide by four for
+one quadrant and by 4π for a fraction of the sphere. In radians define
+
+```text
+F(t) = asin(sin² t)/(4π)             for 0 ≤ t ≤ π/2
+F(t) = 1/4 − F(π−t)                 for π/2 < t ≤ π
+w(a) = F(a+δ) − F(max(0, a−δ))     with δ = 5° in radians
+```
+
+Here a is angular distance to the nearer shared axis, folded into 0°–90°.
+Both planes and signs use the same function. The equatorial cell straddles
+90°. Every reconstructed factor differs from its printed value by less
+than 5.1 × 10⁻¹⁰. Rounding to nine decimal places matches all folded
+positions except 10°, where the printed factor is one final unit higher.
+The implementation applies this explicit publication correction.
+
+With one table entry per distinct direction the exact geometric sum is
+1 − 6 F(5°), about 0.9963730833. The printed factors sum to 0.996373088.
+The departure from unity is mainly about the two end cells. Four quadrant
+shares per axis would close the unrounded geometry but would change the
+published per-direction influence. Section 5.2 specifies 70 observations
+and gives no endpoint multiplier. Retain the single published factor per
+axis and normalize explicitly. A direct comparison with Table 7 checked
+all 70 assignments. Automated tests use a separate tangent/atan expression,
+point probes and the published sum.
+
+A unit dipole with pressure proportional to cos θ gives a discrete mean
+square of 0.36174919435. The continuous spherical mean is the integral of
+u²/2 over −1 to 1, or 1/3. The difference reflects spatial sampling and
+weighting. The independently reconstructed discrete reference agrees to
+within 5 × 10⁻⁹ in mean square.
+
+### Indices and room estimate
+
+SPDI = LW − Sound Power and ERDI = LW − Early Reflections in dB. Keep
+the input references for traceability. The indices describe ratios.
+Subtract the respective peak levels and the log-energy corrections
+separately so huge common offsets do not erase finite differences.
+A zero numerator alone gives −∞, a zero denominator alone gives +∞
+and two zeros give NaN at that bin. An unrepresentable finite difference
+makes the index unavailable with a reason.
+
+Section 13 gives q_PIR = 0.12 q_LW + 0.44 q_ER + 0.44 q_SP. Use the same
+stable log-domain reduction as for directions. This is a generalized room
+estimate with no specific geometry, placement or room modes. Isotropic
+input reproduces the original non-silent levels and zero indices.
+An asymmetric test with unit background and energies 9 at vertical +10°
+and 4 at horizontal −60° gives LW energy 17/9, ER energy 1.06 and
+PIR 0.69610346 dB.
+
+## Angular interpolation (7.1.3-A)
+
+[Angular queries](../src/loudspeakerstudio/simulation/angular.py) operate on
+one radiator or one complete system at a time. See the [angular regression
+cases](../tests/test_angular.py). This is an engineering approximation for
+supported intervals. It cannot certify measured coverage or compliance.
+
+### Contract and support
+
+Wrap original, frequency-aligned spectra in `Observation` and call
+`interpolate(observations, requested, max_gap_deg=...)`. Results follow
+request order. Query each target directly, including fine display angles
+and the 10° metric grid. The API rejects generated spectra as new supports.
+Keep originals and request the intended grid again to change resolution.
+Different drivers may use different angular grids.
+
+Supply a positive maximum supported spacing below 180° for the dataset
+and band. This is a caller constraint, not a measured error bound. An
+antipodal pair cannot define a unique short interval. Choose a smaller
+limit where radiation or phase varies rapidly. Reject intervals exceeding
+the limit. Even a small gap can hide a notch or a complete phase turn.
+
+A physical key match returns the original spectrum by identity. Duplicate
+physical keys require explicit resolution first. Sort each plane on the
+signed principal interval, bracketing each target locally. Shared axial
+observations anchor either plane. A measured rear point anchors both ends
+at ±180°. Without it the sweep stays open across that seam, even for
+samples at 170° and 190°. There is no implicit circular closure, mirroring,
+off-axis plane substitution, extrapolation or rear estimate.
+
+A horizontal 0°–90° sweep in 15° steps provides 19 points on a requested
+5° grid and ten on the Spinorama grid including forward. It supplies no
+negative or rearward observations and cannot yield full Sound Power.
+Use the same original data for both queries. The future sonogram must
+distinguish measured points, estimates and gaps.
+
+`AngularResult` retains requested direction, actual observations, signed
+bracket, method, diagnostics, optional phase and spectrum. Each generated
+spectrum retains both original supports so spatial averaging can inspect
+underlying engine evidence. No imported data changes. Incompatible
+amplitude references, conflicting engine evidence or differing frequency
+grids make the interval unavailable. Use existing common coverage and
+frequency alignment upstream. Timing disagreement leaves levels usable.
+No angular calculation changes the frequency grid or performs frequency
+interpolation.
+
+### Local model and phase conditions
+
+For a target x inside [a,b], let t=(x−a)/(b−a). Interpolate RMS magnitude
+M=(1−t)M_a+t M_b. This bounded estimate supports irregular spacing,
+true zeros and signed angles. Compute the equivalent dB level with shifted
+log-add-exp, using both angular distances directly and a factor 20/ln(10).
+An exact zero at both supports stays at −∞ dB. A single zero contributes
+zero amplitude with its original weight. Missing data never denotes zero.
+Converting a valid extreme dB result to an unrepresentable complex pressure
+raises a range error. This calculation differs from averaging energy
+across distinct directions.
+
+- For angularly continuous, jointly unwrapped phase supplied by the
+  caller, use φ=(1−t)φ_a+t φ_b independently per frequency. Unwrapping
+  along frequency alone does not align turn counts across directions.
+  Preserve the caller's time origin. For a pure delay φ=−360 f τ in
+  degrees, this implies a locally linear delay. No delay is estimated,
+  removed or added. Binary64 cannot resolve arbitrary turn counts.
+- With wrapped phases, require explicit `assume_shortest_arc=True` and
+  matching timing groups. Reduce differences modulo 360° to the short
+  signed arc. A 180° tie gives unavailable phase in that bin. Hidden
+  turns cannot be detected from endpoint phases. Only opt in if true
+  changes are below 180° throughout the band. Even a pure delay needs
+  |Δτ| < 1/(2f) for this inference. Engine sums supply principal phases.
+- Missing phase, unknown or mixed angular conventions, or missing or
+  different timing evidence yield a magnitude estimate only. A silent
+  endpoint has undefined phase. Supply finite phase arrays for input
+  spectra with phase, the code discards phase at silent bins. Generated
+  undefined phases are NaN. Exact zero pressure can still be represented
+  as complex zero. No minimum-phase reconstruction is used.
+
+A spectrum supports magnitude display. Only a **whole system** spectrum
+may enter spatial means or Spinorama. For individual drivers use complex
+values and verify complete timing, calibration and excitation evidence
+across drivers before summing. The caller must track which sweep represents
+a driver. The numerical types cannot determine that fact from amplitudes.
+`timing` on a result is absent if a non-silent bin lacks phase. Keep the
+angular result alongside the spectrum for method and phase diagnostics.
+
+### Candidate comparison
+
+All local two-point candidates can preserve knots and support irregular
+intervals at linear cost in frequency bins. All can miss unresolved lobes.
+Cartesian interpolation is linear in complex pressure and commutes with
+fixed electrical gains and summation on identical brackets. It can track
+a signed zero but joins phase rotations by a chord, reducing amplitude
+even for a constant-magnitude delayed source. Polar interpolation avoids
+that chord but requires reliable phase branches. Linear dB interpolation
+is attractive on smooth exponential slopes. It is undefined across true
+zero amplitude without a separate policy and tends to spread deep notches.
+Use linear magnitude throughout for explicit zero behavior and exact
+linear-amplitude ramps. No automatic method switching is performed.
+
+Known-delay alignment can remove rapid phase motion, interpolate residuals
+and restore a physically supplied target delay. The experiment below uses
+the exact analytical delay as an ideal reference. It is unavailable from
+general sparse measurements. The [DAGA time alignment study](https://pub.dega-akustik.de/DAGA_2023/data/articles/000100.pdf)
+concerns HRTFs and motivates comparison only. [Spherical harmonic source
+interpolation](https://wydawnictwo.pan.pl/index.php/aa/article/view/17684)
+uses a global expansion. Two great circles do not determine general
+off-plane modes. A fit would require sampling, order and conditioning
+decisions, can smooth measured nulls, and costs a basis solve plus
+evaluation. It is outside this local method.
+
+### Analytical validation on ARM64
+
+Run `pytest -s tests/test_angular.py` in the project environment for the
+comparison output. The [baffled piston far-field model](https://www.comsol.com/model/download/1340691/models.aco.baffled_piston_radiation.pdf#page=3)
+uses 2 J₁(x)/x with unit axial limit. Synthetic test parameters are
+x=0.00035 f sin θ and an added relative delay 0.0006 sin θ seconds.
+Use 250, 1000, 4000 and 8000 Hz and integer angles −90° through +90°
+excluding measured knots. The first lobe has no phase null. Phase error
+is the principal angle of estimate divided by truth. Normalized error is
+the complex error vector norm divided by the truth norm across all samples.
+
+| 15° candidate | RMS dB | Max abs dB | RMS phase ° | Normalized error |
+|---|---:|---:|---:|---:|
+| Cartesian | 3.9490 | 28.7998 | 53.57 | 0.60687 |
+| Linear magnitude, jointly unwrapped | 0.0568 | 0.2344 | 4.45 | 0.04936 |
+| Log magnitude, jointly unwrapped | 0.0508 | 0.2221 | 4.45 | 0.04928 |
+| Linear magnitude, exact delay | 0.0568 | 0.2344 | 0.00 | 0.00396 |
+| Linear magnitude, shortest arc | 0.0568 | 0.2344 | 53.80 | 0.69365 |
+
+| Linear magnitude, unwrapped | RMS dB | Max abs dB | RMS phase ° | Normalized error |
+|---|---:|---:|---:|---:|
+| 5° | 0.0069 | 0.0258 | 0.53 | 0.00592 |
+| 10° | 0.0258 | 0.1063 | 2.01 | 0.02233 |
+| 15° | 0.0568 | 0.2344 | 4.45 | 0.04936 |
+| 30° | 0.2159 | 0.8478 | 17.40 | 0.19254 |
+| Irregular | 0.0916 | 0.4160 | 8.01 | 0.09287 |
+
+Irregular knots are −90, −73, −50, −34, −10, 0, 9, 25, 48, 57, 79 and
+90 degrees. Against direct analytical evaluation of the same interpolation
+rule, complex absolute error must stay within 2 × 10⁻¹⁴ for these unit-scale
+fixtures. The larger errors above are approximation errors. For the
+frequency-independent dipole magnitude |cos θ|, measuring the 90° null
+splits the smooth lobes. The linear remainder is bounded by h²/8 for
+spacing h in radians. A missed null has no such cross-lobe guarantee.
+
+For a separate complete sphere use pressure magnitude
+1 + 0.55 cos θ + b sin θ + 0.2 cos(3θ) f/8000 with b=0.18 horizontal and
+−0.13 vertical. Compare directly evaluated 10° reference curves with
+those from reduced sweeps. Maximum absolute differences in dB over the
+four frequencies follow. Both 5° and 10° contain all evaluation points.
+
+| Input | Axis | LW | ER | SP | SPDI | ERDI | PIR |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 5° or 10° | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 15° | 0 | 0.05111 | 0.01173 | 0.00481 | 0.04660 | 0.04473 | 0.01525 |
+| 30° | 0 | 0.19466 | 0.04653 | 0.01901 | 0.17846 | 0.17164 | 0.05672 |
+
+The fixture regression bound of 0.5 dB applies only to this smooth pattern.
+It provides no general accuracy guarantee for real loudspeakers.
+
+### Coherent simulation and cost
+
+Prefer separate driver interpolation before applying the existing
+electrical transfers, polarity and coherent sum when driver grids differ.
+Analytical two- and three-source checks use distinct brackets, relative
+delays, complex crossover gains and inversion. Interpolating a summed
+system in polar coordinates generally fails to commute with that operation.
+Two inverted sources with opposite path variations cancel exactly at the
+center. Both endpoint magnitudes can be positive. Interpolating the
+combined response then misses the null and a half-turn can make phase
+unavailable. The magnitude-only route also misses the null. Neither
+route can recover internal interference or enable crossover edits.
+Avoid phase error metrics at cancellation.
+
+Sorting costs O(N log N) and queries cost O(log N + F) per target for N
+directions and F bins. On the MacBook Air, nine timed repetitions after
+warm-up used 958 frequencies, 46 originals per driver at 15° and complete
+two-plane queries including complex projection. Median elapsed milliseconds
+during local testing were 14.1 / 20.9 for two / three drivers at 70 targets
+and 28.0 / 43.2 at 142 targets (5°). These are isolated calculation times,
+excluding electrical solving, coherent mixing, UI and plotting. Future
+live processing could reuse unchanged raw driver estimates across crossover
+edits when supports, references, frequency grids and phase policies remain
+unchanged. No cache or worker was introduced.
+
+## Approved roadmap
+
+1. **7.1.1** implements the spatial primitives above.
+2. **7.1.2** implements the seven independent Spinorama calculations.
+3. **7.1.3-A** implements supported angular interpolation. **7.1.3-B**
+   will address independent symmetry, **7.1.3-C** rear radiation research
+   and estimation, and **7.1.3-D** consolidated quality and provenance.
+   Together these phases must support practical 0°, 15°, 30°, 45°, 60°, 75°, 90°
+   measurements without demanding a complete standard set for useful
+   analysis. Support arbitrary signed regular and irregular sweeps in both
+   planes. Default internal resolution is 5°. Evaluate prescribed positions
+   with the original 10° procedure and weights. Preserve exact measurements.
+   Validate angular interpolation of amplitude and phase, including wrapped
+   phase, artificial cancellation and effects on coherent driver summation.
+   Reuse this work for sonograms.
+4. **7.1.4** will integrate validated results into live simulation using
+   the [combined simulation architecture](architecture.md#spatial-analysis-boundary).
+5. **7.2** will replace Power & DI with Spinorama. **7.3** will add
+   horizontal and vertical sonograms. **7.4** will provide configurable
+   layouts, individual diagram choices and maximization.
+
+Future symmetry controls must be independent per plane. Measured values
+on either side take priority. Never infer vertical symmetry or substitute
+one plane for another. Interpolation between samples gives no evidence
+for the unmeasured rear hemisphere. The first incomplete-angle estimates
+should work with ordinary relative measurements, without mandatory
+absolute calibration or enclosure geometry. Document the assumptions,
+frequency dependence and limits for low-frequency radiation, dipoles
+and other radiation patterns. Defer advanced diffraction-based estimation
+using enclosure geometry to separate research. Never silently assume
+silence, forward equivalence or front-to-back mirroring. Never report a
+renormalized front-only mean as complete Sound Power.
+
+Expose measured, interpolated, symmetry-derived and otherwise estimated
+support to the application, including combinations. Preserve incomplete,
+unavailable and invalid outcomes when evidence is insufficient. Prefer
+sensible defaults and unobtrusive quality indications over repeated prompts.
+Estimates cannot be reported as measured or standards-compliant.
