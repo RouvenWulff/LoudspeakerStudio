@@ -377,6 +377,15 @@ as one validated edit. Escape or an unsafe cut preserves the original
 version, including ambiguous unrouted legacy connections. Group rotation,
 duplication, clipboard and bulk property editing remain outside Phase 6.3.
 
+A single passive moving along a freshly disconnected lead may consume
+only the clear axial span up to its destination pin. Preserve the
+opposite cut, independent open ends and all genuine branches. Apply
+the [same contact rules](schematic-editor.md#move-along-a-lead) as
+series placement at the destination. Reject unsafe edits atomically.
+Highlight the individual selectable route under the pointer. Preserve
+wiring targets, open-end warnings and selection priority. Full electrical
+net highlighting remains outside scope.
+
 ### Future rotation during movement
 
 In a later refinement, right-click during drag of a placed component will
@@ -437,9 +446,20 @@ controls, keyboard adjustment and direct interaction in the schematic.
 Switching series must leave the current value intact. The user decides whether
 to round it. Series selection and tolerance are independent.
 
+### Future schematic label spacing
+
+In the two-way native review, the L4 value almost touched driver D2.
+Investigate collision-aware placement between labels, neighboring parts,
+terminals and wiring before adding further lines such as DCR. Test dense
+layouts, all supported orientations, extra property labels, long values
+and driver names, enlarged fonts, high pixel densities and several zoom
+levels. Consider optional manual label offsets. Keep each label visibly
+associated with its part and preserve electrical clarity. This remains
+future schematic editor work.
+
 ### Future inductor labels and component specifications
 
-In Phase 7.3-A.2, show explicit inductor DC resistance
+The outstanding label requirement is to show explicit inductor DC resistance
 (DCR) directly below the inductance in either orientation. Include explicit
 zero and omit the line when DCR is unspecified.
 
@@ -458,7 +478,7 @@ such as DCR. Leave unknown specifications unspecified.
 
 ### Component electrical states
 
-Phase 7.3-A.3 will give passive components mutually exclusive **Normal**,
+A future extension will give passive components mutually exclusive **Normal**,
 **Bypass** and **Open Circuit** states. Normal uses the original device.
 Bypass joins both terminals with an ideal short. Open Circuit removes
 the branch electrically. Drivers initially support Normal and Open Circuit
@@ -760,14 +780,16 @@ estimation. The following scope includes future diagram work.
    audit and [Performance Optimization A and A.1](performance-a.md) are
    complete. B is deferred. Follow the [approved sequence](product-vision.md#approved-sequence).
 5. **7.3-A.1** introduces synchronized axes and common frequency labels.
-6. **7.3-A.2** improves schematic selection, menus, DCR labels and curve styles.
-   Remove the separate Spinorama gear and group **Spatial Calculation Settings**
-   with **Result Details** in **Curves**. Offer settings in the Spinorama
-   context menu too. Keep scientific settings application-wide.
-   Include [delayed curve identification](ui-design-guidelines.md#delayed-curve-identification)
-   here if compatible, otherwise in the next suitable UI refinement.
-7. **7.3-A.3** adds component electrical states.
-8. Complete the [native memory investigation](performance-a.md#resource-observations)
+6. **7.3-A.2** improves schematic selection, menus and curve styles.
+   Use the [Spinorama context menu](ui-design-guidelines.md#spinorama-header-in-phase-73-a2)
+   for application-wide settings. [Delayed curve identification](ui-design-guidelines.md#delayed-curve-identification)
+   supplements immediate highlighting. The separate inductor label
+   requirement remains open.
+7. **7.3-A.3** stabilizes [error presentation and schematic accents](error-presentation.md).
+   The owner accepted 7.3-A.1 through 7.3-A.3 and the current balance
+   correction on Apple Silicon. [Component electrical states](#component-electrical-states)
+   remain a separate future requirement.
+8. Complete the [native memory and performance investigation](performance-a.md#resource-observations)
    before **7.3-B** introduces Horizontal and Vertical Sonogram types.
 9. Add selectable Group Delay and Excess Group Delay in **7.3.1**.
 10. **7.4** extends selection to 1, 2, 4 and 6 diagram layouts,
@@ -801,7 +823,7 @@ A system symmetry choice cannot establish symmetry for individual drivers.
 Follow the [integration review](architecture.md#spatial-integration-in-714-a).
 
 Label Estimated Sound Power and Estimated SPDI as estimates. Offer
-Available-Angle Energy Average as a solid pink curve, visible by default
+Available-Angle Energy Average as a solid blue curve, visible by default
 when available. Respect saved visibility. Use the
 [mixed and DI-only mappings](simulation-workspace.md#spinorama-index-display).
 Preserve independent DI preferences. Report scientific index values in dB
@@ -893,10 +915,10 @@ nor a type selection may modify project data or original recordings.
 
 #### Simulation diagnostics in Phase 7.4
 
-Remove generic simulation-status tooltips from every diagram, including
-“Complete simulation · relative levels”, and remove the permanent status
-area immediately below the crossover editor. Successful calculations
-need no persistent confirmation. Keep the application-wide project status
+Retain the 7.3-A.2 removal of the permanent success line below the
+crossover editor. Keep generic success and calibration messages out of
+diagram tooltips. Show actionable [diagnostics](schematic-editor.md#feedback-and-counts)
+only when needed. Keep the application-wide project status
 bar with save status, crossover version and relevant project statistics.
 
 Explain what prevents calculation and how to resolve it. Identify missing
@@ -991,11 +1013,12 @@ both limits together, while Cmd/Ctrl + wheel and the buttons change only the
 upper limit. Keep the frequency axis and underlying values unchanged.
 Verify native macOS mouse wheels and trackpads, including fine scrolling.
 
-Provide independent axis settings and reset menus on Drivers plots and
-all implemented Crossover plots. Apply 5 dB steps to both directivity
+Provide local settings and resets on Drivers plots. In Crossover follow
+the [axis links](#synchronization) for settings and resets. Apply 5 dB steps to both directivity
 plots and 45° steps to Acoustic Phase within −180° to +180°. Reserve
 font-based axis space to prevent tick changes from moving the data area.
-Keep the existing initial range selection for measured directions. Keep frequency
+Keep automatic fitting for detached directional views.
+Keep frequency
 logarithmic and impedance magnitude non-negative. Only Drivers plots and
 Crossover Impedance offer optional dashed phase on a secondary degree axis.
 Crossover SPL has no phase layer, secondary axis or phase controls.
@@ -1057,8 +1080,11 @@ themes. Follow the [positioning regression plan](ui-design-guidelines.md#data-ti
 
 ### Synchronization
 
-In Phase 7.3-A.1 provide two independent global visual preferences through
-**View** or a common workspace control. Persist both across restarts
+Phase 7.3-A.1 provides two global visual preferences in **View → Crossover
+Axes** and individual **Link Frequency Axis** and **Link Level Axis** actions
+in applicable diagram menus. Start all links enabled. Unlink without a
+range jump. Rejoin using the group's current bounds. Store individual
+choices by position and type. Global switches preserve individual choices. Persist both across restarts
 and project changes. Keep the shared cursor frequency independent of
 either option. Users can disable either link for independent inspection,
 including simultaneous overview and detail views.
@@ -1181,6 +1207,10 @@ Full conversion cannot be assumed before the feasibility study.
 This is a long-term feasibility study. No importer is available.
 
 ## Schematic Export & Bill of Materials (BOM)
+
+Retain the [active-version instance counts](schematic-editor.md#feedback-and-counts)
+before purchasing consolidation, including disconnected passives and any
+future bypassed or open placements.
 
 This approved future package has no phase number yet. Offer vector PDF,
 lossless PNG and JPG export independent of viewport, zoom, selection and

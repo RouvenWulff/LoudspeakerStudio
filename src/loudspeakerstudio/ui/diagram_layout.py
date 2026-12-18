@@ -144,3 +144,21 @@ class Presentation:
         except (ValueError, KeyError, OverflowError, RecursionError):
             return default, can_fit
         return view, automatic
+
+
+def save_range(store: QSettings, key: str, bounds: Limits) -> None:
+    store.setValue(key, json.dumps(bounds, allow_nan=False))
+
+
+def read_range(store: QSettings, key: str, *, frequency: bool = False) -> Limits | None:
+    """Apply the same range validation to local and shared settings."""
+    raw = store.value(key)
+    if not isinstance(raw, str) or len(raw) > 128:
+        return None
+    try:
+        pair = _pair(json.loads(raw))
+        if frequency:
+            return DiagramView((60, 110), frequency=pair).frequency
+        return DiagramView(pair).magnitude
+    except (ValueError, OverflowError, RecursionError):
+        return None

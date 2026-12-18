@@ -231,6 +231,14 @@ For the scaled system A x = b, use the following engineering screens.
   Every current remains in the signed sum. No allowance is added at
   source-only nodes. No test changes a voltage, current or impedance.
 
+A finite KCL violation triggers one [compensated refinement of the
+original branch equations](current-balance.md) on the affected samples
+only. The matrix and its scaling remain fixed. Current corrections
+include the residual of each original impedance equation. Final drops
+come from the returned node potentials. All limits above still apply to
+the returned binary64 values, including the independent source and ground
+checks. A remaining violation rejects the full request.
+
 The distinction between residuals, conditioning and forward error follows
 the [LAPACK Users' Guide on linear equation error bounds](https://netlib.org/lapack/lug/node81.html).
 The thresholds above are project numerical choices. They can reject extreme

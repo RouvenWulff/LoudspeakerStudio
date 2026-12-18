@@ -34,13 +34,16 @@ class WheelSteps:
 
     def __init__(self) -> None:
         self.remainder = 0
+        self.shift_range = False
         self.mode: tuple[bool, bool] | None = None
         self.last: tuple[int, int, int, bool, bool] | None = None
 
     def read(self, event: QWheelEvent) -> tuple[int, bool]:
         phase = event.phase()
         modifiers = event.modifiers()
-        adjust_range = modifiers == Qt.KeyboardModifier.ControlModifier
+        adjust_range = modifiers == Qt.KeyboardModifier.ControlModifier or (
+            self.shift_range and modifiers == Qt.KeyboardModifier.ShiftModifier
+        )
         if phase not in (Qt.ScrollPhase.ScrollUpdate, Qt.ScrollPhase.NoScrollPhase):
             self.remainder = 0
             self.last = None
@@ -172,8 +175,8 @@ class DiagramControls(QObject):
         self.menu = QMenu(plot)
         self.menu.addAction("Axis Settings…").triggered.connect(settings)
         self.menu.addAction("Reset View").triggered.connect(reset)
+        self.menu.addSeparator()
         if toggle is not None:
-            self.menu.addSeparator()
             self.phase = self.menu.addAction("Show Phase")
             self.phase.setCheckable(True)
             self.phase.triggered.connect(toggle)

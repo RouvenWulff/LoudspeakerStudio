@@ -251,6 +251,7 @@ class MoveFeedback:
     cuts: set[Point] = field(default_factory=set)
     contacts: tuple[Point, ...] = ()
     insertion: wiring.Insertion | None = None
+    trimmed: tuple[Point, Point] | None = None
 
 
 def move(
@@ -313,13 +314,15 @@ def move(
         if slot:
             placed = replace(old, position=point, rotation=slot.rotation)
             parts = tuple(placed if p.owner == owner else p for p in layout.parts)
-            return wiring.splice(
+            inserted = wiring.splice(
                 replace(v, layout=replace(layout, parts=parts)), owner, slot
             )
+            return _checked_contact(inserted, owner)
         if direct and kind is not m.ACVoltageSource:
             hits = wiring.attachments(v, point, old.rotation, kind is None, owner)
             if hits:
-                return wiring.attach(transform(v, owner, point), owner, hits)
+                translated = transform(v, owner, point)
+                return _checked_contact(wiring.attach(translated, owner, hits), owner)
     original = {t: p for t, (p, _) in layout.anchors(v.circuit).items()}
     moved = {t: _translate(p, delta) for t, p in original.items() if t.owner in moving}
 
@@ -369,11 +372,44 @@ def move(
                 feedback.contacts = tuple(
                     p for p in (slot.first, slot.last) if p not in slot.open_ends
                 )
-            return inserted
+            return _checked_contact(inserted, owner)
+        if kind in (m.Resistor, m.Inductor, m.Capacitor):
+            trim = wiring.trim_released_lead(detached, placement, changed)
+            if trim:
+                attached, tip, contact = trim
+                if feedback is not None:
+                    assert attached.layout
+                    anchors = attached.layout.anchors(attached.circuit)
+                    feedback.contacts = tuple(
+                        p
+                        for t, (p, n) in anchors.items()
+                        if t.owner == owner and n is not None
+                    )
+                    feedback.cuts.discard(tip)
+                    feedback.trimmed = (tip, contact)
+                return _checked_contact(attached, owner)
     attached, points = wiring.reconnect(detached, moving)
     if feedback is not None:
         feedback.contacts = points
-    return attached
+    return (
+        _checked_contact(attached, next(iter(owners)))
+        if solo and len(points) == 2
+        else attached
+    )
+
+
+def _checked_contact(v: m.CrossoverVersion, owner: UUID) -> m.CrossoverVersion:
+    """Reject a passive move if a second path would bridge both pins."""
+    part = next((p for p in v.circuit.components if p.component_id == owner), None)
+    if (
+        isinstance(part, (m.Resistor, m.Inductor, m.Capacitor))
+        and part.positive_node_id is not None
+        and part.positive_node_id == part.negative_node_id
+    ):
+        raise ValueError(
+            "Both terminals would share one node. Choose a different span."
+        )
+    return v
 
 
 def _drag_wire(

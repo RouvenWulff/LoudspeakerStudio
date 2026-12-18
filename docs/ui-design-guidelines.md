@@ -68,7 +68,7 @@ same colors to custom painting and PyQtGraph.
 | Hover and selection background | `#3A4654` | `#D7E0EA` |
 | Disabled control | `#707E8F` | `#8592A0` |
 | Open terminal ring | `#E8A94F` | `#A15A06` |
-| Schematic selection and editing | `#65CCE3` | `#006D89` |
+| Schematic interaction including contacts, previews and selection | `#65CCE3` | `#0055D4` |
 | Schematic dots | `#475463` | `#ADB9C6` |
 
 The LoudspeakerStudio brand color is fixed at RGB (179, 5, 5). Use the
@@ -351,7 +351,8 @@ Give both buttons accessible labels and tooltips. Start with **Keep connections*
 temporarily reverses the mode. Name the effective action during the drag.
 Preview translated symbols and dashed paths over the original drawing.
 Use dashed amber rings at cuts and amber rings at newly open ends. Keep
-unselected external leads in place on detachment, even at shared branches.
+unselected external leads in place at the cut. Preview any consumed
+destination span and the surviving branch legs separately.
 Show **Reconnect** and highlight each eligible pin or wire end that
 will attach, including exposed contacts in mixed selections. Keep the
 remaining open ends amber. Only a single aligned component can show
@@ -422,7 +423,8 @@ Keep trackpad scrolling independent of value editing. Follow the
 Draw a rectangular resistor, coil, parallel capacitor plates, circular
 sine source, loudspeaker cone and three-line Ground with scalable strokes.
 Mark source and driver polarity. Use theme text for normal symbols and
-the schematic editing color for selection and active targets. Draw open
+the schematic editing color for active targets. Use the dedicated
+[selection treatment](#selection-and-line-styles-in-phase-73-a2) for symbols. Draw open
 terminals as amber rings and connected anchors as small filled points.
 Use the same amber for open wire ends and locally unattached Ground
 terminals, including after disconnection. The shared electrical reference
@@ -456,7 +458,9 @@ more distinct than grids and leave higher contrast available for future curves.
 | Horizontal Directivity | 60 to 110 dB until levels are available | 5 dB |
 | Vertical Directivity | 60 to 110 dB until levels are available | 5 dB |
 
-Keep these initial ranges and increments. The following limits apply only
+Keep these initial ranges and increments. Linked acoustic plots use the
+[shared default](simulation-workspace.md#shared-navigation-in-phase-73-a1).
+The following limits apply only
 to the primary vertical display axis in Drivers and Crossover.
 
 | Quantity | Lowest permitted value | Highest permitted value |
@@ -472,7 +476,7 @@ at a boundary so the first reverse step responds immediately. Disable
 a button if its next step would exceed a limit or collapse the range.
 Reject an invalid manual range with feedback and keep the previous view.
 
-Keep automatic directivity views inside the permitted range. If the
+Keep detached automatic directivity views inside the permitted range. If the
 entire sweep is outside it, retain the previous range and show **Outside
 view**. Preserve all original samples, calculations and physical values.
 Compute extrema over the complete series and label offscreen extrema
@@ -492,7 +496,7 @@ In Phase 7.3-A each Crossover title is an interactive type selector.
 Retain the bold title, a small downward triangle, subtle hover background,
 keyboard focus outline and full accessible name. Mark the current type
 and offer only the six implemented choices. Keep **Curves** centered
-where possible and keep the sign filter or gear beside the right-hand
+where possible and keep the sign filter beside the right-hand
 unit and axis controls. Reserve a stable filter width. At particularly
 small widths allow H or V and +, − or ± as compact forms with full menu
 labels. Preserve the existing header height and equal column widths.
@@ -511,7 +515,7 @@ including keyboard shortcuts. Keep visibility local to the diagram.
 Use consistent hues for equal signed angles across planes and highlight 0°
 with a heavier neutral trace. Shorten Horizontal or Vertical to H or V and
 Acoustic Phase to Phase when necessary. Use H Dir. or V Dir. at minimum width. Keep both columns equally usable.
-Use a compact gear for local scientific settings. In narrow Spinorama
+Use the Spinorama context menu for spatial settings. In narrow Spinorama
 and Directivity headers the menu symbol replaces the Curves text.
 Keep **Curves** stationary and enabled through compatible recalculations.
 While waiting, offer only visibility preferences for the next result.
@@ -621,8 +625,11 @@ restoring or changing frequency ranges. Respect independent ranges
 and synchronized navigation. Cursor motion must preserve geometry.
 
 Provide **Synchronize SPL Axes** (initially enabled) and **Synchronize
-Frequency Axes** (initially enabled) in **View** or a consistent
-workspace control. Remember both independently across projects and
+Frequency Axes** (initially enabled) in **View → Crossover Axes**.
+Keep **Link Frequency Axis** and the applicable **Link Level Axis** together
+after a separator in the plot menu. Hide the latter during DI-only display.
+Allow Shift + wheel to change the upper level in 5 dB steps alongside
+Cmd/Ctrl + wheel. Preserve precise scrolling and the existing buttons. Remember both independently across projects and
 restarts. Share the visible interval only on [compatible axes](product-requirements.md#synchronization).
 Users may unlink either axis while keeping a shared Measurement Cursor.
 Preserve optimized cursor and highlighting behavior across view changes.
@@ -655,7 +662,7 @@ mode visible and every operation reachable.
 
 #### Simulation feedback in Phase 7.4
 
-Remove [generic status tooltips and the permanent area below the schematic](product-requirements.md#simulation-diagnostics-in-phase-74).
+Preserve the removal of [generic status tooltips and the permanent area below the schematic](product-requirements.md#simulation-diagnostics-in-phase-74).
 Keep the global project status bar. Show missing inputs and corrective
 actions where they matter, without resizing the workspace, repeating
 modal prompts or warning about harmless inactive components. Mark
@@ -680,7 +687,7 @@ initially off. Explain that it estimates missing rear energy for suitable
 conventional front-radiating loudspeakers. Keep the model choice simple
 without exposing research variants or repeated modal confirmations.
 Clearly label **Estimated Sound Power** and **Estimated SPDI**. Offer
-**Available-Angle Energy Average** as a solid pink curve, visible
+**Available-Angle Energy Average** as a solid blue curve, visible
 by default when supported. Remember explicit Spinorama selections.
 Never fill an unavailable Sound Power trace with another quantity.
 Show the assumption, supported directions and weight, original measurements,
@@ -731,7 +738,7 @@ project modification state intact.
 
 #### Planned context menu consistency
 
-Coordinate shared conventions in Phase 7.3-A.2 and general UI refinement.
+Retain the shared conventions implemented in Phase 7.3-A.2.
 Use separators between populated groups only. Keep common actions in
 the same order throughout the application.
 
@@ -743,14 +750,14 @@ the same order throughout the application.
   component show **Rotate**, a separator and **Delete**. For a driver
   show **Rotate** and **Invert**, then a separator and **Delete**.
 
-When electrical states arrive in 7.3-A.3, place their mutually exclusive
+When electrical states are implemented, place their mutually exclusive
 choices between manipulation and the separate destructive group.
 Always separate **Delete** from ordinary editing.
 
 #### Delayed curve identification
 
-Approved for the next suitable UI refinement, preferably 7.3-A.2.
-Apply to all relevant existing and future diagrams. Keep highlighting
+Implemented in 7.3-A.2 for Drivers and Crossover. Retain this interaction
+in future diagrams. Keep highlighting
 immediate. With Measurement Cursor off, show a small name tooltip after
 about **550 ms** over the same identifiable curve. Tolerate small natural
 movements within the hit region. Dismiss on leaving the curve. Switching
@@ -779,31 +786,42 @@ high pixel densities and rendering performance.
 
 #### Spinorama header in Phase 7.3-A.2
 
-Approved for later implementation. Remove the separate gear. In **Curves**,
-separate **Spatial Calculation Settings** and **Result Details** as a group
-from individual curve toggles. Also offer **Spatial Calculation Settings**
-directly in the Spinorama context menu. Keep the existing application-wide
-scientific choices, defaults, local storage and recalculation rules.
-Details remain tied to the current result. Add no permanent header controls.
-Performance Optimization A leaves the existing gear in place.
+Use **Spatial Calculation Settings…** in the plot context menu after
+inspection and before the axis links, separated from both groups.
+Keep **Curves**, the title, unit and range controls aligned with SPL and
+Acoustic Phase. The native review retired the header gear. Preserve the
+command during calculation, with an empty selection and in DI-only mode.
+Every instance opens the same application-wide settings with its own
+diagram as dialog parent. Keep **Result details** in **Curves**.
 
 #### Selection and line styles in Phase 7.3-A.2
 
-The owner found selection hard to see in the Light Theme. Distinguish
-normal, hovered and selected components with stronger theme-aware selection
-colors. Highlight designation and value with the symbol. Increase selected
-stroke width slightly and use subtle backing where appropriate. Preserve
-wire visibility and legibility. Reserve error and warning colors for real
-problems. Check both themes at multiple zoom levels.
+Hovered and selected symbols use blue `#0055D4` in Light and cyan `#65CCE3` in Dark.
+Use 2.5 scene units for the symbol, 1.8 on hover and 1.5 at rest. Color
+the existing upright captions with the symbol. Preserve terminal ink,
+wire geometry and diagnostic colors. Keep Ground free of new labels.
+No additional component properties or selection background are needed.
 
-Keep the solid pink AAEA implemented in Performance Optimization A.1.
-It computes the defined available domain. Review the remaining Spinorama
-proposal before implementation. Consider solid lines for regular acoustic
-curves and partial metrics. Distinguish AAEA from
-model-based estimates, proposed as dotted. Reserve dashed references for
-snapshots and comparisons. Resolve conflicts with current index styles,
-estimated overlays and other overlapping categories first. Preserve the
-Directivity sign conventions.
+Keep normal wires at 1.3 scene units. Use the symbol accent at 1.8 on
+hover and 2.5 on selection. Show a contact ring in this accent before
+a body or route can highlight. Preserve the amber core on open ends
+and rejection messages at invalid targets.
+A contact starts a wire and has no separate selection state. Highlight
+one selectable route at a time. Full electrical net highlighting is
+outside the approved scope.
+
+Use `Theme.symbol_accent` for the whole interaction, including checked
+tools, the first wire point, intermediate segments, snap rings, placement,
+individual and group moves, and both parts of the selection rectangle.
+The editor paints the rectangle in the foreground with a dashed pen and
+a brush at alpha 30/255. Keep the grid and the drawing visible beneath it.
+See the [rendered checks](error-presentation.md#schematic-rendering).
+
+Use the [semantic palette and widths](visual-refinements.md#curve-styles)
+for curves, menu keys and inspection. Keep solid blue AAEA and solid
+level traces, including estimates. Preserve explicit estimate labels
+and dashed indices. Keep the signed Directivity convention. Revisit
+comparison line styles when snapshots enter scope.
 
 ## Drivers and Crossover diagram interactions
 
@@ -817,7 +835,8 @@ each available driver and the complex sum. Start with all curves visible.
 Use the same driver colors, neutral sum and relative line weights as SPL.
 Leave gaps at wraps and undefined samples. Give blocked results concise
 actionable diagnostics.
-Indicate **Active paths only** when inactive components are excluded.
+Expose **Active paths only** in the schematic accessibility description
+when inactive components are excluded.
 
 Ordinary FRD and ZMA imports require no reference dialog or checkbox.
 Use **dB rel.** for uncalibrated predictions. Only calibrated results with
@@ -861,15 +880,16 @@ See [diagram controls](measurement-import.md#diagram-controls) for limits.
 
 Highlight one trace in the active diagram automatically. Keep its original
 color, solid or dashed style and visible coverage. Widen it by up to 1.2
-logical pixels, capped at 75% of the original cosmetic pen width. This keeps
-an emphasized individual driver thinner than the normal system sum.
+logical pixels, capped at 75% of the original cosmetic pen width. A
+highlighted driver can temporarily exceed the resting sum width.
 Enlarge isolated sample dots without joining them. Keep cursor markers and
 the Data Tip above the emphasis. Leave all other traces unchanged.
 
 With **Measurement Cursor** off, emphasize only the closest visible trace
 within five logical pixels of the pointer, including secondary phase.
-Use screen distance on the respective axes. For exact ties use the first
-series in display order, preferring its primary trace. Clear emphasis in
+Use screen distance on the respective axes. Start with the first series
+in display order on exact ties, preferring its primary trace. Allow half
+a pixel of tolerance at crossings to stabilize an existing selection. Clear emphasis in
 empty space or on leaving the plot. Hover alone shows no measurement
 markers, Data Tip or synchronized lines.
 

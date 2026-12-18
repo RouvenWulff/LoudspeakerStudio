@@ -7,8 +7,17 @@ from typing import TYPE_CHECKING
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import QEvent, QObject, QPointF, QSettings, QSignalBlocker, QTimer
+from PySide6.QtCore import (
+    QEvent,
+    QObject,
+    QPointF,
+    QSettings,
+    QSignalBlocker,
+    Qt,
+    QTimer,
+)
 from PySide6.QtGui import QColor, QMouseEvent
+from PySide6.QtWidgets import QApplication
 
 from .appearance import APP_NAME, Theme
 from .diagram_view import Samples
@@ -105,8 +114,14 @@ class Inspection(QObject):
         self._turn = QTimer(self)
         self._turn.setSingleShot(True)
         self._turn.timeout.connect(self._flush)
+        self._dwell = QTimer(self)
+        self._dwell.setSingleShot(True)
+        self._dwell.setTimerType(Qt.TimerType.PreciseTimer)
+        self._dwell.setInterval(550)
+        self._dwell.timeout.connect(self._identify)
         diagram.view.sigResized.connect(self._geometry_changed)
         menu = diagram.controls.menu
+        menu.aboutToShow.connect(self.clear)
         self.cursor = menu.addAction("Measurement Cursor")
         self.cursor.setCheckable(True)
         self.cursor.toggled.connect(self.enable)
@@ -157,11 +172,24 @@ class Inspection(QObject):
         self._cancel_moves()
         for panel in self.group:
             panel.anchor = None
+            panel._dwell.stop()
             panel.overlay.clear_cursor()
+
+    def pointer(self) -> tuple["Inspection", QPointF] | None:
+        """Remember the active pointer across a synchronous group view change."""
+        for member in self.group:
+            if member.cursor.isChecked() and member._pixel is not None:
+                return member, member._pixel
+        return None
+
+    def repick(self, point: QPointF) -> None:
+        if not self.paused:
+            self._move(point)
 
     def pause(self) -> None:
         """Withdraw numeric readings while leaving the underlying plot intact."""
         self.paused = True
+        self._dwell.stop()
         self._turn.stop()
         self._pending = self._pixel = None
         self.selection = self.anchor = None
@@ -170,7 +198,13 @@ class Inspection(QObject):
         self.overlay.highlight.invalidate()
         self.overlay.highlight.layers = ()
 
+    def _invalidate_hover(self) -> None:
+        self._dwell.stop()
+        if not self.cursor.isChecked():
+            self.overlay.clear_cursor()
+
     def refresh(self) -> None:
+        self._invalidate_hover()
         self._cancel_moves()
         self.cache.invalidate()
         if self.paused:
@@ -227,6 +261,7 @@ class Inspection(QObject):
         overlay.invalidate_labels()
 
     def _geometry_changed(self) -> None:
+        self._invalidate_hover()
         self._cancel_moves()
         self.cache.invalidate()
         self.overlay.highlight.invalidate()
@@ -241,7 +276,15 @@ class Inspection(QObject):
             # A window paint can already be in the queue ahead of our timer.
             if event.type() == QEvent.Type.UpdateRequest and self._pending is not None:
                 self._flush()
+            elif event.type() == QEvent.Type.WindowDeactivate and (
+                self._pixel is not None or self.overlay.highlight.current is not None
+            ):
+                self.clear()
             return False
+        if event.type() == QEvent.Type.ToolTip and self.series:
+            # Keep panel status available to accessibility and header controls.
+            event.accept()
+            return True
         if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Move):
             if event.type() == QEvent.Type.Show:
                 self.diagram.window().installEventFilter(self)
@@ -255,6 +298,8 @@ class Inspection(QObject):
             QEvent.Type.FontChange,
             QEvent.Type.StyleChange,
         ):
+            if event.type() == QEvent.Type.DevicePixelRatioChange:
+                self.diagram.style_curves()
             self._geometry_changed()
         elif event.type() in (QEvent.Type.Leave, QEvent.Type.Hide):
             if event.type() == QEvent.Type.Hide:
@@ -268,6 +313,8 @@ class Inspection(QObject):
                 or self.overlay.highlight.current is not None
             ):
                 self.clear()
+        elif event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.ContextMenu):
+            self.clear()
         elif event.type() == QEvent.Type.MouseMove and isinstance(event, QMouseEvent):
             # Deliver the leading position immediately. Within a burst keep
             # only the latest replacement, without restarting a delay.
@@ -286,13 +333,66 @@ class Inspection(QObject):
         if self._pending is not None:
             self._move(self._pending)
 
+    def _identify(self) -> None:
+        """Resolve the existing hover hit once, without re-sampling or picking."""
+        self._flush()
+        current = self.overlay.highlight.current
+        point = self._pixel
+        if (
+            current is None
+            or point is None
+            or not current.isVisible()
+            or self._dwell.isActive()
+            or self.cursor.isChecked()
+            or not self._viewport.isVisible()
+            or QApplication.activePopupWidget() is not None
+        ):
+            return
+        for series, (left, right) in zip(
+            self.series, self.overlay.highlight.layers, strict=True
+        ):
+            if current is left or current is right:
+                label = self.diagram.identification(series.index, series.name)
+                if right is not None and right.isVisible():
+                    label += " · Phase" if current is right else " · Magnitude"
+                self.overlay.set_cursor(
+                    None, None, (point.x(), point.y()), label, series.color, current
+                )
+                return
+
+    def _hover(self, point: QPointF) -> None:
+        overlay = self.overlay
+        item = overlay.highlight.pick(point)
+        if item is overlay.highlight.current:
+            if (
+                overlay.text
+                and (point - QPointF(*overlay.pointer)).manhattanLength() > 6
+            ):
+                overlay.set_cursor(
+                    None,
+                    None,
+                    (point.x(), point.y()),
+                    overlay.text,
+                    overlay.tip_color,
+                    item,
+                )
+            return
+        self._dwell.stop()
+        overlay.set_cursor(None, None, item=item)
+        if item is not None and any(
+            other is not None and other is not item and other.isVisible()
+            for pair in overlay.highlight.layers
+            for other in pair
+        ):
+            self._dwell.start()
+
     def _move(self, point: QPointF) -> None:
         if not self.cursor.isChecked():
             self._cancel_moves()
             for panel in self.group:
                 if panel is not self and panel.overlay.highlight.current is not None:
-                    panel.overlay.clear_cursor()
-            self.overlay.set_cursor(None, None, item=self.overlay.highlight.pick(point))
+                    panel._invalidate_hover()
+            self._hover(point)
             self._pixel = point
             return
         d = self.diagram

@@ -137,7 +137,8 @@ def test_drag_rotate_delete(window: MainWindow) -> None:
     layout = s.project.active_version.layout
     assert layout and layout.parts[-1].position == (14, 9)
     QTest.mouseClick(port, RIGHT, pos=QPoint(210, 135))
-    rotate, delete = view.menu.actions()
+    rotate, separator, delete = view.menu.actions()
+    assert separator.isSeparator()
     assert delete.text() == "Delete"
     view.menu.close()
     rotate.trigger()
@@ -233,7 +234,8 @@ def test_edge_placement_and_terminal(window: MainWindow) -> None:
     assert view.sceneRect().contains(bounds)
     assert view.mapFromScene(0, 0) == QPoint(0, 0)
     QTest.mouseClick(port, RIGHT, pos=QPoint(10, 2))
-    _, delete = view.menu.actions()
+    _, separator, delete = view.menu.actions()
+    assert separator.isSeparator()
     view.menu.close()
     delete.trigger()
     assert len(canvas.symbols) == 2

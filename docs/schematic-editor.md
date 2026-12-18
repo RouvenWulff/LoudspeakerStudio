@@ -6,6 +6,41 @@ same circuit and drawing and can be edited independently. Switching to
 an existing version preserves any unsaved changes without creating new
 ones. An explicit save records the selected version.
 
+## Feedback and counts
+
+Hover highlights the symbol, designation and existing values. A selection
+retains a thicker stroke after the pointer leaves. Selecting one part and
+hovering another leaves both identifiable. Open pins, wiring and diagnostic
+colors retain their own meanings.
+
+Connection rings, routing, placement and movement previews use the
+same blue in Light and cyan in Dark as the selected symbol. A dashed
+outline and translucent fill mark the selection area, including when
+holding Shift. The ring around an open contact leaves its amber core
+visible. A rejected connection keeps its separate warning.
+
+Keep the starter design and successful solves quiet. A diagnostic below
+the drawing explains an invalid circuit, disconnected driver, missing
+assignment, missing data or incompatible references. Correct the problem
+to reclaim that space. Passive placements outside the driven paths still
+count, even though the simulation excludes them. An electrically valid
+passive-only circuit can show impedance without an acoustic result.
+
+If a numerical check fails, the line identifies the check and the
+frequency when available. A single known node can be described by a
+connected terminal or Ground. A failure reported for a whole circuit
+block cannot locate a specific faulty component. See
+[interrupted results](simulation-workspace.md#interrupted-results).
+
+The main status bar reports **Drivers** as placed driver instances in
+the active version, including unassigned and repeated placements. Unused
+library entries do not count. **Components** counts each resistor, capacitor
+and inductor once, regardless of value, electrical participation or wiring.
+Exclude sources, drivers, Ground, junctions and connections. Four resistors,
+four capacitors, four inductors and two drivers give **Drivers 2 · Components 12**.
+The [future shopping list](product-requirements.md#schematic-export--bill-of-materials-bom)
+can consolidate purchases separately.
+
 ## Draw and correct a wire
 
 | Gesture | Result |
@@ -200,6 +235,13 @@ network before interpreting simulation results.
 
 ## Select and move
 
+Hover a wire to highlight just the route a click would select, including
+its bends. A selected wire keeps a heavier stroke when you leave it or
+hover a different route. Pins and branch dots take priority, followed by
+symbol bodies and then wires. An accent ring identifies a wiring contact.
+An open end still has its amber ring. Move away from an ambiguous crossing
+to select either wire. Full electrical net highlighting is outside scope.
+
 Click a body or wire to select it. Shift-click toggles membership. Drag
 from empty space in either direction to enclose symbols and whole routes.
 Include leads and all bends. Labels may lie outside the rectangle. Partly
@@ -218,8 +260,9 @@ choice persists between gestures and stays outside the saved project.
   produce a real wire. Drag a wire across its direction to offset it between
   fixed ends. A straight wire with both ends fixed cannot slide lengthwise.
 - **Disconnect on move** keeps internal connections and moves explicitly
-  selected wires. Unselected external wires stay behind at their original
-  length. Dashed amber rings identify cuts. Open ends and pins receive amber
+  selected wires. External wires stay behind at the cut. A compatible
+  [destination](#move-along-a-lead) can consume part of a lead.
+  Dashed amber rings identify cuts. Open ends and pins receive amber
   rings. Shared branches split as needed. Remaining paths on each side stay
   connected. All Ground symbols still share the reference. The attached
   Ground follows its source.
@@ -242,6 +285,35 @@ attach at a new destination. A detached part keeps its orientation.
 span. A body crossing a wire cannot turn the part or connect it by itself.
 If an open end lies on another conductor, route the other wire clear of
 that contact first. The editor cannot choose between overlapping targets.
+
+## Move along a lead
+
+With **Disconnect on move**, drag one resistor, inductor or capacitor
+along its straight lead. When a pin advances into the lead, the editor
+shortens the newly released end to meet that pin. Moving exactly onto
+another terminal leaves a direct contact. A bend or real branch at the
+new pin keeps its other legs. Moving onto a complete clear span still
+uses **Insert in wire**. The editor never stretches the trailing wire
+to close a gap in this mode.
+
+For example, move C5 one grid step toward R1 across a one-step wire.
+Expect two amber rings on the left, one on the old wire and one on C5.
+On the right expect one small connected point, with no wire under C5.
+The series path is open until you explicitly connect the left side.
+A downstream driver can therefore still be inactive.
+
+A covered branch, crossing or conflicting contact can block the move.
+Read the message, then choose another position or edit the wire explicitly.
+The editor preserves independent free ends. This partial trim applies
+only to the lead released by this single passive move. It does not apply
+to groups, drivers, Ground, sources or connected-mode wire adjustment.
+
+Older saved drawings can already contain a short open spur under a lead.
+Opening a project never repairs it automatically. Duplicate the version
+first. Move the part clear in disconnect mode, inspect the exposed wires,
+remove only a confirmed redundant spur and reconnect deliberately.
+Any future recovery tool should show affected nodes and branches and
+require explicit confirmation for each proposed repair.
 
 ## Reconnect wires and mixed selections
 

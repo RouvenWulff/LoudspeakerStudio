@@ -35,7 +35,7 @@ from loudspeakerstudio.ui.diagram_layout import (
 from loudspeakerstudio.ui.diagram_workspace import PLOTS, DiagramWorkspace
 from loudspeakerstudio.ui.inspection_overlay import number
 from loudspeakerstudio.ui.preferences import Side
-from loudspeakerstudio.ui.result_plots import SolvedDiagram
+from loudspeakerstudio.ui.result_plots import SolvedDiagram, SpinoramaDiagram
 
 LEFT = Position.TOP_LEFT
 RIGHT = Position.TOP_RIGHT
@@ -143,6 +143,9 @@ def test_local_visibility_axes_reset_and_restart(qtbot: QtBot) -> None:
     key = next(iter(c.curves))
     c.spl_menus[LEFT]._toggle(key, False)
     assert len(d.plots[LEFT].curves) + 1 == len(d.plots[RIGHT].curves)
+    level = d.plots[LEFT].link_level
+    assert level and level.isChecked()
+    level.trigger()
     d.plots[LEFT].adjust(1, False)
     view = d.plots[LEFT].state
     assert view != d.plots[RIGHT].state
@@ -335,7 +338,16 @@ def test_late_worker_cannot_update_replaced_diagrams(
         assert len(jobs) == 2 and snap.project_id == new.project_id
         assert snap.version_id == new.active_version.version_id
         assert snap.settings == BOTH
-        assert len(w.results.gears) == 6
+        assert (
+            len(
+                {
+                    panel.settings_action
+                    for panel in d.panels
+                    if isinstance(panel, SpinoramaDiagram)
+                }
+            )
+            == 6
+        )
         for menu in w.results.spin_menus.values():
             assert EST in menu.available
             np.testing.assert_array_equal(

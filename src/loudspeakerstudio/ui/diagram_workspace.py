@@ -8,13 +8,14 @@ from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QDialog, QGridLayout, QMenu, QWidget
 
 from .appearance import DARK, Theme
+from .axis_links import AxisLinks
 from .diagram_layout import DEFAULTS, Kind, Position, Presentation, assignment, selected
 from .result_plots import ResultDiagram, SolvedDiagram, SpinoramaDiagram, TraceDiagram
 
 # Menu order and labels can change without changing saved assignments.
 _LEVEL = (60, 110, 5)
 PLOTS: dict[Kind, tuple[str, str, tuple[int, int, int], type[SolvedDiagram]]] = {
-    Kind.SPL: ("SPL", "dB SPL", _LEVEL, ResultDiagram),
+    Kind.SPL: ("SPL", "dB", _LEVEL, ResultDiagram),
     Kind.PHASE: ("Acoustic Phase", "°", (-180, 180, 45), TraceDiagram),
     Kind.IMPEDANCE: ("Impedance", "Ω", (0, 40, 5), ResultDiagram),
     Kind.SPINORAMA: ("Spinorama", "dB", _LEVEL, SpinoramaDiagram),
@@ -30,6 +31,7 @@ class DiagramWorkspace(QWidget):
         super().__init__()
         self.setObjectName("diagrams")
         self.store = store
+        self.axes = AxisLinks(self, store)
         self.theme = DARK
         self.grid = QGridLayout(self)
         self.grid.setContentsMargins(0, 0, 0, 0)
@@ -42,6 +44,7 @@ class DiagramWorkspace(QWidget):
         self.replaced: Callable[[Position], None] | None = None
         for position in Position:
             self._mount(position)
+        self.axes.initialize()
         self._link()
         sample = self.panels[0]
         minimum = (
@@ -106,11 +109,12 @@ class DiagramWorkspace(QWidget):
         if isinstance(panel, TraceDiagram):
             panel.automatic = automatic
         panel.controls.sync(panel.state)
-        panel.view_changed.connect(
-            lambda: prefs.save_view(
-                panel.state, isinstance(panel, TraceDiagram) and panel.automatic
-            )
+        self.axes.bind(
+            panel,
+            prefs,
+            kind in (Kind.SPL, Kind.SPINORAMA, Kind.HORIZONTAL, Kind.VERTICAL),
         )
+        panel.controls.wheel.shift_range = panel.link_level is not None
         if kind == Kind.IMPEDANCE:
             key = prefs.prefix + "extrema"
             legacy = (
@@ -154,6 +158,7 @@ class DiagramWorkspace(QWidget):
         self.kinds[position] = kind
         self.store.setValue(assignment(position), kind.value)
         panel = self._mount(position)
+        self.axes.mount(panel)
         panel.inspection.cursor.setChecked(cursor)
         self._link()
         panel.apply_theme(self.theme)

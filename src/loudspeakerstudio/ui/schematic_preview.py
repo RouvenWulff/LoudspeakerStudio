@@ -10,7 +10,7 @@ from loudspeakerstudio import models as m
 from loudspeakerstudio.application import component_fields, wiring
 from loudspeakerstudio.application.contacts import degrees, locally_open
 from loudspeakerstudio.application.schematic import MoveFeedback, move, proposed_part
-from loudspeakerstudio.models.schematic import Layout, Point
+from loudspeakerstudio.models.schematic import Layout, Point, Target
 
 from .driver_assignment import driver_names
 from .schematic_symbols import GRID, SymbolItem, oriented_path
@@ -38,7 +38,7 @@ class Preview:
         self.paint = painter
         self.theme = view.theme
         self.scale = view.transform().m11()
-        self.color = QColor(self.theme.drafting)
+        self.color = QColor(self.theme.symbol_accent)
         self.canvas = view.canvas
 
     def pen(self, width: float = 2.1, *, dashed: bool = False) -> None:
@@ -167,9 +167,11 @@ class Preview:
                 )
                 line(self.paint, path)
                 self.pen(dashed=True)
-        if slot := feedback.insertion:
+        slot = feedback.insertion
+        removed = (slot.first, slot.last) if slot else feedback.trimmed
+        if removed:
             self.paint.setPen(QPen(QColor(self.theme.canvas), max(4.0, 3 / self.scale)))
-            line(self.paint, (slot.first, slot.last))
+            line(self.paint, removed)
         self.pen()
         for part in (*layout.parts, *layout.grounds):
             item = self.canvas.symbols[part.owner]
@@ -260,5 +262,6 @@ class Preview:
                 line(self.paint, path)
             except ValueError as exc:
                 self.badge(str(exc), error=True)
-        elif v.hover:
+        elif isinstance(v.hover, Target):
+            self.pen(1.8)
             self.ring(self.canvas.anchors[v.hover][0])

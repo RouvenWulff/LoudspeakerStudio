@@ -121,6 +121,7 @@ class CurveHighlight:
             return None
         best = None
         distance = _RADIUS**2
+        current = float("inf")
         for pair in self.layers:
             for item in pair:
                 if item is None or not item.isVisible():
@@ -130,9 +131,18 @@ class CurveHighlight:
                         item, self._transform(item), bounds
                     )
                 candidate = self._segments[item].distance2(point.x(), point.y())
+                if item is self.current:
+                    current = candidate
                 # Stable series order, then primary before secondary on exact ties.
                 if candidate < distance or (best is None and candidate == distance):
                     best, distance = item, candidate
+        # Resist subpixel jitter at crossings, but allow direct hits on a neighbor.
+        if (
+            distance > 0.01
+            and current <= _RADIUS**2
+            and current**0.5 < distance**0.5 + 0.5
+        ):
+            return self.current
         return best
 
     def paint(self, painter: QPainter) -> None:
@@ -168,8 +178,7 @@ class CurveHighlight:
         if item.opts["pen"] is not None:
             pen = QPen(item.opts["pen"])
             old = pen.widthF()
-            # Cosmetic pens use physical pixels. Keep an emphasized 1.4 px
-            # driver trace thinner than the normal 2.6 px system sum.
+            # Cosmetic pens and emphasis both use physical pixels.
             width = old + min(1.2 * ratio, 0.75 * old)
             if pen.dashPattern():
                 # Qt specifies dash lengths in units of pen width.

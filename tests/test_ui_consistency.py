@@ -425,7 +425,10 @@ def test_vertical_navigation_limits(
     project, result = s.project, s.simulation.current
     assert initial.vertical_limits == (bottom, top)
     assert initial.step == step
-    assert initial == panel.defaults
+    if not drivers and name in ("horizontal", "vertical"):
+        assert initial == w.diagrams.response.state
+    else:
+        assert initial == panel.defaults
 
     panel.settings()
     dialog = panel.findChild(AxisDialog)
@@ -485,6 +488,9 @@ def test_vertical_navigation_limits(
 def test_directivity_fit_only_limits_the_display(qtbot: QtBot, name: str) -> None:
     w = show(qtbot, ProjectSession())
     panel = getattr(w.diagrams, name)
+    # Exercise the original local fit outside the shared level group.
+    panel.link_level.trigger()
+    panel.reset()
     hz = np.array([20.0, 100.0, 20000.0])
     for values, expected in [
         ([-300.0, 90.0, 240.0], (-150, 150)),

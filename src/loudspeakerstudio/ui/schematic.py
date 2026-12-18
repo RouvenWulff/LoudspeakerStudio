@@ -6,7 +6,6 @@ from PySide6.QtCore import QPoint, QPointF, QSettings, QSignalBlocker, Qt, Signa
 from PySide6.QtGui import QColor, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QGraphicsPathItem,
-    QHBoxLayout,
     QLabel,
     QVBoxLayout,
     QWidget,
@@ -41,14 +40,13 @@ class SchematicCanvas(QWidget):
         layout.setSpacing(0)
         layout.addWidget(self.tools)
         layout.addWidget(self.view, 1)
-        self.footer = QHBoxLayout()
-        self.footer.setContentsMargins(8, 3, 8, 3)
         self.hint = QLabel()
         self.hint.setTextFormat(Qt.TextFormat.PlainText)
         self.hint.setWordWrap(True)
         self.hint.setMinimumWidth(0)
-        self.footer.addWidget(self.hint, 1)
-        layout.addLayout(self.footer)
+        self.hint.setContentsMargins(8, 3, 8, 3)
+        self.hint.hide()
+        layout.addWidget(self.hint)
         self.lines: dict[UUID, QGraphicsPathItem] = {}
         self.symbols: dict[UUID, SymbolItem] = {}
         self.layout_data = Layout()
@@ -58,19 +56,21 @@ class SchematicCanvas(QWidget):
         self._key: tuple[object, ...] = ()
         self.view.scene().selectionChanged.connect(self._selection)
 
+    def style_wire(self, uid: UUID) -> None:
+        """Update only this route, keeping its markers above the stroke."""
+        selected = uid in self.view.wires
+        hovered = uid == self.view.hover
+        ink = self.theme.symbol_accent if selected or hovered else self.theme.text
+        self.lines[uid].setPen(
+            QPen(QColor(ink), 2.5 if selected else 1.8 if hovered else 1.3)
+        )
+
     def _selection(self) -> None:
         selected = [
             s for s in self.view.scene().selectedItems() if isinstance(s, SymbolItem)
         ]
-        # Paint selection underneath the terminal and junction markers.
-        for uid, line in self.lines.items():
-            active = uid in self.view.wires
-            line.setPen(
-                QPen(
-                    QColor(self.theme.drafting if active else self.theme.text),
-                    3.2 if active else 1.3,
-                )
-            )
+        for uid in self.lines:
+            self.style_wire(uid)
         wires = len(self.view.wires)
         if wires and selected:
             symbols = "1 symbol" if len(selected) == 1 else f"{len(selected)} symbols"
@@ -263,9 +263,12 @@ class SchematicCanvas(QWidget):
         self._selection()
 
     def apply_theme(self, theme: Theme) -> None:
+        hovering = self.view.hover is not None
         self.theme = theme
         self.tools.apply_theme(theme)
         self.view.apply_theme(theme)
         self.hint.setStyleSheet(f"color: {theme.muted}")
         if self._project:
             self.display(self._project)
+            if hovering:
+                self.view.refresh_hover()

@@ -15,6 +15,7 @@ from loudspeakerstudio.models import AcousticMeasurement
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
+from .curve_styles import angular, driver, themed
 from .diagram_view import Samples
 from .inspection_overlay import number
 from .interactive_diagram import InteractiveDiagram
@@ -27,12 +28,10 @@ def _on_axis(record: Measurement) -> bool:
 def _color(record: Measurement, rank: int, theme: Theme) -> QColor:
     """Assign hues before filtering. Reserve amber for measured zero degrees."""
     if _on_axis(record):
-        return QColor("#FFC260" if theme == DARK else "#AC5500")
-    # Spread adjacent inventory rows around the hue circle, skipping amber.
-    hue = (70 + (135 + rank * 137) % 310) % 360
-    if not isinstance(record, AcousticMeasurement):
-        hue = 174
-    return QColor.fromHsl(hue, 185, 175 if theme == DARK else 92)
+        return themed(("#AC5500", "#FFC260"), theme)
+    if isinstance(record, AcousticMeasurement) and record.angle_deg is not None:
+        return angular(record.angle_deg, theme, inventory=True)
+    return driver(rank, theme)
 
 
 def swatch(record: Measurement, rank: int, theme: Theme) -> QIcon:
@@ -54,10 +53,14 @@ class _Trace:
     phase_item: pg.PlotDataItem | None = None
     phase_points: bool = False
 
-    def style(self, theme: Theme) -> None:
+    def style(self, theme: Theme, ratio: float) -> None:
         zero = _on_axis(self.record)
         color = _color(self.record, self.rank, theme)
-        pen = None if self.points_only else pg.mkPen(color, width=2.2 if zero else 1.35)
+        pen = (
+            None
+            if self.points_only
+            else pg.mkPen(color, width=(1.8 if zero else 1.2) * ratio)
+        )
         self.item.setPen(pen)
         self.item.setZValue(2 if zero else 1)
         if self.item.opts["symbol"] is not None:
@@ -66,7 +69,7 @@ class _Trace:
             self.phase_item.setPen(
                 None
                 if self.phase_points
-                else pg.mkPen(color, width=1.35, style=Qt.PenStyle.DashLine)
+                else pg.mkPen(color, width=1.3 * ratio, style=Qt.PenStyle.DashLine)
             )
             self.phase_item.setSymbolBrush(color)
 
@@ -142,6 +145,20 @@ class MeasurementDiagram(InteractiveDiagram):
     def inspection_layers(self) -> Iterator[Layer]:
         for trace in self._traces.values():
             yield trace.item, trace.phase_item
+
+    def identification(self, index: int, name: str) -> str:
+        if self._group == Group.IMPEDANCE:
+            return "Impedance"
+        trace = tuple(self._traces.values())[index]
+        record = trace.record
+        if isinstance(record, AcousticMeasurement) and record.angle_deg is None:
+            return f"Measurement {trace.rank + 1} · {name}"
+        sign = (
+            "+"
+            if isinstance(record, AcousticMeasurement) and (record.angle_deg or 0) > 0
+            else ""
+        )
+        return f"{self._group.value} · {sign}{name}".replace("-", "−")
 
     def inspection_keys(self) -> Iterator[tuple[str, QColor, bool]]:
         for trace in self._traces.values():
@@ -228,7 +245,7 @@ class MeasurementDiagram(InteractiveDiagram):
                 phase_visible |= visible
             else:
                 self._remove_phase(trace)
-            trace.style(self._theme)
+            trace.style(self._theme, self.devicePixelRatioF())
         count = len(self._traces)
         outside = sum(not t.visible_sample for t in self._traces.values())
         message = (
@@ -263,5 +280,8 @@ class MeasurementDiagram(InteractiveDiagram):
         self._theme = theme
         super().apply_theme(theme)
         self.caption.setStyleSheet(f"color: {theme.muted}")
+        self.style_curves()
+
+    def style_curves(self) -> None:
         for trace in self._traces.values():
-            trace.style(theme)
+            trace.style(self._theme, self.devicePixelRatioF())

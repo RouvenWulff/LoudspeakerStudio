@@ -120,7 +120,9 @@ def test_pending_preferences_and_current_diagnostics(
     assert any(a.text() == "Unavailable" for a in popup.actions())
     assert all(a.text() != AVAILABLE_DI for a in popup.actions())
     s.new_project()
-    assert menu.button.isHidden() and not menu.available
+    # New projects can return to the project page. Check the header itself.
+    assert not menu.button.isHidden() and not menu.button.isEnabled()
+    assert not menu.available and not popup.actions()
 
 
 def plot(qtbot: QtBot) -> SpinoramaDiagram:

@@ -7,6 +7,8 @@ from math import fsum
 import numpy as np
 from numpy.typing import NDArray
 
+from ._branch_residual import current_defect, voltage_tail
+
 type Complex = NDArray[np.complex128]
 type Real = NDArray[np.float64]
 type Indices = NDArray[np.intp]
@@ -46,7 +48,9 @@ def _admittance(z: Complex) -> Complex:
     return y
 
 
-def _linear_solve(a: Complex, envelope: Real, b: Complex, branches: int) -> Complex:
+def _equilibrate(
+    a: Complex, envelope: Real, b: Complex
+) -> tuple[Complex, Complex, Real, Real]:
     """Equilibrate by absolute stamps, including contributions that cancel."""
     row = envelope.max(axis=2)
     _check(~np.isfinite(row) | ~np.isfinite(a).all(axis=2), "stamp_overflow")
@@ -61,6 +65,10 @@ def _linear_solve(a: Complex, envelope: Real, b: Complex, branches: int) -> Comp
     a = _divide(a, col[:, None, :])
     envelope /= col[:, None, :]
 
+    return a, b, row, col
+
+
+def _linear_solve(a: Complex, envelope: Real, b: Complex, branches: int) -> Complex:
     # Estimate perturbations against the absolute stamp envelope, not just
     # the potentially much smaller rounded sum. See docs/network-solver.md.
     eps = np.finfo(np.float64).eps
@@ -81,6 +89,13 @@ def _linear_solve(a: Complex, envelope: Real, b: Complex, branches: int) -> Comp
             except np.linalg.LinAlgError as cause:
                 raise NumericalFailure("factorization", i) from cause
         raise NumericalFailure("batch_factorization", 0) from error
+    _check_residual(a, envelope, b, scaled, budget)
+    return scaled
+
+
+def _check_residual(
+    a: Complex, envelope: Real, b: Complex, scaled: Complex, budget: float
+) -> None:
     _check(~np.isfinite(scaled), "solution_range")
     residual = abs(np.matvec(a, scaled) - b)
     # Normwise backward error also covers rows whose true solution entries
@@ -90,6 +105,9 @@ def _linear_solve(a: Complex, envelope: Real, b: Complex, branches: int) -> Comp
         ~np.isfinite(residual) | ~np.isfinite(bound) | (residual > budget * bound),
         "residual",
     )
+
+
+def _unscale(scaled: Complex, col: Real) -> Complex:
     solution = _divide(scaled, col)
     _check(~np.isfinite(solution) | ((solution == 0) & (scaled != 0)), "solution_range")
     return solution
@@ -198,8 +216,14 @@ def _validate(
     sources: Complex,
     drops: Complex,
     currents: Complex,
+    *,
+    failed: NDArray[np.bool_] | None = None,
 ) -> None:
-    """Check returned electrical quantities independently of the scaled solve."""
+    """Check returned quantities independently of the scaled solve.
+
+    Only the first pass supplies a mask for finite KCL violations. All
+    other violations are fatal, as is any failure on the final pass.
+    """
     loads = z.shape[1]
     eps = np.finfo(np.float64).eps
     tol = np.sqrt(eps)
@@ -224,7 +248,9 @@ def _validate(
     )
     _check(abs(source_drop - sources) > limit, "source_constraint")
 
-    _check_balance(potentials, positive, negative, z, sources, drops, currents)
+    _check_balance(
+        potentials, positive, negative, z, sources, drops, currents, failed=failed
+    )
 
 
 def _check_balance(
@@ -235,6 +261,8 @@ def _check_balance(
     sources: Complex,
     drops: Complex,
     currents: Complex,
+    *,
+    failed: NDArray[np.bool_] | None = None,
 ) -> None:
     """Check each node within its independent block, including ground."""
     loads = z.shape[1]
@@ -281,10 +309,85 @@ def _check_balance(
                 remaining = candidates.min(axis=0)
                 allowance = np.minimum(noise, tol * remaining)
                 bound = np.where(largest <= noise, noise, np.maximum(bound, allowance))
-            _check(
-                ~np.isfinite(imbalance) | ~np.isfinite(bound) | (imbalance > bound),
-                "current_balance",
-            )
+            _check(~np.isfinite(imbalance) | ~np.isfinite(bound), "current_balance")
+            if failed is None:
+                _check(imbalance > bound, "current_balance")
+            else:
+                failed |= imbalance > bound
+
+
+def _refine(
+    a: Complex,
+    envelope: Real,
+    rhs: Complex,
+    row: Real,
+    col: Real,
+    positive: Indices,
+    negative: Indices,
+    z: Complex,
+    sources: Complex,
+    potentials: Complex,
+    drops: Complex,
+    currents: Complex,
+) -> tuple[Complex, Complex, Complex]:
+    """One mixed-precision correction, only for samples failing finite KCL."""
+    nodes = potentials.shape[1] - 1
+    loads = z.shape[1]
+    tail = voltage_tail(potentials[:, positive], potentials[:, negative], drops)
+    defect = current_defect(z, currents[:, :loads], drops[:, :loads], tail[:, :loads])
+    _check(~np.isfinite(defect), "current_balance")
+
+    # Eliminate passive current corrections from the original equations.
+    # Sum currents and their low parts together with compensation.
+    terms: list[list[Complex]] = [[] for _ in range(nodes)]
+    for k, (p, n) in enumerate(zip(positive, negative, strict=True)):
+        if p == n:
+            continue
+        for node, sign in ((p, -1), (n, 1)):
+            if node != nodes:
+                terms[node].append(sign * currents[:, k])
+                if k < loads:
+                    terms[node].append(sign * defect[:, k])
+    residual = np.empty_like(rhs)
+    for i, incident in enumerate(terms):
+        residual[:, i] = _sum(incident)
+    residual[:, nodes:] = (sources - drops[:, loads:]) - tail[:, loads:]
+    residual = _divide(residual, row)
+    _check(~np.isfinite(residual), "current_balance")
+    try:
+        step = np.linalg.solve(a, residual[..., None])[..., 0]
+    except np.linalg.LinAlgError as error:
+        raise NumericalFailure("factorization", 0) from error
+    eps = np.finfo(np.float64).eps
+    budget = 8 * (a.shape[1] + len(positive)) * eps
+    _check_residual(a, envelope, residual, step, budget)
+    delta = _unscale(step, col)
+    # Reject large changes to the equilibrated solution and to each source
+    # current separately, including a spurious zero after the first solve.
+    before = np.concatenate((potentials[:, :nodes], currents[:, loads:]), axis=1)
+    _check(
+        abs(step) > np.sqrt(eps) * abs(before * col).max(axis=1, keepdims=True),
+        "current_balance",
+    )
+    _check(
+        abs(delta[:, nodes:]) > np.sqrt(eps) * abs(currents[:, loads:]),
+        "current_balance",
+    )
+    dv = np.zeros_like(potentials)
+    dv[:, :nodes] = delta[:, :nodes]
+    potentials += dv
+    currents[:, loads:] += delta[:, nodes:]
+    currents[:, :loads] += (
+        defect + (dv[:, positive[:loads]] - dv[:, negative[:loads]]) / z
+    )
+    drops = potentials[:, positive] - potentials[:, negative]
+    # A more accurate current cannot rescue a voltage difference lost on
+    # conversion to the public pair of binary64 node potentials.
+    _check((drops[:, :loads] == 0) & (currents[:, :loads] != 0), "current_balance")
+    scaled = np.concatenate((potentials[:, :nodes], currents[:, loads:]), axis=1) * col
+    _check_residual(a, envelope, rhs, scaled, budget)
+    _validate(potentials, positive, negative, z, sources, drops, currents)
+    return potentials, drops, currents
 
 
 def solve_batch(
@@ -322,12 +425,39 @@ def solve_batch(
         envelope[:, i, j] = envelope[:, j, i] = scale
 
     # A passive loop entirely on the reference node has no unknowns.
-    x = _linear_solve(a, envelope, rhs, len(positive)) if size else rhs
+    if size:
+        a, rhs, row, col = _equilibrate(a, envelope, rhs)
+        x = _unscale(_linear_solve(a, envelope, rhs, len(positive)), col)
+    else:
+        x = rhs
     potentials = np.zeros((count, nodes + 1), dtype=np.complex128)
     potentials[:, :nodes] = x[:, :nodes]
     drops = potentials[:, positive] - potentials[:, negative]
     currents = np.empty_like(drops)
     currents[:, :loads] = drops[:, :loads] * y
     currents[:, loads:] = x[:, nodes:]
-    _validate(potentials, positive, negative, z, sources, drops, currents)
+    failed = np.zeros(count, dtype=bool)
+    _validate(
+        potentials, positive, negative, z, sources, drops, currents, failed=failed
+    )
+    if failed.any():
+        assert size  # A passive loop on ground has no incident terms.
+        idx = np.flatnonzero(failed)
+        try:
+            potentials[idx], drops[idx], currents[idx] = _refine(
+                a[idx],
+                envelope[idx],
+                rhs[idx],
+                row[idx],
+                col[idx],
+                positive,
+                negative,
+                z[idx],
+                sources,
+                potentials[idx],
+                drops[idx],
+                currents[idx],
+            )
+        except NumericalFailure as exc:
+            raise NumericalFailure(exc.code, int(idx[exc.sample]), exc.branch) from exc
     return potentials, drops, currents

@@ -191,9 +191,9 @@ class ComponentBar(QWidget):
     def apply_theme(self, theme: Theme) -> None:
         self.setStyleSheet(
             theme.button_style() + f"QToolButton:checked {{background: {theme.hover};"
-            f"border-bottom: 2px solid {theme.drafting};}}"
+            f"border-bottom: 2px solid {theme.symbol_accent};}}"
             f"QToolButton#movementMode:checked {{background: {theme.hover};"
-            f"border-bottom: 1px solid {theme.drafting};}}"
+            f"border-bottom: 1px solid {theme.symbol_accent};}}"
         )
         for tool, button in self.buttons.items():
             path = _toolbar_path(tool)
@@ -266,7 +266,7 @@ class EditorView(SchematicView):
         self.disconnect_mode = False
         self.start: Target | Point | None = None
         self.open_start = False
-        self.hover: Target | None = None
+        self.hover: Target | SymbolItem | UUID | None = None
         self.via: tuple[Point, ...] = ()
         self.marquee: QPointF | None = None
         self.additive = False
@@ -304,7 +304,7 @@ class EditorView(SchematicView):
     def cancel(self) -> None:
         self.start = None
         self.open_start = False
-        self.hover = None
+        self._set_hover(None)
         self.marquee = None
         self.detaching = False
         self.via = ()
@@ -628,8 +628,9 @@ class EditorView(SchematicView):
                         action.setChecked(
                             v.element_polarity(driver) is m.Polarity.INVERTED
                         )
-                        self.menu.addSeparator()
             if any(not self.canvas.symbols[t].protected for t in selected):
+                if self.menu.actions():
+                    self.menu.addSeparator()
                 self.menu.addAction("Delete", self._delete)
         else:
             return
@@ -658,8 +659,10 @@ class EditorView(SchematicView):
             return
         if self.from_drag:
             return
-        if key == Qt.Key.Key_Space and (self.moving or self.marquee is not None):
-            self.cancel()
+        if key == Qt.Key.Key_Space:
+            self._set_hover(None)
+            if self.moving or self.marquee is not None:
+                self.cancel()
         if key == Qt.Key.Key_Alt and self.moving:
             self.detaching = not self.disconnect_mode
             self.viewport().update()
@@ -699,6 +702,40 @@ class EditorView(SchematicView):
         assert self.marquee is not None
         return QRectF(self.marquee, self.mapToScene(self.pointer)).normalized()
 
+    def _hit(self, right: bool = False) -> Target | SymbolItem | UUID | None:
+        """Use one priority order for idle feedback and primary clicks."""
+        if not right and (pin := self._pin()):
+            return pin
+        for item in self.items(self.pointer):
+            if isinstance(item, SymbolItem):
+                return item
+        return self._wire(self.canvas.snapped(self.pointer))
+
+    def _set_hover(self, hit: Target | SymbolItem | UUID | None) -> None:
+        previous = self.hover
+        if hit == previous:
+            return
+        self.hover = hit
+        for obj in (previous, hit):
+            if isinstance(obj, UUID):
+                self.canvas.style_wire(obj)
+            elif isinstance(obj, SymbolItem):
+                obj.set_hovered(obj is hit)
+            elif isinstance(obj, Target):
+                point = self.mapFromScene(self.canvas.targets[obj])
+                # Include the cosmetic minimum at low zoom and the scaled ring.
+                radius = ceil(max(8, 6 * self.transform().m11()))
+                self.viewport().update(
+                    QRect(point, QSize(1, 1)).adjusted(-radius, -radius, radius, radius)
+                )
+
+    def refresh_hover(self) -> None:
+        try:
+            self._set_hover(self._hit())
+        except ValueError:
+            # A click reports the ambiguity. Do not suggest a single target.
+            self._set_hover(None)
+
     def _press(self, event: QMouseEvent) -> None:
         right = event.button() == Qt.MouseButton.RightButton
         if self.moving or self.marquee is not None:
@@ -713,28 +750,27 @@ class EditorView(SchematicView):
             if not right:
                 self._route()
             return
-        pin = self._pin() if not right else None
-        if pin:
+        hit = self._hit(right)
+        if isinstance(hit, Target):
             self.clear_selection()
-            self.start = pin
+            self.start = hit
             return
         shift = bool(event.modifiers() & Qt.KeyboardModifier.ShiftModifier)
-        for item in self.items(self.pointer):
-            if isinstance(item, SymbolItem):
-                uid = UUID(str(item.data(0)))
-                if shift and not right:
-                    item.setSelected(not item.isSelected())
-                    return
-                if not item.isSelected():
-                    self.clear_selection()
-                    item.setSelected(True)
-                if right:
-                    self._menu(uid, self.pointer)
-                else:
-                    self._move_start(uid, event.modifiers())
+        if isinstance(hit, SymbolItem):
+            uid = UUID(str(hit.data(0)))
+            if shift and not right:
+                hit.setSelected(not hit.isSelected())
                 return
-        wire = self._wire(self.canvas.snapped(self.pointer))
-        if wire:
+            if not hit.isSelected():
+                self.clear_selection()
+                hit.setSelected(True)
+            if right:
+                self._menu(uid, self.pointer)
+            else:
+                self._move_start(uid, event.modifiers())
+            return
+        if hit:
+            wire = hit
             if shift and not right:
                 self.wires.symmetric_difference_update({wire})
             else:
@@ -759,6 +795,7 @@ class EditorView(SchematicView):
         ):
             if self.moving or self.marquee is not None:
                 self.cancel()
+            self._set_hover(None)
             super().mousePressEvent(event)
             return
         if self.from_drag:
@@ -770,7 +807,7 @@ class EditorView(SchematicView):
             Qt.MouseButton.RightButton,
         ):
             return
-        self.hover = None
+        self._set_hover(None)
         try:
             completing = self.tool is not None or self.start is not None
             self.completed_click = None
@@ -797,6 +834,7 @@ class EditorView(SchematicView):
         ):
             return
         self.pointer = event.position().toPoint()
+        self._set_hover(None)
         try:
             # The first press of a native double-click may already have
             # committed a tap or placement. Never restart on that same click.
@@ -859,10 +897,8 @@ class EditorView(SchematicView):
         elif self.marquee is None:
             super().mouseMoveEvent(event)
             if not (self.start or self.tool or self._drag or self._space):
-                try:
-                    self.hover = self._pin()
-                except ValueError:
-                    self.hover = None
+                self.refresh_hover()
+                return
         self.viewport().update()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
@@ -922,7 +958,7 @@ class EditorView(SchematicView):
         if self.moving or self.marquee is not None:
             event.accept()
             return
-        self.hover = None
+        self._set_hover(None)
         self.pointer = event.position().toPoint()
         super().wheelEvent(event)
         self.viewport().update()
@@ -933,7 +969,7 @@ class EditorView(SchematicView):
         ):
             self.cancel()
         if event.type() == QEvent.Type.Leave:
-            self.hover = None
+            self._set_hover(None)
             if self.tool or self.start:
                 self.pointer = QPoint(-1, -1)
             self.viewport().update()

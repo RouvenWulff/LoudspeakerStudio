@@ -773,26 +773,138 @@ def splice(v: m.CrossoverVersion, owner: UUID, slot: Insertion) -> m.CrossoverVe
     first, last = (pos, neg) if part.anchor(True) == slot.first else (neg, pos)
     if (anchors[first][0], anchors[last][0]) != (slot.first, slot.last):
         raise ValueError("Align the component with the selected wire.")
+    return _replace_span(v, anchors, r, slot.index, first, last)
+
+
+def _replace_span(
+    v: m.CrossoverVersion,
+    anchors: Anchors,
+    r: Route,
+    index: int,
+    first: Target | None,
+    last: Target | None,
+) -> m.CrossoverVersion:
+    """Replace one straight span. A missing side consumes a released tip."""
+    layout = v.layout
+    assert layout is not None
     path = points(r, anchors)
-    left = path[: slot.index + 1]
-    right = path[slot.index + 1 :]
-    # A bend on a pin is now a terminal, not a waypoint. At a route
-    # boundary the pin instead joins the existing contact in _split.
-    if left[-1] == slot.first:
-        left = left[:-1]
-    if right[0] == slot.last:
-        right = right[1:]
+    left = path[: index + 1]
+    right = path[index + 1 :]
+    # Exact contact at a bend removes the bend. Contact at the end of
+    # the route joins the pin directly in _split, without a zero-length lead.
     leads = []
-    if left:
-        leads.append(replace(r, end=first, bends=left[1:]))
-    if right:
-        leads.append(Route(last, r.end, right[:-1], uuid4() if left else r.route_id))
+    if first is not None:
+        if left[-1] == anchors[first][0]:
+            left = left[:-1]
+        if left:
+            leads.append(replace(r, end=first, bends=left[1:]))
+    if last is not None:
+        if right[0] == anchors[last][0]:
+            right = right[1:]
+        if right:
+            leads.append(
+                Route(last, r.end, right[:-1], uuid4() if leads else r.route_id)
+            )
     routes = list(layout.routes)
     routes[routes.index(r) : routes.index(r) + 1] = leads
     node = anchors[r.start][1]
-    return _split(
-        v,
-        replace(layout, routes=tuple(routes)),
-        {r.start, r.end},
-        added={pos: node, neg: node},
+    added = {t: node for t in (first, last) if t is not None}
+    updated = replace(layout, routes=tuple(routes))
+    if leads and len(added) == 1:
+        # Substituting one open pin for a verified one-leg end cannot
+        # partition the net. Keep every other membership and route ID.
+        tip = r.start if first is None else r.end
+        remaining = tuple(j for j in layout.junctions if j.owner != tip.owner)
+        nodes = {t: n for t, (_, n) in anchors.items() if t != tip}
+        nodes.update(added)
+        return _apply(v, replace(updated, junctions=remaining), nodes)
+    return _split(v, updated, {r.start, r.end}, added=added)
+
+
+def trim_released_lead(
+    v: m.CrossoverVersion, part: Placement, changed: set[Target]
+) -> tuple[m.CrossoverVersion, Point, Point] | None:
+    """Handle a partial axial overlap after detaching a single passive.
+
+    Only the newly released, one-leg end may disappear. The other end
+    must reach a pin on the same straight segment. A prior user-created
+    open end, a branch inside the span or an independent crossing blocks
+    the edit. Perpendicular wires alone do not count as overlap.
+    """
+    layout = v.layout
+    assert layout is not None
+    anchors = layout.anchors(v.circuit)
+    axis = int(part.rotation % 180 == 90)
+    cross = 1 - axis
+    center = part.position
+    low, high = center[axis] - 2, center[axis] + 2
+    overlap = []
+    for route in layout.routes:
+        for index, (a, b) in enumerate(pairwise(points(route, anchors))):
+            if a[cross] == b[cross] == center[cross] and (
+                min(a[axis], b[axis]) < high and max(a[axis], b[axis]) > low
+            ):
+                overlap.append((route, index))
+    if not overlap:
+        return None
+    error = "Wire overlap. Choose a clear span or move the wire end first."
+    if len(overlap) != 1:
+        raise ValueError(error)
+    r, i = overlap[0]
+    a, b = points(r, anchors)[i : i + 2]
+
+    def interior(p: Point) -> bool:
+        return p[cross] == center[cross] and low < p[axis] < high
+
+    start = interior(a)
+    tip, outer = (r.start, b) if start else (r.end, a)
+    if (
+        i != (0 if start else len(r.bends))
+        or not interior(anchors[tip][0])
+        or interior(outer)
+    ):
+        raise ValueError(error)
+    owner = part.owner
+    positive = part.anchor(True)[axis] == (low if outer[axis] <= low else high)
+    pin = Target(owner, "positive" if positive else "negative")
+    contact = anchors[pin][0]
+    dest = destination(layout, anchors, contact, {owner})
+    counts = degrees(layout, anchors)
+    if tip not in changed:
+        # Keep a pre-existing branch at a pin. As with ordinary placement,
+        # an ambiguous crossing at a pin stays unconnected.
+        if dest is None or (isinstance(dest, Target) and counts[dest] >= 3):
+            return None
+        raise ValueError(error)
+    if tip.role != "junction" or counts[tip] != 1:
+        raise ValueError(error)
+    if any(t != tip and interior(p) for t, (p, _) in anchors.items()) or any(
+        p.owner != owner
+        and p.position[cross] == center[cross]
+        and low <= p.position[axis] <= high
+        for p in layout.parts
+    ):
+        raise ValueError(error)
+    for k in range(low + 1, high):
+        p = (center[0], k) if axis else (k, center[1])
+        if any(hit != (r, i) for hit in segments(layout, anchors, p)):
+            raise ValueError(error)
+    if dest is None or (
+        isinstance(dest, Target) and dest.role == "junction" and counts[dest] == 1
+    ):
+        raise ValueError(error)
+    # Resolve the opposite pin before changing any node memberships.
+    other = Target(owner, "negative" if positive else "positive")
+    point = anchors[other][0]
+    opposite = destination(layout, anchors, point, {owner})
+    if opposite is None and (
+        segments(layout, anchors, point)
+        or any(t != other and p == point for t, (p, _) in anchors.items())
+    ):
+        raise ValueError(error)
+    trimmed = _replace_span(
+        v, anchors, r, i, None if start else pin, pin if start else None
     )
+    if opposite is not None:
+        trimmed = _land(trimmed, {other: opposite}, {owner})
+    return trimmed, anchors[tip][0], contact

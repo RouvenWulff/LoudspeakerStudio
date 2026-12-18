@@ -1,5 +1,8 @@
 # Performance Optimization A and A.1
 
+For later Crossover axis navigation, see the [7.3-A.1 comparison](performance-axes.md).
+The measurements below describe the preceding accepted checkpoint.
+
 ## A.1 live controls and index presentation
 
 The owner completed native acceptance of A and the final A.1 corrections

@@ -1,5 +1,249 @@
 # Development status
 
+## Consolidated checkpoint – Phases 7.3-A.1 through 7.3-A.3
+
+**Completed and natively accepted by the owner on the Apple Silicon
+MacBook Air.** The final acceptance covers the accumulated package,
+including the scientific solver correction and the 7.3-A.3 UI changes.
+The checkpoint started from `a7eb48cf86e1155ebde3508856a9b7efdb22eae4`
+with 44 modified and 17 new files. All 198 project files matched the
+validated snapshot before the final documentation review.
+
+- [Navigation](simulation-workspace.md#shared-navigation-in-phase-73-a1)
+  coordinates frequency labels and links compatible frequency and level
+  ranges. Each diagram can retain independent axes and curve choices.
+- [Visual refinements](visual-refinements.md) cover Spinorama and
+  Directivity colors, delayed curve identification and Spatial Calculation
+  Settings in the Spinorama context menu.
+- [Schematic editing](schematic-editor.md#feedback-and-counts) counts
+  placed drivers and passive parts, highlights individual contacts and
+  handles [partial wire overlaps](wire-review.md) during passive moves.
+- The [current balance correction](current-balance.md) preserves small
+  branch currents while retaining the original validation safeguards.
+
+**Next step** is the extended [native memory and performance investigation](performance-a.md#resource-observations)
+before the independent horizontal and vertical sonograms in 7.3-B.
+Keep Performance Optimization B deferred. Intel macOS, Windows and Linux
+solver validation and the [Phase 4.4 external comparisons](simulation-workspace.md#phase-44--deferred-validation)
+remain open. See the [roadmap](product-vision.md#approved-sequence).
+
+The following entries record the individual stages, local evidence and
+reusable review checklists. File counts and timings refer to each stage.
+
+## Phase 7.3-A.3 – Stable diagrams and schematic feedback
+
+The [presentation review](error-presentation.md) covers consistent
+diagnostics, stable controls, axes and references, invalid result
+withdrawal and shared schematic accents. The editor stays quiet on
+success. The UI changes preserve the corrected solver, tolerances,
+schema 3 and dependencies.
+
+On Apple Silicon, the final Qt Offscreen run with warnings as errors
+collected 2,386 tests. 2,378 passed in 157.22 s, including 22 new cases.
+Eight known longdouble capability tests skipped. All 582 targeted 2×
+tests passed, followed by 25 passing 2× tests for the visual module
+after isolating its initial event processing. The review records the
+earlier timing failures. Ruff lint and formatting, strict mypy, pip check,
+Qt-free simulation imports, local links and Git integrity checks passed.
+All 93 private C5 regression cases passed. Other platforms remain untested.
+
+The local sibling folder `LoudspeakerStudio-UI-7.3-A.3-20261218` holds
+the verified pre-edit archive of 194 tracked and non-ignored untracked
+files in `backup/worktree.tar.gz`. See `gallery/index.html` for 23
+comparisons and `measurements/` for the checks, timings and A.3 patch.
+Private C5 inputs and all external archives stay outside the repository.
+
+## Scientific solver correction – native acceptance complete
+
+The owner inserted C5 in the original two-way project and changed its
+capacitance successfully on the Apple Silicon MacBook Air. The initial
+191 files matched the verified pre-investigation backup.
+
+[Current balance](current-balance.md) documents the historical rejection,
+method comparison, one-step compensated refinement, retained criteria,
+binary64 representation limit, accuracy and paired timings. The electrical
+solver rechecks only the affected rows after correction. The reference
+case now passes all 93 configurations. The old synthetic closed two-way
+case also passes. Existing valid output rows and the three reference
+projects retained their values. No UI, schema or dependency changes.
+
+On Apple Silicon, Qt Offscreen with warnings as errors collected 2,364
+tests. 2,356 passed in 158.12 s including 30 new regression cases.
+Eight known longdouble capability cases skipped. Ruff lint and formatting,
+strict mypy, pip check and Git integrity checks passed. Intel macOS,
+Windows and Linux validation is outstanding.
+
+For extended checks, place a new 10 µF series capacitor in the intact
+two-way layout. Try 1 µF, repeated wheel changes, switching versions
+during updates, saving, reopening, removing and reconnecting. Check all
+seven horizontal measurements, relative levels, stable axes and restored
+curves. Also repeat the wire and visual review below.
+
+## Phase 7.3-A.2 – Wire interaction and passive movement
+
+The local sibling folder
+`LoudspeakerStudio-Wires-7.3-A.2-20261218` holds the verified pre-edit
+snapshot of 188 files in `backup/worktree.tar.gz`, the 72 comparison
+pairs in `gallery/index.html` and the separate measurements and patch.
+Existing archives remain separate.
+
+The [review](wire-review.md) explains the old C5 stub, pin and wire
+priority, topology checks and timings. Single passive moves can shorten
+a released lead, preserve boundary branches or reject an unsafe overlap.
+Stored projects receive no automatic cleanup. The closed synthetic
+two-way example reached the existing current-balance guard at 20 Hz on
+both original builds. The subsequent solver correction resolved this case.
+The moved open circuit agreed with the independent reference.
+
+Apple Silicon Qt Offscreen with warnings as errors collected 2,334
+cases, including 76 new ones. 2,326 passed in 199.29 s with eight known
+longdouble skips and zero failures. All 374 focused and 588 targeted
+2× cases passed. No changes to scientific algorithms, acceptance limits,
+dependencies or schema 3.
+
+For repeat checks, test wire
+selection, junction and open-end hover in both themes and at different
+zooms. Try the [C5 move](schematic-editor.md#move-along-a-lead), a real
+branch, a rejected crossing, Escape, save/reopen and version switching.
+Reconnect the gap explicitly and verify D1 with the original measurements.
+The extended native memory study remains required before sonograms.
+Performance Optimization B remains deferred.
+
+## Phase 7.3-A.2 – Native review corrections
+
+The owner completed an initial two-way project review before the six
+corrections. The local sibling directory
+`LoudspeakerStudio-NativeReview-7.3-A.2-20261218` holds the verified
+pre-correction snapshot in `backup/worktree.tar.gz`, the 94 comparison
+pairs in `gallery/index.html` and the measurements and correction patch
+in `measurements/`. Earlier archives and separate patches remain intact.
+
+The [comparison report](visual-refinements.md#native-feedback-corrections)
+covers the Spinorama color swap, stronger Light Directivity, shared
+symbol and caption accents, actionable diagnostics, physical component
+counts and the move of Spatial Calculation Settings to the Spinorama
+context menu. The full Apple Silicon Qt Offscreen run with warnings as
+errors passed 2,250 of 2,258 tests in 196.40 s. Eight known longdouble
+tests skipped. All 420 targeted 2× tests passed. The three reference
+projects retained identical data and metadata for 132 plotted traces.
+Scientific calculations, tolerances, dependencies and schema 3 are unchanged.
+
+### Final native acceptance checklist
+
+- Check real partial and dense measurements in both themes and on Retina
+  and external displays. Try DI-only, crossings, identification after
+  550 ms, cursor and Data Tips, linked axes and rapid navigation.
+- Check normal, hovered and selected components and captions at different
+  zooms. Verify two drivers and twelve passives across versions and reload.
+- Try rapid wheel edits and resolve a genuine missing measurement. Watch
+  for flicker, a residual empty strip, zoom shifts or selection changes.
+- Use the settings menu on multiple Spinorama plots, including hidden,
+  pending and unavailable results. Cancel, apply, switch plots and reopen.
+  Check minimum size and enlarged fonts.
+
+The [requirements](product-requirements.md) retain the L4/D2 spacing
+observation for later work. The [roadmap](product-vision.md#approved-sequence)
+and [Enclosure plan](enclosure.md) clarify the external Alpha sequence,
+packaging, voluntary diagnostics, real-world validation, drive choices,
+frequency markers and limit displays. Keep the extended native memory
+investigation before sonograms. Optimization B remains deferred.
+
+## Phase 7.3-A.2 – Initial curve identification and selection contrast
+
+The initial comparison preserved the 24-file A.1 change set separately
+because both phases shared a working tree.
+
+The [visual report](visual-refinements.md) records palettes, pen widths,
+timings, comparison scope and test changes. Open the sibling directory
+`LoudspeakerStudio-Visuals-7.3-A.2-20261218/gallery/index.html` for the
+local comparison. Its companion measurements include the A.1 baseline
+patch. These files are local to this machine.
+
+Qt Offscreen with warnings as errors on Apple Silicon collected 2,245
+cases, including 25 new cases. 2,237 passed in 175.86 s, eight known
+longdouble cases skipped and none failed. All 380 targeted 2× tests
+passed. Ruff lint and format, strict mypy, pip check, isolation of all
+16 simulation modules, local links and Git checks passed. Scientific
+models, tolerances, provenance, dependencies and schema 3 are unchanged.
+
+### Initial native review for 7.3-A.2
+
+- Check real seven-angle horizontal data in both themes. Compare AAEA,
+  HRDI, partial levels and indices, DI-only, full and eligible estimated
+  results. Try filtered duplicates, both signs and dense sweeps.
+- Hover slowly and rapidly over crossings and wraps. Check 550 ms names,
+  real driver names, shared and mirrored directions, blank areas and
+  near-edge placement. Compare synchronized Data Tips with the cursor on.
+- Switch projects, versions, themes and diagram types while hovering
+  and editing. Verify no stale labels, flicker or extra recalculation.
+  Repeat the linked navigation checks below with wheel and trackpad.
+- Check settings, context menus and selection at several schematic zooms.
+  Verify passive parts, drivers, source and grounds, rotated captions,
+  close spacing, wiring and selection without project changes.
+- Check minimum window size, enlarged fonts, Retina and external displays,
+  including transitions. Cross-platform review remains outstanding.
+
+Keep separate approval for subsequent work in the [roadmap](product-vision.md#approved-sequence).
+The explicit DCR label requirement remains open. Retain the standalone
+Alpha milestone, [Enclosure](enclosure.md) requirements, Phase 4.4 external
+validation and the extended native memory investigation before sonograms.
+Optimization B remains deferred.
+
+## Phase 7.3-A.1 – Synchronized diagram axes and navigation
+
+The starting
+checkpoint a7eb48cf86e1155ebde3508856a9b7efdb22eae4 matched GitHub.
+The [navigation guide](simulation-workspace.md#shared-navigation-in-phase-73-a1)
+covers global and individual links, compatible references, migration,
+DI-only suspension and reset. The [presentation controller](architecture.md#crossover-axis-links)
+coordinates only Crossover. Drivers remains independent. No changes to
+scientific calculations, numerical tolerances, schema 3 or dependencies.
+
+The [performance report](performance-axes.md) compares equivalent workloads
+and records the resize correction, remaining costs and cursor follow-up.
+The separate local preview gallery is in the sibling directory
+`LoudspeakerStudio-Axes-7.3-A.1-20261218/gallery/`. Offscreen previews
+and synthetic input do not establish native acceptance.
+
+### Automated validation
+
+The final Apple Silicon Qt Offscreen run with warnings as errors collected
+2,220 tests. 2,212 passed in 176.89 s. Eight known longdouble precision
+and range cases skipped. No failures. All 297 targeted double-density
+tests passed. The [26 new cases](../tests/test_axis_links.py) account for
+the increase from 2,194. Existing UI tests now explicitly detach plots
+when testing independence or local fitting, expect linked startup limits
+and verify Shift changes the SPL upper bound while impedance stays unchanged.
+The unchanged folder import test caught an unnecessary preference file
+on fresh startup. The migration marker now waits for saved settings or a
+real migration. Ruff lint and format, strict mypy, pip check, isolation
+of all 16 scientific modules, local Markdown references and Git integrity
+checks passed.
+
+### Native acceptance checklist
+
+- Check global switches under **View → Crossover Axes** and the individual
+  context-menu actions. Compare two SPL copies with the second detached
+  at 300–3500 Hz. Pan, change span, relink, replace a plot and restart.
+- Try ordinary wheel and precise trackpad motion, Shift and Cmd modifiers,
+  −/+, Axis Settings and Reset View. Verify one 5 dB step per increment,
+  limits and immediate reversals. Restore the layout and check local choices.
+- Compare absolute, relative, incomplete and empty cases. Check impedance
+  and phase, mixed Spinorama, DI only and return to levels. Check the DI
+  readout, Data Tip, highlight and common cursor across different ranges.
+- Check long and rapid edits, all curves hidden, project and version
+  switches during pending work and the final settled values. Verify that
+  navigation alone leaves the project clean and Drivers independent.
+- Resize across label thresholds using the splitter and window, including
+  minimum and maximized sizes, both themes, larger fonts, Retina and display
+  transitions. Check endpoints, consistent labels, flicker and responsiveness.
+
+The subsequent **7.3-A.2** work is recorded above. Preserve the
+[existing sequence](product-vision.md#approved-sequence).
+[Enclosure](enclosure.md) remains unscheduled. Optimization B stays deferred.
+Retain the extended native memory investigation before sonograms, platform
+checks and Phase 4.4 external validation.
+
 ## Performance Optimization A and A.1
 
 **Completed and accepted by the owner on the Apple Silicon MacBook Air.**
@@ -16,7 +260,7 @@ response can serve both planes immediately. In the reference case A
 reduced plot captures from 15 to 6 and system sums from 13 to 7.
 A.1 stabilizes [Curves](performance-a.md#header-event-trace) even with
 all curves hidden, adds [mixed and DI-only views](simulation-workspace.md#spinorama-index-display)
-and draws AAEA as a solid pink line. Extreme ranges can clip DI or cause
+and introduced solid pink AAEA, now blue in 7.3-A.2. Extreme ranges can clip DI or cause
 overlap. Continuous input can skip intermediate spatial results.
 **Optimization B remains deferred.** Preserve the [investigation scope](performance-a.md#continuous-input)
 and the mandatory [extended native memory investigation](performance-a.md#resource-observations)
@@ -38,13 +282,11 @@ Scientific algorithms, tolerances, dependencies, project schema and scheduler
 policy are unchanged. The separate local audit, A and A.1 archives passed
 their manifest checks (39, 71 and 120 entries respectively).
 
-### Next work
+### Handover after A and A.1
 
-Follow the [approved sequence](product-vision.md#approved-sequence).
-Next is **7.3-A.1** for synchronized axes and navigation, subject to
-authorization. Retain the [Spinorama menu change](ui-design-guidelines.md#spinorama-header-in-phase-73-a2)
-and target [delayed curve identification](ui-design-guidelines.md#delayed-curve-identification)
-for 7.3-A.2 if compatible. The optional [Enclosure workspace](enclosure.md)
+The [approved sequence](product-vision.md#approved-sequence) identified
+7.3-A.1 as the next stage at that checkpoint. See the subsequent [Spinorama header decision](ui-design-guidelines.md#spinorama-header-in-phase-73-a2)
+and [delayed curve identification](ui-design-guidelines.md#delayed-curve-identification). The optional [Enclosure workspace](enclosure.md)
 is approved in concept and unscheduled. These requirements are documented
 only. Outstanding platform checks and [Phase 4.4 external validation](simulation-workspace.md#phase-44--deferred-validation)
 remain open.
@@ -87,7 +329,7 @@ establish long-duration memory stability or acceptance on other platforms.
 The owner authorized this checkpoint and reviewed the subsequent
 independent performance audit. The [findings](performance-a.md) led to
 Performance Optimization A. Compatible dB range
-transfer is a separate **7.3-A.1** requirement. It is not implemented here.
+transfer followed in **7.3-A.1**.
 
 Follow the [approved sequence](product-vision.md#approved-sequence)
 through 7.5. The [Phase 4.4 comparison](simulation-workspace.md#phase-44--deferred-validation)
@@ -116,7 +358,8 @@ use the existing summed system directions and solved grids. The
 keep complete, partial and estimated definitions distinct. For seven H+
 measurements, [Spinorama](simulation-workspace.md#spatial-analysis) starts
 with On Axis, Listening Window (Partial) and AAEA (dotted at that
-checkpoint, solid pink since Performance Optimization A.1).
+checkpoint, solid pink in Performance Optimization A.1 and solid blue
+after 7.3-A.2 native feedback).
 The three additional horizontal results and the two partial rear results
 are opt-in when supported. All six choices persist locally. Schema 3,
 scientific settings, dependencies and pixel criteria are unchanged.

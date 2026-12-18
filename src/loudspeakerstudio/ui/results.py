@@ -1,7 +1,7 @@
 """Bind SPL, impedance, phase and measured directions to one session."""
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from functools import partial
 from uuid import UUID
@@ -25,7 +25,12 @@ from loudspeakerstudio.application.simulation import (
     scope,
 )
 from loudspeakerstudio.application.spatial import SpatialSettings, SpatialSnapshot
-from loudspeakerstudio.models import DriverElement, MeasurementPlane
+from loudspeakerstudio.models import (
+    AcousticMeasurement,
+    CrossoverVersion,
+    DriverElement,
+    MeasurementPlane,
+)
 from loudspeakerstudio.simulation.quality import Reason
 from loudspeakerstudio.simulation.spatial import Direction as Polar
 
@@ -45,11 +50,12 @@ from .result_plots import (
     TraceDiagram,
     sample_batch,
 )
+from .simulation_feedback import electrical_advice, electrical_issue
 from .spatial_details import (
     GROUPS,
     INDEX,
+    METRICS,
     NAMES,
-    RANKS,
     curve_hint,
     details,
     unavailable_reason,
@@ -61,16 +67,9 @@ PLANES = {
 }
 
 _MESSAGES = {
-    "open_terminal": "Connect the source’s open terminals.",
-    "shorted_source": "Voltage source shorted. Check both terminals.",
     "unconfirmed_repeated_driver": "Confirm separate radiators in the curve menu.",
     "incompatible_timing": "Incompatible timing references.",
     "incompatible_amplitude": "Incompatible level references.",
-    "floating_network": "Connect isolated branches to the circuit.",
-    "missing_ground": "Set a ground reference.",
-    "single_source_required": "Use one AC source.",
-    "zero_input_voltage": "Set a nonzero source voltage.",
-    "zero_driver_impedance": "Check the zero driver impedance.",
     "missing_direction": "Missing measurements for this direction.",
     "missing_measurement": "Import acoustic measurements in Drivers.",
     "missing_phase": "Import acoustic measurements with phase.",
@@ -87,19 +86,14 @@ _MESSAGES = {
 
 def feedback(result: Results) -> str:
     if result.failure:
-        return _MESSAGES.get(
-            result.failure.code, "Invalid or unstable circuit. Check wiring and values."
-        )
+        return electrical_advice(result.failure)
     prefix = "Electrical result available. " if result.electrical else ""
     if result.problem:
         return prefix + result.problem
     a = result.acoustic
     assert a
     if a.total:
-        state = "Active paths only" if result.inactive else "Complete simulation"
-        return (
-            state + " · " + ("absolute SPL" if a.total.absolute else "relative levels")
-        )
+        return "Active paths only" if result.inactive else ""
     codes = {n.code for n in a.diagnostics}
     if "insufficient_coverage" in codes and not result.reduction:
         return prefix + "No shared acoustic range. Check measurement coverage."
@@ -109,21 +103,45 @@ def feedback(result: Results) -> str:
     )
 
 
+def _diagnostic(result: Results, version: CrossoverVersion) -> str:
+    """Reserve schematic space only for issues the user can act on."""
+    if not version.circuit.components:
+        return ""
+    if result.failure and result.failure.code == "open_terminal":
+        # The default design starts with a grounded source and no wiring.
+        if version.layout is not None and not version.layout.routes:
+            return ""
+    if result.failure:
+        return electrical_advice(result.failure, version.circuit)
+    if result.electrical and not result.acoustic:
+        # A passive-only design has no acoustic result to diagnose.
+        drivers = [
+            c for c in version.circuit.components if isinstance(c, DriverElement)
+        ]
+        if not drivers:
+            return ""
+        if all(c.component_id in result.inactive for c in drivers):
+            return "Connect a driver across a complete circuit path."
+    if result.acoustic and result.acoustic.total:
+        if result.inactive:
+            for c in version.circuit.components:
+                if isinstance(c, DriverElement) and c.component_id in result.inactive:
+                    return f"Active paths only. Check the connections to {c.reference}."
+        return ""
+    return feedback(result)
+
+
 def _reason(result: Results) -> str:
     """Short overlay for small plots. Keep full advice in the status area."""
     if result.failure:
-        return {
-            "shorted_source": "Source shorted",
-            "open_terminal": "Source open",
-            "missing_ground": "Missing ground",
-            "floating_network": "No ground path",
-            "zero_input_voltage": "Zero drive",
-        }.get(result.failure.code, "Check circuit")
+        return electrical_issue(result.failure)[0]
     if result.problem:
         if result.reduction and not result.electrical:
             return "Check range"
         if "0°" in result.problem:
             return "Missing 0° data"
+        if result.problem == "Empty circuit":
+            return "Empty circuit"
         if "impedance" in result.problem:
             return "Check impedance"
         if "Assign" in result.problem:
@@ -190,7 +208,12 @@ def _entry(
 
 
 def _show_all[K](
-    menu: QMenu, available: tuple[K, ...], hidden: set[K], redraw: Callable[[], None]
+    menu: QMenu,
+    available: tuple[K, ...],
+    hidden: set[K],
+    redraw: Callable[[], None],
+    *,
+    grouped: bool = False,
 ) -> None:
     """Restore available curves without resetting other visibility preferences."""
 
@@ -200,7 +223,23 @@ def _show_all[K](
 
     if available:
         menu.addAction("Show All", restore)
-        menu.addSeparator()
+        if not grouped:
+            menu.addSeparator()
+
+
+def _level_group(
+    scales: set[bool], records: Iterable[AcousticMeasurement]
+) -> str | None:
+    """Only unnormalized system levels from the common measurement setup."""
+    if not scales:
+        return "empty"
+    if len(scales) != 1:
+        return None
+    distances = {m.metadata.distance_m if m.metadata else None for m in records}
+    if len(distances) > 1:
+        return None
+    quantity = "absolute" if True in scales else "relative"
+    return f"{quantity}/{next(iter(distances), None)}"
 
 
 class TraceMenu[K, P: SolvedDiagram]:
@@ -212,18 +251,38 @@ class TraceMenu[K, P: SolvedDiagram]:
         self.hidden: set[K] = set()
         self.save_selection: Callable[[set[K]], None] | None = None
         self.available: dict[K, Curve] = {}
+        self.group: str | None = None
+        self.reference: tuple[str, str | None] | None = None
         # Only selection keys and names survive a compatible withdrawal.
         self._pending: dict[K, str] = {}
         self.details: Callable[[], None] | None = None
         self.problems: list[str] = []
+        self.button.menu().aboutToShow.connect(panel.inspection.clear)
         self.button.menu().aboutToShow.connect(self._populate)
 
     def update(
-        self, available: dict[K, Curve], unit: str, empty: str, problems: list[str]
+        self,
+        available: dict[K, Curve],
+        unit: str,
+        empty: str,
+        problems: list[str],
+        group: str | None = None,
+        *,
+        interrupted: bool = False,
+        actions: bool = False,
     ) -> None:
-        keep_limits = bool(self._pending) and isinstance(self.panel, SpinoramaDiagram)
-        if self._pending:
+        if available and self.panel.link_level:
+            self.reference = unit, group
+        elif interrupted and self.reference:
+            unit, group = self.reference
+        self.group = group
+        keep_limits = isinstance(self.panel, SpinoramaDiagram) and (
+            bool(self._pending) or self.panel.state.di_only
+        )
+        if self._pending or not available:
             self.button.menu().close()
+            if not available:
+                self.button.menu().clear()
             self._pending.clear()
         if isinstance(self.panel, TraceDiagram) and not keep_limits:
             self.panel.fit_levels(list(available.values()))
@@ -231,10 +290,7 @@ class TraceMenu[K, P: SolvedDiagram]:
         self.unit = unit
         self.empty = empty
         self.problems = problems
-        visible = bool(available or problems)
-        if self.button.isHidden() == visible:
-            self.button.setVisible(visible)
-            self.panel.selector.arrange()
+        self.button.setEnabled(bool(available or problems or actions))
         self._display()
 
     def suspend(self, generation: int | None = None) -> None:
@@ -251,7 +307,11 @@ class TraceMenu[K, P: SolvedDiagram]:
                 self.panel.suspend(generation)
             return
         self.clear()
-        self.button.hide()
+        self.button.setEnabled(False)
+        unit, group = self.reference or ("dB", None)
+        self.panel.level_group = group
+        if not self.panel.state.di_only:
+            self.panel.unit.setText(unit)
         self.panel.suspend(None)
 
     def clear(self) -> None:
@@ -273,7 +333,13 @@ class TraceMenu[K, P: SolvedDiagram]:
                 action.setChecked(key not in self.hidden)
                 action.toggled.connect(partial(self._toggle, key))
             return
-        _show_all(menu, tuple(self.available), self.hidden, self._selection_changed)
+        _show_all(
+            menu,
+            tuple(self.available),
+            self.hidden,
+            self._selection_changed,
+            grouped=self.details is not None,
+        )
         section = ""
         for key, curve in self.available.items():
             if self.details:
@@ -291,7 +357,8 @@ class TraceMenu[K, P: SolvedDiagram]:
                 partial(self._toggle, key),
             )
         if self.details:
-            menu.addSeparator()
+            if self.available:
+                menu.addSeparator()
             menu.addAction("Result details…", self.details)
             if self.problems:
                 menu = menu.addMenu("Unavailable")
@@ -316,6 +383,11 @@ class TraceMenu[K, P: SolvedDiagram]:
     def _display(self) -> None:
         shown = [c for k, c in self.available.items() if k not in self.hidden]
         assert isinstance(self.panel, (ResultDiagram, TraceDiagram))
+        if self.panel.axes and self.panel.link_level:
+            di_only = all(c.index for c in shown) if shown else self.panel.state.di_only
+            self.panel.axes.prepare(
+                self.panel, self.group, di_only, self.available.values()
+            )
         self.panel.display(
             shown,
             message="Curves hidden" if self.available else self.empty,
@@ -331,7 +403,6 @@ class _Binding:
     phase: TraceMenu[UUID | None, TraceDiagram] | None = None
     spin: TraceMenu[str, TraceDiagram] | None = None
     angles: TraceMenu[float, TraceDiagram] | None = None
-    gear: QToolButton | None = None
     mode: QToolButton | None = None
     side: Side | None = None
 
@@ -356,7 +427,6 @@ class ResultsController:
         self.model = session.simulation
         self.workspace = diagrams
         self.canvas = crossover.canvas
-        self.canvas.hint.setTextFormat(Qt.TextFormat.PlainText)
         self.angular: dict[Direction, Results] = {}
         self.live = LiveAnalysis()
         self.timer = QTimer(diagrams)
@@ -372,6 +442,8 @@ class ResultsController:
         self._forward_only: set[MeasurementPlane] = set()
         self.snapshot: SpatialSnapshot | None = None
         self._inputs: tuple[object, ...] = ()
+        self._reference_context: tuple[object, ...] = ()
+        self._blocked = ""
         self._requested: SpatialSettings | None = None
         self.preferences = Preferences(settings, self._schedule, self._mode)
         self._spatial_message = "No spatial data"
@@ -379,7 +451,7 @@ class ResultsController:
         self.curves: dict[UUID | None, Curve] = {}
         self._shown: tuple[object, ...] = ()
         self._message = ""
-        self.unit = "dB SPL"
+        self.unit = "dB"
         self._bound: dict[SolvedDiagram, _Binding] = {}
         self._active: dict[Position, _Binding] = {}
         key = "diagrams/measuredImpedanceExtrema"
@@ -438,14 +510,11 @@ class ResultsController:
                 self.preferences.save_spinorama_selection, prefix=prefix
             )
             spin.details = partial(self._details, pos)
-            gear = QToolButton()
-            gear.setText("⚙")
-            gear.setFixedSize(panel.controls.plus.size())
-            gear.setAccessibleName("Spatial Calculation Settings")
-            gear.setToolTip("Spatial Calculation Settings")
-            gear.clicked.connect(partial(self.preferences.edit, panel))
-            binding.gear = gear
-            panel.selector.install(spin.button, gear)
+            assert isinstance(panel, SpinoramaDiagram)
+            panel.settings_action.triggered.connect(
+                partial(self.preferences.edit, panel)
+            )
+            panel.selector.install(spin.button)
         else:
             plane = PLANES[kind]
             angles = TraceMenu[float, TraceDiagram](panel)
@@ -456,6 +525,7 @@ class ResultsController:
                 partial(self._angular_permissions, plane, angles.button.menu())
             )
             button = _button("Choose " + plane.value + " directions")
+            button.menu().aboutToShow.connect(panel.inspection.clear)
             binding.mode = button
             group = QActionGroup(button)
             widths = []
@@ -493,10 +563,6 @@ class ResultsController:
         return {p: b.mode for p, b in self._active.items() if b.mode}
 
     @property
-    def gears(self) -> dict[Position, QToolButton]:
-        return {p: b.gear for p, b in self._active.items() if b.gear}
-
-    @property
     def sides(self) -> dict[Position, Side]:
         return {p: b.side for p, b in self._active.items() if b.side}
 
@@ -514,8 +580,21 @@ class ResultsController:
         result = self.model.current
         binding = self._active[pos]
         if spl := binding.spl:
-            spl.update(self.curves.copy(), self.unit, _reason(result), [])
-            spl.button.setVisible(bool(self.curves or result.reduction))
+            a = result.acoustic
+            responses = list(a.individuals.values()) if a else []
+            group = _level_group(
+                {r.reference.absolute for r in responses},
+                (m for r in responses for m in r.measurements),
+            )
+            spl.update(
+                self.curves.copy(),
+                self.unit,
+                _reason(result),
+                [],
+                group,
+                interrupted=bool(self._blocked),
+                actions=bool(result.reduction),
+            )
             for button, verb in (
                 (spl.panel.controls.minus, "Decrease"),
                 (spl.panel.controls.plus, "Increase"),
@@ -561,10 +640,6 @@ class ResultsController:
     @property
     def spin_menu(self) -> TraceMenu[str, TraceDiagram]:
         return next(iter(self.spin_menus.values()))
-
-    @property
-    def settings_button(self) -> QToolButton:
-        return next(iter(self.gears.values()))
 
     @property
     def phase_menu(self) -> TraceMenu[UUID | None, TraceDiagram]:
@@ -690,10 +765,29 @@ class ResultsController:
                 a in (0, 180) or side == Side.BOTH or (a > 0) == (side == Side.POSITIVE)
             )
 
+        if self._blocked and not any(
+            r.acoustic and r.acoustic.total
+            for (p, _), r in self.angular.items()
+            if p == plane
+        ):
+            choices.update(
+                {},
+                "dB",
+                self._blocked,
+                [],
+                "empty",
+                interrupted=True,
+                actions=any(
+                    r.reduction for (p, _), r in self.angular.items() if p == plane
+                ),
+            )
+            choices.panel.setToolTip(feedback(self.model.current))
+            return
         records: dict[float, Curve] = {}
         problems: list[str] = []
         empty = "No angles measured"
         references: dict[float, bool] = {}
+        sources: list[AcousticMeasurement] = []
         angles = {
             Polar(p, a).key[1]: r for (p, a), r in self.angular.items() if p == plane
         }
@@ -712,6 +806,11 @@ class ResultsController:
                     and self.model.current.acoustic.total
                 )
                 references[0] = self.model.current.acoustic.total.absolute
+                sources.extend(
+                    m
+                    for r in self.model.current.acoustic.individuals.values()
+                    for m in r.measurements
+                )
                 records[0] = replace(
                     forward, name=_angle(0), angle=0, origin="Shared measured axis"
                 )
@@ -728,6 +827,12 @@ class ResultsController:
                 problems.append(f"{_angle(angle)} · {_reason(result)}")
                 continue
             references[angle] = t.absolute
+            if result.acoustic:
+                sources.extend(
+                    m
+                    for r in result.acoustic.individuals.values()
+                    for m in r.measurements
+                )
             records[angle] = Curve(
                 _angle(angle),
                 t.frequency_hz,
@@ -752,6 +857,10 @@ class ResultsController:
                     continue
                 s = q.spectrum
                 references[a] = s.reference.absolute
+                if s.source:
+                    sources.extend(
+                        m for r in s.source.individuals.values() for m in r.measurements
+                    )
                 records[a] = Curve(
                     _angle(a),
                     s.frequency_hz,
@@ -766,7 +875,9 @@ class ResultsController:
                     else "Shared measured axis",
                 )
         available = {
-            a: replace(c, dashed=side == Side.BOTH and a < 0)
+            a: replace(
+                c, plane=plane.value.capitalize(), dashed=side == Side.BOTH and a < 0
+            )
             for a, c in sorted(records.items())
         }
         scales = set(references.values())
@@ -781,7 +892,7 @@ class ResultsController:
             empty = "Shared axis unavailable"
         if angles and not available and not problems:
             empty = f"No {side.value.lower()} angles"
-        choices.update(available, unit, empty, problems)
+        choices.update(available, unit, empty, problems, _level_group(scales, sources))
         choices.panel.setToolTip(
             "\n".join(problems)
             if angles or available
@@ -795,7 +906,7 @@ class ResultsController:
         targets = (
             [self.spin_menus[position]] if position else list(self.spin_menus.values())
         )
-        if self.busy:
+        if self.busy and not self._blocked:
             for menu in targets:
                 menu.suspend(self._published)
             return
@@ -803,7 +914,7 @@ class ResultsController:
         absolute = set()
         problems = []
         if self.snapshot:
-            for name, rank in RANKS.items():
+            for name in METRICS:
                 q = self.snapshot.quality[name]
                 c = q.curve
                 hz, db = c.frequency_hz, c.level_db
@@ -820,7 +931,7 @@ class ResultsController:
                     hz,
                     db,
                     np.empty(0),
-                    rank=rank,
+                    metric=name,
                     total=name == "On Axis",
                     index=name in INDEX,
                     dashed=name in INDEX,
@@ -833,8 +944,19 @@ class ResultsController:
             if absolute == {False}
             else "dB"
         )
+        group = _level_group(
+            absolute,
+            (m for series in self.snapshot.originals.values() for m in series)
+            if self.snapshot
+            else (),
+        )
+        failure = self.snapshot.failure if self.snapshot else None
+        issue = self._blocked or (electrical_issue(failure)[0] if failure else "")
         for menu in targets:
-            menu.update(available.copy(), unit, message, problems.copy())
+            if issue and not available:
+                menu.update({}, "dB", issue, [], "empty", interrupted=True)
+            else:
+                menu.update(available.copy(), unit, message, problems.copy(), group)
 
     def _schedule(self) -> None:
         if self.live.closed:
@@ -845,6 +967,31 @@ class ResultsController:
         changed = key != self._inputs
         if not changed and self._requested == self.preferences.spatial:
             return
+        # A failed solve carries no new calibration evidence. Retain only
+        # presentation metadata, scoped to the original driver assignments
+        # and recordings even if a temporary open lead removes an active path.
+        version = p.active_version
+        reference_context = (
+            self.model,
+            p.project_id,
+            version.version_id,
+            tuple((c.component_id, c.driver_id) for c in elements(p)),
+            tuple((d.driver_id, d.definition.acoustic_measurements) for d in p.drivers),
+            tuple(self.model.metadata.items()),
+        )
+        if reference_context != self._reference_context:
+            self._reference_context = reference_context
+            for binding in self._bound.values():
+                for menu in (binding.spl, binding.angles, binding.spin):
+                    if menu:
+                        menu.reference = None
+        self.workspace.axes.context(p.project_id, version.version_id)
+        result = self.model.current
+        self._blocked = _reason(result) if not result.electrical else ""
+        if result.electrical and not elements(active) and elements(p):
+            self._blocked = "No active drivers"
+        if self._blocked:
+            self.workspace.panels[0].inspection.clear()
         self._inputs = key
         self._requested = self.preferences.spatial
         self.live.invalidate()
@@ -867,9 +1014,18 @@ class ResultsController:
         )
         # Keep the existing immediate small sweep. Larger sweeps use the
         # worker's coherent sums instead of repeating them on the GUI thread.
+        # A common electrical failure cannot yield a directional sum on
+        # the same grid. Preserve independently approved reduced sweeps.
+        common_failure = bool(
+            self._blocked
+            and not result.reduction
+            and not any(c.reduced for c in self.model.context_choices.values())
+        )
         if changed:
             self.angular = (
-                self.model.angular_results(p) if directions_count <= 11 else {}
+                self.model.angular_results(p)
+                if directions_count <= 11 and not common_failure
+                else {}
             )
         context = compatible_context(
             p, self.model, self._requested, counts, self.angular
@@ -879,7 +1035,12 @@ class ResultsController:
         self._context = context
         self.busy = bool(directions_count)
         if self.busy:
-            self.live.submit(self.model, p, self._requested, self.angular or None)
+            self.live.submit(
+                self.model,
+                p,
+                self._requested,
+                self.angular if common_failure else self.angular or None,
+            )
             self.timer.start()
             self._spinorama("Updating…")
         else:
@@ -990,25 +1151,31 @@ class ResultsController:
         result = self.model.current
         key = (
             result,
+            self._reference_context,
             self.model.direction,
             tuple(d.name for d in p.drivers),
             tuple(self.model.context_choices.items()),
         )
-        populated = bool(p.active_version.circuit.components)
-        message = feedback(result) if populated else "Empty schematic"
-        if populated and p.active_version.layout is None:
-            message = "Unrouted symbols · " + message
+        version = p.active_version
+        diagnostic = _diagnostic(result, version)
+        hint = self.canvas.hint
+        if hint.text() != diagnostic:
+            hint.setText(diagnostic)
+            hint.setVisible(bool(diagnostic))
+        if self._shown == key:
+            return
+        message = [diagnostic or feedback(result)]
+        if version.circuit.components and version.layout is None:
+            message.insert(0, "Unrouted symbols")
         if result.reduction and result.electrical:
             hz = result.electrical.frequency_hz
             if (hz[0], hz[-1]) == result.reduction:
-                message += f" · {hz[0]:g} – {hz[-1]:g} Hz"
-        self.canvas.hint.setText(message)
-        if self._shown == key:
-            return
+                message.append(f"{hz[0]:g} – {hz[-1]:g} Hz")
         self._shown = key
-        self._message = message
+        self._message = " · ".join(filter(None, message))
+        self.canvas.view.setAccessibleDescription(self._message)
         self.curves = {}
-        self.unit = "dB SPL"
+        self.unit = "dB"
         a = result.acoustic
         if a:
             scales = {r.reference.absolute for r in a.individuals.values()}

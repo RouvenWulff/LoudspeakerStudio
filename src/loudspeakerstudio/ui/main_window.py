@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.models import Capacitor, DriverElement, Inductor, Resistor
 
 from .about import AboutDialog
 from .appearance import (
@@ -119,6 +120,7 @@ class MainWindow(QMainWindow):
         )
         self.crossover.versions.currentIndexChanged.connect(self._activate)
         self.diagrams = DiagramWorkspace(self.files.settings)
+        self.diagrams.axes.add_menu(self.axis_menu)
         self.splitter.addWidget(self.crossover)
         self.splitter.addWidget(self.diagrams)
         self.pages = QStackedWidget()
@@ -208,6 +210,7 @@ class MainWindow(QMainWindow):
             "Reset Diagram Layout", lambda: self.diagrams.reset_layout()
         )
         view.addAction(self.reset_diagrams)
+        self.axis_menu = view.addMenu("Crossover Axes")
         view.addSeparator()
         themes = view.addMenu("Theme")
         group = QActionGroup(self)
@@ -420,10 +423,11 @@ class MainWindow(QMainWindow):
         )
         selected = self.crossover.versions.currentText()
         self.active.setText(f"  ·  {selected}")
-        self.counts.setText(
-            f"Drivers  {len(project.drivers)}     ·     "
-            f"Components  {len(version.circuit.components)}"
-        )
+        # Count placements in the complete design, including disconnected parts.
+        parts = version.circuit.components
+        drivers = sum(isinstance(c, DriverElement) for c in parts)
+        passives = sum(isinstance(c, (Resistor, Capacitor, Inductor)) for c in parts)
+        self.counts.setText(f"Drivers  {drivers}     ·     Components  {passives}")
 
     def _edit(self, operation: Callable[[], None]) -> None:
         try:

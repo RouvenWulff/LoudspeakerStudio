@@ -350,7 +350,8 @@ def test_splitter_properties_and_explicit_reset(window: MainWindow) -> None:
 
 def test_six_empty_log_frequency_plots(window: MainWindow) -> None:
     panels = window.diagrams.panels
-    assert [p.title.text() for p in panels] == [
+    # The visible text may be abbreviated to fit the persistent controls.
+    assert [p.selector.title.full_title for p in panels] == [
         "SPL",
         "Acoustic Phase",
         "Impedance",
@@ -359,7 +360,7 @@ def test_six_empty_log_frequency_plots(window: MainWindow) -> None:
         "Vertical Directivity",
     ]
     assert [p.unit.text() for p in panels] == [
-        "dB SPL",
+        "dB",
         "°",
         "Ω",
         "dB",
@@ -368,9 +369,8 @@ def test_six_empty_log_frequency_plots(window: MainWindow) -> None:
     ]
     for panel in panels:
         assert panel.isVisible() and panel.empty.isVisible()
-        assert panel.empty.text() and panel.empty.text() != "No data"
-        if panel.title.text() == "Spinorama":
-            assert panel.empty.text() == "No spatial data"
+        assert panel.title.text() and panel.title.isVisible()
+        assert panel.empty.text() == "Open terminal"
         assert not panel.plot.getPlotItem().listDataItems()
         assert panel.frequency.logMode
         assert panel.plot.viewRange()[0] == pytest.approx(

@@ -1,5 +1,6 @@
 """Adaptive engineering grids for interactive logarithmic frequency views."""
 
+from collections.abc import Iterable
 from functools import lru_cache
 from math import ceil, floor, log10
 from sys import float_info
@@ -113,4 +114,33 @@ def ticks(
         result = [(pos, format_tick(pos, precision)) for pos in [low, *labels, high]]
         if len({text for _, text in result}) == len(result):
             break
+    return result
+
+
+def frequency_labels(
+    bounds: Limits,
+    positions: list[float],
+    width: float,
+    fonts: Iterable[QFont],
+) -> list[tuple[float, str]]:
+    """Keep both endpoints and as many major labels as fit between them."""
+    low, high = bounds
+    # At most one candidate per logical pixel before measuring the glyphs.
+    candidates = ticks(bounds, positions, max(1, int(width)), True)
+    metrics = [QFontMetricsF(font) for font in fonts]
+
+    def half(text: str) -> float:
+        return max(m.horizontalAdvance(text) for m in metrics) / 2
+
+    final = candidates[-1]
+    result = candidates[:1]
+    edge = half(result[0][1]) + 6
+    end = width - half(final[1]) - 6
+    for pos, text in candidates[1:-1]:
+        x = (pos - low) / (high - low) * width
+        radius = half(text)
+        if edge <= x - radius and x + radius <= end:
+            result.append((pos, text))
+            edge = x + radius + 6
+    result.append(final)
     return result

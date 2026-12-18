@@ -98,7 +98,11 @@ def check_sweep(w: MainWindow, gain: float) -> None:
             assert_allclose(item.getData()[0], np.log10(curve.hz), rtol=1e-14)
             assert (curve.hz[0], curve.hz[-1]) == (20, 20000)
             assert curve.total == (angle == 0)
-            assert item.opts["pen"].widthF() == (2.6 if angle == 0 else 1.4)
+            assert (
+                item.opts["pen"].widthF()
+                == (1.8 if angle == 0 else 1.2 if panel.theme == DARK else 1.3)
+                * panel.devicePixelRatioF()
+            )
 
 
 @pytest.mark.parametrize("theme", [DARK, LIGHT])

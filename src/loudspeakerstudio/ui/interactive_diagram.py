@@ -21,6 +21,7 @@ class InteractiveDiagram(Diagram):
     """Reuse the engineering plot without enabling automatic zoom or resampling."""
 
     managed_plot = False
+    coordinated_ticks = False
 
     def __init__(
         self,
@@ -95,6 +96,13 @@ class InteractiveDiagram(Diagram):
     ) -> tuple[float, str]:
         return value, self.unit.text()
 
+    def identification(self, index: int, name: str) -> str:
+        """Return the identity of a highlighted series without reading samples."""
+        return name
+
+    def style_curves(self) -> None:
+        """Refresh cosmetic pen widths for the current display density."""
+
     def inspection_keys(self) -> Iterable[tuple[str, QColor, bool]]:
         """Yield public labels, colors and preferred status in sample order."""
         raise NotImplementedError
@@ -151,8 +159,9 @@ class InteractiveDiagram(Diagram):
         self.feedback.hide()
         if self.state.show_phase and self.state.auto_phase:
             try:
-                phase = phase_limits(p for _, _, p in self.samples() if p is not None)
-                self.state = replace(self.state, phase=phase)
+                phases = [p for _, _, p in self.samples() if p is not None]
+                if phases or not self.inspection.simulated:
+                    self.state = replace(self.state, phase=phase_limits(phases))
             except ValueError as exc:
                 self.feedback.setText(str(exc))
                 self.feedback.show()
@@ -188,13 +197,15 @@ class InteractiveDiagram(Diagram):
         if not hasattr(self, "x_grid"):
             return
         state = self.state
-        horizontal = max(
-            1, int(self.view.width() / (self.metrics.horizontalAdvance("20000") + 10))
-        )
         vertical = max(1, int(self.view.height() / (self.metrics.height() + 3)))
-        self.frequency.setTicks(
-            [ticks(state.log_frequency, self.x_grid, horizontal, True)]
-        )
+        if not self.coordinated_ticks:
+            horizontal = max(
+                1,
+                int(self.view.width() / (self.metrics.horizontalAdvance("20000") + 10)),
+            )
+            self.frequency.setTicks(
+                [ticks(state.log_frequency, self.x_grid, horizontal, True)]
+            )
         axes = [(self.ordinate, state.ordinate, self.y_grid, self.axis_text_width)]
         if self.phase_overlay:
             axes.append((self.right, state.phase, [0.0], self.phase_text_width))

@@ -113,7 +113,8 @@ def test_hover_only_and_stationary_toggle(qtbot: QtBot, theme: Theme) -> None:
         move(d, pos)
         settle()
     assert [p.cache.image.cacheKey() for p in info.group] == keys
-    assert first.opts["pen"].widthF() == 1.4 and total.opts["pen"].widthF() == 2.6
+    assert first.opts["pen"].widthF() == 1.3 * d.devicePixelRatioF()
+    assert total.opts["pen"].widthF() == 1.8 * d.devicePixelRatioF()
     QApplication.sendEvent(d.plot.viewport(), QEvent(QEvent.Type.Leave))
     assert h.current is None
     assert session.project is original[0] and session.simulation.current is original[1]
@@ -208,6 +209,8 @@ def test_phase_wrap_gap_and_isolated_samples(qtbot: QtBot, enabled: bool) -> Non
 @pytest.mark.parametrize("enabled", [False, True])
 def test_angular_selection_switch_and_final_state(qtbot: QtBot, enabled: bool) -> None:
     w = show(qtbot, sweep())
+    # Finish the asynchronous sweep before substituting the seven flat traces.
+    qtbot.waitUntil(lambda: not w.results.busy)
     a, b = w.diagrams.horizontal, w.diagrams.vertical
     angles = [replace(flat(f"{i}°", 70.0 + 5 * i), angle=float(i)) for i in range(7)]
     for d in (a, b):

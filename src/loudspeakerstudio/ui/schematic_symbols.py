@@ -134,9 +134,10 @@ class SymbolItem(QGraphicsPathItem):
             )
         )
         self.theme = theme
+        self._hovered = False
+        self.captions: list[tuple[QGraphicsSimpleTextItem, str]] = []
         self.protected = isinstance(part, m.ACVoltageSource)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable)
-        self.setAcceptHoverEvents(True)
         self.setPen(QPen(QColor(theme.text), 1.5))
         source = isinstance(part, m.ACVoltageSource)
         self.label = "" if source else part.reference if part else "Ground"
@@ -161,7 +162,9 @@ class SymbolItem(QGraphicsPathItem):
                     self,
                 )
                 caption.setFont(font)
-                caption.setBrush(QColor(theme.text if i == 0 else theme.muted))
+                ink = theme.text if i == 0 else theme.muted
+                caption.setBrush(QColor(ink))
+                self.captions.append((caption, ink))
                 caption.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
                 # Preserve the voltage and unit together between nearby branches.
                 if source:
@@ -189,6 +192,24 @@ class SymbolItem(QGraphicsPathItem):
                 )
                 item.setPos(left, top)
                 top += item.boundingRect().height()
+
+    def itemChange(
+        self, change: QGraphicsItem.GraphicsItemChange, value: object
+    ) -> object:
+        if change == QGraphicsItem.GraphicsItemChange.ItemSelectedHasChanged:
+            self._style_labels()
+        return super().itemChange(change, value)
+
+    def _style_labels(self) -> None:
+        active = self.isSelected() or self._hovered
+        for caption, ink in self.captions:
+            caption.setBrush(QColor(self.theme.symbol_accent if active else ink))
+
+    def set_hovered(self, active: bool) -> None:
+        """The editor resolves overlapping pins and symbols before painting."""
+        self._hovered = active
+        self._style_labels()
+        self.update()
 
     def paint_annotations(
         self, painter: QPainter, origin: QPointF, viewport: QWidget
@@ -222,16 +243,12 @@ class SymbolItem(QGraphicsPathItem):
         option: QStyleOptionGraphicsItem,
         widget: QWidget | None = None,
     ) -> None:
-        highlighted = bool(option.state & QStyle.StateFlag.State_MouseOver)
-        selected = self.isSelected()
-        color = (
-            self.theme.drafting
-            if selected
-            else self.theme.drafting
-            if highlighted
-            else self.theme.text
+        highlighted = self._hovered or bool(
+            option.state & QStyle.StateFlag.State_MouseOver
         )
-        pen = QPen(QColor(color), 2.1 if selected else 1.8 if highlighted else 1.5)
+        selected = self.isSelected()
+        color = self.theme.symbol_accent if selected or highlighted else self.theme.text
+        pen = QPen(QColor(color), 2.5 if selected else 1.8 if highlighted else 1.5)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)

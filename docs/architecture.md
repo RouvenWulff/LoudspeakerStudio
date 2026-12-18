@@ -185,6 +185,44 @@ and Vertical Sonogram types with their own coordinate mapping. Phase 7.3.1
 adds Group Delay and Excess Group Delay. Phase 7.4 extends the layout to
 1, 2, 4 and 6 panels, maximization, coordinated axes and simpler headers.
 
+### Crossover axis links
+
+[AxisLinks](../src/loudspeakerstudio/ui/axis_links.py) belongs to one
+DiagramWorkspace. Each shell connects once. Only an explicit change of
+DiagramView broadcasts a navigation event. Compare the old and new bounds
+to publish only the changed intervals. Receiving panels apply exact Hz and
+level pairs without re-emitting a navigation event. A replacement reads
+the active group and its own position/type preferences. Idle shells stay
+outside the active map. No simulation object retains a view or link.
+
+The results adapter supplies the level group before rendering, including
+when a curve selection changes Spinorama mode. Existing desktop responses
+use the common measurement setup. Separate absolute pressure levels from
+preserved relative levels and distinguish declared distances from unknown
+distance. Reject mixed evidence within a panel. For Spinorama check the
+original input inventory conservatively. New normalized or differently
+referenced quantities require their own explicit policy. Incompatible
+panels still support frequency links. DI-only mode suspends level membership
+before projecting samples. Original levels and cursor values are unchanged.
+
+Store global switches, frequency and manual level intervals under
+`diagrams/axes/`. Keep per-type link flags beside the existing position
+view. Validate restored intervals with DiagramView and ignore malformed
+pairs. Migrate once in position order, preferring valid non-default
+intervals. Clear automatic defaults on project or crossover version
+changes. Reload explicit shared intervals by reference. Keep local manual
+limits for unlinked plots. See [navigation and reset semantics](simulation-workspace.md#shared-navigation-in-phase-73-a1).
+
+Group visible plots by exact Hz limits. Use the narrowest ViewBox and
+actual label advances from the participating fonts. Keep the two limits,
+then fit major labels with six logical pixels of separation. Preserve grid
+lines independently. Long custom endpoints may use horizontal font fitting
+to protect the edge margins. A single queued update collects geometry
+changes. A pending paint resolves the group first to avoid drawing two
+densities in one resize. Only changed label sets invalidate additional
+plot caches. [Regression tests](../tests/test_axis_links.py) exercise
+publication, replacement, menus, pixels and repeated layout changes.
+
 ### Future Enclosure integration
 
 Follow the [Enclosure requirements](enclosure.md). Keep driver parameters
@@ -211,8 +249,12 @@ The batch holds the source until it clears on exit. Each panel still owns
 its view, index projection, selections, highlighting and image. Changes in
 immutable view state reapply ranges and grids. Resizing drives tick layout
 independently. The worker never reads presentation data.
-Future [curve identification](ui-design-guidelines.md#delayed-curve-identification)
-must reuse the active inspection target and respect its lifetime.
+[Curve identification](ui-design-guidelines.md#delayed-curve-identification)
+uses the current inspection target. The [palette](../src/loudspeakerstudio/ui/curve_styles.py)
+uses metric keys, persistent session driver ranks and absolute angles.
+The style comparison includes the metric and index flag. Each themed
+render updates pens, swatches and inspection colors. Display density
+scales cosmetic pens independently of the data transform.
 
 ### Phase 7.3-A performance
 
@@ -340,7 +382,21 @@ search on the ordered frequency coordinates restricts distance tests to
 segments within five pixels horizontally. Compare the squared distance to
 the nearest point on each candidate segment or isolated symbol. Treat
 dashed lines as continuous for proximity along a valid segment. Keep
-actual gaps in coverage. Resolve ties in series order, primary axis first.
+actual gaps in coverage. Resolve initial ties in series order, primary
+axis first. Inside the five-pixel radius, keep a previous hit if its
+distance is within half a pixel of the nearest one. Direct hits within
+0.1 pixel bypass this preference.
+
+A single 550 ms timer belongs to each Inspection object. Start it on a
+changed hit with another visible trace. Resolve the matching primary
+or secondary layer on timeout. No frequency search, sample lookup or
+second geometry search is required. Paint the name inside the existing
+mouse-transparent overlay. Use viewport coordinates for identification
+and the existing data coordinates for Measurement Cursor. Retain the
+label position through six logical pixels of Manhattan movement. Clear
+the timer and label on withdrawal, refresh, geometry or mode changes,
+menu opening, deactivation, leave and removal. Widget destruction
+also destroys the timer. See the [rendering checks](visual-refinements.md).
 
 Rasterize the selected item's original Qt path and symbols with a wider
 copy of its pen, respecting the plot clip, device pixel ratio and dash
@@ -465,7 +521,7 @@ segment. There is no right axis, tick layer or reserved label width for DI.
 Only acoustic levels contribute to automatic fitting. Compatible component
 updates retain the chosen Spinorama bounds. Axis Settings edits the active
 range. The existing per-position view stores both preferences independently.
-Future acoustic-axis synchronization must exclude DI-only views.
+Acoustic-axis synchronization excludes DI-only views.
 
 ### Phase 7 diagram presentation
 
@@ -954,6 +1010,23 @@ coincident moving contacts, internal links and ambiguous crossings.
 An arriving wire must have a clear approach to the contact. Decide all
 targets before merging any nodes. A single aligned part can still replace
 a clear span in series.
+
+For a detached single R, L or C, try an aligned complete insertion
+first. On partial overlap, `trim_released_lead` requires a single axial
+segment, a one-leg end from this cut strictly between the pins and an
+unambiguous destination. Validate both pins before merging. Protect
+interior branches and crossings. A pre-existing branch at a boundary
+retains ordinary contact behavior. Reuse `_replace_span` for full and
+partial spans. A surviving lead can exchange its released tip for the
+open pin on the same node. A consumed route goes through the partition
+logic, including coincident direct contacts. Reject a passive move
+that would put both newly attached pins on the same node. A separate
+path in an existing drawing is never silently removed.
+
+The editor resolves idle hover and primary clicks through the same
+pin, symbol and route tests. Only the old and new targets need paint
+updates on motion. The contact ring stays in the foreground. Selection
+changes no circuit membership. See the [move checks](wire-review.md).
 
 For a wire landing on a segment, split that stationary route at the tap.
 Redirect each arriving leg to the resolved target, remove its temporary

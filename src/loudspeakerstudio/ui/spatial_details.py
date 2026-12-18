@@ -11,7 +11,6 @@ from loudspeakerstudio.simulation.partial import (
     HORIZONTAL,
     HORIZONTAL_DI,
     LW_PARTIAL,
-    PARTIAL_NAMES,
     REAR,
     REAR_DI,
 )
@@ -42,10 +41,7 @@ GROUPS = {
     ),
     "Additional": (AAEA,),
 }
-# Keep the original ten hues stable regardless of new menu entries.
-_ORDER = [k for names in GROUPS.values() for k in names]
-_PALETTE = [k for k in _ORDER if k not in PARTIAL_NAMES] + list(PARTIAL_NAMES)
-RANKS = {k: _PALETTE.index(k) for k in _ORDER}
+METRICS = tuple(k for names in GROUPS.values() for k in names)
 NAMES = {
     "Estimated Sound Power": "Sound Power (Estimated)",
     "Estimated SPDI": "SPDI (Estimated)",

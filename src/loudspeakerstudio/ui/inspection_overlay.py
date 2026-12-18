@@ -285,7 +285,7 @@ class Overlay(QWidget):
             return
         with QPainter(self) as painter:
             self.highlight.paint(painter)
-            if not self.extrema and self.hz is None:
+            if not self.extrema and self.hz is None and not self.text:
                 return
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             font = QFont(self.font())
@@ -337,7 +337,11 @@ class Overlay(QWidget):
             if cursor_dot is not None and self.dot:
                 dot(cursor_dot, self.dot[1])
             if self.text:
-                mouse = self.point(*self.pointer)
+                mouse = (
+                    self.point(*self.pointer)
+                    if self.hz is not None
+                    else QPointF(*self.pointer)
+                )
                 occupied.append(QRectF(mouse.x() - 7, mouse.y() - 7, 14, 14))
                 self.panel = self._box(self.text, metrics, bounds, mouse, occupied)
                 self._draw(painter, self.text, self.panel, self.tip_color)
@@ -372,15 +376,16 @@ class Overlay(QWidget):
         step = (rect.height() - 4) / len(lines)
         if color is not None:
             # Keep text contrast independent of the selected curve hue.
+            skip = step if len(lines) > 1 else 0.0
             painter.fillRect(
                 QRectF(
-                    rect.left() + 4, rect.top() + 3 + step, 3, rect.height() - 6 - step
+                    rect.left() + 4, rect.top() + 3 + skip, 3, rect.height() - 6 - skip
                 ),
                 color,
             )
         metrics = painter.fontMetrics()
         for i, line in enumerate(lines):
-            inset = 5 if color is not None and i else 0
+            inset = 5 if color is not None and (i or len(lines) == 1) else 0
             row = QRectF(
                 rect.left() + 4 + inset,
                 rect.top() + 2 + step * i,
@@ -391,7 +396,7 @@ class Overlay(QWidget):
             # horizontal room. Only long names may be elided.
             painter.save()
             width = metrics.horizontalAdvance(line)
-            if " · " not in line and width > row.width():
+            if len(lines) > 1 and " · " not in line and width > row.width():
                 font = painter.font()
                 font.setStretch(max(1, int(99 * row.width() / width)))
                 painter.setFont(font)

@@ -425,10 +425,11 @@ physical axes bypass the shortcut. Missing evidence, a pending check and
 a genuinely empty plane have different presentations. No vertical
 off-axis observation is inferred from horizontal data.
 
-Future [curve identification](ui-design-guidelines.md#delayed-curve-identification)
-must respect the same inspection boundary. Future [enclosure integration](enclosure.md#signal-path-and-validation)
+[Curve identification](ui-design-guidelines.md#delayed-curve-identification)
+respects the same inspection boundary. Withdrawal cancels pending and
+visible labels. A mirrored system direction retains its provenance even
+when the original trace is hidden. Future [enclosure integration](enclosure.md#signal-path-and-validation)
 must invalidate dependent requests when a linked variant changes.
-Neither feature is active in the present pipeline.
 
 ### Reuse of measured originals
 

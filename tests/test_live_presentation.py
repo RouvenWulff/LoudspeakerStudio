@@ -436,6 +436,8 @@ def test_independent_pixels_after_repeated_data_and_axis_changes(qtbot: QtBot) -
     left = d.power
     right = w.results.spin_menus[Position.MIDDLE_RIGHT].panel
     assert left is not right
+    assert left.link_level and left.link_level.isChecked()
+    left.link_level.trigger()
     left.adjust(1, False)
     assert left.state != right.state
     settle()

@@ -29,16 +29,22 @@ mandatory manufacturer database, online service or cloud account.
 | 7.3-A | Flexible Diagram Selection and Extensible Diagram Architecture, completed and accepted on Apple Silicon |
 | Performance audit | Completed independent review of calculation, rendering, event delivery, responsiveness and memory |
 | Performance optimization | [A and A.1](performance-a.md) completed and accepted on Apple Silicon. B deferred |
-| 7.3-A.1 | [Synchronized axes](product-requirements.md#synchronization), scrolling, zooming, range management and common frequency labels |
-| 7.3-A.2 | [Selection and menu consistency](ui-design-guidelines.md#planned-context-menu-consistency), inductor DCR labels, review of curve styles, [Spinorama menu](ui-design-guidelines.md#spinorama-header-in-phase-73-a2) and preferably [delayed curve identification](ui-design-guidelines.md#delayed-curve-identification) |
-| 7.3-A.3 | [Component Bypass and Open Circuit](product-requirements.md#component-electrical-states) |
+| 7.3-A.1 | [Linked axes and navigation](simulation-workspace.md#shared-navigation-in-phase-73-a1), manual frequency zoom and coordinated labels accepted on Apple Silicon |
+| 7.3-A.2 | [Curve styles, delayed identification, selection and menu consistency](visual-refinements.md) and [wire editing](wire-review.md) accepted on Apple Silicon |
+| 7.3-A.3 | [Stable simulation error presentation and schematic accents](error-presentation.md) accepted on Apple Silicon, following the [solver correction](current-balance.md) |
 | 7.3-B | Separate Horizontal Sonogram and Vertical Sonogram diagrams |
 | 7.3.1 | Group Delay and Excess Group Delay |
 | 7.4 | One, two, four or six diagrams, maximization, coordinated layouts and further header simplification |
 | 7.5 | [Snapshots, overlays and comparative analysis](product-requirements.md#snapshots-and-comparisons) in Crossover |
 
-Complete the [extended native memory investigation](performance-a.md#resource-observations)
+Next, complete the [extended native memory and performance investigation](performance-a.md#resource-observations)
 before sonograms. Outstanding cross-platform checks remain open.
+[Temporary Bypass and Open Circuit](product-requirements.md#component-electrical-states)
+and [inductor DCR labels](product-requirements.md#future-inductor-labels-and-component-specifications)
+remain future work.
+
+The [standalone external Alpha](#standalone-external-alpha) precedes
+major Enclosure implementation.
 
 The optional [Enclosure workspace](enclosure.md) is a major approved
 future package with its own [proposed dependencies](enclosure.md#proposed-dependencies).
@@ -50,6 +56,22 @@ Users manage their own entries. Projects retain independent copies.
 Optional [component specifications](product-requirements.md#future-inductor-labels-and-component-specifications)
 will support [schematic export and consolidated bills of materials](product-requirements.md#schematic-export--bill-of-materials-bom).
 Purchasing information must never silently change electrical parameters.
+
+## Standalone external Alpha
+
+Plan standalone application packages for supported macOS architectures
+(Intel and Apple Silicon), Windows and Linux. Verify installation and
+operation on each platform before claiming support. External testers
+should be able to run the application without a development environment.
+Use real crossover projects for usability feedback and the independently
+tracked [Phase 4.4 comparisons](simulation-workspace.md#phase-44--deferred-validation).
+Keep external testing distinct from scientific acceptance.
+
+Diagnostic reports must be voluntary and user-controlled. Let users
+inspect the content and decide whether to share a report. Preserve
+offline operation, avoid automatic uploads and exclude private project
+or measurement content without explicit consent. Packaging, distribution
+and report generation remain future work.
 
 ## Deferred areas and research
 

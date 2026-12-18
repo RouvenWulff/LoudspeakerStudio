@@ -360,11 +360,17 @@ def test_live_results(qtbot: QtBot, ways: int) -> None:
     for d in (a, z):
         lo, hi = d.state.magnitude
         wheel(d.plot.viewport(), 120, MOD.ShiftModifier)
+        if d is a:
+            assert d.state.magnitude == (lo, hi + 5)
+            wheel(d.plot.viewport(), -120, MOD.ShiftModifier)
         assert d.state.magnitude == (lo, hi)
         wheel(d.plot.viewport(), 120, MOD.ControlModifier)
         assert d.state.magnitude == (lo, hi + 5)
     s.place_symbol(Tool.R, (20, 7))
     assert (
-        a.curves[-1].total and z.curves and "Active paths only" in v.canvas.hint.text()
+        a.curves[-1].total
+        and z.curves
+        and "Active paths only" in v.accessibleDescription()
+        and v.canvas.hint.isHidden()
     )
     assert s.simulation.current.inactive

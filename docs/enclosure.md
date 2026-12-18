@@ -95,6 +95,24 @@ Preserve complex responses. Support adjustable drive voltage and state its
 convention, acoustic and electrical references, model assumptions, valid
 frequency ranges and limitations for each result.
 
+### Drive and limit displays
+
+For the future Simulation view, support choosing voltage or power as the
+drive input. State RMS conventions, units and the electrical reference
+used to relate voltage and power. Define the reference level and crossing
+policy for f3 and the optional f6 and f10 markers. Predict absolute SPL only with sufficient
+driver, drive, radiation and distance information. Document and validate
+the assumptions for each model.
+
+Show port air velocity with a visible warning where the applicable
+limit is exceeded. Provide configurable, scientifically justified limits
+and document their source, geometry, conditions and velocity convention.
+No universal threshold is approved here. Compare predicted cone excursion
+with the applicable displacement limits using consistent conventions.
+For maximum SPL, show which supported mechanism limits each frequency,
+including excursion, electrical or thermal constraints and port velocity
+where applicable. Identify missing limits and the resulting uncertainty.
+
 ## Low Frequency Extension
 
 Time-windowed measurements of drivers in their intended cabinet and baffle
@@ -241,7 +259,9 @@ has been validated or adopted through this checkpoint.
 ## Proposed dependencies
 
 The [approved sequence](product-vision.md#approved-sequence) retains its
-priorities. Enclosure has no assigned phase number or implementation approval.
+priorities. The [standalone external Alpha](product-vision.md#standalone-external-alpha)
+precedes major Enclosure implementation. Enclosure has no assigned phase
+number or implementation approval.
 
 1. Driver TSP and mechanical properties
 2. Cabinet geometry and volume accounting

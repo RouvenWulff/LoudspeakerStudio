@@ -79,7 +79,10 @@ The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
 At the earlier Intel checkpoint, all 2,065 tests passed on macOS with
 Qt offscreen, warnings treated as errors and no skips. The owner completed native visual and functional
 acceptance of Phases 6.4 and 6.4.1, the optimized Measurement Cursor,
-diagram-specific Data Tips and curve highlighting on the Intel iMac. See the
+diagram-specific Data Tips and curve highlighting on the Intel iMac.
+On the Apple Silicon MacBook Air, the owner accepted Phases 7.3-A.1
+through 7.3-A.3 and the [current balance correction](docs/current-balance.md).
+See the
 [combined validation and handover](docs/development-status.md)
 for Spinorama coverage, remaining platform checks and the deferred
 systematic comparison.
@@ -215,16 +218,19 @@ setup and comparable excitation. Verify timing and level consistency before
 relying on a sum.
 
 In **Crossover**, click a diagram title to choose any of the six
-available types. You can compare several copies with independent curves
-and axes. **View → Reset Diagram Layout** restores the original assignments.
+available types. Copies have independent curve selections. Compatible
+axes are [linked by default](docs/simulation-workspace.md#shared-navigation-in-phase-73-a1).
+Uncheck **Link Frequency Axis** or **Link Level Axis** in a plot menu to
+navigate independently. Use **View → Crossover Axes** for global switches. **View → Reset Diagram Layout** restores the original assignments.
 These [display choices](docs/simulation-workspace.md#workspace-layout) stay
 on this computer. In the default layout SPL shows 0° magnitude beside Acoustic Phase. Each
 has its own **Curves** menu for individual drivers and **Sum**. The second
-row holds Impedance and **Spinorama**. Use the gear in Spinorama to
-set system symmetry by plane or enable experimental rear estimation.
+row holds Impedance and **Spinorama**. Open the Spinorama context menu and
+choose **Spatial Calculation Settings…** to set system symmetry by plane
+or enable experimental rear estimation.
 These local choices start off and persist across projects and restarts.
 Check **Curves → Result details** for applied assumptions and coverage.
-Available-Angle Energy Average starts visible when supported. Its solid pink
+Available-Angle Energy Average starts visible when supported. Its solid blue
 line represents the available directions only. Read dashed directivity
 indices in dB with Measurement Cursor. Select only indices to use a
 [dedicated DI scale](docs/simulation-workspace.md#spinorama-index-display).
@@ -340,10 +346,10 @@ window behavior, display scaling or other OS versions.
 LoudspeakerStudio is currently in early development.
 
 The [development roadmap](docs/product-vision.md#approved-sequence) has
-no fixed release schedule. The optional [Enclosure workspace](docs/enclosure.md)
-and [delayed curve identification](docs/ui-design-guidelines.md#delayed-curve-identification)
-are planned features. Current crossover design uses measured driver data
-and requires no cabinet model.
+no fixed release schedule. With Measurement Cursor off, rest on a highlighted
+curve for about 550 ms for [curve identification](docs/ui-design-guidelines.md#delayed-curve-identification).
+The optional [Enclosure workspace](docs/enclosure.md) remains planned.
+Current crossover design uses measured driver data and requires no cabinet model.
 
 Simulation results should be independently verified before
 being relied upon for loudspeaker design decisions.

@@ -1,21 +1,28 @@
 """Rendering adapters for immutable solved curves, with gaps at undefined values."""
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from math import ceil, floor
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QAction, QColor
 from PySide6.QtWidgets import QLabel
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
-from .diagram_view import DiagramView, Samples
+from .curve_styles import REFERENCE, SPATIAL, angular, driver, themed
+from .diagram_view import DiagramView, Limits, Samples
 from .interactive_diagram import InteractiveDiagram
+from .spatial_details import AAEA
+
+if TYPE_CHECKING:
+    from .axis_links import AxisLinks
+    from .diagram_layout import Presentation
 
 
 @dataclass(frozen=True, eq=False)
@@ -31,38 +38,77 @@ class Curve:
     index: bool = False
     origin: str = ""
 
+    metric: str = ""
+    plane: str = ""
+
     @property
-    def style(self) -> tuple[int, bool, float | None, bool]:
-        return self.rank, self.total, self.angle, self.dashed
+    def style(self) -> tuple[int, bool, float | None, bool, str, bool]:
+        return self.rank, self.total, self.angle, self.dashed, self.metric, self.index
+
+    def width(self, theme: Theme) -> float:
+        if self.total:
+            return 1.8
+        if self.angle is not None:
+            return 1.2 if theme == DARK else 1.3
+        return 1.4 if self.index else 1.3
 
     def color(self, theme: Theme) -> QColor:
+        if self.metric:
+            return themed(SPATIAL[self.metric], theme)
         if self.total:
-            return QColor("#F0F2F4" if theme == DARK else "#20252B")
-        # Keep an angle magnitude's hue stable even if another sweep is incomplete.
+            return themed(REFERENCE, theme)
         if self.angle is not None:
-            # Advance by the golden angle per 5° of measured direction.
-            period = 5 * 360 / 137.508
-            hue = (187 + 360 * ((abs(self.angle) % period) / period)) % 360
-            return QColor.fromHslF(hue / 360, 0.7, 0.66 if theme == DARK else 0.35)
-        return QColor.fromHsl(
-            (187 + 137 * self.rank) % 360, 175, 170 if theme == DARK else 90
-        )
+            return angular(self.angle, theme)
+        return driver(self.rank, theme)
 
 
 class SolvedDiagram(InteractiveDiagram):
     """The data arrays always remain in original Hz and physical units."""
 
     managed_plot = True
-    view_changed = Signal()
+    view_changed = Signal(object)
+    axes: "AxisLinks | None" = None
+    preferences: "Presentation"
+    link_frequency: QAction
+    link_level: QAction | None = None
+    level_group: str | None = None
+    frequency_ticks: list[tuple[float, str]] | None = None
 
     def apply_view(self, state: DiagramView) -> None:
-        super().apply_view(state)
-        self.view_changed.emit()
+        previous = self.state
+        if previous != state:
+            pointer = self.inspection.pointer()
+            super().apply_view(state)
+            self.view_changed.emit(previous)
+            if pointer:
+                pointer[0].repick(pointer[1])
+
+    def reset(self) -> None:
+        magnitude = (
+            self.axes.reset_level(self) if self.axes else self.defaults.magnitude
+        )
+        self.apply_view(
+            replace(
+                self.defaults, magnitude=magnitude, show_phase=self.state.show_phase
+            )
+        )
 
     def __init__(self, title: str, unit: str, scale: tuple[int, int, int]) -> None:
         super().__init__(title, unit, scale, phase_overlay=unit == "Ω", selectable=True)
         self.setToolTip("")
         self.inspection.simulated = True
+        if unit.startswith("dB"):
+            # Keep the header controls stationary across reference changes.
+            self.unit.setAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
+            self.unit.setMinimumWidth(
+                max(
+                    self.unit.fontMetrics().horizontalAdvance(label)
+                    for label in ("dB SPL", "dB rel.", "DI (dB)")
+                )
+            )
+        self.selector.title.choices.aboutToShow.connect(self.inspection.clear)
         self.message = "No data"
         self.curves: list[Curve] = []
         self.layers: list[tuple[pg.PlotDataItem, pg.PlotDataItem | None]] = []
@@ -75,6 +121,20 @@ class SolvedDiagram(InteractiveDiagram):
 
     def inspection_layers(self) -> Iterator[Layer]:
         yield from self.layers
+
+    def identification(self, index: int, name: str) -> str:
+        c = self.curves[index]
+        if c.angle is not None and c.plane:
+            sign = "+" if c.angle > 0 else ""
+            label = f"{c.plane} · {sign}{name}".replace("-", "−")
+            if c.origin == "System symmetry":
+                return label + " · Mirrored"
+            if c.origin == "Shared measured axis":
+                return label + " · Shared axis"
+            return label
+        if c.metric == AAEA:
+            return f"{AAEA} (AAEA)"
+        return c.metric or name
 
     def inspection_keys(self) -> Iterator[tuple[str, QColor, bool]]:
         for c in self.curves:
@@ -121,7 +181,7 @@ class SolvedDiagram(InteractiveDiagram):
                 _set_samples(right, hz, phase, phase=True)
         self.update_display()
         if restyle:
-            self._style()
+            self.style_curves()
 
     def refresh_curves(self) -> None:
         visible = False
@@ -147,7 +207,13 @@ class SolvedDiagram(InteractiveDiagram):
                 )
                 show = enabled and (
                     bool(inside.any())
-                    or (c.index and _crosses_view(c.hz, values, self.state))
+                    or _crosses_view(
+                        c.hz,
+                        values,
+                        self.state,
+                        bounds,
+                        phase=item is right or self.primary_phase,
+                    )
                 )
                 item.setVisible(show)
                 visible |= show
@@ -178,32 +244,41 @@ class SolvedDiagram(InteractiveDiagram):
             )
         )
 
-    def _style(self) -> None:
+    def style_curves(self) -> None:
+        ratio = self.devicePixelRatioF()
         for c, (left, right) in zip(self.curves, self.layers, strict=True):
             color = c.color(self.theme)
-            _style_curve(left, c, self.theme)
+            _style_curve(left, c, color, c.width(self.theme) * ratio)
             if right is not None:
-                right.setPen(pg.mkPen(color, width=1.3, style=Qt.PenStyle.DashLine))
+                right.setPen(
+                    pg.mkPen(color, width=1.3 * ratio, style=Qt.PenStyle.DashLine)
+                )
                 right.setSymbolBrush(color)
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
         super().apply_theme(theme)
-        self._style()
+        self.style_curves()
 
 
-def _crosses_view(hz: Samples, values: Samples, state: DiagramView) -> bool:
-    """Let Qt clip DI segments crossing a narrow view with no vertex inside."""
+def _crosses_view(
+    hz: Samples, values: Samples, state: DiagramView, bounds: Limits, *, phase: bool
+) -> bool:
+    """Keep connected segments crossing a zoomed view without a vertex inside."""
     lo, hi = state.frequency
-    low, high = state.ordinate
+    low, high = bounds
+    if len(hz) < 2 or hz[0] > hi or hz[-1] < lo:
+        return False
     valid = np.isfinite(values) & (np.abs(values) <= np.finfo(np.float32).max)
     spans = valid[:-1] & valid[1:] & (hz[1:] >= lo) & (hz[:-1] <= hi)
+    if phase:
+        spans &= np.abs(np.diff(values)) <= 180
     if not spans.any():
         return False
     x0, x1 = np.log10(hz[:-1][spans]), np.log10(hz[1:][spans])
     y0, y1 = values[:-1][spans], values[1:][spans]
     left, right = state.log_frequency
-    slope = np.divide(y1 - y0, x1 - x0, out=np.zeros_like(y0), where=x1 > x0)
+    slope = np.divide(y1 - y0, x1 - x0, out=np.zeros_like(x0), where=x1 > x0)
     a = y0 + slope * np.maximum(0, left - x0)
     b = y1 - slope * np.maximum(0, x1 - right)
     return bool(((np.minimum(a, b) <= high) & (np.maximum(a, b) >= low)).any())
@@ -261,10 +336,14 @@ def _samples(values: Samples, phase: bool) -> PlotData:
     }
 
 
-def _style_curve(item: pg.PlotDataItem, curve: Curve, theme: Theme) -> None:
-    color = curve.color(theme)
+def _style_curve(
+    item: pg.PlotDataItem, curve: Curve, color: QColor, width: float
+) -> None:
     style = Qt.PenStyle.DashLine if curve.dashed else Qt.PenStyle.SolidLine
-    item.setPen(pg.mkPen(color, width=2.6 if curve.total else 1.4, style=style))
+    pen = pg.mkPen(color, width=width, style=style)
+    if curve.dashed:
+        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+    item.setPen(pen)
     item.setZValue(3 if curve.total else 1)
     item.setSymbolBrush(color)
 
@@ -274,6 +353,28 @@ class ResultDiagram(SolvedDiagram):
 
     def display(self, curves: list[Curve], unit: str, message: str = "No data") -> None:
         self._render(curves, unit, message)
+
+
+def fitted_levels(curves: Iterable[Curve], bounds: Limits) -> Limits | None:
+    limits: list[float] = []
+    for curve in curves:
+        if curve.index:
+            continue
+        finite = curve.magnitude[np.isfinite(curve.magnitude)]
+        if finite.size:
+            limits.extend((float(finite.min()), float(finite.max())))
+    if not limits:
+        return None
+    # Intersect the proposed view before computing padding. Keep the
+    # current view when the entire sweep lies outside the display range.
+    bottom, top = bounds
+    minimum, maximum = max(bottom, min(limits)), min(top, max(limits))
+    if minimum > maximum:
+        return None
+    step = max(5, 5 * ceil((maximum - minimum) / 50))
+    low = max(bottom, step * floor((minimum - 1) / step))
+    high = min(top, step * ceil((maximum + 1) / step))
+    return low, high
 
 
 class TraceDiagram(SolvedDiagram):
@@ -307,37 +408,31 @@ class TraceDiagram(SolvedDiagram):
 
     def reset(self) -> None:
         # Reset is automatic even when it changes the previous manual range.
+        was_manual = not self.automatic
         self.automatic = True
+        previous = self.state
         super().apply_view(
             replace(
                 self.defaults,
+                magnitude=self.axes.reset_level(self)
+                if self.axes
+                else self.defaults.magnitude,
                 show_phase=self.state.show_phase,
                 directivity=self.state.directivity,
             )
         )
 
+        if was_manual and previous == self.state and self.axes:
+            self.preferences.save_view(self.state, True)
+
     def fit_levels(self, curves: list[Curve]) -> None:
         """Fit available directions together, independent of individual visibility."""
         if self.primary_phase:
             return
-        limits: list[float] = []
-        for curve in curves:
-            if curve.index:
-                continue
-            finite = curve.magnitude[np.isfinite(curve.magnitude)]
-            if finite.size:
-                limits.extend((float(finite.min()), float(finite.max())))
-        if not limits:
+        fit = fitted_levels(curves, self.defaults.vertical_limits)
+        if not fit:
             return
-        # Intersect the proposed view before computing padding. Keep the
-        # current view when the entire sweep lies outside the display range.
-        bottom, top = self.defaults.vertical_limits
-        minimum, maximum = max(bottom, min(limits)), min(top, max(limits))
-        if minimum > maximum:
-            return
-        step = max(5, 5 * ceil((maximum - minimum) / 50))
-        low = max(bottom, step * floor((minimum - 1) / step))
-        high = min(top, step * ceil((maximum + 1) / step))
+        low, high = fit
         self.defaults = replace(self.defaults, magnitude=(low, high))
         if self.automatic:
             self.state = replace(self.state, magnitude=self.defaults.magnitude)
@@ -382,6 +477,9 @@ class SpinoramaDiagram(TraceDiagram):
     ) -> None:
         super().__init__(title, unit, scale)
         self.defaults = self.state = replace(self.state, directivity=(-10, 20))
+        menu = self.controls.menu
+        menu.addSeparator()
+        self.settings_action = menu.addAction("Spatial Calculation Settings…")
         self._indices: dict[Curve, Samples] = {}
         self._offset = self._index_zero()
 

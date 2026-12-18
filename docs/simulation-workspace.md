@@ -7,8 +7,12 @@ With one source the workspace solves the paths that can carry current
 between its terminals. Connectivity comes from node identities. Neither
 a dangling wire nor an open component pin closes a path. Unconnected
 parts, floating groups and loops attached at only one node stay in the
-drawing and file. **Active paths only** identifies a result that excludes
-inactive components. Amber rings continue to describe local open ends.
+drawing and file. The accessible schematic description retains **Active paths
+only** for excluded components. Amber rings describe local open ends.
+A successful solve leaves the area below the schematic available for editing.
+Read **dB rel.** and **dB SPL** on the diagrams. The [diagnostic line](schematic-editor.md#feedback-and-counts)
+appears for actionable problems such as a missing load or disconnected
+driver. Changing optional spatial availability leaves this area unchanged.
 
 Only participating drivers require assignments, measured complex loads
 and recordings. Only these drivers contribute curves or constrain frequency
@@ -81,16 +85,17 @@ SPL in both upper positions and use **Curves** to compare the sum with the
 individual drivers. Two copies of Horizontal Directivity can show opposite
 sides. Two Spinorama plots can show different levels and indices. They all
 use the same solved data and the same three spatial calculation settings.
-Each plot has its own axes and highlights. Measurement Cursor still shares
+Each plot has its own highlighting and [axis links](#shared-navigation-in-phase-73-a1).
+Measurement Cursor still shares
 one frequency across the six plots. Only the active plot shows a Data Tip.
 
 The application remembers each position's type locally across restarts,
 projects and versions. Each position and type remembers its own manual
 ranges, curve choices, sign filter, optional impedance phase and extrema
 where applicable. Driver selections follow the component ID. Switching
-back restores those choices. Automatic fitting still follows available
-data. Earlier Spinorama and Directivity preferences appear at the original
-positions. An unknown type restores that position's default.
+back restores detached choices and adopts linked intervals. Local automatic
+fitting follows available data. Earlier Spinorama and Directivity
+preferences appear at the original positions. An unknown type restores that position's default.
 
 **View → Reset Diagram Layout** restores just the six assignments in the
 table. It preserves presentation choices, measurements, versions, theme,
@@ -135,7 +140,7 @@ zoom and viewing position remain separate per project and version.
 5. **Spinorama** presents each supported result independently. Read
    acoustic levels or directivity indices on the left according to
    the [visible selection](#spinorama-index-display). Read actual DI in dB
-   with **Measurement Cursor**. The solid pink
+   with **Measurement Cursor**. The solid blue
    **Available-Angle Energy Average** starts visible whenever
    supported. It averages available directions and can coincide with
    Sound Power on a full set. Estimated results are labeled in the menu
@@ -176,6 +181,30 @@ decisions change the project and apply to the specific version, effective
 circuit, recordings, direction and loads. Curve visibility and angle
 navigation remain display choices.
 
+## Interrupted results
+
+When the electrical solve fails, affected diagrams show the same short
+reason. Read the line below the schematic for details. Correct the
+connection, value or measurement indicated there. If only a branch or
+metric is unavailable, inspect the remaining valid results as usual.
+Missing directions, unavailable metrics, hidden curves and pending
+calculations have separate indications.
+
+The last established unit and compatible axis group survive an interruption
+in the same measurement context. Without a reliable reference the level
+unit is **dB**. A new project, crossover version, driver assignment or
+recording context must establish its own reference. Frequency limits,
+linked and independent ranges, DI mode and visibility choices remain
+editable where applicable. The restored display respects axis changes
+made during the interruption.
+
+**Curves** stays in its header and is disabled when it has no usable
+entries. **Spatial Calculation Settings** stays in the Spinorama context
+menu. Compatible background updates can retain an uninspectable image.
+A confirmed failure removes the affected traces and inspection data,
+including delayed identification and highlighting. See the
+[presentation review](error-presentation.md).
+
 ## Inspecting a curve
 
 The shared [diagram controls](measurement-import.md#diagram-controls)
@@ -188,8 +217,9 @@ Reduce its upper limit before panning. SPL and both directivity plots
 permit −150 to +150 dB. Impedance magnitude permits 0 to 150 Ω. A step
 cannot collapse the range or cross either boundary. Reversing the wheel
 works immediately. **Axis Settings…** rejects invalid ranges without
-applying partial edits. Directivity initially fits available directions
-within the display limits. Values beyond them remain in the results.
+applying partial edits. Detached Directivity fits available directions
+within the display limits after a local reset. Values beyond them remain
+in the results.
 Use secondary click, the Menu key or Shift + F10 on a focused plot for
 axis settings, reset and inspection.
 
@@ -198,6 +228,14 @@ curve without enabling **Measurement Cursor**. Move away to clear it.
 This also works on the secondary phase axis. With the cursor enabled,
 the emphasized curve follows the Data Tip's selection even beyond that
 distance. Only the active diagram emphasizes a trace.
+
+With the cursor off, rest on the same highlighted curve for about
+550 ms to see its name and a color key. A single visible trace needs
+no label. Moving to another curve starts a fresh delay. Leaving the
+trace clears the name. **Mirrored** indicates system symmetry. The
+shared measured axis is identified separately. Spatial result names
+keep their partial or estimated qualifiers. See the [palette and examples](visual-refinements.md).
+Use **Measurement Cursor** for numbers. It takes precedence over the name.
 
 **Measurement Cursor** links frequency in Hz within each workspace,
 even across different axis ranges and grids. Move over an
@@ -246,7 +284,9 @@ An all-silent response remains −∞ dB. No magnitude floor is applied.
 
 ## Spatial analysis
 
-Open the gear in Spinorama. **Assume horizontal symmetry** and
+Open the Spinorama plot menu with secondary click, the Menu key or
+Shift + F10 and choose **Spatial Calculation Settings…**. This command
+is also available with no visible results. **Assume horizontal symmetry** and
 **Assume vertical symmetry** fill supported missing system directions
 from the opposite side of the same plane. **Estimate rear radiation**
 requests experimental E90 when eligible. Each defaults to off. These
@@ -290,8 +330,8 @@ explanation for each missing result. During [live calculation](architecture.md#s
 a [compatible previous plot](live-spatial.md#presentation-during-live-edits)
 can stay visible with numerical inspection and result details suspended.
 A small **Previous result · Updating…** label appears on longer waits.
-Current SPL, impedance, phase and eligible shared 0° remain inspectable. Phase 7.4 will
-[remove redundant status messages](product-requirements.md#simulation-diagnostics-in-phase-74).
+Current SPL, impedance, phase and eligible shared 0° remain inspectable.
+Keep optional spatial coverage diagnostics in the curve menu and result details.
 
 Each Directivity header displays the active filter in a fixed-width
 text button beside **Curves**. At the narrowest widths +, − and ±
@@ -363,10 +403,6 @@ belongs in Crossover driver properties and starts disabled. A linked
 variant and its settings affect the simulation. Keep them separate from
 local display choices. Measured-only crossover design remains available.
 
-[Delayed curve identification](ui-design-guidelines.md#delayed-curve-identification)
-will supplement immediate highlighting when Measurement Cursor is off.
-Neither addition is implemented.
-
 ### Spinorama index display
 
 When both acoustic levels and directivity indices are visible, the left
@@ -393,25 +429,56 @@ A compatible previous picture remains uninspectable until publication.
 
 ### Shared navigation in Phase 7.3-A.1
 
-Reuse shared view state and transformations for the [common logarithmic
-axis](product-requirements.md#frequency-axes-in-phase-73-a1) and two independent
-[global preferences](product-requirements.md#synchronization). **Synchronize
-SPL Axes** starts on and shares both visible bounds among compatible
-acoustic level views. Exclude DI-only views from the level link.
-**Synchronize Frequency Axes** shares frequency
-zoom, pan and manual limits. Enable both links by default. Keep cursor
-inspection independent. Preserve data gaps, normalization and coverage.
+**View → Crossover Axes** switches **Synchronize SPL Axes** and
+**Synchronize Frequency Axes** independently. Both start on. In each
+plot's context menu check **Link Frequency Axis** or **Link Level Axis**
+to participate. These choices also start on. Turning off a global switch
+pauses that link across Crossover and keeps individual checkmarks.
 
-Coordinate frequency labels across visible diagrams with equivalent
-ranges using their narrowest actual plot width, even when navigation
-is unlinked. Preserve independent ranges in different views.
+- Edit the two frequency limits in **Axis Settings…** for a logarithmic
+  overview or detail. All six types share the same bounds in Hz when
+  linked. There is no separate wheel zoom or horizontal pan gesture on
+  these plots. Data gaps and the limits of each recording remain intact.
+- Move the acoustic range with the wheel. Shift + wheel, the existing
+  Cmd/Ctrl + wheel and −/+ change just the upper bound. Each step is
+  5 dB. The same lower and upper limits apply across compatible SPL,
+  Directivity and acoustic or mixed Spinorama views.
+- Absolute and relative levels use separate ranges. Measurement distances
+  must agree, including whether they are known. Conflicting references
+  disable level sharing. Empty panels can share a separate empty view.
+  A DI-only selection hides the level action while preserving its setting.
+  Returning to levels rejoins the current group. Phase, impedance and DI
+  always keep their own vertical bounds.
+- Unlinking retains the visible bounds. Relinking adopts the group's
+  current interval. For example, put SPL in two positions, uncheck
+  **Link Frequency Axis** on the second and set its range to 300–3500 Hz.
+  The first can retain 20 Hz–20 kHz while both still share level changes.
+- **Reset View** resets each linked interval for its group and each
+  detached interval locally. The frequency default is 20 Hz–20 kHz.
+  Linked levels normally start at 60–110 dB. If the first available
+  fitted range lies entirely outside that window, it becomes the shared
+  default for this project and version. Detached directional views can
+  return to local automatic fitting. Keep curve choices and link settings.
+  **Reset Diagram Layout** only restores type assignments.
+- Presentation settings stay local across restarts. On upgrade the first
+  valid non-default linked interval on each axis in reading order seeds
+  the group. The legacy level seed applies to the first compatible group.
+  [Storage and validation](architecture.md#crossover-axis-links) keep these
+  choices separate from schema 3 and from scientific settings.
 
-Propagate each actual range change once, avoiding recursive updates and
-redundant redraws. Invalidate only affected rendering caches. Hidden,
-maximized, restored and replaced panels should honor current links and
-retain independent ranges on unlinked axes. Navigation must never start
-scientific calculations, alter data, components or assumptions, or mark
-the project modified.
+Equal visible frequency intervals use common labels at a density that fits
+the narrowest visible member, including detached copies at the same bounds.
+The Measurement Cursor still shares its frequency independently. Drivers
+has separate navigation. See the [performance comparison](performance-axes.md).
+
+Keep the [common logarithmic axis](product-requirements.md#frequency-axes-in-phase-73-a1)
+and [synchronization rules](product-requirements.md#synchronization) for
+future zoom and pan operations. Propagate each actual range change once,
+avoiding recursive updates and redundant redraws. Invalidate only affected
+rendering caches. Hidden, maximized, restored and replaced panels should
+honor current links and retain independent ranges on unlinked axes.
+Navigation must never start scientific calculations, alter data, components
+or assumptions, change normalization or mark the project modified.
 
 Test all four preference combinations, switching projects, restarting,
 changing layouts and replacing panels. Start from different ranges.

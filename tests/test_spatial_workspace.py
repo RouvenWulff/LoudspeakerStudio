@@ -80,7 +80,7 @@ def test_local_choices_and_unchanged_project(qtbot: QtBot, tmp_path: Path) -> No
     before = contents(path)
     assert json.loads(before["manifest.json"])["schema"] == 3
     with patch.object(app, "solve_network", wraps=solve_network) as solve:
-        c.settings_button.click()
+        w.diagrams.power.settings_action.trigger()
         dialog = w.diagrams.power.findChild(QDialog)
         assert (
             dialog and dialog.isVisible() and len(dialog.findChildren(QCheckBox)) == 3
@@ -429,7 +429,7 @@ def test_settings_dialog_and_irregular_sweep(qtbot: QtBot) -> None:
     w = show(qtbot, ProjectSession(p))
     c = w.results
     ready(qtbot, w)
-    c.settings_button.click()
+    w.diagrams.power.settings_action.trigger()
     dialog = w.diagrams.power.findChild(QDialog)
     assert dialog
     dialog.findChildren(QCheckBox)[0].click()
@@ -486,7 +486,7 @@ def test_minimum_headers_and_large_font(qtbot: QtBot) -> None:
                 settle()
                 assert before == w.splitter.sizes()
                 for button in (
-                    c.settings_button,
+                    w.diagrams.power.selector.title,
                     c.spin_menu.button,
                     *c.modes.values(),
                 ):
@@ -587,7 +587,7 @@ def test_compact_options(qtbot: QtBot) -> None:
     w = show(qtbot, ProjectSession())
     c = w.results
     with patch.object(c.live, "submit") as submit:
-        c.settings_button.click()
+        w.diagrams.power.settings_action.trigger()
         dialog = w.diagrams.power.findChild(QDialog)
         assert dialog
         boxes = dialog.findChildren(QCheckBox)

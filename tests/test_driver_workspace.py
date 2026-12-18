@@ -120,7 +120,7 @@ def test_empty_project_add_and_empty_measurements(window: MainWindow) -> None:
     assert drivers.editor.driver_id == driver.driver_id
     assert drivers.list.currentItem().text() == driver.name + "\n\n"
     assert all(b.isEnabled() for b in drivers.buttons.values())
-    assert window.isWindowModified() and "Drivers  1" in window.counts.text()
+    assert window.isWindowModified() and "Drivers  0" in window.counts.text()
     assert driver.definition.thiele_small is None
     assert drivers.editor.fields["level_adjustment_db"].text() == "0"
     assert drivers.editor.fields["time_offset_s"].text() == "0"
