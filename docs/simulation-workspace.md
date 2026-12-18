@@ -63,13 +63,39 @@ with a fresh source and Ground after the normal unsaved-change check.
 
 ## Workspace layout
 
-The fixed grid has three rows with equal column widths.
+In **Crossover**, click the title above any plot to choose its type.
+With the title focused, Space, Return or Down opens the menu. Use the
+arrow keys and Return to select, or Escape to cancel. A mark identifies
+the current choice. Selecting it again keeps the existing plot.
+
+The six positions have equal column widths and these defaults.
 
 | Left | Right |
 | --- | --- |
 | SPL | Acoustic Phase |
 | Impedance | Spinorama |
 | Horizontal Directivity | Vertical Directivity |
+
+Choose any type in any position, including six copies. For example, put
+SPL in both upper positions and use **Curves** to compare the sum with the
+individual drivers. Two copies of Horizontal Directivity can show opposite
+sides. Two Spinorama plots can show different levels and indices. They all
+use the same solved data and the same three spatial calculation settings.
+Each plot has its own axes and highlights. Measurement Cursor still shares
+one frequency across the six plots. Only the active plot shows a Data Tip.
+
+The application remembers each position's type locally across restarts,
+projects and versions. Each position and type remembers its own manual
+ranges, curve choices, sign filter, optional impedance phase and extrema
+where applicable. Driver selections follow the component ID. Switching
+back restores those choices. Automatic fitting still follows available
+data. Earlier Spinorama and Directivity preferences appear at the original
+positions. An unknown type restores that position's default.
+
+**View → Reset Diagram Layout** restores just the six assignments in the
+table. It preserves presentation choices, measurements, versions, theme,
+geometry and scientific settings. Neither switching nor resetting edits
+a project. Use **Reset View** on a plot for its axis defaults.
 
 The first Crossover split allocates 40% to editing and 60% to diagrams.
 Drag the dividers to customize the arrangement. The application stores
@@ -212,7 +238,8 @@ and phase traces. When space is insufficient, only the visible markers
 remain for affected labels. Hover over **Ω** in the impedance header to
 read both extrema, including off-screen values. Neither overlay reserves
 layout space.
-The preference defaults to off and applies to both workspaces across restarts.
+The preference defaults to off. Drivers and each Crossover impedance
+instance remember their choices independently across restarts.
 Neither inspection tool changes the axis limits. **Outside view** means
 samples are available outside the chosen bounds. **No data** indicates absent
 results. Undefined phase, infinite impedance and −∞ level leave gaps in lines.
@@ -266,7 +293,8 @@ inspected before the spatial results arrive. Phase 7.4 will
 [remove redundant status messages](product-requirements.md#simulation-diagnostics-in-phase-74).
 
 Each Directivity header displays the active filter in a fixed-width
-text button beside **Curves**. Both planes start in **Positive**.
+text button beside **Curves**. At the narrowest widths +, − and ±
+stand for Positive, Negative and Both. Both planes start in **Positive**.
 Choose **Positive**, **Negative** or **Both**. Switching preserves selections,
 including the initially visible neutral 0° eligible in every mode.
 Show originals and available reflected counterparts by default. Support
@@ -280,7 +308,7 @@ Restore each plane's mode from local settings across projects and restarts.
 Display filters, visibility, styling, cursor and hover leave the project
 and the full scientific dataset unchanged. Preserve provenance for
 Spinorama, sonograms and the configurable workspace. Phase 7.4 will
-accommodate these controls alongside **Curves** and coordinate
+accommodate these controls alongside **Curves** and retain the 7.3-A.2
 [context menu groups](ui-design-guidelines.md#planned-context-menu-consistency).
 
 Phase 7 calls for optional electrical impedance phase on Impedance and
@@ -289,9 +317,10 @@ Distinguish both from Acoustic Phase in labels, axes and controls. Future
 two-dimensional sonograms need cursor coordinates for frequency and
 direction, with level read from valid coverage.
 
-The current six-panel arrangement remains fixed. The [approved diagram
-options](product-requirements.md#diagram-configuration) will let users
-choose one, two, four or six diagrams and the type in each position.
+Phase 7.3-A provides type selection in the six-position grid. Phase
+7.3-B will add independent **Horizontal Sonogram** and **Vertical
+Sonogram** entries. Phase 7.4 [layout options](product-requirements.md#diagram-configuration)
+will allow one, two, four or six diagrams.
 Changing layout or maximizing a panel must preserve existing results and
 inspection settings. Global layout preferences must stay separate from
 measurements and project files. Future sonograms require directional coverage
@@ -325,14 +354,14 @@ screen with greatest overlap. Missing displays or invalid bounds cause
 recentering or clamping, subject to the minimum window size. Splitter
 preferences are independent.
 
-### Shared navigation in Phase 7.4
+### Shared navigation in Phase 7.3-A.1
 
 Reuse shared view state and transformations for the [common logarithmic
-axis](product-requirements.md#frequency-axes-in-phase-74) and two independent
+axis](product-requirements.md#frequency-axes-in-phase-73-a1) and two independent
 [global preferences](product-requirements.md#synchronization). **Synchronize
 SPL Axes** starts on and shares both visible bounds among compatible
 acoustic level views. **Synchronize Frequency Axes** shares frequency
-zoom, pan and manual limits. Review its default in 7.4. Keep cursor
+zoom, pan and manual limits. Enable both links by default. Keep cursor
 inspection independent. Preserve data gaps, normalization and coverage.
 
 Coordinate frequency labels across visible diagrams with equivalent
@@ -363,6 +392,14 @@ and a self-built crossover. This encouraging practical evidence covers
 only the reviewed example. Independent, systematic numerical validation
 remains intentionally deferred. No general conclusion about other
 topologies or VituixCAD functionality follows from this observation.
+
+Phase 4.4 also includes a numerical comparison of AAEA with VituixCAD.
+Test reduced angular resolution at fixed coverage, then reduced angular
+coverage at fixed spacing. Include both reductions together. Match the
+original data, references, weights, symmetry, interpolation policy and
+frequency coordinates before comparing exported samples. The preliminary
+visual match cannot establish numerical equivalence. This investigation
+is deferred independently of the diagram work.
 
 The owner observed a difference between the LoudspeakerStudio and
 VituixCAD phase screenshots. Reproduce the actual crossover configuration,

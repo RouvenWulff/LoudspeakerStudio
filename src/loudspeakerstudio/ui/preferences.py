@@ -88,22 +88,24 @@ class Preferences:
             return set(values)
         return set()
 
-    def hidden_spinorama(self) -> set[str]:
-        return self._names("spinorama/hidden")
+    def hidden_spinorama(self, prefix: str = "") -> set[str]:
+        return self._names(prefix + "spinorama/hidden")
 
-    def spinorama_selection(self) -> set[str]:
+    def spinorama_selection(self, prefix: str = "") -> set[str]:
         # Old profiles contain only explicit hides. Missing optional keys
         # default off without changing any saved regular curve selection.
-        return self.hidden_spinorama() | set(
-            _OPTIONAL - self._names("spinorama/shownOptional")
+        return self.hidden_spinorama(prefix) | set(
+            _OPTIONAL - self._names(prefix + "spinorama/shownOptional")
         )
 
-    def save_spinorama_selection(self, hidden: set[str]) -> None:
-        self.save_hidden_spinorama(hidden - _OPTIONAL)
-        self.store.setValue("spinorama/shownOptional", sorted(_OPTIONAL - hidden))
+    def save_spinorama_selection(self, hidden: set[str], prefix: str = "") -> None:
+        self.save_hidden_spinorama(hidden - _OPTIONAL, prefix)
+        self.store.setValue(
+            prefix + "spinorama/shownOptional", sorted(_OPTIONAL - hidden)
+        )
 
-    def save_hidden_spinorama(self, hidden: set[str]) -> None:
-        self.store.setValue("spinorama/hidden", sorted(hidden))
+    def save_hidden_spinorama(self, hidden: set[str], prefix: str = "") -> None:
+        self.store.setValue(prefix + "spinorama/hidden", sorted(hidden))
 
     def set_side(self, plane: MeasurementPlane, side: Side) -> None:
         if self.sides[plane] != side:

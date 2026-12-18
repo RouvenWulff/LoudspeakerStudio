@@ -6,9 +6,8 @@ from math import ceil, floor
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QResizeEvent
-from PySide6.QtWidgets import QToolButton
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtGui import QColor
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
@@ -44,17 +43,28 @@ class Curve:
         )
 
 
-class _SolvedDiagram(InteractiveDiagram):
+class SolvedDiagram(InteractiveDiagram):
     """The data arrays always remain in original Hz and physical units."""
 
+    view_changed = Signal()
+
+    def apply_view(self, state: DiagramView) -> None:
+        super().apply_view(state)
+        self.view_changed.emit()
+
     def __init__(self, title: str, unit: str, scale: tuple[int, int, int]) -> None:
-        super().__init__(title, unit, scale, phase_overlay=unit == "Ω")
+        super().__init__(title, unit, scale, phase_overlay=unit == "Ω", selectable=True)
         self.setToolTip("")
         self.inspection.simulated = True
         self.message = "No data"
         self.curves: list[Curve] = []
         self.layers: list[tuple[pg.PlotDataItem, pg.PlotDataItem | None]] = []
         self.theme = DARK
+
+    def release_results(self) -> None:
+        """Drop all buffers and graphic layers, including a suspended sweep."""
+        self.inspection.selection = None
+        self._render([], self.unit.text(), "No data")
 
     def inspection_layers(self) -> Iterator[Layer]:
         yield from self.layers
@@ -198,14 +208,14 @@ def _style_curve(item: pg.PlotDataItem, curve: Curve, theme: Theme) -> None:
     item.setSymbolBrush(color)
 
 
-class ResultDiagram(_SolvedDiagram):
+class ResultDiagram(SolvedDiagram):
     """SPL and impedance with an optional secondary impedance phase axis."""
 
     def display(self, curves: list[Curve], unit: str, message: str = "No data") -> None:
         self._render(curves, unit, message)
 
 
-class TraceDiagram(_SolvedDiagram):
+class TraceDiagram(SolvedDiagram):
     """Wrapped reference phase or measured system levels for each direction."""
 
     def __init__(
@@ -217,35 +227,19 @@ class TraceDiagram(_SolvedDiagram):
         self._waiting: list[Layer] = []
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
-        self.curve_button: QToolButton | None = None
-        self.selector_width = 0
-
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
-        if self.curve_button:
-            title = "Spinorama" if self.state.directivity else "H Dir."
-            threshold = (
-                self.title.fontMetrics().horizontalAdvance(title)
-                + self.fontMetrics().horizontalAdvance("CurvesdB SPL")
-                + 2 * self.controls.plus.width()
-                + self.selector_width
-                + 38
-            )
-            self.curve_button.setText("☰" if self.width() < threshold else "Curves")
-
     @property
     def traces(self) -> list[pg.PlotDataItem]:
         return [left for left, _ in self.layers]
 
     def apply_view(self, state: DiagramView) -> None:
-        previous = self.state.magnitude
-        super().apply_view(state)
-        if self.state.magnitude != previous:
+        if state.magnitude != self.state.magnitude:
             self.automatic = False
+        super().apply_view(state)
 
     def reset(self) -> None:
-        super().reset()
+        # Reset is automatic even when it changes the previous manual range.
         self.automatic = True
+        super().apply_view(replace(self.defaults, show_phase=self.state.show_phase))
 
     def fit_levels(self, curves: list[Curve]) -> None:
         """Fit available directions together, independent of individual visibility."""
@@ -272,6 +266,11 @@ class TraceDiagram(_SolvedDiagram):
         self.defaults = replace(self.defaults, magnitude=(low, high))
         if self.automatic:
             self.state = replace(self.state, magnitude=self.defaults.magnitude)
+
+    def release_results(self) -> None:
+        if self._waiting:
+            self.layers, self._waiting = self._waiting, []
+        super().release_results()
 
     def suspend(self) -> None:
         """Hide old samples during edits but keep reusable graphics items."""

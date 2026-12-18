@@ -439,11 +439,11 @@ to round it. Series selection and tolerance are independent.
 
 ### Future inductor labels and component specifications
 
-In a future schematic-editor package, show explicit inductor DC resistance
+In Phase 7.3-A.2, show explicit inductor DC resistance
 (DCR) directly below the inductance in either orientation. Include explicit
 zero and omit the line when DCR is unspecified.
 
-For **new placements only**, start with 1 mH, 0.5 Ω DCR, 1.0 mm wire
+For **new placements only**, start with 1 mH, 0.5 Ω DCR, optional 1.0 mm wire
 diameter and unspecified tolerance. The editable DCR is a practical
 starting value with no calculation behind it. Edit inductance, DCR and
 wire diameter independently. Neither inductance nor wire diameter may
@@ -455,6 +455,20 @@ rating (W), capacitor voltage rating (V), inductor wire diameter (mm),
 manufacturer and manufacturer part number. These describe parts for
 documentation and purchasing. Keep them separate from electrical inputs
 such as DCR. Leave unknown specifications unspecified.
+
+### Component electrical states
+
+Phase 7.3-A.3 will give passive components mutually exclusive **Normal**,
+**Bypass** and **Open Circuit** states. Normal uses the original device.
+Bypass joins both terminals with an ideal short. Open Circuit removes
+the branch electrically. Drivers initially support Normal and Open Circuit
+only. Preserve symbols, connections and original properties in every
+state. Distinguish each state on the schematic. Persist the choice per
+version and support Undo, Redo and immediate live updates.
+
+Resolve connectivity before solving the coupled network. Detect ideal
+voltage-source shorts and other invalid topologies and report them safely.
+Never substitute extreme resistances for shorts or open branches.
 
 ### Wheel navigation and value editing in Phase 6.4
 
@@ -644,6 +658,13 @@ two equal columns and three rows.
 | Impedance | Spinorama |
 | Horizontal Directivity | Vertical Directivity |
 
+Phase 7.3-A implements these as defaults. Support all 36 position and
+type combinations and simultaneous copies. Use the title menu to replace
+one diagram at a time. Persist assignments and individual presentation
+choices locally. **View → Reset Diagram Layout** resets only assignments.
+Keep the three scientific settings shared. Never request another solution
+for a presentation change. See [workspace behavior](simulation-workspace.md#workspace-layout).
+
 Keep unavailable results clearly marked
 and explain why they are unavailable.
 A diagram's presence in the default layout does not guarantee sufficient
@@ -734,9 +755,21 @@ estimation. The following scope includes future diagram work.
    a partial window, available-angle index and horizontal and partial-rear
    reflection levels and indices. Use no implicit full-space estimate.
    Keep estimated PIR and H_decay as future research candidates.
-4. Add selectable Group Delay and Excess Group Delay in 7.3.1.
-5. Add configurable layouts, global preferences and maximize/restore.
-6. Integrate and validate the science and complete native acceptance.
+4. **7.3-A – Flexible Diagram Selection and Extensible Diagram Architecture**
+   is complete and natively accepted on Apple Silicon. Follow the
+   [approved sequence](product-vision.md#approved-sequence) with an
+   independent performance audit and separately approved optimization.
+5. **7.3-A.1** introduces synchronized axes and common frequency labels.
+6. **7.3-A.2** improves schematic selection, menus, DCR labels and curve styles.
+7. **7.3-A.3** adds component electrical states.
+8. **7.3-B** provides independent Horizontal and Vertical Sonogram types.
+9. Add selectable Group Delay and Excess Group Delay in **7.3.1**.
+10. **7.4** extends selection to 1, 2, 4 and 6 diagram layouts,
+    maximization, coordinated axes and full header simplification.
+11. **7.5** integrates snapshots, overlays and comparisons into Crossover.
+
+Integrate and validate the science and complete native acceptance at
+each applicable stage.
 
 Retain the future worst-case and Monte Carlo analyses and display of
 scientifically calculated tolerance envelopes.
@@ -795,6 +828,10 @@ Filter Transfer should show electrical transfer magnitude with optional
 electrical filter phase. Clearly distinguish acoustic phase, electrical
 filter phase and impedance phase in axis labels, units, readouts and
 presentation controls. Use the same interaction conventions throughout.
+
+The [Phase 4.4 validation](simulation-workspace.md#phase-44--deferred-validation)
+will compare AAEA with VituixCAD under reduced angular resolution and
+reduced angular coverage. This remains deferred.
 
 ### Group Delay and Excess Group Delay in Phase 7.3.1
 
@@ -862,7 +899,7 @@ Spinorama results. Preserve the Measurement Cursor, diagram-specific Data
 Tips and dynamic highlighting. Avoid disruptive layout changes and
 repeated modal dialogs.
 
-#### Frequency axes in Phase 7.4
+#### Frequency axes in Phase 7.3-A.1
 
 Use one logarithmic frequency-axis implementation across compatible
 measurement and simulation plots, including Spinorama, Group Delay and
@@ -881,7 +918,7 @@ all preferred labels whenever they fit. Otherwise reduce density together.
 Keep existing font sizes, stable geometry and optimized cursor rendering.
 Avoid overlap, needless omissions and rapid switching near thresholds.
 Respect independent ranges, synchronized navigation and configurable
-layouts. See the [width and scaling checks](ui-design-guidelines.md#frequency-grids-and-navigation-in-phase-74).
+layouts. See the [width and scaling checks](ui-design-guidelines.md#frequency-grids-and-navigation-in-phase-73-a1).
 
 #### Consistent diagram headers and controls
 
@@ -898,7 +935,7 @@ and coordinated adaptive frequency labels. See the approved
 [header design guidelines](ui-design-guidelines.md#diagram-headers-in-phase-74).
 
 Coordinate [context menus](ui-design-guidelines.md#planned-context-menu-consistency)
-in Phase 7.4 and general UI refinement. Use consistent action order and
+in Phase 7.3-A.2 and general UI refinement. Use consistent action order and
 separate general view actions from diagram-specific tools, including in
 Spinorama and sonograms. Group schematic component, driver, wire and
 multi-selection actions consistently. Put destructive commands last after
@@ -906,7 +943,7 @@ a separator. Omit empty groups and redundant separators throughout.
 
 #### Directivity sonograms
 
-Provide horizontal and vertical frequency-angle views. Identify the plane,
+Provide distinct horizontal and vertical frequency-angle diagrams in 7.3-B. Identify the plane,
 quantity, reference and units with a color scale and legend. Offer absolute
 levels only with suitable reference data. Offer on-axis normalization only
 where a compatible on-axis response exists at the corresponding frequencies.
@@ -965,8 +1002,9 @@ in ohms and the corresponding frequencies in Hz. Mark both extrema unobtrusively
 on the curve. Use the complete valid range of unsmoothed data, independent of
 the visible frequency window. Recompute whenever the underlying data changes.
 
-Use one application-wide visibility preference for both contexts. Restore it
-across application restarts. Keep it out of project files and leave the
+In 7.3-A the previous shared preference supplies the starting choice for
+Drivers and the original Crossover impedance position. Persist each
+instance independently across restarts. Keep it out of project files and leave the
 project's modified state unchanged when toggled.
 
 ### Optional measurement cursor
@@ -1010,7 +1048,7 @@ themes. Follow the [positioning regression plan](ui-design-guidelines.md#data-ti
 
 ### Synchronization
 
-In Phase 7.4 provide two independent global visual preferences through
+In Phase 7.3-A.1 provide two independent global visual preferences through
 **View** or a common workspace control. Persist both across restarts
 and project changes. Keep the shared cursor frequency independent of
 either option. Users can disable either link for independent inspection,
@@ -1025,7 +1063,7 @@ including simultaneous overview and detail views.
 - **Synchronize Frequency Axes** links the visible frequency interval
   for zoom, pan and manual changes across compatible SPL, Acoustic Phase,
   Impedance, Spinorama, both Directivity planes, Group Delay and both
-  sonograms. Review its default during Phase 7.4. Keep each curve within
+  sonograms. Enable it by default. Keep each curve within
   its actual frequency coverage without extrapolation.
 
 Check quantity, reference and normalization before linking levels.
@@ -1033,7 +1071,32 @@ Absolute, relative and normalized curves can use dB with incompatible
 meanings. Preserve their original conventions. Exclude phase, impedance,
 delay, Spinorama directivity indices and sonogram angles from level
 synchronization. Sonogram color scales require separate future approval.
-See the [workspace regression and performance requirements](simulation-workspace.md#shared-navigation-in-phase-74).
+See the [workspace regression and performance requirements](simulation-workspace.md#shared-navigation-in-phase-73-a1).
+
+When replacing an acoustic diagram, retain compatible visible limits.
+For example, transfer 60–110 dB from SPL to Horizontal Directivity only
+when their references and axis meanings agree. New instances join the
+current linked range without resetting other views. Keep independent
+settings when unlinked. Navigation changes neither the simulation
+nor the project modification state.
+
+### Snapshots and comparisons
+
+Phase 7.5 will integrate comparisons into Crossover. Provide **Create
+Snapshot** with a rapid keyboard shortcut and automatic name, **Rename
+Snapshot**, **Show Snapshot as Overlay**, **Restore Snapshot**, **Create
+Version from Snapshot**, management and deletion. Persist snapshots with
+the project. Undo and Redo navigate edits. Snapshots identify reproducible
+saved states. Versions are independently editable alternatives. Restoring
+a snapshot must itself support Undo.
+
+Capture component values, connectivity, polarity, electrical states,
+scientific settings, measurement references and every other dependency
+needed to reproduce the simulation. Investigate immutable references and
+measurement deduplication before designing storage. Schema 3 is unchanged
+in this phase. Allow comparisons with other versions, external measurement
+overlays and scientifically meaningful differences. Let users adjust
+reference colors, line styles and transparency.
 
 ### Display smoothing
 

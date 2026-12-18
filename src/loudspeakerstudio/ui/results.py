@@ -2,14 +2,14 @@
 
 import logging
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from functools import partial
 from uuid import UUID
 
 import numpy as np
 from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QActionGroup, QIcon, QPixmap
-from PySide6.QtWidgets import QHBoxLayout, QMenu, QSizePolicy, QToolButton
+from PySide6.QtWidgets import QMenu, QToolButton
 
 from loudspeakerstudio.application.live import LiveAnalysis
 from loudspeakerstudio.application.session import ProjectSession
@@ -31,12 +31,12 @@ from loudspeakerstudio.simulation.spatial import Direction as Polar
 
 from .appearance import Theme
 from .crossover import CrossoverWorkspace
-from .diagrams import DiagramWorkspace
+from .diagram_layout import DEFAULTS, Kind, Position, Presentation
+from .diagram_workspace import DiagramWorkspace
 from .driver_measurements import DriverMeasurements
-from .inspection import link_extrema
 from .inspection_overlay import number
 from .preferences import Preferences, Side
-from .result_plots import Curve, TraceDiagram
+from .result_plots import Curve, ResultDiagram, SolvedDiagram, TraceDiagram
 from .spatial_details import (
     AAEA,
     GROUPS,
@@ -47,6 +47,11 @@ from .spatial_details import (
     details,
     unavailable_reason,
 )
+
+PLANES = {
+    Kind.HORIZONTAL: MeasurementPlane.HORIZONTAL,
+    Kind.VERTICAL: MeasurementPlane.VERTICAL,
+}
 
 _MESSAGES = {
     "open_terminal": "Connect the source’s open terminals.",
@@ -191,22 +196,12 @@ def _show_all[K](
         menu.addSeparator()
 
 
-class TraceMenu[K]:
+class TraceMenu[K, P: SolvedDiagram]:
     """A plot-local selection. Menu actions only change the rendering."""
 
-    def __init__(self, panel: TraceDiagram) -> None:
+    def __init__(self, panel: P) -> None:
         self.panel = panel
         self.button = _button(f"Choose visible {panel.accessibleName()} curves")
-        bar = panel.header.layout()
-        assert isinstance(bar, QHBoxLayout)
-        bar.setContentsMargins(6, 0, 6, 0)
-        bar.setSpacing(3)
-        bar.insertWidget(1, self.button)
-        panel.title.setSizePolicy(
-            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
-        )
-        bar.setStretch(0, 1)
-        bar.setStretch(1, 0)
         self.hidden: set[K] = set()
         self.save_selection: Callable[[set[K]], None] | None = None
         self.available: dict[K, Curve] = {}
@@ -218,17 +213,22 @@ class TraceMenu[K]:
         self, available: dict[K, Curve], unit: str, empty: str, problems: list[str]
     ) -> None:
         self.available = available
-        self.panel.fit_levels(list(available.values()))
+        if isinstance(self.panel, TraceDiagram):
+            self.panel.fit_levels(list(available.values()))
         self.unit = unit
         self.empty = empty
         self.problems = problems
-        self.button.setVisible(bool(available or problems))
+        visible = bool(available or problems)
+        if self.button.isHidden() == visible:
+            self.button.setVisible(visible)
+            self.panel.selector.arrange()
         self._display()
 
     def suspend(self) -> None:
         self.button.hide()
         self.available = {}
         self.problems = []
+        assert isinstance(self.panel, TraceDiagram)
         self.panel.suspend()
 
     def _populate(self) -> None:
@@ -275,9 +275,32 @@ class TraceMenu[K]:
 
     def _display(self) -> None:
         shown = [c for k, c in self.available.items() if k not in self.hidden]
+        assert isinstance(self.panel, (ResultDiagram, TraceDiagram))
         self.panel.display(
-            shown, "Curves hidden" if self.available else self.empty, self.unit
+            shown,
+            message="Curves hidden" if self.available else self.empty,
+            unit=self.unit,
         )
+
+
+@dataclass
+class _Binding:
+    """Controls are wired once. Only active bindings receive publications."""
+
+    spl: TraceMenu[UUID | None, ResultDiagram] | None = None
+    phase: TraceMenu[UUID | None, TraceDiagram] | None = None
+    spin: TraceMenu[str, TraceDiagram] | None = None
+    angles: TraceMenu[float, TraceDiagram] | None = None
+    gear: QToolButton | None = None
+    mode: QToolButton | None = None
+    side: Side | None = None
+
+    def clear(self) -> None:
+        for menu in (self.spl, self.phase, self.spin, self.angles):
+            if menu:
+                menu.available.clear()
+                menu.problems.clear()
+                menu.button.menu().clear()
 
 
 class ResultsController:
@@ -293,25 +316,10 @@ class ResultsController:
     ) -> None:
         self.session = session
         self.model = session.simulation
-        self.spl = diagrams.response
-        self.impedance = diagrams.impedance
+        self.workspace = diagrams
         self.canvas = crossover.canvas
         self.canvas.hint.setTextFormat(Qt.TextFormat.PlainText)
-        self.phase = diagrams.phase
-        self.angular_panels = {
-            MeasurementPlane.HORIZONTAL: diagrams.horizontal,
-            MeasurementPlane.VERTICAL: diagrams.vertical,
-        }
-        self.phase_menu = TraceMenu[UUID | None](self.phase)
-        self.angle_menus = {
-            plane: TraceMenu[float](panel)
-            for plane, panel in self.angular_panels.items()
-        }
         self.angular: dict[Direction, Results] = {}
-        for plane, choices in self.angle_menus.items():
-            choices.button.menu().aboutToShow.connect(
-                partial(self._angular_permissions, plane)
-            )
         self.live = LiveAnalysis()
         self.timer = QTimer(diagrams)
         self.timer.setInterval(8)
@@ -322,74 +330,224 @@ class ResultsController:
         self._inputs: tuple[object, ...] = ()
         self._requested: SpatialSettings | None = None
         self.preferences = Preferences(settings, self._schedule, self._mode)
-        self.spin_menu = TraceMenu[str](diagrams.power)
-        self.spin_menu.hidden = self.preferences.spinorama_selection()
-        self.spin_menu.save_selection = self.preferences.save_spinorama_selection
-        self.spin_menu.details = self._details
-        self.settings_button = QToolButton()
-        self.settings_button.setText("⚙")
-        self.settings_button.setFixedSize(diagrams.power.controls.plus.size())
-        self.settings_button.setAccessibleName("Spatial Calculation Settings")
-        self.settings_button.setToolTip("Spatial Calculation Settings")
-        self.settings_button.clicked.connect(
-            partial(self.preferences.edit, diagrams.power)
-        )
-        bar = diagrams.power.header.layout()
-        assert isinstance(bar, QHBoxLayout)
-        diagrams.power.curve_button = self.spin_menu.button
-        diagrams.power.selector_width = self.settings_button.width()
-        bar.insertWidget(1, self.settings_button)
-        bar.setStretch(3, 0)
-        self.modes: dict[MeasurementPlane, QToolButton] = {}
-        for plane, panel in self.angular_panels.items():
-            button = _button("Choose " + plane.value + " directions")
-            # Reserve the widest localized label including the Qt style padding.
-            widths = []
-            for option in Side:
-                button.setText(option.value)
-                widths.append(button.sizeHint().width())
-            button.setFixedWidth(max(widths))
-            panel.curve_button = self.angle_menus[plane].button
-            panel.selector_width = button.width()
-            self.modes[plane] = button
-            group = QActionGroup(button)
-            for side in Side:
-                action = button.menu().addAction(
-                    side.value, partial(self.preferences.set_side, plane, side)
-                )
-                action.setCheckable(True)
-                group.addAction(action)
-            bar = panel.header.layout()
-            assert isinstance(bar, QHBoxLayout)
-            bar.setContentsMargins(3, 0, 3, 0)
-            bar.setSpacing(2)
-            bar.insertWidget(1, button)
-            bar.setStretch(3, 0)
-            self._mode(plane)
-        link_extrema(measurements.impedance.inspection, self.impedance.inspection)
-        self.hidden: set[UUID | None] = set()
+        self._spatial_message = "No spatial data"
         self.ranks: dict[UUID, int] = {}
         self.curves: dict[UUID | None, Curve] = {}
-        self.legend = _button("Choose visible SPL curves")
-        self.legend.menu().aboutToShow.connect(self._legend)
-        header = self.spl.header.layout()
-        assert isinstance(header, QHBoxLayout)
-        header.insertWidget(1, self.legend)
-        diagrams.reserve_headers(self.legend.sizeHint().width())
         self._shown: tuple[object, ...] = ()
+        self._message = ""
+        self.unit = "dB SPL"
+        self._bound: dict[SolvedDiagram, _Binding] = {}
+        self._active: dict[Position, _Binding] = {}
+        key = "diagrams/measuredImpedanceExtrema"
+        measured = measurements.impedance.inspection.extrema
+        legacy = settings.value("diagrams/impedanceExtrema")
+        measured.setChecked(settings.value(key, legacy) in (True, "true"))
+        measured.toggled.connect(lambda checked: settings.setValue(key, checked))
+        for pos in Position:
+            self._bind(pos)
+        diagrams.replaced = self._replace
+
+    def _bind(self, pos: Position) -> None:
+        """Attach only plot-owned actions. The worker never references a plot."""
+        panel = self.workspace.plots[pos]
+        kind = self.workspace.kinds[pos]
+        if panel in self._bound:
+            binding = self._bound[panel]
+            self._active[pos] = binding
+            if binding.side is not None:
+                self._filter(
+                    pos,
+                    self.preferences.sides[PLANES[kind]]
+                    if DEFAULTS[pos] == kind
+                    else binding.side,
+                )
+            return
+        binding = _Binding()
+        self._bound[panel] = self._active[pos] = binding
+        prefs = Presentation(self.preferences.store, pos, kind)
+        if kind == Kind.IMPEDANCE:
+            return
+        if kind == Kind.SPL:
+            assert isinstance(panel, ResultDiagram)
+            spl = TraceMenu[UUID | None, ResultDiagram](panel)
+            binding.spl = spl
+            spl.hidden = prefs.drivers()
+            spl.save_selection = prefs.save_hidden
+            spl.button.menu().aboutToShow.connect(
+                partial(self._spl_permissions, spl.button.menu())
+            )
+            panel.selector.install(spl.button)
+            return
+        assert isinstance(panel, TraceDiagram)
+        if kind == Kind.PHASE:
+            phase = TraceMenu[UUID | None, TraceDiagram](panel)
+            binding.phase = phase
+            phase.hidden = prefs.drivers()
+            phase.save_selection = prefs.save_hidden
+            panel.selector.install(phase.button)
+        elif kind == Kind.SPINORAMA:
+            spin = TraceMenu[str, TraceDiagram](panel)
+            binding.spin = spin
+            prefix = "" if prefs.original else prefs.prefix
+            spin.hidden = self.preferences.spinorama_selection(prefix)
+            spin.save_selection = partial(
+                self.preferences.save_spinorama_selection, prefix=prefix
+            )
+            spin.details = partial(self._details, pos)
+            gear = QToolButton()
+            gear.setText("⚙")
+            gear.setFixedSize(panel.controls.plus.size())
+            gear.setAccessibleName("Spatial Calculation Settings")
+            gear.setToolTip("Spatial Calculation Settings")
+            gear.clicked.connect(partial(self.preferences.edit, panel))
+            binding.gear = gear
+            panel.selector.install(spin.button, gear)
+        else:
+            plane = PLANES[kind]
+            angles = TraceMenu[float, TraceDiagram](panel)
+            binding.angles = angles
+            angles.hidden = prefs.angles()
+            angles.save_selection = prefs.save_hidden
+            angles.button.menu().aboutToShow.connect(
+                partial(self._angular_permissions, plane, angles.button.menu())
+            )
+            button = _button("Choose " + plane.value + " directions")
+            binding.mode = button
+            group = QActionGroup(button)
+            widths = []
+            for side in Side:
+                button.setText(side.value)
+                widths.append(button.sizeHint().width())
+                action = button.menu().addAction(side.value)
+                action.setCheckable(True)
+                group.addAction(action)
+                action.triggered.connect(partial(self._choose_side, pos, button, side))
+            button.setFixedWidth(max(widths))
+            panel.selector.install(angles.button, button)
+            self._filter(
+                pos, self.preferences.sides[plane] if prefs.original else prefs.side()
+            )
+
+    @property
+    def spl_menus(self) -> dict[Position, TraceMenu[UUID | None, ResultDiagram]]:
+        return {p: b.spl for p, b in self._active.items() if b.spl}
+
+    @property
+    def phase_menus(self) -> dict[Position, TraceMenu[UUID | None, TraceDiagram]]:
+        return {p: b.phase for p, b in self._active.items() if b.phase}
+
+    @property
+    def spin_menus(self) -> dict[Position, TraceMenu[str, TraceDiagram]]:
+        return {p: b.spin for p, b in self._active.items() if b.spin}
+
+    @property
+    def direction_menus(self) -> dict[Position, TraceMenu[float, TraceDiagram]]:
+        return {p: b.angles for p, b in self._active.items() if b.angles}
+
+    @property
+    def filters(self) -> dict[Position, QToolButton]:
+        return {p: b.mode for p, b in self._active.items() if b.mode}
+
+    @property
+    def gears(self) -> dict[Position, QToolButton]:
+        return {p: b.gear for p, b in self._active.items() if b.gear}
+
+    @property
+    def sides(self) -> dict[Position, Side]:
+        return {p: b.side for p, b in self._active.items() if b.side}
+
+    def _replace(self, pos: Position) -> None:
+        self._active[pos].clear()
+        self._bind(pos)
+        if pos in self.spin_menus:
+            self._spinorama(self._spatial_message, pos)
+        elif pos in self.direction_menus:
+            self._directional(pos)
+        else:
+            self._ordinary(pos)
+
+    def _ordinary(self, pos: Position) -> None:
+        result = self.model.current
+        binding = self._active[pos]
+        if spl := binding.spl:
+            spl.update(self.curves.copy(), self.unit, _reason(result), [])
+            spl.button.setVisible(bool(self.curves or result.reduction))
+            for button, verb in (
+                (spl.panel.controls.minus, "Decrease"),
+                (spl.panel.controls.plus, "Increase"),
+            ):
+                hint = f"{verb} upper level limit by 5 dB"
+                button.setAccessibleName(hint)
+                button.setToolTip(hint)
+        elif phase := binding.phase:
+            phase.panel.setToolTip(self._message)
+            self._phase_curves(result, phase)
+        elif self.workspace.kinds[pos] == Kind.IMPEDANCE:
+            panel = self.workspace.plots[pos]
+            assert isinstance(panel, ResultDiagram)
+            e = result.electrical
+            panel.display(
+                [
+                    Curve(
+                        "System",
+                        e.frequency_hz,
+                        e.impedance_magnitude_ohm,
+                        e.impedance_phase_deg,
+                    )
+                ]
+                if e
+                else [],
+                "Ω",
+                _reason(result) if not e else "No data",
+            )
+
+    # Single-instance accessors keep the original first-plot commands available.
+    @property
+    def spl(self) -> ResultDiagram:
+        return self.workspace.response
+
+    @property
+    def phase(self) -> TraceDiagram:
+        return self.workspace.phase
+
+    @property
+    def legend(self) -> QToolButton:
+        return next(iter(self.spl_menus.values())).button
+
+    @property
+    def spin_menu(self) -> TraceMenu[str, TraceDiagram]:
+        return next(iter(self.spin_menus.values()))
+
+    @property
+    def settings_button(self) -> QToolButton:
+        return next(iter(self.gears.values()))
+
+    @property
+    def phase_menu(self) -> TraceMenu[UUID | None, TraceDiagram]:
+        return next(iter(self.phase_menus.values()))
+
+    @property
+    def angle_menus(self) -> dict[MeasurementPlane, TraceMenu[float, TraceDiagram]]:
+        return {
+            PLANES[self.workspace.kinds[pos]]: m
+            for pos, m in self.direction_menus.items()
+        }
+
+    @property
+    def angular_panels(self) -> dict[MeasurementPlane, TraceDiagram]:
+        return {plane: m.panel for plane, m in self.angle_menus.items()}
+
+    @property
+    def modes(self) -> dict[MeasurementPlane, QToolButton]:
+        return {PLANES[self.workspace.kinds[pos]]: b for pos, b in self.filters.items()}
 
     def _legend(self) -> None:
-        menu = self.legend.menu()
-        menu.clear()
-        _show_all(menu, self.curves, self.hidden, self._display)
-        for key, c in self.curves.items():
-            _entry(
-                menu,
-                c,
-                self.spl.theme,
-                key not in self.hidden,
-                partial(self._toggle, key),
-            )
+        self.legend.menu().aboutToShow.emit()
+
+    def _toggle(self, key: UUID | None, shown: bool) -> None:
+        next(iter(self.spl_menus.values()))._toggle(key, shown)
+
+    def _spl_permissions(self, menu: QMenu) -> None:
         self._permissions(menu, self.model.direction, self.model.current)
 
     def _permissions(
@@ -431,31 +589,8 @@ class ResultsController:
         )
         self.model.set_decision(p, key.direction, choice)
 
-    def _toggle(self, key: UUID | None, shown: bool) -> None:
-        if shown:
-            self.hidden.discard(key)
-        else:
-            self.hidden.add(key)
-        self._display()
-
-    def _display(self) -> None:
-        visible = [c for k, c in self.curves.items() if k not in self.hidden]
-        self.spl.display(
-            visible,
-            self.unit,
-            "Curves hidden" if self.curves else _reason(self.model.current),
-        )
-        for button, verb in (
-            (self.spl.controls.minus, "Decrease"),
-            (self.spl.controls.plus, "Increase"),
-        ):
-            hint = f"{verb} upper level limit by 5 dB"
-            button.setAccessibleName(hint)
-            button.setToolTip(hint)
-
-    def _angular_permissions(self, plane: MeasurementPlane) -> None:
+    def _angular_permissions(self, plane: MeasurementPlane, menu: QMenu) -> None:
         """Keep exceptional permissions scoped to the labelled angle."""
-        menu = self.angle_menus[plane].button.menu()
         ids = [
             c.driver_id
             for c in elements(effective_project(self.session.project))
@@ -467,18 +602,41 @@ class ResultsController:
                 child = menu.addMenu(f"{_angle(direction[1])} options")
                 self._permissions(child, direction, result)
 
+    def _choose_side(self, pos: Position, button: QToolButton, side: Side) -> None:
+        if self.filters.get(pos) is not button:
+            return
+        kind = self.workspace.kinds[pos]
+        if DEFAULTS[pos] == kind:
+            self.preferences.set_side(PLANES[kind], side)
+        elif self.sides[pos] != side:
+            Presentation(self.preferences.store, pos, kind).save_side(side)
+            self._filter(pos, side)
+            self._directional(pos)
+
     def _mode(self, plane: MeasurementPlane) -> None:
-        side = self.preferences.sides[plane]
-        button = self.modes[plane]
-        button.setText(side.value)
+        for pos in self.filters:
+            if (
+                self.workspace.kinds[pos] == DEFAULTS[pos]
+                and PLANES[DEFAULTS[pos]] == plane
+            ):
+                self._filter(pos, self.preferences.sides[plane])
+                self._directional(pos)
+
+    def _filter(self, pos: Position, side: Side) -> None:
+        self._active[pos].side = side
+        plane = PLANES[self.workspace.kinds[pos]]
+        button = self.filters[pos]
+        bar = self.direction_menus[pos].panel.selector
+        bar.side = side.value
+        bar.arrange()
         button.setToolTip(f"{plane.value.capitalize()} directions · {side.value}")
         for action in button.menu().actions():
             action.setChecked(action.text() == side.value)
-        self._directional(plane)
 
-    def _directional(self, plane: MeasurementPlane) -> None:
-        choices = self.angle_menus[plane]
-        side = self.preferences.sides[plane]
+    def _directional(self, pos: Position) -> None:
+        plane = PLANES[self.workspace.kinds[pos]]
+        choices = self.direction_menus[pos]
+        side = self.sides[pos]
 
         def included(a: float) -> bool:
             return (
@@ -563,8 +721,17 @@ class ResultsController:
             else f"Import {plane.value} measurements for each active driver."
         )
 
-    def _spinorama(self, message: str) -> None:
-        menu = self.spin_menu
+    def _spinorama(self, message: str, position: Position | None = None) -> None:
+        self._spatial_message = message
+        if not self.spin_menus:
+            return
+        targets = (
+            [self.spin_menus[position]] if position else list(self.spin_menus.values())
+        )
+        if self.busy:
+            for menu in targets:
+                menu.suspend()
+            return
         available: dict[str, Curve] = {}
         absolute = set()
         problems = []
@@ -600,7 +767,8 @@ class ResultsController:
             if absolute == {False}
             else "dB"
         )
-        menu.update(available, unit, message, problems)
+        for menu in targets:
+            menu.update(available.copy(), unit, message, problems.copy())
 
     def _schedule(self) -> None:
         if self.live.closed:
@@ -626,11 +794,11 @@ class ResultsController:
         if self.busy:
             self.live.submit(self.model, p, self._requested, self.angular or None)
             self.timer.start()
-            self.spin_menu.suspend()
+            self._spinorama("Updating…")
         else:
             self._spinorama("No spatial data")
-        for plane in self.angular_panels:
-            self._directional(plane)
+        for pos in self.direction_menus:
+            self._directional(pos)
 
     def _publish(self) -> None:
         try:
@@ -640,8 +808,8 @@ class ResultsController:
             self.busy = False
             self.timer.stop()
             self._spinorama("Spatial calculation failed")
-            for plane in self.angular_panels:
-                self._directional(plane)
+            for pos in self.direction_menus:
+                self._directional(pos)
             return
         if self.live.future is None:
             self.timer.stop()
@@ -652,7 +820,8 @@ class ResultsController:
         refresh = sweep is not self.angular
         self.angular = sweep
         self._spinorama("No supported results")
-        for plane in self.angular_panels:
+        for pos in self.direction_menus:
+            plane = PLANES[self.workspace.kinds[pos]]
             mirror = (
                 self.snapshot.settings.horizontal
                 if plane == MeasurementPlane.HORIZONTAL
@@ -665,18 +834,21 @@ class ResultsController:
                 for a in (0, 180)
             )
             if refresh or mirror or shared:
-                self._directional(plane)
+                self._directional(pos)
 
     def shutdown(self) -> None:
         self.timer.stop()
         self.live.shutdown()
         self.busy = False
 
-    def _details(self) -> None:
-        if self.snapshot:
-            details(self.spin_menu.panel, self.snapshot)
+    def _details(self, pos: Position | None = None) -> None:
+        if self.snapshot and self.spin_menus:
+            menu = self.spin_menus[pos] if pos else self.spin_menu
+            details(menu.panel, self.snapshot)
 
-    def _phase_curves(self, result: Results) -> None:
+    def _phase_curves(
+        self, result: Results, menu: TraceMenu[UUID | None, TraceDiagram]
+    ) -> None:
         available = {k: c for k, c in self.curves.items() if np.isfinite(c.phase).any()}
         problems = [
             f"{c.name} · Undefined phase"
@@ -690,18 +862,14 @@ class ResultsController:
             if result.acoustic and result.acoustic.total
             else _reason(result)
         )
-        self.phase_menu.update(available, "°", reason, problems)
+        menu.update(available, "°", reason, problems)
 
     def refresh(self) -> None:
         p = self.session.project
         if self.model is not self.session.simulation:
             self.model = self.session.simulation
             self._shown = ()
-            self.hidden.clear()
             self.ranks.clear()
-            self.phase_menu.hidden.clear()
-            for menu in self.angle_menus.values():
-                menu.hidden.clear()
         active = effective_project(p)
         self.model.direction = reference_axis(active)
         self.model.refresh(p)
@@ -725,8 +893,8 @@ class ResultsController:
         if self._shown == key:
             return
         self._shown = key
-        self.phase.setToolTip(message)
-        self.curves.clear()
+        self._message = message
+        self.curves = {}
         self.unit = "dB SPL"
         a = result.acoustic
         if a:
@@ -755,21 +923,5 @@ class ResultsController:
                     )
             if summed := _sum(result):
                 self.curves[None] = summed
-        self._phase_curves(result)
-        self.legend.setVisible(bool(self.curves or result.reduction))
-        self._display()
-        e = result.electrical
-        self.impedance.display(
-            [
-                Curve(
-                    "System",
-                    e.frequency_hz,
-                    e.impedance_magnitude_ohm,
-                    e.impedance_phase_deg,
-                )
-            ]
-            if e
-            else [],
-            "Ω",
-            _reason(result) if not e else "No data",
-        )
+        for pos in Position:
+            self._ordinary(pos)

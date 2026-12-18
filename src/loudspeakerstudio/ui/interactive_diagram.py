@@ -27,8 +27,9 @@ class InteractiveDiagram(Diagram):
         scale: tuple[int, int, int],
         *,
         phase_overlay: bool = True,
+        selectable: bool = False,
     ) -> None:
-        super().__init__(title, unit, scale)
+        super().__init__(title, unit, scale, selectable=selectable)
         self.primary_phase = unit == "°"
         self.defaults = DiagramView(
             (scale[0], scale[1]),
@@ -65,8 +66,9 @@ class InteractiveDiagram(Diagram):
         )
         header = self.header.layout()
         assert isinstance(header, QHBoxLayout)
-        header.setContentsMargins(6, 0, 6, 0)
-        header.setSpacing(3)
+        margin = 3 if selectable else 6
+        header.setContentsMargins(margin, 0, margin, 0)
+        header.setSpacing(2 if selectable else 3)
         self.feedback = QLabel()
         self.feedback.setWordWrap(True)
         self.feedback.setTextFormat(Qt.TextFormat.PlainText)

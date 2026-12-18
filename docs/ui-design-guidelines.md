@@ -473,13 +473,25 @@ Compute extrema over the complete series and label offscreen extrema
 phase can extend beyond ±180°.
 
 Keep the numerical grid fixed while thinning tick labels for limited
-space. Use two equal columns in this order.
+space. Use two equal columns with these default assignments.
 
 | Left | Right |
 | --- | --- |
 | SPL | Acoustic Phase |
 | Impedance | Spinorama |
 | Horizontal Directivity | Vertical Directivity |
+
+In Phase 7.3-A each Crossover title is an interactive type selector.
+Retain the bold title, a small downward triangle, subtle hover background,
+keyboard focus outline and full accessible name. Mark the current type
+and offer only the six implemented choices. Keep **Curves** centered
+where possible and keep the sign filter or gear beside the right-hand
+unit and axis controls. Reserve a stable filter width. At particularly
+small widths allow H or V and +, − or ± as compact forms with full menu
+labels. Preserve the existing header height and equal column widths.
+Changing a type updates only that position. **View → Reset Diagram
+Layout** restores these assignments with individual presentation choices
+intact. Preserve the separate splitter reset command.
 
 Fit the initial level range to the available angles in each plane. Keep
 manual limits across visibility changes. Show all computable
@@ -545,7 +557,7 @@ Use **Spinorama** for the [six related curves](product-requirements.md#spinorama
 CTA-2034 names the method. Include **Predicted In-Room Response** as PIR.
 Distinguish standard results, estimates and insufficient coverage.
 
-These are approved future interactions. Use a compact layout selector
+Phase 7.4 will extend the current title menus. Use a compact layout selector
 that leaves the plotting area available. Offer one full-size view, two
 stacked vertically, four in a 2 × 2 grid or six in two columns and three
 rows as proposed defaults. Let each position select its own working type.
@@ -562,7 +574,7 @@ Restore the preferred layout and type arrangement across restarts and
 project changes from global user preferences. Keep these choices separate
 from project data and original measurements.
 
-For horizontal and vertical sonograms, retain the logarithmic frequency
+For the separate Phase 7.3-B sonogram types, retain the logarithmic frequency
 axis and identify the angle plane. Label the color scale and legend with
 units and the active reference. Offer absolute and on-axis-normalized
 views only with suitable data. Distinguish measured regions, supported
@@ -579,9 +591,9 @@ Match SPL driver colors and Sum styling. Keep valid negative values and
 show gaps for unavailable results. Reuse navigation, Measurement Cursor,
 diagram-specific Data Tips and dynamic highlighting.
 
-#### Frequency grids and navigation in Phase 7.4
+#### Frequency grids and navigation in Phase 7.3-A.1
 
-Use the [shared logarithmic axis](product-requirements.md#frequency-axes-in-phase-74)
+Use the [shared logarithmic axis](product-requirements.md#frequency-axes-in-phase-73-a1)
 in compatible measurement and simulation diagrams, including Spinorama,
 Group Delay and sonograms. Prefer `20, 50, 100, 200, 500, 1k, 2k, 5k, 10k, 20k`
 for 20 Hz to 20 kHz. Match major and minor ticks and grid styling,
@@ -600,7 +612,7 @@ restoring or changing frequency ranges. Respect independent ranges
 and synchronized navigation. Cursor motion must preserve geometry.
 
 Provide **Synchronize SPL Axes** (initially enabled) and **Synchronize
-Frequency Axes** (default to review in 7.4) in **View** or a consistent
+Frequency Axes** (initially enabled) in **View** or a consistent
 workspace control. Remember both independently across projects and
 restarts. Share the visible interval only on [compatible axes](product-requirements.md#synchronization).
 Users may unlink either axis while keeping a shared Measurement Cursor.
@@ -712,7 +724,7 @@ project modification state intact.
 
 #### Planned context menu consistency
 
-Coordinate shared conventions in Phase 7.4 and general UI refinement.
+Coordinate shared conventions in Phase 7.3-A.2 and general UI refinement.
 Use separators between populated groups only. Keep common actions in
 the same order throughout the application.
 
@@ -723,6 +735,27 @@ the same order throughout the application.
   place destructive actions last in their own group. For a passive
   component show **Rotate**, a separator and **Delete**. For a driver
   show **Rotate** and **Invert**, then a separator and **Delete**.
+
+When electrical states arrive in 7.3-A.3, place their mutually exclusive
+choices between manipulation and the separate destructive group.
+Always separate **Delete** from ordinary editing.
+
+#### Selection and line styles in Phase 7.3-A.2
+
+The owner found selection hard to see in the Light Theme. Distinguish
+normal, hovered and selected components with stronger theme-aware selection
+colors. Highlight designation and value with the symbol. Increase selected
+stroke width slightly and use subtle backing where appropriate. Preserve
+wire visibility and legibility. Reserve error and warning colors for real
+problems. Check both themes at multiple zoom levels.
+
+Review the following Spinorama proposal before implementation. Use solid
+lines for regular acoustic curves, partial metrics and AAEA in its existing
+color. AAEA computes the defined available domain. Distinguish it from
+model-based estimates, proposed as dotted. Reserve dashed references for
+snapshots and comparisons. Resolve conflicts with current index styles,
+estimated overlays and other overlapping categories first. Preserve the
+Directivity sign conventions.
 
 ## Drivers and Crossover diagram interactions
 
@@ -848,8 +881,8 @@ free space elsewhere if needed. Keep static labels steady during pointer
 movement. Prefer a free upper corner for a clipped extremum and add
 **Outside view** without a boundary marker. Restore the marker on re-entry.
 When no label fits, retain any visible marker and make both values available
-through the Ω header tooltip and accessible description. Keep this preference
-global across restarts.
+through the Ω header tooltip and accessible description. Restore this
+choice separately for Drivers and each impedance position across restarts.
 
 Reposition overlays on resize and view changes. Avoid collisions with
 points and labels, drawing the cursor panel last when space runs out.

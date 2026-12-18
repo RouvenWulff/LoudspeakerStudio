@@ -104,9 +104,9 @@ expanded height. **View → Reset Workspace Layout** clears the override.
 See the [UI design guidelines](ui-design-guidelines.md). The dark
 initial theme and optional light theme are session-local presentation choices.
 
-`ui.diagrams.DiagramWorkspace` arranges six independent PyQtGraph panels
-in the [default order](product-requirements.md#simulation-diagrams). Each
-starts without data. Logarithmic frequency spans 20 Hz to 20 kHz as an initial
+[DiagramWorkspace](../src/loudspeakerstudio/ui/diagram_workspace.py) mounts
+one independent PyQtGraph panel per position with a [default assignment](product-requirements.md#simulation-diagrams).
+Each starts without data. Logarithmic frequency spans 20 Hz to 20 kHz as an initial
 viewport only. SPL uses relative dB or calibrated dB SPL. Impedance
 uses ohms and acoustic phase uses degrees. Power and DI have no shared
 vertical scale or assumed power reference.
@@ -119,14 +119,138 @@ and mouse-transparent inspection overlays leave the plot rectangle stable. SPL u
 the best covered measured 0° plane, preferring more phase data and
 then horizontal on ties. The SPL adapter omits the secondary phase view,
 phase menu item, phase layer and phase inspection values.
-`ui.result_plots.TraceDiagram` renders individual and summed principal phase
-at the reference axis. Two further instances display the system levels for
-all valid directions in their respective planes. `ui.results.TraceMenu`
+`ui.result_plots.TraceDiagram` renders individual and summed principal
+phase at the reference axis or levels in a selected directivity plane. `ui.results.TraceMenu`
 tracks visibility by component UUID, signed angle or Spinorama result
 name independently for each instance. Spinorama saves explicit hidden
 names and explicit opt-ins for optional partial results in separate local
 preferences. Rendering never feeds back into the sum. Empty angular grids imply
 no measured coverage. Spinorama uses an independent internal DI scale.
+
+### Flexible diagram selection in Phase 7.3-A
+
+[Position and Kind](../src/loudspeakerstudio/ui/diagram_layout.py)
+separate the address of a grid cell from the scientific view it presents.
+The six row-major addresses are top-left, top-right, middle-left,
+middle-right, bottom-left and bottom-right. Default type IDs are
+`spl`, `acoustic-phase`, `impedance`, `spinorama`,
+`horizontal-directivity` and `vertical-directivity`, respectively.
+Only the grid uses row and column arithmetic. Labels and menu order are
+presentation choices. The PLOTS table selects the title, unit, initial
+scale and widget factory. Identical types can occupy any number of cells.
+
+The [selector](../src/loudspeakerstudio/ui/diagram_selector.py) opens a
+nonblocking menu. Choosing the current type returns immediately. A change
+cancels pending pointer updates, detaches the old inspection from its
+group and releases cached pixels. The workspace closes old menus and
+dialogs and blocks idle actions. Retired plots lose their subscriptions,
+layers, sample data, Data Tips and selection. Qt owns one reusable widget
+per visited position and type, with controls wired once. This bounds
+the workspace at six active and at most thirty inactive widgets for the
+six current types. Destroying the workspace releases them together.
+On selection the workspace links the six current inspections, transfers
+cursor mode and applies the current theme. Only the changed cell needs
+its data bound again.
+
+[ResultsController](../src/loudspeakerstudio/ui/results.py) owns one
+background scheduler for the window. It binds controls by position and
+presents the current conventional curves, directional sweep or spatial
+snapshot. A pending result keeps its updating state. Publication looks up
+the mounted recipients at delivery time. A job never captures a widget.
+Plot selection never enters the project refresh or worker submission path.
+Keep the common spatial request even when its plots are absent so the
+latest validated results and diagnostic information are available on a
+type change. Skip rendering and menu construction for absent types.
+Mutable plot items and device images belong to individual instances.
+The original named accessors locate an instance only when that type is
+present. Code handling arbitrary layouts must use the position maps.
+
+QSettings stores `diagrams/positions/<position>/type`. A missing or
+unknown ID falls back to the cell's default. Presentation preferences
+use a subkey for the type. The original Spinorama and Directivity slots
+continue to read and write their established settings. This preserves
+deliberate choices without seeding additional copies. The legacy extrema
+value supplies the initial measured and original simulated choices.
+Save manual ranges together and validate through DiagramView on restore.
+Discard malformed ranges as a unit. Refit automatic ranges from live data.
+Store hidden driver UUIDs, sum, angles and result names independently.
+No QSettings value changes project serialization or schema 3.
+
+**Reset Diagram Layout** clears assignments alone. For a future type add
+its stable ID and factory, bind its local presentation to supported data
+and test it in every position and in duplicate. Retain the same assignment,
+reset and retirement paths. Phase 7.3-B needs distinct Horizontal Sonogram
+and Vertical Sonogram types with their own coordinate mapping. Phase 7.3.1
+adds Group Delay and Excess Group Delay. Phase 7.4 extends the layout to
+1, 2, 4 and 6 panels, maximization, coordinated axes and simpler headers.
+
+### Phase 7.3-A performance
+
+Compare commit a3ab89c with Phase 7.3-A on the same Apple Silicon Mac,
+Python 3.13.18 and Qt 6.12.1. Use Qt Offscreen, fresh local preferences,
+a 1440 × 900 window and the same synthetic three-driver project with
+13 measured directions at 15° spacing across the two positive front
+quadrants. Process queued paints after each operation. Each cell below
+gives median / P95 / maximum in milliseconds. These are local samples.
+Small runs show individual outliers and cannot establish native latency.
+
+The startup probe alternates seven fresh processes per build from
+source without bytecode caches, from imports through showing the first
+window and processing events. The grid probe includes disposal. Wiring
+connects and removes one wire in an otherwise minimal schematic. Edits
+are eight bursts of six alternating E24 steps. Time the synchronous step
+separately from the last step through spatial publication. Mouse probes
+move along a visible curve with the cursor off and on. Version and project
+changes include publication and check the returned IDs. Project switching
+alternates two and three drivers.
+
+| Operation (samples) | Phase 7.2.2-B | Phase 7.3-A |
+| --- | ---: | ---: |
+| Fresh process (7) | 763.6 / 840.6 / 863.9 | 776.1 / 808.1 / 813.8 |
+| Create and dispose grid (9) | 28.1 / 30.5 / 31.5 | 29.2 / 31.0 / 32.1 |
+| Empty window cycle in process (9) | 133.2 / 141.7 / 141.9 | 138.2 / 143.4 / 143.9 |
+| Connect and remove (16) | 41.0 / 44.2 / 45.2 | 39.6 / 42.8 / 43.8 |
+| Component step (48) | 23.6 / 26.4 / 29.2 | 23.2 / 24.5 / 26.2 |
+| Last step through publication (8) | 90.1 / 95.4 / 96.2 | 88.6 / 89.6 / 89.8 |
+| Highlight (60) | 0.121 / 0.163 / 0.214 | 0.121 / 0.163 / 0.176 |
+| Cursor and highlight (60) | 1.27 / 1.45 / 1.51 | 1.09 / 1.27 / 1.41 |
+| Version switch (10) | 86.6 / 92.3 / 93.3 | 86.8 / 97.6 / 98.7 |
+| Project switch (10) | 100.8 / 110.1 / 112.1 | 98.3 / 112.4 / 112.8 |
+
+Startup and grid creation had slightly higher medians. The default editor
+path showed no sustained slowdown. The fixed baseline cannot change types.
+Cycling one cell through all six types 180 times took 9.30 / 14.43 / 24.08
+ms per change. The first visits to five new types took 18.82 / 24.01 /
+24.08 ms. The next 175 changes took 9.24 / 14.05 / 15.23 ms.
+Changing all six together between SPL and Spinorama in 12 batches took
+52.1 / 68.2 / 70.2 ms per batch.
+
+| Operation (samples) | Six SPL | Six Spinorama |
+| --- | ---: | ---: |
+| Component step (48) | 26.5 / 30.2 / 30.7 | 10.9 / 17.3 / 18.3 |
+| Last step through publication (8) | 65.0 / 66.7 / 66.9 | 65.9 / 75.5 / 75.5 |
+| Highlight (60) | 0.119 / 0.147 / 0.204 | 0.108 / 0.124 / 0.142 |
+| Cursor and highlight (60) | 1.15 / 1.40 / 1.51 | 1.12 / 1.20 / 1.55 |
+
+Six SPL plots draw six sets of immediate curves. The median synchronous
+step cost about 3.3 ms more than in the default grid. Spinorama draws
+on publication. The [workspace tests](../tests/test_diagram_workspace.py)
+check that changing assignments reuses results without submitting work.
+
+The initial disposal strategy returned the widget count to baseline
+but allocator bytes in use rose from 68.8 to 85.3 MB over 1,200 changes.
+With bounded reuse, a separate 1,200-change run in one position settled
+at 17 PyQtGraph ViewBoxes and 1,189 Qt widgets across the application.
+Resident memory measured by ps went from 203 MiB at change 120 to
+179 MiB at change 1,200. Resident size varies with system pressure.
+In a longer run those object counts stayed fixed from change 360 to
+3,600. Allocator space reserved stayed at 105.9 MB while reported
+bytes in use rose from 77.7 to 82.1 MB. Allocation counts also rose
+on repeated redraws of the original fixed SPL plot. No accumulation
+of plot widgets or cached images was observed. The smaller remaining
+allocator trend needs longer native observation.
+
+### Inspection and rendering
 
 Each workspace links its compatible inspection instances as a group.
 Only frequency is synchronized. Each member selects from its own visible
@@ -319,9 +443,8 @@ distinction between measured samples, supported interpolation and gaps.
 The visible angular bounds provide no evidence of measured coverage.
 
 Keep the [layout and type preferences](product-requirements.md#diagram-configuration)
-outside the project model. The current fixed six-panel arrangement and
-the workspace inspection group will need to accommodate
-the selected instances. Maximization and restoration are view operations.
+outside the project model. Future layouts must link only visible compatible
+instances. Maximization and restoration are view operations.
 Preserve the panel state and reuse numerical results across layout changes.
 An independently switchable tolerance layer will need calculated bounds
 before drawing dashed edges and subtle fill. Keep the statistical and
@@ -402,7 +525,7 @@ Break lines at invalid values and principal phase jumps over 180°. Keep
 original results available to the cursor and extrema inspection. Map
 infinite and undefined ordinates to gaps only in graphics arrays.
 
-`ui.inspection` shares a single QSettings preference for impedance extrema.
+Drivers and each simulated impedance plot save independent extrema choices.
 Recording declarations live in the session's workspace model, keyed by
 immutable recording identity. Preserve earlier compatibility declarations
 and membership without requiring a new confirmation. Supply assumed
@@ -1153,9 +1276,9 @@ Represent these distinctions in `models` independently of the storage schema.
 | Project | Stable project UUID, name, optional notes, driver instances, shared definitions, original measurements, metadata and Thiele-Small parameters, ordered crossover versions, active UUID and next number |
 | Crossover version | Stable UUID, assigned number, name, circuit including connectivity, values, tolerances, adjustment modes and driver assignments, symbol polarities and legacy driver defaults |
 | Project driver instance | Level adjustment and manual time offset shared across versions, provisionally also target distance |
-| Future diagram instance | Applicable axes, smoothing, visible curves and project comparison version selections |
+| Diagram instance | Local axes, visible curves and display options. Smoothing and project comparison versions remain future work |
 
-Phase 7.4 will store the preferred diagram layout, per-position types and
+Phase 7.4 will extend per-position type storage with layout and
 [SPL and frequency synchronization preferences](product-requirements.md#synchronization)
 globally for the user, outside the project and crossover versions.
 

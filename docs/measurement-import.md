@@ -100,9 +100,10 @@ This display safeguard imposes no measurement-domain limit.
 Frequency Response and Impedance have independent session views. Selection,
 driver changes, imports, replacements, removals, themes, window resizing and
 workspace changes preserve manually chosen limits. View changes do not mark
-the project as modified. The shared impedance extrema preference and
-workspace splitter sizes survive a restart. Manual axis limits are local
-to the session. Both primary and optional phase axes reserve label space
+the project as modified. The Drivers impedance extrema preference and
+workspace splitter sizes survive a restart. Drivers manual limits are
+session-local. Crossover plots save their own limits and extrema choices
+per [position and type](simulation-workspace.md#workspace-layout). Both primary and optional phase axes reserve label space
 based on the display font. Panning through a change in digit count leaves
 the plotting area in place. The Crossover workspace uses the same controls
 with [quantity-specific increments](simulation-workspace.md#inspecting-a-curve).

@@ -1,11 +1,58 @@
 # Development status
 
-## Phase 7.2.2-B checkpoint authorized, native acceptance pending
+## Phase 7.3-A – Flexible Diagram Selection and Extensible Diagram Architecture
+
+The previous checkpoint a3ab89c on main was independently verified on
+GitHub with parent 3ea7f04 and the reviewed tree. No earlier changes
+were missing. The owner reports practical native use of SPL, Impedance,
+Directivity and AAEA. This confirms only the reviewed workflows. Individual
+items from the previous native checklist remain open where unverified.
+
+The six fixed positions now accept any implemented type independently
+through the title menu. **View → Reset Diagram Layout** restores the
+default assignments. [Local settings](simulation-workspace.md#workspace-layout)
+preserve distinct selections, ranges, sign filters and impedance options.
+The three scientific settings stay shared. [Plot replacement](architecture.md#flexible-diagram-selection-in-phase-73-a)
+reuses the current results. No changes to scientific methods, project
+schema 3, serialization, dependencies or existing tests.
+
+On Apple Silicon, Python 3.13.18 and PySide6 6.12.1, the baseline
+selection passed 256 tests. The full Qt Offscreen run with warnings as
+errors passed 2,137 of 2,145 in 212.96 s, with the same eight longdouble
+range and precision skips. All 220 targeted 2× UI tests passed. The
+[17 new cases](../tests/test_diagram_workspace.py) include all 36 assignments,
+six copies, delayed publication during replacement, process restart,
+cache release and project archive comparison. Ruff lint and formatting,
+strict mypy, pip check and isolated imports of 16 simulation modules
+passed. Synthetic previews used Qt Offscreen outside the repository.
+See the [timings and memory observations](architecture.md#phase-73-a-performance).
+
+**Native acceptance completed on the Apple Silicon MacBook Air.** The
+owner found title selection exceptionally effective and approved the
+header control placement. Two instances could be configured independently.
+Measurement Cursor continued working after replacement. Dynamic highlighting,
+Reset Diagram Layout and restoration after restart worked as expected.
+General interaction felt fluid and responsive. These observations do not
+establish long-duration memory stability or acceptance on other platforms.
+
+The owner authorized this checkpoint. The next step after remote
+verification is an independent performance audit. Investigate Spinorama
+clearing and temporary Vertical Directivity messages during rapid wheel
+edits with seven horizontal directions and no vertical off-axis data.
+Review findings before authorizing any optimization. Compatible dB range
+transfer is a separate **7.3-A.1** requirement. It is not implemented here.
+
+Follow the [approved sequence](product-vision.md#approved-sequence)
+through 7.5. The [Phase 4.4 comparison](simulation-workspace.md#phase-44--deferred-validation)
+of AAEA with VituixCAD remains deferred, including reduced angular
+resolution and reduced angular coverage.
+
+## Phase 7.2.2-B checkpoint on main
 
 Implementation and automated scientific and technical validation are
 complete. The owner authorized the Git checkpoint on main and the push
-to origin/main before native acceptance. Native review is deferred to
-the next session on 18 December 2026.
+to origin/main before native acceptance. The checkpoint was pushed and
+verified at a3ab89c.
 
 Starting point on main was 3ea7f04 with a clean tree and matching remote.
 The owner approved the 7.2.2-A research. Its local archive is the sibling
@@ -35,13 +82,13 @@ imports of 16 simulation modules passed. [Research comparisons](spinorama.md#evi
 reproduced 260 partial curves. [Live measurements](live-spatial.md#phase-722-b-live-comparison)
 include overlapping edits and version and project replacement.
 
-Native acceptance remains pending. Check seven H+ angles, asymmetric
+Remaining native checks include seven H+ angles, asymmetric
 bilateral and complete projects, changing coverage with saved selections,
 actual DI readings, light and dark themes, narrow windows, rapid schematic
 changes, version switching and closing during an update. Offscreen checks
 do not establish native latency. The VituixCAD comparison still needs
-matched numerical exports. After native acceptance, the next development
-phase is [7.3 – Sonograms](spinorama.md#approved-roadmap). It has not begun.
+matched numerical exports. The [revised roadmap](spinorama.md#approved-roadmap)
+places flexible type selection before independent sonogram diagrams.
 
 ## Phases 7.1.4-B, 7.1.4-C, 7.2 and 7.2.1 completed
 
@@ -184,8 +231,8 @@ The original per-version storage proposal is superseded. Use
 [angular interpolation with measured data](live-spatial.md#evidence-required-before-adding-interpolation-controls)
 before adding further controls.
 
-Coordinate [frequency label density](product-requirements.md#frequency-axes-in-phase-74)
-across comparable visible plots in 7.4. Preserve the existing
+Coordinate [frequency label density](product-requirements.md#frequency-axes-in-phase-73-a1)
+across comparable visible plots in 7.3-A.1. Preserve the existing
 [roadmap](spinorama.md#approved-roadmap), the local research archives,
 [E90 limitations](rear-energy.md#limits-and-further-validation) and
 [Phase 4.4](simulation-workspace.md#phase-44--deferred-validation),
@@ -268,9 +315,9 @@ with VituixCAD. Further real measurements, validation below 500 Hz and
 testing on other platforms remain open.
 
 The owner also approved future [Group Delay and Excess Group Delay](product-requirements.md#group-delay-and-excess-group-delay-in-phase-731)
-in 7.3.1 and [shared frequency axes](product-requirements.md#frequency-axes-in-phase-74)
+in 7.3.1 and [shared frequency axes](product-requirements.md#frequency-axes-in-phase-73-a1)
 and [optional synchronized navigation](product-requirements.md#synchronization)
-in 7.4. Only the requirements are recorded here. The six default diagrams
+in 7.3-A.1. Only the requirements are recorded here. The six default diagrams
 and their current interactions remain unchanged.
 
 ## Phase 7.1.3-B completed and approved

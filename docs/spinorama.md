@@ -767,7 +767,8 @@ study observations, with analytical evidence only below 500 Hz. They
 give no general accuracy bound or confidence probability.
 
 The preliminary visual AAEA match with VituixCAD still needs numerical
-exports. Match source data, coverage, sign convention, calibration,
+exports in [Phase 4.4](simulation-workspace.md#phase-44--deferred-validation).
+Vary angular spacing and angular coverage independently and together. Match source data, coverage, sign convention, calibration,
 frequency bins, interpolation, mirroring, normalization, weights, room
 options and DI reference. Compare raw differences and constant offsets
 separately, then repeat with asymmetric controls.
@@ -804,16 +805,18 @@ separately, then repeat with asymmetric controls.
    the combined desktop implementation after native visual inspection.
    **7.2.2-A** evaluated incomplete measurements. **7.2.2-B** adds
    [restricted metrics](#practical-spinorama-with-incomplete-angular-coverage) for native review.
-   **7.3** will add
-   horizontal and vertical sonograms. **7.3.1** will add selectable
+   **7.3-A** enables [independent diagram selection](simulation-workspace.md#workspace-layout)
+   in all six positions. Follow the [intervening stages](product-vision.md#approved-sequence)
+   before sonograms. **7.3-B** will add separate Horizontal Sonogram
+   and Vertical Sonogram diagrams. **7.3.1** will add selectable
    [Group Delay and Excess Group Delay](#delay-validation-in-phase-731).
-6. **7.4** will provide configurable layouts, individual diagram choices,
-   maximization, [common logarithmic frequency axes](product-requirements.md#frequency-axes-in-phase-74),
+6. **7.4** will provide configurable 1, 2, 4 and 6 diagram layouts,
+   maximization, the 7.3-A.1 [common logarithmic frequency axes](product-requirements.md#frequency-axes-in-phase-73-a1),
    [independent SPL and frequency synchronization](product-requirements.md#synchronization) and
    [consistent diagram headers and controls](product-requirements.md#consistent-diagram-headers-and-controls).
    Carry angular provenance through the diagram phases. Retain the Curves
    selector and sign filters and coordinate [context menu grouping](ui-design-guidelines.md#planned-context-menu-consistency)
-   across diagrams and schematic editing during 7.4 and general UI refinement.
+   across diagrams and schematic editing starting in 7.3-A.2.
    Coordinate label density across equivalent frequency ranges using
    the narrowest applicable visible plot area.
    Replace redundant success messages with [contextual diagnostics](product-requirements.md#simulation-diagnostics-in-phase-74).
@@ -859,7 +862,7 @@ the current discontinuity-aware wrapped Acoustic Phase display separate.
   Delay, including sensitivity to limited frequency coverage. Withhold
   results where the required phase or reference is unavailable.
 
-In 7.4, shared frequency transforms and optional synchronized navigation
+From 7.3-A.1, shared frequency transforms and optional synchronized navigation
 must preserve scientific coverage, references, normalization and results.
 Only compatible acoustic level axes can share level limits. Delay can
 participate in frequency navigation independently.

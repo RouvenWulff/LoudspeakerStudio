@@ -44,7 +44,7 @@ from .appearance import (
     title_font,
 )
 from .crossover import CrossoverWorkspace
-from .diagrams import DiagramWorkspace
+from .diagram_workspace import DiagramWorkspace
 from .drivers import DriversWorkspace
 from .preferences import restore_window, save_window
 from .project_actions import ProjectActions
@@ -118,7 +118,7 @@ class MainWindow(QMainWindow):
             lambda message: self.statusBar().showMessage(message, 8000)
         )
         self.crossover.versions.currentIndexChanged.connect(self._activate)
-        self.diagrams = DiagramWorkspace()
+        self.diagrams = DiagramWorkspace(self.files.settings)
         self.splitter.addWidget(self.crossover)
         self.splitter.addWidget(self.diagrams)
         self.pages = QStackedWidget()
@@ -204,6 +204,10 @@ class MainWindow(QMainWindow):
         self.properties_action.setChecked(True)
         view.addAction(self.properties_action)
         view.addAction(self._action("Reset Workspace Layout", self._reset_layout))
+        self.reset_diagrams = self._action(
+            "Reset Diagram Layout", lambda: self.diagrams.reset_layout()
+        )
+        view.addAction(self.reset_diagrams)
         view.addSeparator()
         themes = view.addMenu("Theme")
         group = QActionGroup(self)

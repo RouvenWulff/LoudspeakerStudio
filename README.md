@@ -212,7 +212,13 @@ explains the separate two-way development entry point. For conventional
 FRD and ZMA measurements with phase, relative simulation starts automatically
 on electrically active paths. Ordinary imports assume a common measurement
 setup and comparable excitation. Verify timing and level consistency before
-relying on a sum. SPL shows 0° magnitude beside Acoustic Phase. Each
+relying on a sum.
+
+In **Crossover**, click a diagram title to choose any of the six
+available types. You can compare several copies with independent curves
+and axes. **View → Reset Diagram Layout** restores the original assignments.
+These [display choices](docs/simulation-workspace.md#workspace-layout) stay
+on this computer. In the default layout SPL shows 0° magnitude beside Acoustic Phase. Each
 has its own **Curves** menu for individual drivers and **Sum**. The second
 row holds Impedance and **Spinorama**. Use the gear in Spinorama to
 set system symmetry by plane or enable experimental rear estimation.
