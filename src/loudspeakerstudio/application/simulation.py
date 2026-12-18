@@ -447,6 +447,9 @@ class WorkspaceSimulation:
         owner.direction = self.direction
         owner.current = self.current
         owner._last = self._last
+        # The mapping is private to the request. Its immutable entries belong
+        # to this electrical solve and refresh clears them on a new solve.
+        owner._angular = self._angular.copy()
         owner._spatial = cache
         return owner
 
@@ -469,6 +472,41 @@ class WorkspaceSimulation:
             driver_phase,
             allow_reduction,
         )
+
+    def _original_sum(
+        self,
+        direction: Direction,
+        records: dict[UUID, AcousticMeasurement],
+        base: Context,
+    ) -> SummationResult | None:
+        """Offer only full-grid results computed by this exact workspace revision."""
+        entry = self._angular.get(direction)
+        if not entry or self.context_choices or self.current.reduction:
+            return None
+        key, result = entry
+        if (
+            result.electrical is not self.current.electrical
+            or result.reduction
+            or result.failure
+            or result.problem
+            or result.inactive != self.current.inactive
+            or key
+            != self._angular_key(
+                replace(base, direction=direction, recordings=tuple(records.items())),
+                records,
+                Confirmation(),
+            )
+        ):
+            return None
+        return result.acoustic
+
+    def _angular_key(
+        self,
+        context: Context,
+        records: dict[UUID, AcousticMeasurement],
+        choice: Confirmation,
+    ) -> tuple[object, ...]:
+        return context, choice, tuple(self.metadata.get(m) for m in records.values())
 
     def angular_results(self, project: Project) -> dict[Direction, Results]:
         """Resolve all recorded directions independently of visibility."""
@@ -510,7 +548,7 @@ class WorkspaceSimulation:
             return self.current
         context = replace(base, direction=direction, recordings=tuple(records.items()))
         choice = self.context_choices.get(context, Confirmation())
-        key = (context, choice, tuple(self.metadata.get(m) for m in records.values()))
+        key = self._angular_key(context, records, choice)
         cache = self._angular.get(direction)
         if cache and cache[0] == key:
             saved = cache[1]

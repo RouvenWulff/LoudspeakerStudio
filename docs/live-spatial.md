@@ -376,11 +376,83 @@ key, measurements, declarations, permissions and settings. Each relevant
 change disqualifies the running result and replaces the single pending
 request. There is no edit debounce. An 8 ms GUI timer polls completion
 only during work. The GUI discards superseded results even on a switch
-away and back. A pending chart hides previous traces, clears hit tests
-and reuses graphics items on publication. Closing stops publication and
-cancels waiting work. A running calculation can finish privately.
+away and back. The controller withdraws the snapshot and can keep a
+[compatible plot](#presentation-during-live-edits) until publication.
+Closing stops publication and cancels waiting work. A running calculation
+can finish privately.
 No worker touches a widget. Plot visibility, sign selection, axes,
 geometry, theme and cursor changes leave the scientific inputs alone.
+
+### Presentation during live edits
+
+[Eligibility](../src/loudspeakerstudio/ui/live_presentation.py) requires a
+successful publication with complete original directions, an unambiguous
+physical inventory and a valid full-band current solve. Reject inactive
+components, scoped permissions and incomplete immediate results. Compare
+the simulation owner, project and version IDs, driver definitions and
+settings, recording identities, declarations, polarities, nodes, ground,
+component types, terminals, assignments, source, reference direction,
+spatial settings and exact electrical grid. Exclude only nominal resistance,
+inductance, capacitance, DCR and ESR from the circuit comparison. A context
+break revokes retention even if the user switches back before completion.
+
+The controller increments its generation on each new request. An occupied
+eligible panel retains its plotted layers with the earlier generation ID.
+The old spatial snapshot, numerical menu data and details are withdrawn.
+A.1 preserves the enabled Curves button for compatible changes, including
+an intentionally hidden selection. Only keys and names are needed for
+pending preferences. The menu closes on a state change and rebuilds on
+demand. A pending menu offers no previous diagnostics or details. Changes
+to visibility apply on publication. Genuine availability and permissions
+continue to come from current results.
+Inspection drops hit testing, cursor readings, highlights and tips even on
+theme or range changes. Current plots remain interactive. A tooltip and
+accessible description identify the old result immediately. After a nominal
+150 ms a static overlay appears without affecting layout. This is above
+the measured reference P95 of 33.89 ms from edit return to replacement
+and avoids a flash on short edits. Repeated edits do not restart the delay.
+Publication, retirement, failure and invalidation end retention. A new
+instance starts without a previous image. Only the worker result accepted
+by the existing scheduler can restore the spatial snapshot. Presentation
+data never supply simulation, project storage or numerical output.
+
+A unique original 0° with a complete current system sum, matching active
+drivers, full coverage, consistent distances and no special permissions
+can supply the other plane immediately. Preserve the shared measured
+axis label, pressure scale and phase. A whole pending sweep can still
+wait together where more directions are needed. Conflicting or duplicate
+physical axes bypass the shortcut. Missing evidence, a pending check and
+a genuinely empty plane have different presentations. No vertical
+off-axis observation is inferred from horizontal data.
+
+Future [curve identification](ui-design-guidelines.md#delayed-curve-identification)
+must respect the same inspection boundary. Future [enclosure integration](enclosure.md#signal-path-and-validation)
+must invalidate dependent requests when a linked variant changes.
+Neither feature is active in the present pipeline.
+
+### Reuse of measured originals
+
+The worker receives a private copy of the workspace direction map.
+Its values are immutable. Never accept arbitrary display curves or a
+caller-provided sweep as evidence. Refresh invalidates entries on changes
+to the electrical solve, driver settings or effective polarities. After
+normal spatial planning, check the exact solve object, direction, project,
+version, scoped circuit, impedance and recording identities, component
+set, declaration and reference evidence, full frequency grid and band.
+Require a complete original system sum. This preserves calibration,
+relative-level and phase semantics, complex individual responses and
+all diagnostics. Driver interpolation, conflicting axes, special range
+consent and distinct-radiator permissions bypass this additional reuse.
+Other bands and failed checks continue through independent preparation.
+The existing reference-axis shortcut and scientific kernels are unchanged.
+
+In the seven-angle three-way case, seven sums now cover both paths.
+On a cold request, 21 immediate recording preparations remain and 18
+additional spatial preparations disappear. Warm spatial preparation was
+already cached. All seven read-only system level buffers are now shared
+between these paths, up from one. Sharing preparation across subsequent
+electrical edits would need a separate lifecycle for range and reference
+changes. No such cache or broader copy removal was introduced.
 
 ## Performance requirements for 7.1.4-C
 

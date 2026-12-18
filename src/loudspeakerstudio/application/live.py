@@ -92,7 +92,12 @@ class LiveAnalysis:
             return None
         return done.result()
 
+    def release_cache(self) -> None:
+        """Detach obsolete buffers. Any running request still owns its cache."""
+        self.cache = SpatialCache()
+
     def shutdown(self) -> None:
         self.closed = True
+        self.release_cache()
         self.invalidate()
         self.executor.shutdown(wait=False, cancel_futures=True)

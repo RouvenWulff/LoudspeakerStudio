@@ -32,7 +32,7 @@ GROUPS = {
         HORIZONTAL,
         REAR,
     ),
-    "Directivity indices (independent scale, dB)": (
+    "Directivity indices (dB)": (
         "SPDI",
         "Estimated SPDI",
         "ERDI",
@@ -55,16 +55,14 @@ NAMES = {
 def curve_hint(q: ResultQuality) -> str:
     """Identify display conventions separately from scientific origin."""
     if q.curve.name == AAEA:
-        return "Dotted line · Energy average over supported directions only."
+        return "Solid line · Energy average over supported directions only."
     notes = []
     if q.domain:
         notes.append("Partial coverage · " + q.domain.template)
     if q.estimated:
         notes.append("Experimental E90-v1 estimate.")
     if q.curve.name in INDEX:
-        notes.append(
-            "Dashed line · Independent DI scale. Read dB with Measurement Cursor."
-        )
+        notes.append("Dashed line · Read DI in dB with Measurement Cursor.")
     return " ".join(notes)
 
 
@@ -273,6 +271,7 @@ def describe(q: ResultQuality) -> str:
 
 def details(parent: QWidget, snapshot: SpatialSnapshot) -> None:
     dialog = QDialog(parent)
+    dialog.setObjectName("spatialDetails")
     dialog.setWindowTitle("Spatial result details")
     dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     layout = QVBoxLayout(dialog)

@@ -20,6 +20,8 @@ from .inspection import Inspection
 class InteractiveDiagram(Diagram):
     """Reuse the engineering plot without enabling automatic zoom or resampling."""
 
+    managed_plot = False
+
     def __init__(
         self,
         title: str,
@@ -88,7 +90,9 @@ class InteractiveDiagram(Diagram):
         # transforms must span exactly the same data rectangle.
         self.phase_view.setGeometry(self.view.mapRectToScene(self.view.rect()))
 
-    def tip_value(self, index: int, value: float) -> tuple[float, str]:
+    def tip_value(
+        self, index: int, value: float, frequency: float | None = None
+    ) -> tuple[float, str]:
         return value, self.unit.text()
 
     def inspection_keys(self) -> Iterable[tuple[str, QColor, bool]]:
@@ -152,16 +156,16 @@ class InteractiveDiagram(Diagram):
             except ValueError as exc:
                 self.feedback.setText(str(exc))
                 self.feedback.show()
-        self._axes()
+        # Resize signals handle geometry independently of data publications.
+        if self.state != self._axis_state:
+            self._axes()
+            self.controls.sync(self.state)
         self.refresh_curves()
-        self.controls.sync(self.state)
         self.inspection.refresh()
 
     def _axes(self) -> None:
-        state = self.state
-        self.view.setRange(
-            xRange=state.log_frequency, yRange=state.magnitude, padding=0
-        )
+        self._axis_state = state = self.state
+        self.view.setRange(xRange=state.log_frequency, yRange=state.ordinate, padding=0)
         if self.phase_overlay:
             if self.right.isVisible() != state.show_phase:
                 self._plot_margins(secondary=state.show_phase)
@@ -172,12 +176,12 @@ class InteractiveDiagram(Diagram):
             )
             self._sync_geometry()
         self.x_grid, x_minor = frequency_grid(state.log_frequency)
-        self.y_grid, y_minor = linear_grid(state.magnitude, state.step)
+        self.y_grid, y_minor = linear_grid(state.ordinate, state.step)
         for item, xs, ys in (
             (self.major_grid, self.x_grid, self.y_grid),
             (self.minor_grid, x_minor, y_minor),
         ):
-            item.setPath(grid_path(xs, ys, state.log_frequency, state.magnitude))
+            item.setPath(grid_path(xs, ys, state.log_frequency, state.ordinate))
         self._label_ticks()
 
     def _label_ticks(self) -> None:
@@ -191,7 +195,7 @@ class InteractiveDiagram(Diagram):
         self.frequency.setTicks(
             [ticks(state.log_frequency, self.x_grid, horizontal, True)]
         )
-        axes = [(self.ordinate, state.magnitude, self.y_grid, self.axis_text_width)]
+        axes = [(self.ordinate, state.ordinate, self.y_grid, self.axis_text_width)]
         if self.phase_overlay:
             axes.append((self.right, state.phase, [0.0], self.phase_text_width))
         locale = QLocale.system()

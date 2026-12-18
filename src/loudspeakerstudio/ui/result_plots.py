@@ -1,13 +1,16 @@
 """Rendering adapters for immutable solved curves, with gaps at undefined values."""
 
 from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from math import ceil, floor
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor
+from PySide6.QtWidgets import QLabel
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
@@ -25,9 +28,12 @@ class Curve:
     total: bool = False
     angle: float | None = None
     dashed: bool = False
-    dotted: bool = False
     index: bool = False
     origin: str = ""
+
+    @property
+    def style(self) -> tuple[int, bool, float | None, bool]:
+        return self.rank, self.total, self.angle, self.dashed
 
     def color(self, theme: Theme) -> QColor:
         if self.total:
@@ -46,6 +52,7 @@ class Curve:
 class SolvedDiagram(InteractiveDiagram):
     """The data arrays always remain in original Hz and physical units."""
 
+    managed_plot = True
     view_changed = Signal()
 
     def apply_view(self, state: DiagramView) -> None:
@@ -85,7 +92,11 @@ class SolvedDiagram(InteractiveDiagram):
             )
 
     def _render(self, curves: list[Curve], unit: str, message: str) -> None:
-        self.unit.setText(unit)
+        restyle = len(curves) != len(self.curves) or any(
+            old.style != new.style for old, new in zip(self.curves, curves, strict=True)
+        )
+        if self.unit.text() != unit:
+            self.unit.setText(unit)
         self.message = message
         while len(self.layers) > len(curves):
             left, right = self.layers.pop()
@@ -105,11 +116,12 @@ class SolvedDiagram(InteractiveDiagram):
                 self.layers.append((left, right))
             left, right = self.layers[index]
             left.opts["name"] = curves[index].name
-            _samples(left, hz, values, phase=self.primary_phase)
+            _set_samples(left, hz, values, phase=self.primary_phase)
             if right is not None and phase is not None:
-                _samples(right, hz, phase, phase=True)
+                _set_samples(right, hz, phase, phase=True)
         self.update_display()
-        self._style()
+        if restyle:
+            self._style()
 
     def refresh_curves(self) -> None:
         visible = False
@@ -119,7 +131,7 @@ class SolvedDiagram(InteractiveDiagram):
                 (
                     left,
                     self.ordinate_values(c),
-                    self.state.magnitude,
+                    self.state.ordinate,
                     True,
                 ),
                 (right, c.phase, self.state.phase, self.state.show_phase),
@@ -133,7 +145,10 @@ class SolvedDiagram(InteractiveDiagram):
                     & (values >= bounds[0])
                     & (values <= bounds[1])
                 )
-                show = enabled and bool(inside.any())
+                show = enabled and (
+                    bool(inside.any())
+                    or (c.index and _crosses_view(c.hz, values, self.state))
+                )
                 item.setVisible(show)
                 visible |= show
                 finite |= bool(np.isfinite(values).any()) and enabled
@@ -177,9 +192,57 @@ class SolvedDiagram(InteractiveDiagram):
         self._style()
 
 
-def _samples(
+def _crosses_view(hz: Samples, values: Samples, state: DiagramView) -> bool:
+    """Let Qt clip DI segments crossing a narrow view with no vertex inside."""
+    lo, hi = state.frequency
+    low, high = state.ordinate
+    valid = np.isfinite(values) & (np.abs(values) <= np.finfo(np.float32).max)
+    spans = valid[:-1] & valid[1:] & (hz[1:] >= lo) & (hz[:-1] <= hi)
+    if not spans.any():
+        return False
+    x0, x1 = np.log10(hz[:-1][spans]), np.log10(hz[1:][spans])
+    y0, y1 = values[:-1][spans], values[1:][spans]
+    left, right = state.log_frequency
+    slope = np.divide(y1 - y0, x1 - x0, out=np.zeros_like(y0), where=x1 > x0)
+    a = y0 + slope * np.maximum(0, left - x0)
+    b = y1 - slope * np.maximum(0, x1 - right)
+    return bool(((np.minimum(a, b) <= high) & (np.maximum(a, b) >= low)).any())
+
+
+type PlotData = dict[str, object]
+_batch: ContextVar[dict[tuple[int, bool], tuple[Samples, PlotData]] | None] = (
+    ContextVar("plot_samples", default=None)
+)
+
+
+@contextmanager
+def sample_batch() -> Iterator[None]:
+    """Share conversion only within one synchronous display publication."""
+    cache: dict[tuple[int, bool], tuple[Samples, PlotData]] = {}
+    token = _batch.set(cache)
+    try:
+        yield
+    finally:
+        cache.clear()
+        _batch.reset(token)
+
+
+def _set_samples(
     item: pg.PlotDataItem, hz: Samples, values: Samples, *, phase: bool
 ) -> None:
+    cache = _batch.get()
+    key = id(values), phase
+    if cache is not None and key in cache:
+        _, data = cache[key]
+    else:
+        data = _samples(values, phase)
+        if cache is not None:
+            # Keep the source alive until reset, so IDs cannot be recycled.
+            cache[key] = values, data
+    item.setData(x=hz, **data)
+
+
+def _samples(values: Samples, phase: bool) -> PlotData:
     """Break lines at unavailable samples and principal phase wraps."""
     finite = np.isfinite(values) & (np.abs(values) <= np.finfo(np.float32).max)
     # Keep both samples at a principal-angle wrap but break the line.
@@ -188,21 +251,19 @@ def _samples(
     if phase:
         edges[:-1] &= np.abs(np.diff(values)) <= 180
     isolated = finite & ~edges & ~np.roll(edges, 1)
-    item.setData(
-        hz,
-        np.where(finite, values, np.nan),
-        connect=edges,
-        symbol="o" if isolated.any() else None,
-        symbolSize=np.where(isolated, 5, 0) if isolated.any() else 5,
-        symbolPen=None,
-    )
+    markers = isolated.any()
+    return {
+        "y": np.where(finite, values, np.nan),
+        "connect": edges,
+        "symbol": "o" if markers else None,
+        "symbolSize": np.where(isolated, 5, 0) if markers else 5,
+        "symbolPen": None,
+    }
 
 
 def _style_curve(item: pg.PlotDataItem, curve: Curve, theme: Theme) -> None:
     color = curve.color(theme)
     style = Qt.PenStyle.DashLine if curve.dashed else Qt.PenStyle.SolidLine
-    if curve.dotted:
-        style = Qt.PenStyle.DotLine
     item.setPen(pg.mkPen(color, width=2.6 if curve.total else 1.4, style=style))
     item.setZValue(3 if curve.total else 1)
     item.setSymbolBrush(color)
@@ -224,7 +285,15 @@ class TraceDiagram(SolvedDiagram):
         assert scale is not None
         super().__init__(title, unit, scale)
         self.automatic = True
-        self._waiting: list[Layer] = []
+        self.retained_generation: int | None = None
+        self.pending = QLabel("Previous result · Updating…", self.inspection.overlay)
+        self.pending.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.pending.setAutoFillBackground(True)
+        self.pending.move(6, 6)
+        self.pending.hide()
+        self._delay = QTimer(self)
+        self._delay.setSingleShot(True)
+        self._delay.timeout.connect(self.pending.show)
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
     @property
@@ -239,7 +308,13 @@ class TraceDiagram(SolvedDiagram):
     def reset(self) -> None:
         # Reset is automatic even when it changes the previous manual range.
         self.automatic = True
-        super().apply_view(replace(self.defaults, show_phase=self.state.show_phase))
+        super().apply_view(
+            replace(
+                self.defaults,
+                show_phase=self.state.show_phase,
+                directivity=self.state.directivity,
+            )
+        )
 
     def fit_levels(self, curves: list[Curve]) -> None:
         """Fit available directions together, independent of individual visibility."""
@@ -267,23 +342,35 @@ class TraceDiagram(SolvedDiagram):
         if self.automatic:
             self.state = replace(self.state, magnitude=self.defaults.magnitude)
 
+    def _resume(self) -> None:
+        if self.retained_generation is not None:
+            self._delay.stop()
+            self.pending.hide()
+            self.retained_generation = None
+            self.inspection.paused = False
+            self.setAccessibleDescription("")
+            self.setToolTip("")
+
     def release_results(self) -> None:
-        if self._waiting:
-            self.layers, self._waiting = self._waiting, []
+        self._resume()
         super().release_results()
 
-    def suspend(self) -> None:
-        """Hide old samples during edits but keep reusable graphics items."""
-        if self._waiting:
+    def suspend(self, generation: int | None) -> None:
+        if generation is not None and self.curves:
+            if self.retained_generation is None:
+                self.retained_generation = generation
+                self.inspection.pause()
+                self.setAccessibleDescription(self.pending.text())
+                self.setToolTip(self.pending.text())
+                self.pending.adjustSize()
+                self._delay.start(150)
             return
-        self._waiting, self.layers = self.layers, []
-        for line, _ in self._waiting:
-            line.hide()
+        self._resume()
+        self.setToolTip("")
         self._render([], self.unit.text(), "Updating…")
 
     def display(self, curves: list[Curve], message: str, unit: str) -> None:
-        if self._waiting:
-            self.layers, self._waiting = self._waiting, []
+        self._resume()
         self._render(curves, unit, message)
 
 
@@ -296,40 +383,74 @@ class SpinoramaDiagram(TraceDiagram):
         super().__init__(title, unit, scale)
         self.defaults = self.state = replace(self.state, directivity=(-10, 20))
         self._indices: dict[Curve, Samples] = {}
-        self._projection = self._mapping()
+        self._offset = self._index_zero()
 
-    def _mapping(self) -> tuple[float, float, float]:
+    def _index_zero(self) -> float:
+        if self.state.di_only:
+            return 0.0
         low, high = self.state.magnitude
-        assert self.state.directivity
-        bottom, top = self.state.directivity
-        return low, bottom, (high - low) / (top - bottom)
+        return low + 0.10 * (high - low)
+
+    def _project(self, curve: Curve) -> Samples:
+        if self.state.di_only:
+            return curve.magnitude
+        return curve.magnitude + self._offset
 
     def ordinate_values(self, c: Curve) -> Samples:
         return self._indices[c] if c.index else c.magnitude
 
-    def tip_value(self, index: int, value: float) -> tuple[float, str]:
-        if not self.curves[index].index:
+    def tip_value(
+        self, index: int, value: float, frequency: float | None = None
+    ) -> tuple[float, str]:
+        curve = self.curves[index]
+        if not curve.index:
             return super().tip_value(index, value)
-        low, bottom, slope = self._mapping()
-        return bottom + (value - low) / slope, "dB"
+        if frequency is not None and not self.state.di_only:
+            # Read the original samples even when a tiny DI could be lost to
+            # rounding during translation to the acoustic display coordinates.
+            series = replace(self.inspection.series[index], values=curve.magnitude)
+            reading = series.read(frequency, False)
+            if reading is not None:
+                return reading.magnitude, "dB"
+        return value - self._offset, "dB"
+
+    def reset(self) -> None:
+        if self.state.di_only:
+            self.apply_view(
+                replace(
+                    self.state,
+                    frequency=self.defaults.frequency,
+                    directivity=self.defaults.directivity,
+                )
+            )
+        else:
+            super().reset()
 
     def _render(self, curves: list[Curve], unit: str, message: str) -> None:
-        low, bottom, slope = self._mapping()
-        self._projection = self._mapping()
-        self._indices = {
-            c: low + (c.magnitude - bottom) * slope for c in curves if c.index
-        }
-        super()._render(curves, unit, message)
+        # Empty and withdrawn publications carry no new selection evidence.
+        if curves:
+            di_only = all(c.index for c in curves)
+            if di_only != self.state.di_only:
+                self.state = replace(self.state, di_only=di_only)
+                for button, verb in (
+                    (self.controls.minus, "Decrease"),
+                    (self.controls.plus, "Increase"),
+                ):
+                    quantity = "DI" if di_only else "level"
+                    hint = f"{verb} upper {quantity} limit by {self.state.step} dB"
+                    button.setAccessibleName(hint)
+                    button.setToolTip(hint)
+        self._offset = self._index_zero()
+        self._indices = {c: self._project(c) for c in curves if c.index}
+        super()._render(curves, "DI (dB)" if self.state.di_only else unit, message)
 
     def update_display(self) -> None:
-        # Navigation changes the projection even when the data stay unchanged.
-        low, bottom, slope = self._mapping()
-        if self._projection == self._mapping():
-            super().update_display()
-            return
-        self._projection = self._mapping()
-        for c, (line, _) in zip(self.curves, self.layers, strict=True):
-            if c.index:
-                self._indices[c] = low + (c.magnitude - bottom) * slope
-                _samples(line, c.hz, self._indices[c], phase=False)
+        # A range or translation can change the origin without new samples.
+        offset = self._index_zero()
+        if self._offset != offset:
+            self._offset = offset
+            for c, (line, _) in zip(self.curves, self.layers, strict=True):
+                if c.index:
+                    self._indices[c] = self._project(c)
+                    _set_samples(line, c.hz, self._indices[c], phase=False)
         super().update_display()

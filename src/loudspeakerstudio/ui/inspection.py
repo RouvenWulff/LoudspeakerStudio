@@ -91,11 +91,15 @@ class Inspection(QObject):
         self.anchor: tuple[float, float] | None = None
         self.selection: str | None = None
         self.simulated = False
+        self.paused = False
         self.series: list[Series] = []
         self.overlay = Overlay(diagram)
         self.cache = PlotCache()
         diagram.plot.setGraphicsEffect(self.cache)
-        diagram.plot.scene().changed.connect(self.cache.invalidate)
+        # Solved plots own all data, style and view mutations. Their explicit
+        # refresh already invalidates the cache before Qt delivers scene.changed.
+        if not diagram.managed_plot:
+            diagram.plot.scene().changed.connect(self.cache.invalidate)
         self._pixel: QPointF | None = None
         self._pending: QPointF | None = None
         self._turn = QTimer(self)
@@ -155,9 +159,22 @@ class Inspection(QObject):
             panel.anchor = None
             panel.overlay.clear_cursor()
 
+    def pause(self) -> None:
+        """Withdraw numeric readings while leaving the underlying plot intact."""
+        self.paused = True
+        self._turn.stop()
+        self._pending = self._pixel = None
+        self.selection = self.anchor = None
+        self.series.clear()
+        self.overlay.clear_cursor()
+        self.overlay.highlight.invalidate()
+        self.overlay.highlight.layers = ()
+
     def refresh(self) -> None:
         self._cancel_moves()
         self.cache.invalidate()
+        if self.paused:
+            return
         d = self.diagram
         self.overlay.highlight.invalidate()
         self.overlay.highlight.layers = tuple(d.inspection_layers())
@@ -178,7 +195,7 @@ class Inspection(QObject):
         for panel in self.group:
             if panel.anchor is not None:
                 f, fraction = panel.anchor
-                low, high = panel.diagram.state.magnitude
+                low, high = panel.diagram.state.ordinate
                 panel._show(f, low + fraction * (high - low))
                 break
 
@@ -216,7 +233,7 @@ class Inspection(QObject):
         self.overlay.invalidate_labels()
         if self.anchor is not None:
             f, fraction = self.anchor
-            low, high = self.diagram.state.magnitude
+            low, high = self.diagram.state.ordinate
             self._show(f, low + fraction * (high - low))
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
@@ -311,7 +328,7 @@ class Inspection(QObject):
         options = [r for s in self.series if (r := s.read(f, y is not None))]
         if not options:
             return None
-        lo, hi = state.magnitude
+        lo, hi = state.ordinate
         if y is None:
             return min(
                 options,
@@ -339,7 +356,7 @@ class Inspection(QObject):
         if not (
             self.cursor.isChecked()
             and low <= x <= high
-            and state.magnitude[0] <= y <= state.magnitude[1]
+            and state.ordinate[0] <= y <= state.ordinate[1]
         ):
             self.clear()
             return
@@ -355,7 +372,7 @@ class Inspection(QObject):
             panel.anchor = None
             overlay = panel.overlay
             left, right = panel.diagram.state.frequency
-            if not left <= f <= right:
+            if panel.paused or not left <= f <= right:
                 overlay.clear_cursor()
                 continue
             reading = panel._select(f, y if panel is self else None)
@@ -363,7 +380,7 @@ class Inspection(QObject):
             if reading and overlay.in_view(f, reading.magnitude):
                 dot = (reading.magnitude, reading.color)
             if panel is self:
-                low, high = state.magnitude
+                low, high = state.ordinate
                 self.anchor = (f, (y - low) / (high - low))
                 overlay.set_cursor(
                     f,
@@ -382,7 +399,7 @@ class Inspection(QObject):
         if phase is not None and phase.isVisible() and reading.phase is not None:
             state = self.diagram.state
             bottom, top = state.phase
-            low, high = state.magnitude
+            low, high = state.ordinate
             position = low + (reading.phase - bottom) / (top - bottom) * (high - low)
             if bottom <= reading.phase <= top and (
                 not primary.isVisible()
@@ -412,7 +429,7 @@ class Inspection(QObject):
             if d.primary_phase:
                 lines.append(number(value) + "°")
             else:
-                value, unit = d.tip_value(reading.index, value)
+                value, unit = d.tip_value(reading.index, value, f)
                 lines.append(f"{number(value)} {unit}")
         if reading.phase is not None:
             lines.append(number(reading.phase) + "°")

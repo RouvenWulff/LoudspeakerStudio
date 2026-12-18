@@ -125,7 +125,8 @@ tracks visibility by component UUID, signed angle or Spinorama result
 name independently for each instance. Spinorama saves explicit hidden
 names and explicit opt-ins for optional partial results in separate local
 preferences. Rendering never feeds back into the sum. Empty angular grids imply
-no measured coverage. Spinorama uses an independent internal DI scale.
+no measured coverage. Spinorama uses the
+[active left axis](simulation-workspace.md#spinorama-index-display) for DI.
 
 ### Flexible diagram selection in Phase 7.3-A
 
@@ -183,6 +184,35 @@ reset and retirement paths. Phase 7.3-B needs distinct Horizontal Sonogram
 and Vertical Sonogram types with their own coordinate mapping. Phase 7.3.1
 adds Group Delay and Excess Group Delay. Phase 7.4 extends the layout to
 1, 2, 4 and 6 panels, maximization, coordinated axes and simpler headers.
+
+### Future Enclosure integration
+
+Follow the [Enclosure requirements](enclosure.md). Keep driver parameters
+on project definitions, cabinet variants in the same project and optional
+extension settings on the associated driver and crossover version. Future
+persistence must reproduce these choices without relying on local plot
+preferences. Schema 3 is unchanged at this checkpoint.
+
+Keep cabinet physics and [complex merging](enclosure.md#signal-path-and-validation)
+Qt-free. The application must resolve references and invalidate dependent
+work before publishing results to the existing Crossover workspace.
+Supply a combined driver response upstream of the topology-aware solve.
+Preserve original measurements and angular evidence. Keep absorber sizing
+and coupled effectiveness separate.
+
+### Stable live diagrams
+
+See [live presentation and reuse](live-spatial.md#presentation-during-live-edits)
+and the [measurements](performance-a.md). A retained generation belongs to
+one panel. A single GUI publication updates all affected instances without
+forcing repaint. Reuse existing lines and pens when styles match. Convert
+identical sample objects once per synchronous batch and phase convention.
+The batch holds the source until it clears on exit. Each panel still owns
+its view, index projection, selections, highlighting and image. Changes in
+immutable view state reapply ranges and grids. Resizing drives tick layout
+independently. The worker never reads presentation data.
+Future [curve identification](ui-design-guidelines.md#delayed-curve-identification)
+must reuse the active inspection target and respect its lifetime.
 
 ### Phase 7.3-A performance
 
@@ -274,11 +304,14 @@ images and picking geometry. A failed background capture falls back to
 normal drawing.
 
 Invalidate the plot on inspection refresh (including replacement data,
-project, version, component, visibility, axis or theme changes), scene
-changes, view resizing and viewport geometry, show, style, font, screen
-or pixel ratio changes. Check size and device pixel ratio again at paint
-time. Keep extrema placement separate and invalidate it on annotation
-or geometry changes. No graphical cache supplies numerical values.
+project, version, component, visibility, axis or theme changes), view
+resizing and viewport geometry, show, style, font, screen or pixel ratio
+changes. Measurement views also listen to scene changes. Solved diagrams
+own their scene mutations and use explicit refresh. A second queued scene
+notification used to discard pixels already captured after the same
+change. Future mutations in these diagrams must trigger explicit refresh.
+Check size and device pixel ratio again at paint time. Keep extrema
+placement separate and invalidate it on annotation or geometry changes. No graphical cache supplies numerical values.
 
 Process the first movement immediately. Within one event loop turn keep
 only the latest replacement pixel, flushing on a zero-interval timer or
@@ -423,11 +456,16 @@ retain separate visibility choices when a definition takes precedence.
 
 The Spinorama adapter reuses TraceDiagram, the logarithmic frequency
 view, curve layers, finite-sample masks, plot cache, cursor and hover.
-It applies one affine display transform to DI samples for rendering
-and picking. Cursor readout reverses that mapping using the same bounds.
-There is no right axis, tick layer or reserved label width for DI.
-Only acoustic levels contribute to automatic level fitting. Axis Settings
-keeps both ranges independently editable. The source arrays never change.
+DiagramView keeps the acoustic magnitude and directivity limits separate.
+The transient di_only flag selects the active ordinate for the axis,
+grid, clipping, navigation, cursor and overlays. Mixed curves use a
+translation with unit slope. The Data Tip reads the original DI samples
+at the inspected frequency, including interpolation along the log-frequency
+segment. There is no right axis, tick layer or reserved label width for DI.
+Only acoustic levels contribute to automatic fitting. Compatible component
+updates retain the chosen Spinorama bounds. Axis Settings edits the active
+range. The existing per-position view stores both preferences independently.
+Future acoustic-axis synchronization must exclude DI-only views.
 
 ### Phase 7 diagram presentation
 

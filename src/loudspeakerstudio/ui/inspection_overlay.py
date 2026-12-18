@@ -189,7 +189,7 @@ class Overlay(QWidget):
         state = self.diagram.state
         return (
             state.frequency[0] <= hz <= state.frequency[1]
-            and state.magnitude[0] <= value <= state.magnitude[1]
+            and state.ordinate[0] <= value <= state.ordinate[1]
         )
 
     def invalidate_labels(self) -> None:
@@ -278,7 +278,7 @@ class Overlay(QWidget):
             return
         state = self.diagram.state
         left, right = state.log_frequency
-        low, high = state.magnitude
+        low, high = state.ordinate
         view = QRectF(self.point(left, high), self.point(right, low))
         bounds = view.intersected(QRectF(self.rect())).adjusted(2, 2, -2, -2)
         if bounds.width() < 40 or bounds.height() < 20:

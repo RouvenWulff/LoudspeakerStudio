@@ -76,8 +76,8 @@ allowed imports and the testing strategy.
 [`pyproject.toml`](pyproject.toml) pins these eight versions and configures
 pytest, Ruff and mypy. Indirect dependency versions may change on reinstall.
 The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
-All 2,065 tests passed on Intel macOS with Qt offscreen, warnings treated
-as errors and no skips. The owner completed native visual and functional
+At the earlier Intel checkpoint, all 2,065 tests passed on macOS with
+Qt offscreen, warnings treated as errors and no skips. The owner completed native visual and functional
 acceptance of Phases 6.4 and 6.4.1, the optimized Measurement Cursor,
 diagram-specific Data Tips and curve highlighting on the Intel iMac. See the
 [combined validation and handover](docs/development-status.md)
@@ -224,9 +224,10 @@ row holds Impedance and **Spinorama**. Use the gear in Spinorama to
 set system symmetry by plane or enable experimental rear estimation.
 These local choices start off and persist across projects and restarts.
 Check **Curves → Result details** for applied assumptions and coverage.
-Available-Angle Energy Average starts visible when supported. Its dotted
+Available-Angle Energy Average starts visible when supported. Its solid pink
 line represents the available directions only. Read dashed directivity
-indices in dB with Measurement Cursor, independently of the left level scale.
+indices in dB with Measurement Cursor. Select only indices to use a
+[dedicated DI scale](docs/simulation-workspace.md#spinorama-index-display).
 The two Directivity plots start in **Positive**. Each remembers its own
 **Positive**, **Negative** or **Both** filter. Use **Curves** for individual
 traces and **Show All** to restore them.
@@ -262,7 +263,11 @@ magnitude interpolation is the default. Complex driver interpolation
 requires explicit angular phase evidence. The [desktop integration](docs/live-spatial.md#desktop-analysis)
 runs spatial analysis in the background. The project format remains
 schema 3. When sharing projects, also share the analysis settings used
-to generate the results. Native visual and interaction review is pending.
+to generate the results. During compatible component edits, a previous
+plot can remain visible while inspection waits for the new result.
+**Curves** lets you choose visibility for the next result. The owner
+accepted [Performance Optimization A and A.1](docs/performance-a.md)
+on the Apple Silicon MacBook Air.
 
 The [Python impedance API](docs/architecture.md#complex-impedance-foundations)
 evaluates individual passive components and converts measured impedance
@@ -334,9 +339,11 @@ window behavior, display scaling or other OS versions.
 
 LoudspeakerStudio is currently in early development.
 
-As a personal project, it has no fixed roadmap or release
-schedule. Functionality, architecture and design may evolve
-over time.
+The [development roadmap](docs/product-vision.md#approved-sequence) has
+no fixed release schedule. The optional [Enclosure workspace](docs/enclosure.md)
+and [delayed curve identification](docs/ui-design-guidelines.md#delayed-curve-identification)
+are planned features. Current crossover design uses measured driver data
+and requires no cabinet model.
 
 Simulation results should be independently verified before
 being relied upon for loudspeaker design decisions.

@@ -756,13 +756,19 @@ estimation. The following scope includes future diagram work.
    reflection levels and indices. Use no implicit full-space estimate.
    Keep estimated PIR and H_decay as future research candidates.
 4. **7.3-A – Flexible Diagram Selection and Extensible Diagram Architecture**
-   is complete and natively accepted on Apple Silicon. Follow the
-   [approved sequence](product-vision.md#approved-sequence) with an
-   independent performance audit and separately approved optimization.
+   is complete and natively accepted on Apple Silicon. The independent
+   audit and [Performance Optimization A and A.1](performance-a.md) are
+   complete. B is deferred. Follow the [approved sequence](product-vision.md#approved-sequence).
 5. **7.3-A.1** introduces synchronized axes and common frequency labels.
 6. **7.3-A.2** improves schematic selection, menus, DCR labels and curve styles.
+   Remove the separate Spinorama gear and group **Spatial Calculation Settings**
+   with **Result Details** in **Curves**. Offer settings in the Spinorama
+   context menu too. Keep scientific settings application-wide.
+   Include [delayed curve identification](ui-design-guidelines.md#delayed-curve-identification)
+   here if compatible, otherwise in the next suitable UI refinement.
 7. **7.3-A.3** adds component electrical states.
-8. **7.3-B** provides independent Horizontal and Vertical Sonogram types.
+8. Complete the [native memory investigation](performance-a.md#resource-observations)
+   before **7.3-B** introduces Horizontal and Vertical Sonogram types.
 9. Add selectable Group Delay and Excess Group Delay in **7.3.1**.
 10. **7.4** extends selection to 1, 2, 4 and 6 diagram layouts,
     maximization, coordinated axes and full header simplification.
@@ -795,9 +801,11 @@ A system symmetry choice cannot establish symmetry for individual drivers.
 Follow the [integration review](architecture.md#spatial-integration-in-714-a).
 
 Label Estimated Sound Power and Estimated SPDI as estimates. Offer
-Available-Angle Energy Average as a separate dotted curve, visible by
-default when available. Respect saved visibility. Keep an independent DI
-range and display index values in dB in Data Tips without a right axis.
+Available-Angle Energy Average as a solid pink curve, visible by default
+when available. Respect saved visibility. Use the
+[mixed and DI-only mappings](simulation-workspace.md#spinorama-index-display).
+Preserve independent DI preferences. Report scientific index values in dB
+in Data Tips without a right axis.
 Explain unavailable results on demand, including missing plane coverage.
 Keep gaps in regular results explicit. Preserve coverage, provenance
 and limitations as described in the [controls](ui-design-guidelines.md#spatial-controls-in-phase-714).
@@ -928,8 +936,9 @@ relevant and the unit on the right. Keep placement stable across states.
 Replace the permanent + and − buttons with discoverable range actions.
 Retain mouse and keyboard operation, **Axis Settings** and **Reset View**.
 Combine direction mode and visibility in one menu per Directivity plot.
-Show the active mode on its button. Move Spatial Calculation Settings
-into Spinorama's Curves menu alongside Result details and remove the gear.
+Show the active mode on its button. Preserve the approved
+[7.3-A.2 Spinorama menu refinement](ui-design-guidelines.md#spinorama-header-in-phase-73-a2)
+in the later header work.
 Preserve existing behavior, independent preferences, shared navigation
 and coordinated adaptive frequency labels. See the approved
 [header design guidelines](ui-design-guidelines.md#diagram-headers-in-phase-74).
@@ -1191,11 +1200,20 @@ version, complete schematic and either or both optional lists.
   or larger build. Leave the individual component list, schematic and
   electrical simulation unchanged.
 
+## Future Enclosure workspace
+
+The [Enclosure requirements](enclosure.md) define the approved scope and
+proposed dependencies. Keep **Drivers | Enclosure | Crossover** in one
+project. Enclosure is optional. Preserve measurement-only design without
+complete Thiele-Small data. Retain one Crossover workspace with optional
+[Low Frequency Extension](enclosure.md#low-frequency-extension) per driver
+and version, disabled by default. These features require separate development
+and scientific validation. No phase number is assigned.
+
 ## Deferred features
 
-- Enclosure simulation, including closed boxes, bass reflex, passive
-  radiators, transmission lines, horns and bandpass systems. Enclosure-based
-  cone excursion and port velocity analysis are also deferred.
+- Enclosure implementation, including the [planned models](enclosure.md#drivers-and-model-scope),
+  cone excursion, port velocity and longer-term exploration of horns.
 - Baffle geometry design and diffraction simulation, graphical driver
   placement, X/Y/Z coordinates, geometric propagation delays, acoustic-center
   geometry and individual driver orientation.

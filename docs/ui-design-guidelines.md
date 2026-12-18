@@ -153,9 +153,16 @@ when expanded. **View → Reset Workspace Layout** expands the panel and resets
 both splits, including the global height preference. An empty selection
 displays **No component selected**.
 
+### Future Enclosure workspace
+
+When [Enclosure](enclosure.md#one-project-and-three-views) is introduced,
+insert it between Drivers and Crossover. Use contextual editing and a
+larger analysis area across Design, Simulation and Modes & IHA. Preserve
+navigation, focus, theme and scaling conventions across all workspaces.
+
 ### Drivers workspace
 
-Order the header as LoudspeakerStudio, project name with edit icon,
+Order the current header as LoudspeakerStudio, project name with edit icon,
 **Drivers**, then **Crossover**. Separate the project controls from navigation.
 Elide long names and expose the full name on hover and to assistive technology.
 Start empty projects in Drivers. Open saved files in Crossover.
@@ -506,9 +513,11 @@ with a heavier neutral trace. Shorten Horizontal or Vertical to H or V and
 Acoustic Phase to Phase when necessary. Use H Dir. or V Dir. at minimum width. Keep both columns equally usable.
 Use a compact gear for local scientific settings. In narrow Spinorama
 and Directivity headers the menu symbol replaces the Curves text.
-Keep the left scale for acoustic levels. Draw dashed indices with a
-separate adjustable DI range, without right-hand ticks or reserved
-label space. Identify the independent scale in Curves and show actual
+Keep **Curves** stationary and enabled through compatible recalculations.
+While waiting, offer only visibility preferences for the next result.
+Use the [Spinorama index display](simulation-workspace.md#spinorama-index-display)
+with dashed indices, equal dB spacing in mixed views and a left DI axis
+when only indices are selected. Reserve no space on the right. Show actual
 index values in dB in Data Tips. Keep project status independent of availability.
 
 ### Verification
@@ -634,10 +643,8 @@ length and reserve space so changing values and modes never shift controls.
   and **Show All**. Retain each plane's saved mode, Positive on first use,
   visibility across filters, provenance, colors and line styles. Omit
   **Hide All**.
-- Move **Spatial Calculation Settings** and **Result details** into
-  Spinorama's primary **Curves** menu as clearly visible actions. Remove
-  the separate gear. Preserve local storage, defaults, recalculation rules
-  and access to each function without extra nested menus.
+- Preserve the [7.3-A.2 Spinorama menu design](#spinorama-header-in-phase-73-a2)
+  without adding nested menus or permanent controls.
 
 Preserve coordinated adaptive frequency labels and shared navigation.
 Check keyboard focus, accessible names, long titles, both themes,
@@ -673,7 +680,7 @@ initially off. Explain that it estimates missing rear energy for suitable
 conventional front-radiating loudspeakers. Keep the model choice simple
 without exposing research variants or repeated modal confirmations.
 Clearly label **Estimated Sound Power** and **Estimated SPDI**. Offer
-**Available-Angle Energy Average** as a separate dotted curve, visible
+**Available-Angle Energy Average** as a solid pink curve, visible
 by default when supported. Remember explicit Spinorama selections.
 Never fill an unavailable Sound Power trace with another quantity.
 Show the assumption, supported directions and weight, original measurements,
@@ -686,7 +693,7 @@ Partial Rear and Available-Angle qualifiers in selection and inspection.
 Initially show the partial window when eligible. Keep the other five
 opt-in. Preserve each choice through changes of domain. Hide superseded
 alternatives from the active list and explain them in Result details.
-Keep the independent DI range, dB values, hover behavior and existing
+Keep the independent DI-only range, dB values, hover behavior and existing
 plot headers. Use direction counts and distinguish missing groups from
 groups with incomplete support.
 
@@ -740,6 +747,46 @@ When electrical states arrive in 7.3-A.3, place their mutually exclusive
 choices between manipulation and the separate destructive group.
 Always separate **Delete** from ordinary editing.
 
+#### Delayed curve identification
+
+Approved for the next suitable UI refinement, preferably 7.3-A.2.
+Apply to all relevant existing and future diagrams. Keep highlighting
+immediate. With Measurement Cursor off, show a small name tooltip after
+about **550 ms** over the same identifiable curve. Tolerate small natural
+movements within the hit region. Dismiss on leaving the curve. Switching
+curves starts a fresh delay. Rapid crossings must never flash labels.
+Omit redundant names for a single unambiguous curve. With Measurement
+Cursor on, suppress identification and give its existing Data Tip priority.
+Preserve the [removal of generic status tooltips](product-requirements.md#simulation-diagnostics-in-phase-74).
+
+Use existing identities, actual project names and available metadata.
+Retain relevant measured, interpolated, mirrored, partial and estimated
+distinctions. Example labels include the following.
+
+- Spinorama — Available-Angle Energy Average (AAEA), Available-Angle DI,
+  Horizontal Reflections, Horizontal Reflections DI, Listening Window,
+  Sound Power and Estimated Sound Power. Keep applicable domain qualifiers.
+- SPL and Acoustic Phase — Sum, D1 – assigned driver name or
+  D2 – assigned driver name. Substitute the corresponding project name.
+- Directivity — Horizontal · +45° or Vertical · −30°.
+
+Reuse the existing hover hit test and highlight selection. Avoid repeated
+allocation on motion, full plot redraws and simulation requests. Cancel or
+revalidate pending and visible labels when the cursor, displayed curves,
+diagram instance, project, version or asynchronous publication changes.
+Never identify a withdrawn result. Check rapid movement, both themes,
+high pixel densities and rendering performance.
+
+#### Spinorama header in Phase 7.3-A.2
+
+Approved for later implementation. Remove the separate gear. In **Curves**,
+separate **Spatial Calculation Settings** and **Result Details** as a group
+from individual curve toggles. Also offer **Spatial Calculation Settings**
+directly in the Spinorama context menu. Keep the existing application-wide
+scientific choices, defaults, local storage and recalculation rules.
+Details remain tied to the current result. Add no permanent header controls.
+Performance Optimization A leaves the existing gear in place.
+
 #### Selection and line styles in Phase 7.3-A.2
 
 The owner found selection hard to see in the Light Theme. Distinguish
@@ -749,9 +796,10 @@ stroke width slightly and use subtle backing where appropriate. Preserve
 wire visibility and legibility. Reserve error and warning colors for real
 problems. Check both themes at multiple zoom levels.
 
-Review the following Spinorama proposal before implementation. Use solid
-lines for regular acoustic curves, partial metrics and AAEA in its existing
-color. AAEA computes the defined available domain. Distinguish it from
+Keep the solid pink AAEA implemented in Performance Optimization A.1.
+It computes the defined available domain. Review the remaining Spinorama
+proposal before implementation. Consider solid lines for regular acoustic
+curves and partial metrics. Distinguish AAEA from
 model-based estimates, proposed as dotted. Reserve dashed references for
 snapshots and comparisons. Resolve conflicts with current index styles,
 estimated overlays and other overlapping categories first. Preserve the

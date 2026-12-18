@@ -41,6 +41,7 @@ class DiagramView:
     step: int = 5
     wrapped_phase: bool = False
     directivity: Limits | None = None
+    di_only: bool = False
 
     def __post_init__(self) -> None:
         if not 0 < self.frequency[0] < self.frequency[1] < float("inf"):
@@ -48,6 +49,8 @@ class DiagramView:
         _check("Frequency", self.log_frequency)
         _check("Magnitude", self.magnitude)
         _check("Phase", self.phase)
+        if self.di_only and self.directivity is None:
+            raise ValueError("A DI-only view requires index limits.")
         if self.directivity is not None:
             _check("Directivity index", self.directivity)
             if self.directivity[0] < -150 or self.directivity[1] > 150:
@@ -70,15 +73,28 @@ class DiagramView:
     def log_frequency(self) -> Limits:
         return log10(self.frequency[0]), log10(self.frequency[1])
 
+    @property
+    def ordinate(self) -> Limits:
+        """The displayed left axis. Acoustic limits remain independent of DI."""
+        if self.di_only:
+            assert self.directivity is not None
+            return self.directivity
+        return self.magnitude
+
+    def with_ordinate(self, bounds: Limits) -> DiagramView:
+        if self.di_only:
+            return replace(self, directivity=bounds)
+        return replace(self, magnitude=bounds)
+
     def adjusted(self, steps: int, upper_only: bool) -> DiagramView | None:
         """Return None if either proposed limit cannot take the requested step."""
         if not steps:
             return None
-        low, high = self.magnitude
+        low, high = self.ordinate
         delta = self.step * steps
         new_low = low if upper_only else low + delta
         try:
-            return replace(self, magnitude=(new_low, high + delta))
+            return self.with_ordinate((new_low, high + delta))
         except ValueError:
             return None
 

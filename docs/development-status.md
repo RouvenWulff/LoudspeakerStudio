@@ -1,5 +1,54 @@
 # Development status
 
+## Performance Optimization A and A.1
+
+**Completed and accepted by the owner on the Apple Silicon MacBook Air.**
+The owner reported that diagram flicker disappeared during component
+edits, individual changes felt immediate and rapid wheel input stayed
+responsive. Deferred spatial updates after rapid editing were acceptable.
+The owner also tested and approved the final A.1 corrections and reported
+no further issues. These observations apply to this native session only.
+
+The combined main checkpoint builds on 0521852bb2aaca37e4dd6fccfc5f8a99cfc4ecb6.
+[Compatible edits](live-spatial.md#presentation-during-live-edits) retain
+the previous plot with inspection suspended. A unique current forward
+response can serve both planes immediately. In the reference case A
+reduced plot captures from 15 to 6 and system sums from 13 to 7.
+A.1 stabilizes [Curves](performance-a.md#header-event-trace) even with
+all curves hidden, adds [mixed and DI-only views](simulation-workspace.md#spinorama-index-display)
+and draws AAEA as a solid pink line. Extreme ranges can clip DI or cause
+overlap. Continuous input can skip intermediate spatial results.
+**Optimization B remains deferred.** Preserve the [investigation scope](performance-a.md#continuous-input)
+and the mandatory [extended native memory investigation](performance-a.md#resource-observations)
+before sonograms.
+
+### Validation of the combined package
+
+The Qt Offscreen suite with warnings as errors passed 2,186 of 2,194
+tests in 144.54 s with zero failures. Eight known Apple Silicon longdouble
+range and precision cases skipped. All 269 targeted 2× tests passed.
+The checkpoint review matched the source and tests to the archived A.1
+patch and reran 411 targeted regressions successfully. The [30 live cases](../tests/test_live_presentation.py)
+cover delayed and obsolete work, ownership, inspection, invalidation and
+independent sums. The [19 A.1 cases](../tests/test_spinorama_presentation.py)
+cover button events, pending preferences, DI projection and clipping,
+cursor values, local settings, pixels and AAEA styling. All 30 scientific
+reference comparisons matched exactly. See the [timings and limitations](performance-a.md).
+Scientific algorithms, tolerances, dependencies, project schema and scheduler
+policy are unchanged. The separate local audit, A and A.1 archives passed
+their manifest checks (39, 71 and 120 entries respectively).
+
+### Next work
+
+Follow the [approved sequence](product-vision.md#approved-sequence).
+Next is **7.3-A.1** for synchronized axes and navigation, subject to
+authorization. Retain the [Spinorama menu change](ui-design-guidelines.md#spinorama-header-in-phase-73-a2)
+and target [delayed curve identification](ui-design-guidelines.md#delayed-curve-identification)
+for 7.3-A.2 if compatible. The optional [Enclosure workspace](enclosure.md)
+is approved in concept and unscheduled. These requirements are documented
+only. Outstanding platform checks and [Phase 4.4 external validation](simulation-workspace.md#phase-44--deferred-validation)
+remain open.
+
 ## Phase 7.3-A – Flexible Diagram Selection and Extensible Diagram Architecture
 
 The previous checkpoint a3ab89c on main was independently verified on
@@ -35,11 +84,9 @@ Reset Diagram Layout and restoration after restart worked as expected.
 General interaction felt fluid and responsive. These observations do not
 establish long-duration memory stability or acceptance on other platforms.
 
-The owner authorized this checkpoint. The next step after remote
-verification is an independent performance audit. Investigate Spinorama
-clearing and temporary Vertical Directivity messages during rapid wheel
-edits with seven horizontal directions and no vertical off-axis data.
-Review findings before authorizing any optimization. Compatible dB range
+The owner authorized this checkpoint and reviewed the subsequent
+independent performance audit. The [findings](performance-a.md) led to
+Performance Optimization A. Compatible dB range
 transfer is a separate **7.3-A.1** requirement. It is not implemented here.
 
 Follow the [approved sequence](product-vision.md#approved-sequence)
@@ -68,7 +115,8 @@ use the existing summed system directions and solved grids. The
 [quality records](result-quality.md#restricted-results-in-phase-722-b)
 keep complete, partial and estimated definitions distinct. For seven H+
 measurements, [Spinorama](simulation-workspace.md#spatial-analysis) starts
-with On Axis, Listening Window (Partial) and the existing dotted AAEA.
+with On Axis, Listening Window (Partial) and AAEA (dotted at that
+checkpoint, solid pink since Performance Optimization A.1).
 The three additional horizontal results and the two partial rear results
 are opt-in when supported. All six choices persist locally. Schema 3,
 scientific settings, dependencies and pixel criteria are unchanged.

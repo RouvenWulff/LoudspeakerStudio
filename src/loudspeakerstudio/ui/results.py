@@ -9,7 +9,7 @@ from uuid import UUID
 import numpy as np
 from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QActionGroup, QIcon, QPixmap
-from PySide6.QtWidgets import QMenu, QToolButton
+from PySide6.QtWidgets import QDialog, QMenu, QToolButton
 
 from loudspeakerstudio.application.live import LiveAnalysis
 from loudspeakerstudio.application.session import ProjectSession
@@ -35,10 +35,17 @@ from .diagram_layout import DEFAULTS, Kind, Position, Presentation
 from .diagram_workspace import DiagramWorkspace
 from .driver_measurements import DriverMeasurements
 from .inspection_overlay import number
+from .live_presentation import compatible_context, measured, shared_forward
 from .preferences import Preferences, Side
-from .result_plots import Curve, ResultDiagram, SolvedDiagram, TraceDiagram
+from .result_plots import (
+    Curve,
+    ResultDiagram,
+    SolvedDiagram,
+    SpinoramaDiagram,
+    TraceDiagram,
+    sample_batch,
+)
 from .spatial_details import (
-    AAEA,
     GROUPS,
     INDEX,
     NAMES,
@@ -183,7 +190,7 @@ def _entry(
 
 
 def _show_all[K](
-    menu: QMenu, available: dict[K, Curve], hidden: set[K], redraw: Callable[[], None]
+    menu: QMenu, available: tuple[K, ...], hidden: set[K], redraw: Callable[[], None]
 ) -> None:
     """Restore available curves without resetting other visibility preferences."""
 
@@ -205,6 +212,8 @@ class TraceMenu[K, P: SolvedDiagram]:
         self.hidden: set[K] = set()
         self.save_selection: Callable[[set[K]], None] | None = None
         self.available: dict[K, Curve] = {}
+        # Only selection keys and names survive a compatible withdrawal.
+        self._pending: dict[K, str] = {}
         self.details: Callable[[], None] | None = None
         self.problems: list[str] = []
         self.button.menu().aboutToShow.connect(self._populate)
@@ -212,9 +221,13 @@ class TraceMenu[K, P: SolvedDiagram]:
     def update(
         self, available: dict[K, Curve], unit: str, empty: str, problems: list[str]
     ) -> None:
-        self.available = available
-        if isinstance(self.panel, TraceDiagram):
+        keep_limits = bool(self._pending) and isinstance(self.panel, SpinoramaDiagram)
+        if self._pending:
+            self.button.menu().close()
+            self._pending.clear()
+        if isinstance(self.panel, TraceDiagram) and not keep_limits:
             self.panel.fit_levels(list(available.values()))
+        self.available = available
         self.unit = unit
         self.empty = empty
         self.problems = problems
@@ -224,17 +237,43 @@ class TraceMenu[K, P: SolvedDiagram]:
             self.panel.selector.arrange()
         self._display()
 
-    def suspend(self) -> None:
-        self.button.hide()
-        self.available = {}
-        self.problems = []
+    def suspend(self, generation: int | None = None) -> None:
         assert isinstance(self.panel, TraceDiagram)
-        self.panel.suspend()
+        menu = self.button.menu()
+        if generation is not None and (self.available or self._pending):
+            if self._pending:
+                return
+            menu.close()
+            self._pending = {k: c.name for k, c in self.available.items()}
+            self.available = {}
+            self.problems = []
+            if self.panel.curves:
+                self.panel.suspend(generation)
+            return
+        self.clear()
+        self.button.hide()
+        self.panel.suspend(None)
+
+    def clear(self) -> None:
+        self.button.menu().close()
+        self.button.menu().clear()
+        self.available.clear()
+        self._pending.clear()
+        self.problems.clear()
 
     def _populate(self) -> None:
         menu = self.button.menu()
         menu.clear()
-        _show_all(menu, self.available, self.hidden, self._selection_changed)
+        if self._pending:
+            menu.addSection("Updating… · Visibility for next result")
+            _show_all(menu, tuple(self._pending), self.hidden, self._selection_changed)
+            for key, name in self._pending.items():
+                action = menu.addAction(name.replace("&", "&&"))
+                action.setCheckable(True)
+                action.setChecked(key not in self.hidden)
+                action.toggled.connect(partial(self._toggle, key))
+            return
+        _show_all(menu, tuple(self.available), self.hidden, self._selection_changed)
         section = ""
         for key, curve in self.available.items():
             if self.details:
@@ -271,7 +310,8 @@ class TraceMenu[K, P: SolvedDiagram]:
     def _selection_changed(self) -> None:
         if self.save_selection:
             self.save_selection(self.hidden)
-        self._display()
+        if not self._pending:
+            self._display()
 
     def _display(self) -> None:
         shown = [c for k, c in self.available.items() if k not in self.hidden]
@@ -298,9 +338,7 @@ class _Binding:
     def clear(self) -> None:
         for menu in (self.spl, self.phase, self.spin, self.angles):
             if menu:
-                menu.available.clear()
-                menu.problems.clear()
-                menu.button.menu().clear()
+                menu.clear()
 
 
 class ResultsController:
@@ -326,6 +364,12 @@ class ResultsController:
         self.timer.timeout.connect(self._publish)
         diagrams.destroyed.connect(self.live.shutdown)
         self.busy = False
+        self.generation = 0
+        self._published: int | None = None
+        self._context: tuple[object, ...] | None = None
+        self._forward = False
+        self._axes_pending: set[float] = set()
+        self._forward_only: set[MeasurementPlane] = set()
         self.snapshot: SpatialSnapshot | None = None
         self._inputs: tuple[object, ...] = ()
         self._requested: SpatialSettings | None = None
@@ -623,6 +667,9 @@ class ResultsController:
                 self._directional(pos)
 
     def _filter(self, pos: Position, side: Side) -> None:
+        panel = self.direction_menus[pos].panel
+        if panel.retained_generation is not None:
+            panel.release_results()
         self._active[pos].side = side
         plane = PLANES[self.workspace.kinds[pos]]
         button = self.filters[pos]
@@ -650,9 +697,27 @@ class ResultsController:
         angles = {
             Polar(p, a).key[1]: r for (p, a), r in self.angular.items() if p == plane
         }
-        if self.busy and not self.angular:
-            choices.suspend()
-            return
+        if self.busy:
+            if (not self.angular and plane not in self._forward_only) or any(
+                c.origin in ("System symmetry", "Shared measured axis") and c.angle != 0
+                for c in choices.panel.curves
+            ):
+                choices.suspend(self._published)
+                return
+            if 0 not in angles and self._forward:
+                forward = _sum(self.model.current)
+                assert (
+                    forward
+                    and self.model.current.acoustic
+                    and self.model.current.acoustic.total
+                )
+                references[0] = self.model.current.acoustic.total.absolute
+                records[0] = replace(
+                    forward, name=_angle(0), angle=0, origin="Shared measured axis"
+                )
+            elif not angles and self._axes_pending:
+                choices.suspend()
+                return
         for angle, result in sorted(angles.items()):
             if not included(angle):
                 continue
@@ -712,12 +777,14 @@ class ResultsController:
         unit = (
             "dB SPL" if scales == {True} else "dB rel." if scales == {False} else "dB"
         )
+        if not angles and not available and self._axes_pending:
+            empty = "Shared axis unavailable"
         if angles and not available and not problems:
             empty = f"No {side.value.lower()} angles"
         choices.update(available, unit, empty, problems)
         choices.panel.setToolTip(
             "\n".join(problems)
-            if angles
+            if angles or available
             else f"Import {plane.value} measurements for each active driver."
         )
 
@@ -730,7 +797,7 @@ class ResultsController:
         )
         if self.busy:
             for menu in targets:
-                menu.suspend()
+                menu.suspend(self._published)
             return
         available: dict[str, Curve] = {}
         absolute = set()
@@ -757,7 +824,6 @@ class ResultsController:
                     total=name == "On Axis",
                     index=name in INDEX,
                     dashed=name in INDEX,
-                    dotted=name == AAEA,
                     origin=curve_hint(q),
                 )
         unit = (
@@ -782,29 +848,53 @@ class ResultsController:
         self._inputs = key
         self._requested = self.preferences.spatial
         self.live.invalidate()
+        if self.snapshot:
+            for menu in self.spin_menus.values():
+                for dialog in menu.panel.findChildren(QDialog, "spatialDetails"):
+                    dialog.close()
         self.snapshot = None
-        directions_count = len(direction_counts(active))
+        self.generation += 1
+        counts = direction_counts(active)
+        directions_count = len(counts)
+        self._axes_pending = {
+            Polar(*d).key[1] for d in counts if Polar(*d).key[0] == "axis"
+        }
+        self._forward = shared_forward(active, self.model, counts)
+        self._forward_only = (
+            set(PLANES.values()) - {plane for plane, _ in counts}
+            if self._forward and self._axes_pending == {0}
+            else set()
+        )
         # Keep the existing immediate small sweep. Larger sweeps use the
         # worker's coherent sums instead of repeating them on the GUI thread.
         if changed:
             self.angular = (
                 self.model.angular_results(p) if directions_count <= 11 else {}
             )
+        context = compatible_context(
+            p, self.model, self._requested, counts, self.angular
+        )
+        if context is None or context != self._context:
+            self._published = None
+        self._context = context
         self.busy = bool(directions_count)
         if self.busy:
             self.live.submit(self.model, p, self._requested, self.angular or None)
             self.timer.start()
             self._spinorama("Updating…")
         else:
+            self.live.release_cache()
             self._spinorama("No spatial data")
         for pos in self.direction_menus:
             self._directional(pos)
 
+    @sample_batch()
     def _publish(self) -> None:
         try:
             result = self.live.poll()
         except Exception:
             logging.exception("Spatial analysis failed")
+            self._published = None
             self.busy = False
             self.timer.stop()
             self._spinorama("Spatial calculation failed")
@@ -819,6 +909,11 @@ class ResultsController:
         self.snapshot, sweep = result
         refresh = sweep is not self.angular
         self.angular = sweep
+        self._published = (
+            self.generation
+            if self._context and measured(self.snapshot, sweep)
+            else None
+        )
         self._spinorama("No supported results")
         for pos in self.direction_menus:
             plane = PLANES[self.workspace.kinds[pos]]
@@ -831,15 +926,32 @@ class ResultsController:
                 (plane, a) not in sweep
                 and (query := self.snapshot.directions.get(("axis", a)))
                 and query.spectrum
+                and not (
+                    a == 0
+                    and self._forward
+                    and query.spectrum.source is self.model.current.acoustic
+                )
                 for a in (0, 180)
             )
-            if refresh or mirror or shared:
+            if (
+                (refresh and plane not in self._forward_only)
+                or (mirror and plane not in self._forward_only)
+                or shared
+                or self.direction_menus[pos].panel.inspection.paused
+                or (self._axes_pending and not self._forward)
+            ):
                 self._directional(pos)
 
     def shutdown(self) -> None:
         self.timer.stop()
         self.live.shutdown()
         self.busy = False
+        self._published = self._context = self.snapshot = None
+        self.angular = {}
+        for panel, binding in self._bound.items():
+            if binding.spin or binding.angles:
+                binding.clear()
+                panel.release_results()
 
     def _details(self, pos: Position | None = None) -> None:
         if self.snapshot and self.spin_menus:
@@ -864,6 +976,7 @@ class ResultsController:
         )
         menu.update(available, "°", reason, problems)
 
+    @sample_batch()
     def refresh(self) -> None:
         p = self.session.project
         if self.model is not self.session.simulation:

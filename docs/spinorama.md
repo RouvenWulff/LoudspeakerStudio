@@ -804,9 +804,15 @@ separately, then repeat with asymmetric controls.
    DI scale and clarifies coverage and display controls. The owner approved
    the combined desktop implementation after native visual inspection.
    **7.2.2-A** evaluated incomplete measurements. **7.2.2-B** adds
-   [restricted metrics](#practical-spinorama-with-incomplete-angular-coverage) for native review.
+   [restricted metrics](#practical-spinorama-with-incomplete-angular-coverage).
    **7.3-A** enables [independent diagram selection](simulation-workspace.md#workspace-layout)
-   in all six positions. Follow the [intervening stages](product-vision.md#approved-sequence)
+   in all six positions. Performance Optimization A.1 revises
+   [index presentation](simulation-workspace.md#spinorama-index-display)
+   and AAEA styling without changing the scientific definitions.
+   Future [Low Frequency Extension](enclosure.md#signal-path-and-validation)
+   must preserve coverage, provenance and E90 limits. A simulated on-axis
+   extension alone supplies no angular evidence.
+   Follow the [intervening stages](product-vision.md#approved-sequence)
    before sonograms. **7.3-B** will add separate Horizontal Sonogram
    and Vertical Sonogram diagrams. **7.3.1** will add selectable
    [Group Delay and Excess Group Delay](#delay-validation-in-phase-731).

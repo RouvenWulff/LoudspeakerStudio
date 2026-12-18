@@ -133,11 +133,10 @@ zoom and viewing position remain separate per project and version.
    per angle in the menu. Valid directions remain visible. Original
    responses take precedence over enabled system reflections.
 5. **Spinorama** presents each supported result independently. Read
-   acoustic levels on the left. All dashed directivity indices use
-   an independent range, initially −10 to +20 dB. There are no right-hand
-   ticks. Read the actual index in dB with **Measurement Cursor** and edit
-   **Directivity index (dB)** separately in **Axis Settings**.
-   The dotted **Available-Angle Energy Average** starts visible whenever
+   acoustic levels or directivity indices on the left according to
+   the [visible selection](#spinorama-index-display). Read actual DI in dB
+   with **Measurement Cursor**. The solid pink
+   **Available-Angle Energy Average** starts visible whenever
    supported. It averages available directions and can coincide with
    Sound Power on a full set. Estimated results are labeled in the menu
    and Data Tip. Undefined samples leave gaps. Each curve keeps its own
@@ -288,8 +287,10 @@ other preferences is required.
 The [per-result report](result-quality.md) shows coverage separately
 for each input to an index. **Curves → Unavailable** gives a short
 explanation for each missing result. During [live calculation](architecture.md#spatial-integration-in-714-a)
-the updating panel excludes stale curves from display and inspection. SPL, impedance and phase can be
-inspected before the spatial results arrive. Phase 7.4 will
+a [compatible previous plot](live-spatial.md#presentation-during-live-edits)
+can stay visible with numerical inspection and result details suspended.
+A small **Previous result · Updating…** label appears on longer waits.
+Current SPL, impedance, phase and eligible shared 0° remain inspectable. Phase 7.4 will
 [remove redundant status messages](product-requirements.md#simulation-diagnostics-in-phase-74).
 
 Each Directivity header displays the active filter in a fixed-width
@@ -354,13 +355,50 @@ screen with greatest overlap. Missing displays or invalid bounds cause
 recentering or clamping, subject to the minimum window size. Splitter
 preferences are independent.
 
+### Future workspace additions
+
+The optional [Enclosure workspace](enclosure.md) will share project drivers
+with the existing Crossover. Its [Low Frequency Extension](enclosure.md#low-frequency-extension)
+belongs in Crossover driver properties and starts disabled. A linked
+variant and its settings affect the simulation. Keep them separate from
+local display choices. Measured-only crossover design remains available.
+
+[Delayed curve identification](ui-design-guidelines.md#delayed-curve-identification)
+will supplement immediate highlighting when Measurement Cursor is off.
+Neither addition is implemented.
+
+### Spinorama index display
+
+When both acoustic levels and directivity indices are visible, the left
+scale shows acoustic levels. The dashed DI curves use the same distance
+per dB. Their zero is 10% of the visible height above the bottom.
+For lower and upper limits Lmin and Lmax, the display coordinate is
+`Lmin + 0.10 × (Lmax − Lmin) + D` for index D in dB. With 60–110 dB
+limits, −5, 0, 5, 10 and 15 dB appear at 60, 65, 70, 75 and 80.
+Panning the level axis leaves DI at the same relative height. Changing
+the span changes the distance per dB for both quantities. No response
+tracking or second axis is involved. Extreme indices may still intersect
+levels or leave the viewport. A narrow span R shows DI between −0.10 R
+and +0.90 R. Clip the drawing and preserve the original values and gaps.
+
+Select only indices in **Curves** for a full-height **DI (dB)** scale.
+Its starting limits of −10 to +20 dB retain the established index
+preference, leave room for negative values and provide a stable reference
+across edits. Each instance remembers its own DI and level limits.
+Adjust the visible scale with the wheel, header buttons or **Axis Settings**.
+Reset affects the active vertical scale and frequency range. Re-enable
+a level to restore its range. Hidden or withdrawn data alone do not
+change modes. A pending menu offers visibility for the next result only.
+A compatible previous picture remains uninspectable until publication.
+
 ### Shared navigation in Phase 7.3-A.1
 
 Reuse shared view state and transformations for the [common logarithmic
 axis](product-requirements.md#frequency-axes-in-phase-73-a1) and two independent
 [global preferences](product-requirements.md#synchronization). **Synchronize
 SPL Axes** starts on and shares both visible bounds among compatible
-acoustic level views. **Synchronize Frequency Axes** shares frequency
+acoustic level views. Exclude DI-only views from the level link.
+**Synchronize Frequency Axes** shares frequency
 zoom, pan and manual limits. Enable both links by default. Keep cursor
 inspection independent. Preserve data gaps, normalization and coverage.
 

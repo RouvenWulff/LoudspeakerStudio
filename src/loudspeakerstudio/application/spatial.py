@@ -299,7 +299,7 @@ class SpatialCache:
         if self._snapshot and key[:-2] == self._key[:-2] and allow == self._key[-1]:
             run.electrical.update(self._snapshot.electrical)
             run.sums.update(self._sums)
-        self._snapshot = run.calculate(owner.current)
+        self._snapshot = run.calculate(owner)
         self._sums = run.sums
         self._key = key
         return self._snapshot
@@ -559,7 +559,51 @@ class _Calculation:
         )
         return result
 
-    def calculate(self, current: workspace.Results) -> SpatialSnapshot:
+    def _reuse_originals(self, owner: workspace.WorkspaceSimulation) -> None:
+        """Seed exact originals only after spatial coverage and reference checks."""
+        from . import simulation as workspace
+
+        e = owner.current.electrical
+        if (
+            self.phase != "system"
+            or self.allow
+            or self.choices
+            or not e
+            or not owner._angular
+            or self.ambiguous
+        ):
+            return
+        version = self.project.active_version
+        base = workspace.scope(self.project, None)
+        for key, (d, inputs, band, distinct) in self.plans.items():
+            if (
+                distinct
+                or self.electrical.get(band) is not e
+                or (key, band) in self.sums
+            ):
+                continue
+            direction = d.plane, d.angle_deg
+            records = {k: group[0] for k, group in inputs.items()}
+            original = owner._original_sum(direction, records, base)
+            if (
+                original
+                and original.status == "complete"
+                and original.total
+                and original.project_id == self.project.project_id
+                and original.version_id == version.version_id
+                and (original.plane, original.angle_deg) == direction
+                and original.individuals.keys() == inputs.keys() == e.drivers.keys()
+                and all(
+                    original.individuals[k].measurements == (m,)
+                    and original.references[k] == self.refs[m]
+                    for k, m in records.items()
+                )
+                and np.array_equal(original.total.frequency_hz, e.frequency_hz)
+            ):
+                self.sums[key, band] = original
+
+    def calculate(self, owner: workspace.WorkspaceSimulation) -> SpatialSnapshot:
+        current = owner.current
         e = current.electrical
         if e is not None:
             self.electrical[float(e.frequency_hz[0]), float(e.frequency_hz[-1])] = e
@@ -592,6 +636,7 @@ class _Calculation:
                     )
                 ):
                     self.sums[key, available] = current_sum
+        self._reuse_originals(owner)
         queries, initial = self._evaluate()
         reports = [initial]
         quality = dict(initial.results)

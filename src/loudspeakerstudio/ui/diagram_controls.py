@@ -98,14 +98,16 @@ class AxisDialog(QDialog):
         rows = [
             ("Frequency (Hz)", state.frequency),
             (
-                "Acoustic Phase (°)" if unit == "°" else f"Magnitude ({unit})",
-                state.magnitude,
+                "Directivity index (dB)"
+                if state.di_only
+                else "Acoustic Phase (°)"
+                if unit == "°"
+                else f"Magnitude ({unit})",
+                state.ordinate,
             ),
         ]
         if state.show_phase:
             rows.append(("Phase (°)", state.phase))
-        elif state.directivity:
-            rows.append(("Directivity index (dB)", state.directivity))
         for row, (label, bounds) in enumerate(rows, 1):
             layout.addWidget(QLabel(label), row, 0)
             for col, value in enumerate(bounds, 1):
@@ -137,11 +139,9 @@ class AxisDialog(QDialog):
                 (values[4], values[5]) if self.state.show_phase else self.state.phase
             )
             draft = replace(
-                self.state,
+                self.state.with_ordinate((values[2], values[3])),
                 frequency=(values[0], values[1]),
-                magnitude=(values[2], values[3]),
                 phase=phase,
-                directivity=(values[4], values[5]) if self.state.directivity else None,
                 auto_phase=self.state.auto_phase and phase == self.state.phase,
             )
         except ValueError as exc:

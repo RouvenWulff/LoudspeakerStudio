@@ -12,7 +12,7 @@ from zipfile import ZipFile
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QPointF, QRect, QRectF, QSize
+from PySide6.QtCore import QPointF, QRect, QRectF, QSize, Qt
 from PySide6.QtWidgets import QCheckBox, QComboBox, QDialog, QTextBrowser
 from pytestqt.qtbot import QtBot
 from test_component_properties import show
@@ -173,7 +173,8 @@ def test_spatial_diagram_and_filters(qtbot: QtBot, full: bool) -> None:
     assert panel.unit.text() == "dB rel."
     assert panel.view.width() == w.diagrams.vertical.view.width()
     assert AA in c.spin_menu.available and AA not in c.spin_menu.hidden
-    assert any(curve.name == AA and curve.dotted for curve in panel.curves)
+    aa = next(i for i, curve in enumerate(panel.curves) if curve.name == AA)
+    assert panel.traces[aa].opts["pen"].style() == Qt.PenStyle.SolidLine
     assert (SP in c.spin_menu.available) == full
     assert (EST in c.spin_menu.available) != full
     for name, curve in c.spin_menu.available.items():
@@ -249,7 +250,7 @@ def test_spatial_diagram_and_filters(qtbot: QtBot, full: bool) -> None:
         assert info.overlay.highlight.current is panel.traces[index]
         assert w.diagrams.response.inspection.overlay.hz == info.overlay.hz
         panel.reset()
-        assert panel.state.directivity == (-10, 20)
+        assert panel.state.directivity == (-5, 15)
         submit.assert_not_called()
     assert s.project is p and not s.modified
 
@@ -632,7 +633,8 @@ def test_index_hover_without_right_axis(qtbot: QtBot, theme: Theme) -> None:
     for limits in [(-10.0, 20.0), (-5.0, 5.0)]:
         d.apply_view(replace(d.state, directivity=limits))
         settle()
-        y = 60 + 50 * (3 - limits[0]) / (limits[1] - limits[0])
+        assert d.state.di_only and d.state.ordinate == limits
+        y = 3.0
         position = point(d, 3, y)
         move(d, position)
         settle()
