@@ -101,10 +101,14 @@ based on the largest normal form. The schematic absorbs extra height.
 A user adjustment persists in QSettings in logical pixels, independent
 of selection and project. Collapse keeps the header and restores the
 expanded height. **View → Reset Workspace Layout** clears the override.
-See the [UI design guidelines](ui-design-guidelines.md). In Phase 7.3.1
-the dark initial theme and optional light theme remain session-local.
-The approved [Phase 7.4-A preference](product-requirements.md#appearance-preferences-in-phase-74-a)
-will separate the stored application choice from the effective theme.
+See the [UI design guidelines](ui-design-guidelines.md).
+In [7.4-A](appearance.md) local QSettings own the appearance preference.
+MainWindow resolves Qt style hints before first show, queues system
+notifications and only propagates an effective change. Active plots and
+open dialogs update in place. Inactive shells reconcile on mounting.
+The results controller assigns driver slots from the complete circuit.
+Curve styles resolve these slots per theme, independently of calculations,
+project serialization, result availability and visibility.
 
 [DiagramWorkspace](../src/loudspeakerstudio/ui/diagram_workspace.py) mounts
 one independent PyQtGraph panel per position with a [default assignment](product-requirements.md#simulation-diagrams).
@@ -188,8 +192,8 @@ and `vertical-sonogram`. Each shares the logarithmic frequency coordinate
 and retains its own angular range and color scale. The [raster queue](sonograms.md#rendering-and-ownership)
 shares current grids by plane and interpolation mode, discards obsolete
 batches and releases inactive pictures. Phase 7.3.1
-adds [Group Delay](group-delay.md) in milliseconds. Phase 7.4 extends the layout to
-1, 2, 4 and 6 panels, maximization, coordinated axes and simpler headers.
+adds [Group Delay](group-delay.md) in milliseconds. Future Phase 7.4
+packages retain coordinated axes across eight layouts.
 
 ### Crossover axis links
 
@@ -257,7 +261,8 @@ immutable view state reapply ranges and grids. Resizing drives tick layout
 independently. The worker never reads presentation data.
 [Curve identification](ui-design-guidelines.md#delayed-curve-identification)
 uses the current inspection target. The [palette](../src/loudspeakerstudio/ui/curve_styles.py)
-uses metric keys, persistent session driver ranks and absolute angles.
+uses metric keys, [schematic identity slots](appearance.md#curve-identity)
+and absolute angles.
 The style comparison includes the metric and index flag. Each themed
 render updates pens, swatches and inspection colors. Display density
 scales cosmetic pens independently of the data transform.
@@ -1440,14 +1445,54 @@ Represent these distinctions in `models` independently of the storage schema.
 | Project driver instance | Level adjustment and manual time offset shared across versions, provisionally also target distance |
 | Diagram instance | Local axes, visible curves and display options. Smoothing and project comparison versions remain future work |
 
-Phase 7.4 will extend per-position type storage with layout and
-[SPL and frequency synchronization preferences](product-requirements.md#synchronization)
-globally for the user, outside the project and crossover versions.
+The [approved future packages](product-requirements.md#diagram-configuration)
+leave numerical results independent of workspace geometry.
+
+- **7.4-B** keeps title selection, Curves, grouped range controls and
+  units. Separate interactive targets from header gestures. Keep filters
+  and specialized settings accessible without a permanent maximize icon.
+- **7.4-C** maps six logical positions to the eight graphical choices.
+  Keep hidden slots and type selection independent. Save a temporary
+  maximize state separately from 1 × 1. Restore via double-click, context
+  menu or Escape. Leave the editor active. Pin the header below navigation
+  and constrain only the chart toward 4:3. Retain linked axes and inspection.
+- **7.4-D** keeps title-based selection and adds adjustable splitters.
+  Persist layout, assignments, individual display preferences, hidden
+  configurations, splitter proportions and [synchronization choices](product-requirements.md#synchronization)
+  locally across restarts. Scope reset to diagram layout keys. Keep the
+  fixed position limit and avoid unrestricted docking. Revisit diagram
+  drag and drop only after external Alpha feedback.
+- **7.4-E** shares data across views, coalesces resize work, bounds
+  high-DPI raster resolution and caches, and drops inactive images.
+  Preserve scientific sampling and Turbo. Compare the same two-, three-
+  and four-way workloads with and without visible sonograms.
 
 Keep electrical connectivity independent of drawing coordinates. The solver
 must be able to use the connections without interpreting wire crossings,
 symbol positions or Qt objects. Duplicating a version must isolate its
 editable circuit data while preserving access to shared project measurements.
+
+### Interactive Numeric Input Fields
+
+Plan [Phase 7.4-F](product-requirements.md#interactive-numeric-input-fields)
+before the external Alpha. Share one numeric editing behavior across
+workspaces. Configure units, regular and modified steps, preferred series,
+minimum and maximum, display precision, validation, focus requirements and
+live-update callbacks per parameter.
+
+- The UI handles direct entry, keyboard shortcuts, intentional focus and
+  pointer location. Accumulate high-resolution wheel or trackpad deltas
+  only within the active gesture. Apply the [focus rules](ui-design-guidelines.md#interactive-numeric-input-fields)
+  without altering schematic input.
+- Application commands reuse component stepping and unit conversion.
+  Compute steps from preferred values or exact increments to prevent
+  rounding drift. Validate and publish one consistent project state.
+  Consider grouping continuous edits in undo and redo.
+- Keep simulation independent of Qt and input devices. Reuse bounded
+  live work scheduling, safe coalescing, rejection of stale publications
+  and error recovery. Complete the last accepted state even when earlier
+  calculations are skipped. Future [Enclosure fields](enclosure.md#interactive-numeric-input-fields)
+  use the same contract with their own physical constraints.
 
 ### Project interface
 

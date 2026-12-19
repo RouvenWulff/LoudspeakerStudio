@@ -24,19 +24,22 @@ class _RepositoryLink(QLabel):
 
     _TEXT = "GitHub Repository"
 
-    def __init__(self, theme: Theme) -> None:
-        super().__init__(
-            f'<a href="{_REPOSITORY}" style="color: {theme.wordmark}">{self._TEXT}</a>'
-        )
+    def __init__(self) -> None:
+        super().__init__()
         self.setTextInteractionFlags(
             Qt.TextInteractionFlag.LinksAccessibleByMouse
             | Qt.TextInteractionFlag.LinksAccessibleByKeyboard
+        )
+        self.linkActivated.connect(self._open_repository)
+
+    def apply_theme(self, theme: Theme) -> None:
+        self.setText(
+            f'<a href="{_REPOSITORY}" style="color: {theme.wordmark}">{self._TEXT}</a>'
         )
         self.setStyleSheet(
             "QLabel {border: 1px solid transparent; padding: 3px 0;}"
             f"QLabel:focus {{border-color: {theme.accent};}}"
         )
-        self.linkActivated.connect(self._open_repository)
 
     def focusInEvent(self, event: QFocusEvent) -> None:
         super().focusInEvent(event)
@@ -62,7 +65,6 @@ class AboutDialog(QDialog):
     def __init__(self, parent: QWidget, logo: QPixmap, theme: Theme) -> None:
         super().__init__(parent)
         self.setWindowTitle(f"About {APP_NAME}")
-        self.setPalette(theme.palette())
         layout = QVBoxLayout(self)
         layout.setSizeConstraint(QLayout.SizeConstraint.SetFixedSize)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -103,12 +105,20 @@ class AboutDialog(QDialog):
         footer = QHBoxLayout()
         body.addSpacing(6)
         body.addLayout(footer)
-        self.repository = _RepositoryLink(theme)
+        self.repository = _RepositoryLink()
         footer.addWidget(self.repository)
         footer.addStretch()
         self.close_button = QPushButton("Close")
         self.close_button.setDefault(True)
         self.close_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.close_button.clicked.connect(self.accept)
+        footer.addWidget(self.close_button)
+        self.close_button.setFocus()
+        self.apply_theme(theme)
+
+    def apply_theme(self, theme: Theme) -> None:
+        self.setPalette(theme.palette())
+        self.repository.apply_theme(theme)
         self.close_button.setStyleSheet(
             f"QPushButton {{color: {theme.text}; background: {theme.header};"
             f"border: 1px solid {theme.accent}; padding: 6px 22px;"
@@ -119,6 +129,3 @@ class AboutDialog(QDialog):
             f"border-color: {theme.accent_hover};}}"
             f"QPushButton:pressed {{background: {theme.border};}}"
         )
-        self.close_button.clicked.connect(self.accept)
-        footer.addWidget(self.close_button)
-        self.close_button.setFocus()

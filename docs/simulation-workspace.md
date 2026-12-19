@@ -365,7 +365,7 @@ span, upper limit, angle range, interpolation and isobars. **Axis Settings…**
 also accepts custom angular limits. **Spatial Calculation Settings…**
 changes the global assumptions in every affected diagram.
 Phase 7.4 [layout options](product-requirements.md#diagram-configuration)
-will allow one, two, four or six diagrams.
+will provide eight arrangements for one to six diagrams.
 Changing layout or maximizing a panel must preserve existing results and
 inspection settings. Global layout preferences must stay separate from
 measurements and project files. Sonograms require directional coverage

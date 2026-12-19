@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from html import escape
 
-from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtCore import QMetaObject, QObject, QSize, Qt, QTimer, Slot
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -42,12 +42,14 @@ from .appearance import (
     PRODUCT,
     Theme,
     symbol,
+    system_theme,
     title_font,
 )
 from .crossover import CrossoverWorkspace
 from .diagram_workspace import DiagramWorkspace
 from .drivers import DriversWorkspace
-from .preferences import restore_window, save_window
+from .measurement_dialog import MeasurementDialog
+from .preferences import Appearance, restore_window, save_window
 from .project_actions import ProjectActions
 from .results import ResultsController
 from .workspace_sizes import SplitPreference
@@ -163,7 +165,15 @@ class MainWindow(QMainWindow):
         line = self.fontMetrics().height()
         self.setMinimumSize(max(820, 46 * line), max(600, 35 * line))
         restore_window(self, settings)
-        self.apply_theme(DARK)
+        self.appearance = Appearance.restore(settings)
+        self._theme: Theme
+        self._sync_appearance()
+        # Qt reports the scheme before it updates the platform palette.
+        self._scheme_connection: QMetaObject.Connection | None = (
+            QApplication.styleHints().colorSchemeChanged.connect(
+                self._system_changed, Qt.ConnectionType.QueuedConnection
+            )
+        )
         self._refresh()
         if self.session.path is None and not self.session.project.drivers:
             self._navigate(self.drivers)
@@ -212,14 +222,17 @@ class MainWindow(QMainWindow):
         view.addAction(self.reset_diagrams)
         self.axis_menu = view.addMenu("Crossover Axes")
         view.addSeparator()
-        themes = view.addMenu("Theme")
+        self.appearance_menu = view.addMenu("Appearance")
         group = QActionGroup(self)
+        self.system_action = self._action(
+            "System Default", lambda: self._choose_appearance(Appearance.SYSTEM)
+        )
         self.dark_action = self._action("Dark", lambda: self.apply_theme(DARK))
         self.light_action = self._action("Light", lambda: self.apply_theme(LIGHT))
-        for action in (self.dark_action, self.light_action):
+        for action in (self.system_action, self.light_action, self.dark_action):
             action.setCheckable(True)
             group.addAction(action)
-            themes.addAction(action)
+            self.appearance_menu.addAction(action)
 
         versions = self.menuBar().addMenu("V&ersion")
         self.delete_action = self._action("Delete Version…", self._delete)
@@ -339,17 +352,44 @@ class MainWindow(QMainWindow):
         self.crossover_width.reset()
 
     def _toggle_theme(self) -> None:
-        self.apply_theme(LIGHT if self.dark_action.isChecked() else DARK)
+        self.apply_theme(LIGHT if self._theme == DARK else DARK)
 
     def apply_theme(self, theme: Theme) -> None:
-        """Update widgets in place without touching project data or layout."""
+        """Select an explicit theme, including from the toolbar shortcut."""
+        self._choose_appearance(Appearance.LIGHT if theme == LIGHT else Appearance.DARK)
+
+    def _choose_appearance(self, choice: Appearance) -> None:
+        if self.appearance != choice:
+            self.appearance = choice
+            choice.save(self.files.settings)
+        self._sync_appearance()
+
+    @Slot()
+    def _system_changed(self) -> None:
+        if self._scheme_connection is not None and self.appearance == Appearance.SYSTEM:
+            self._sync_appearance()
+
+    def _sync_appearance(self) -> None:
+        if self.appearance == Appearance.SYSTEM:
+            self.system_action.setChecked(True)
+            theme = system_theme()
+        elif self.appearance == Appearance.LIGHT:
+            self.light_action.setChecked(True)
+            theme = LIGHT
+        else:
+            self.dark_action.setChecked(True)
+            theme = DARK
+        if getattr(self, "_theme", None) == theme:
+            return
         self._theme = theme
         QApplication.setPalette(theme.palette())
-        self.dark_action.setChecked(theme == DARK)
-        self.light_action.setChecked(theme == LIGHT)
         self.theme_action.setText(
             "Switch to light theme" if theme == DARK else "Switch to dark theme"
         )
+        self.theme_action.setToolTip(self.theme_action.text())
+        toggle = self.toolbar.widgetForAction(self.theme_action)
+        if toggle:
+            toggle.setAccessibleName(self.theme_action.text())
         self.theme_action.setIcon(symbol("light" if theme == DARK else "dark", theme))
         self.rename_action.setIcon(symbol("rename", theme))
         self.new_action.setIcon(symbol("project", theme))
@@ -384,6 +424,10 @@ class MainWindow(QMainWindow):
         self.crossover.apply_theme(theme)
         self.diagrams.apply_theme(theme)
         self.drivers.apply_theme(theme)
+        for about in self.findChildren(AboutDialog):
+            about.apply_theme(theme)
+        for importer in self.findChildren(MeasurementDialog):
+            importer.apply_theme(theme)
 
     def _finish_edits(self) -> None:
         self.drivers.editor.finish()
@@ -494,6 +538,9 @@ class MainWindow(QMainWindow):
             self.crossover.canvas.remember_view()
             save_window(self, self.files.settings)
             self.results.shutdown()
+            if self._scheme_connection is not None:
+                QObject.disconnect(self._scheme_connection)
+                self._scheme_connection = None
             if self.session.on_change == self._refresh:
                 self.session.on_change = None
             event.accept()

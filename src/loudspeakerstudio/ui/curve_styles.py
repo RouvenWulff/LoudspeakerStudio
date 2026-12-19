@@ -1,9 +1,12 @@
 """Curve identities independent of visibility, menu order and plot position."""
 
+import re
 from functools import lru_cache
+from uuid import UUID
 
 from PySide6.QtGui import QColor
 
+from loudspeakerstudio.models import DriverElement
 from loudspeakerstudio.simulation.partial import (
     AVAILABLE_DI,
     HORIZONTAL,
@@ -16,10 +19,11 @@ from loudspeakerstudio.simulation.partial import (
 from .appearance import DARK, Theme
 from .spatial_details import AAEA
 
-# Light, Dark. The reference is shared by the acoustic sum and zero degrees.
-REFERENCE = ("#202832", "#F0F3F6")
+# Light, Dark. Spatial reference traces retain their own established colors.
+REFERENCE = ("#202832", "#E8EDF2")
+_ON_AXIS = ("#202832", "#F0F3F6")
 SPATIAL = {
-    "On Axis": REFERENCE,
+    "On Axis": _ON_AXIS,
     "Listening Window": ("#16803C", "#65D982"),
     LW_PARTIAL: ("#087845", "#53DDA4"),
     AAEA: ("#175BC4", "#599FFF"),
@@ -37,11 +41,40 @@ SPATIAL = {
     "PIR": ("#706100", "#DEDC63"),
 }
 DRIVERS = (
-    ("#006F85", "#56D6EA"),
-    ("#B51A76", "#FF79BD"),
-    ("#39780F", "#98DD68"),
-    ("#394DBB", "#94A1FF"),
+    ("#245BCD", "#669DFF"),
+    ("#C45100", "#FFAB52"),
+    ("#008354", "#52CE96"),
+    ("#7741BC", "#B397F5"),
+    ("#BC3044", "#F27B82"),
+    ("#827200", "#D9C85C"),
 )
+IMPEDANCE_RANK = 0
+
+
+def driver_ranks(
+    parts: tuple[DriverElement, ...], previous: dict[UUID, int]
+) -> dict[UUID, int]:
+    """Reserve numbered schematic identities even when a branch is inactive."""
+    ranks: dict[UUID, int] = {}
+    used: set[int] = set()
+    for part in parts:
+        # The editor assigns D1, D2, ... and reuses holes on insertion.
+        match = re.fullmatch(r"[Dd]([1-9][0-9]{0,8})", part.reference.strip())
+        if match and (rank := int(match[1]) - 1) not in used:
+            ranks[part.component_id] = rank
+            used.add(rank)
+    # Imported or hand-built circuits can have other labels. Keep surviving
+    # instances in place before allocating free slots in stored circuit order.
+    for part in parts:
+        key = part.component_id
+        if key not in ranks and key in previous and previous[key] not in used:
+            ranks[key] = previous[key]
+            used.add(previous[key])
+    free = (n for n in range(len(parts)) if n not in used)
+    for part in parts:
+        if part.component_id not in ranks:
+            ranks[part.component_id] = next(free)
+    return ranks
 
 
 def themed(pair: tuple[str, str], theme: Theme) -> QColor:
@@ -108,7 +141,7 @@ def _light_angle(offset: float) -> str:
 def angular(angle: float, theme: Theme, *, inventory: bool = False) -> QColor:
     """Advance by the golden angle per five degrees, sharing signed pairs."""
     if angle == 0:
-        return themed(REFERENCE, theme)
+        return themed(_ON_AXIS, theme)
     period = 5 * 360 / _HUE_STEP
     offset = 360 * ((abs(angle) % period) / period)
     if theme != DARK and not inventory:
@@ -121,4 +154,5 @@ def angular(angle: float, theme: Theme, *, inventory: bool = False) -> QColor:
 def driver(rank: int, theme: Theme) -> QColor:
     if rank < len(DRIVERS):
         return themed(DRIVERS[rank], theme)
-    return QColor(_ink((187 + 137 * rank) % 360, theme == DARK))
+    hue = (187 + _HUE_STEP * (rank - len(DRIVERS))) % 360
+    return QColor(_ink(hue, theme == DARK))

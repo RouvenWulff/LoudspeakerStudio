@@ -142,11 +142,16 @@ def test_sweep_and_phase(qtbot: QtBot, theme: Theme) -> None:
             == curve.color(theme)
         )
         assert item.opts["pen"].widthF() == left[0].opts["pen"].widthF()
+    # Palette A separates the system sum from the protected 0° reference.
+    system, on_axis = (
+        ("#e8edf2", "#f0f3f6") if theme == DARK else ("#202832", "#202832")
+    )
+    assert d.phase.curves[-1].color(theme).name() == system
     for plane, menu in w.results.angle_menus.items():
         assert len({c.color(theme).name() for c in menu.available.values()}) == len(
             {abs(a) for a in SWEEPS[plane]}
         )
-        assert menu.available[0].color(theme) == d.phase.curves[-1].color(theme)
+        assert menu.available[0].color(theme).name() == on_axis
     assert w.results.angle_menus[H].available[-30].color(
         theme
     ) == w.results.angle_menus[V].available[-30].color(theme)

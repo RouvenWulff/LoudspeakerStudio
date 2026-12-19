@@ -188,6 +188,25 @@ class MeasurementDialog(QDialog):
         self.submit.clicked.connect(self.accept)
         t.itemChanged.connect(self._edit)
         t.currentCellChanged.connect(self._select)
+        self.apply_theme(theme)
+        self._select()
+        self.refresh()
+        self.ensurePolished()
+        self._expand(False)
+
+    def apply_theme(self, theme: Theme) -> None:
+        self.theme = theme
+        self.toggle.setIcon(
+            symbol("down" if self.toggle.isChecked() else "right", theme)
+        )
+        # Keep active editors and the user's uncommitted input intact.
+        with QSignalBlocker(self.table):
+            for row in self.plan.rows:
+                color = QColor(theme.text if row.included else theme.muted)
+                for col in range(self.table.columnCount()):
+                    item = self.table.item(row.index, col)
+                    if item:
+                        item.setForeground(color)
         self.setStyleSheet(
             f"QDialog {{background:{theme.background};}}"
             f"QTableWidget, QPlainTextEdit, QLineEdit, QComboBox "
@@ -208,10 +227,6 @@ class MeasurementDialog(QDialog):
             f"QLineEdit:focus,QComboBox:focus,QPushButton:focus,QTableWidget:focus "
             f"{{border:1px solid {theme.accent};}}"
         )
-        self._select()
-        self.refresh()
-        self.ensurePolished()
-        self._expand(False)
 
     def _bulk(self, included: bool | None) -> None:
         if included is None:

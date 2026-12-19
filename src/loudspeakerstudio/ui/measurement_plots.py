@@ -15,7 +15,7 @@ from loudspeakerstudio.models import AcousticMeasurement
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
-from .curve_styles import angular, driver, themed
+from .curve_styles import IMPEDANCE_RANK, angular, driver, themed
 from .diagram_view import Samples
 from .inspection_overlay import number
 from .interactive_diagram import InteractiveDiagram
@@ -27,9 +27,11 @@ def _on_axis(record: Measurement) -> bool:
 
 def _color(record: Measurement, rank: int, theme: Theme) -> QColor:
     """Assign hues before filtering. Reserve amber for measured zero degrees."""
+    if not isinstance(record, AcousticMeasurement):
+        return driver(IMPEDANCE_RANK, theme)
     if _on_axis(record):
         return themed(("#AC5500", "#FFC260"), theme)
-    if isinstance(record, AcousticMeasurement) and record.angle_deg is not None:
+    if record.angle_deg is not None:
         return angular(record.angle_deg, theme, inventory=True)
     return driver(rank, theme)
 

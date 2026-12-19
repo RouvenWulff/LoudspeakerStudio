@@ -367,11 +367,11 @@ checks remain open unless separately confirmed.
 
 ## Future evaluation
 
-- When Phase 7.4 introduces maximized diagrams, evaluate adaptive raster
+- In 7.4-E, following the 7.4-C layout work, evaluate adaptive raster
   resolution against the fixed 960 × 361 grid. Compare detail, gaps,
   contour placement, update time and memory at different display scales.
   Keep the scientific sampling rules and cursor independent of pixel density.
-- In a future performance review, repeat the same edits on each three-way
+- In 7.4-E, repeat the same edits on each realistic two-, three-
   and four-way project with and without visible sonograms. Hold the
   network, directional data, settings and window size constant. The
   current multi-way timings include sonograms and cannot isolate their

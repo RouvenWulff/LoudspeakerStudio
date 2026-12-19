@@ -123,7 +123,11 @@ dividers to resize panels. Crossover initially divides the available
 width 40% for editing and 60% for diagrams. Both workspaces remember
 manual divider positions on this computer across projects and restarts.
 **View** controls Crossover's properties area,
-the active workspace's layout reset and the light or dark theme.
+the active workspace's layout reset and **Appearance**. **System Default**
+follows the desktop where supported and uses Dark when Qt cannot detect
+a preference. Select **Light** or **Dark** to keep a fixed theme across
+restarts. The sun/moon button saves the opposite of the visible theme.
+[Appearance and curve colors](docs/appearance.md) are local to the application.
 
 Open **Drivers** and use **+** to add an empty project driver. Edit its
 name, manufacturer, model, classification, Thiele-Small parameters,

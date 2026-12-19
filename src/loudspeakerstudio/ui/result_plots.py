@@ -55,10 +55,10 @@ class Curve:
     def color(self, theme: Theme) -> QColor:
         if self.metric:
             return themed(SPATIAL[self.metric], theme)
-        if self.total:
-            return themed(REFERENCE, theme)
         if self.angle is not None:
             return angular(self.angle, theme)
+        if self.total:
+            return themed(REFERENCE, theme)
         return driver(self.rank, theme)
 
 

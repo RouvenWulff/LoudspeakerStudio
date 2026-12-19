@@ -29,6 +29,37 @@ Keep the main tasks inside the workspace. Follow established keyboard and
 mouse conventions, support both themes and adapt to small windows and high
 pixel densities. Earlier interactive previews are conceptual references.
 
+## Interactive Numeric Input Fields
+
+Reuse the [7.4-F interaction](product-requirements.md#interactive-numeric-input-fields)
+when the future Enclosure workspace is developed. The shared input
+behavior is planned before the external Alpha. Major Enclosure work
+follows that release and requires separate scientific validation.
+
+These are proposed starting values for usability trials. Choose fine
+increments individually where meaningful. Respect supported units,
+valid physical limits and engineering constraints.
+
+| Parameter | Regular step | Coarse step |
+| --- | ---: | ---: |
+| Cabinet height | 1 mm | 10 mm |
+| Cabinet width | 1 mm | 10 mm |
+| Cabinet depth | 1 mm | 10 mm |
+| Material thickness | 1 mm | 5 mm |
+| Port length | 1 mm | 10 mm |
+| Port diameter | 1 mm | 5 mm |
+| IHA volume | 0.1 L | 1 L |
+| Input voltage | 0.1 V | 1 V |
+| Input power | 1 W | 10 W |
+
+After an accepted edit, give immediate feedback for supported dependent
+quantities. These include gross and net internal volume, individual
+displacement contributions, bass reflex tuning, acoustic frequency
+response, f3, f6 and f10 markers, port velocity, cone excursion, maximum
+SPL, internal standing-wave frequencies and internal Helmholtz absorber
+behavior. Update other results only where the scientific model supports
+them. Keep all research and validation requirements below.
+
 ## Drivers and model scope
 
 Keep Thiele-Small parameters and related specifications on the project

@@ -2,7 +2,8 @@
 
 The [native feedback corrections](#native-feedback-corrections) follow
 the first Apple Silicon visual review. The table below describes the
-current implementation. Earlier measurements are retained separately.
+7.3-A.2 implementation. [Phase 7.4-A](appearance.md) supersedes its
+driver and Sum colors. Earlier measurements are retained separately.
 
 The original comparison used the uncommitted 7.3-A.1
 workspace. Both local and remote main were still at `a7eb48c` during

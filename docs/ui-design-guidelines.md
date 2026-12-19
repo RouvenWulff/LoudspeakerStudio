@@ -43,8 +43,11 @@ resizing must preserve the project modified flag and splitter preferences.
 
 ## Appearance selection in Phase 7.4-A
 
+The owner [accepted the appearance and Palette A](appearance.md#native-acceptance)
+on Apple Silicon macOS. Keep the cross-platform checks below.
+
 The [approved appearance preferences](product-requirements.md#appearance-preferences-in-phase-74-a)
-will replace the session-only theme selector. In **View → Appearance**,
+replace the session-only theme selector. In **View → Appearance**,
 show **System Default**, **Light** and **Dark** as mutually exclusive
 choices. The check mark represents the saved preference. When following
 the system, leave **System Default** checked as the effective colors change.
@@ -62,8 +65,9 @@ across workspaces and diagram resets on macOS, Windows and Linux.
 
 ### Color and branding
 
-Phase 7.3.1 starts in dark mode and offers light mode in the header and
-**View → Theme**. Theme selection is local to the session. Define colors in
+Follow the system by default. Display Dark if Qt reports Unknown.
+See [application appearance](appearance.md) for role assignments.
+Define colors in
 [`ui/appearance.py`](../src/loudspeakerstudio/ui/appearance.py). Use the Qt palette
 for standard widgets and scoped styles for workspace controls. Apply the
 same colors to custom painting and PyQtGraph.
@@ -532,8 +536,9 @@ including keyboard shortcuts. Keep visibility local to the diagram.
 Use consistent hues for equal signed angles across planes and highlight 0°
 with a heavier neutral trace. Shorten Horizontal or Vertical to H or V and
 Acoustic Phase to Phase when necessary. Use H Dir. or V Dir. at minimum width. Keep both columns equally usable.
-Use the Spinorama context menu for spatial settings. In narrow Spinorama
-and Directivity headers the menu symbol replaces the Curves text.
+Use the Spinorama context menu for spatial settings. Through 7.4-A,
+narrow Spinorama and Directivity headers can substitute a menu symbol.
+The [approved 7.4-B header](#diagram-headers-in-phase-74) keeps Curves visible.
 Keep **Curves** stationary and enabled through compatible recalculations.
 While waiting, offer only visibility preferences for the next result.
 Use the [Spinorama index display](simulation-workspace.md#spinorama-index-display)
@@ -564,6 +569,30 @@ Synchronize the check mark and polarity field. Show upright + above and
 and move them with their terminals on rotation. Keep the name unchanged.
 Keep measurement management in Drivers.
 
+## Interactive Numeric Input Fields
+
+The planned [7.4-F interaction](product-requirements.md#interactive-numeric-input-fields)
+applies across workspaces before the external Alpha. Keep direct entry
+and Up/Down available. Offer meaningful coarse steps with Shift and fine
+steps with Command on macOS or Control on Windows and Linux. Preserve
+native text shortcuts and assistive technology conventions.
+
+Accept wheel steps only over a field the user deliberately focused by
+click or keyboard navigation. Hover alone must allow parent scrolling.
+Automatic focus after component selection does not arm adjustments.
+Discard residual motion when pointer or focus moves, or a menu or dialog
+opens or closes. Never transfer trackpad momentum to another field.
+Test a fresh intentional gesture after each interruption. Preserve direct
+wheel adjustments and dragging on the schematic.
+
+Match Component Properties to schematic E6, E12 and E24 preferred
+values across decade boundaries. Use physical steps for continuous
+fields such as DCR and ESR. Show the unit and accepted value immediately.
+Keep text, designations, selections and tolerance menus independent.
+Check rapid input, invalid edits, recovery and agreement between the
+last field value, symbol, saved project and final simulation.
+Apply the same rules to [future cabinet controls](enclosure.md#interactive-numeric-input-fields).
+
 ## Future capabilities
 
 Configurable diagram layouts and calculated tolerance overlays remain future work.
@@ -587,22 +616,34 @@ Use **Spinorama** for the [six related curves](product-requirements.md#spinorama
 CTA-2034 names the method. Include **Predicted In-Room Response** as PIR.
 Distinguish standard results, estimates and insufficient coverage.
 
-Phase 7.4 will extend the current title menus. Use a compact layout selector
-that leaves the plotting area available. Offer one full-size view, two
-stacked vertically, four in a 2 × 2 grid or six in two columns and three
-rows as proposed defaults. Let each position select its own working type.
-Include frequency response, impedance, acoustic and electrical phase,
-power response, directivity index, horizontal and vertical directivity
-and sonograms, electrical transfer functions and group delay as each
-becomes functional. Omit unsupported types from the selector.
+The approved future **7.4-C** selector uses accurate miniatures for the
+[eight arrangements](product-requirements.md#diagram-configuration).
+Show 2 × 3 (default), 2 × 2, 1 + 4, 1 + 2, 2 + 1, 1 × 3, 1 × 2 and
+1 × 1. Exclude 2 × 1. Mark the active layout clearly, add names where
+helpful and support keyboard, pointer and accessible default restoration.
+Keep each position's type independently selectable. Offer working types
+only and retain temporarily hidden configurations.
 
-Double-click a diagram header or use its compact maximize/restore icon
-to fill the diagram workspace temporarily. Both actions must also restore
-the previous layout. Preserve each diagram's axes, visible curves and
-inspection tools. Layout changes leave simulation results unchanged.
-Restore the preferred layout and type arrangement across restarts and
-project changes from global user preferences. Keep these choices separate
-from project data and original measurements.
+Double-click an unused header area or use the context menu to maximize
+and restore. Escape restores. Keep the editor usable and recover the exact
+previous arrangement, curves, axes and inspection tools. In both temporary
+maximization and persistent 1 × 1, attach the header directly below
+navigation. Center only the plot in the remaining area when useful for
+approximately 4:3. Allow modest margins without distortion, clipping or
+illegible labels. Keep frequency navigation and inspection synchronized.
+
+**7.4-D** provides adjustable splitters. Use clickable titles to select
+diagram types. Restore the chosen layout, assignments, per-diagram display
+preferences, hidden configurations and splitter proportions across
+restarts and projects. Reset Diagram Layout returns to the standard grid,
+assignments and divider proportions without changing unrelated preferences.
+Leave diagram drag and drop for possible review after external Alpha
+feedback. Named presets may follow. Avoid floating docks or unlimited panels.
+
+**7.4-E** must keep enlarged high-DPI sonograms sharp with bounded
+adaptive rasters, shared results and inactive image release. Test resizing
+on the same realistic two-, three- and four-way systems with sonograms
+shown and hidden. Preserve Turbo as default and retain the science.
 
 For the separate Phase 7.3-B sonogram types, retain the logarithmic frequency
 axis and identify the angle plane. Label the color scale and legend with
@@ -622,8 +663,7 @@ six default diagrams and keep wrapped **Acoustic Phase** separate. Use
 **Curves** for a flat list of system and active filtered driver responses.
 Initially show the system alone. Keep the zero reference subtle. Identify
 the source in [delay inspection](group-delay.md) and show time in ms.
-Retain existing colors until the separately approved
-[Palette A](product-requirements.md#scientific-curve-palette-a) work in Phase 7.4.
+Use [Palette A](product-requirements.md#scientific-curve-palette-a).
 Match SPL driver colors and Sum styling. Keep valid negative values and
 show gaps for unavailable results. Reuse navigation, Measurement Cursor,
 diagram-specific Data Tips and dynamic highlighting.
@@ -660,15 +700,17 @@ Preserve optimized cursor and highlighting behavior across view changes.
 
 #### Diagram headers in Phase 7.4
 
-The approved Phase 7.4 layout reduces header clutter. Align the title
-left, one compact primary selector where relevant in the center and
-the applicable unit right. Anchor the center independently of title
-length and reserve space so changing values and modes never shift controls.
+The approved **7.4-B** design keeps the clickable title and dropdown
+indicator on the left, **Curves** as visible text in the center where
+applicable, the unit on the right and a grouped **− / +** pair for range
+changes where available. Keep frequent actions directly accessible.
+This replaces earlier proposals to drop Curves or the range buttons.
+Keep positions stable across changing values, modes and title lengths.
 
-- Retire permanent + and − range buttons. Keep existing mouse and
-  keyboard operations and discoverable context-menu actions for range
-  adjustment, **Axis Settings** and **Reset View**. No operation should
-  depend on an undocumented shortcut.
+- Keep keyboard and pointer access, **Axis Settings** and **Reset View**.
+  Retain specialized settings in their menus, including sonogram options.
+  Avoid extra permanent icons, decoration and a maximize button.
+  Exclude interactive controls from double-click maximization.
 - Use **Curves · Positive**, **Curves · Negative** or **Curves · Both**
   for Directivity. Group mode choices separately from individual curves
   and **Show All**. Retain each plane's saved mode, Positive on first use,
@@ -841,7 +883,7 @@ The editor paints the rectangle in the foreground with a dashed pen and
 a brush at alpha 30/255. Keep the grid and the drawing visible beneath it.
 See the [rendered checks](error-presentation.md#schematic-rendering).
 
-Use the [semantic palette and widths](visual-refinements.md#curve-styles)
+Use [Palette A](appearance.md) and the [spatial styles](visual-refinements.md#curve-styles)
 for curves, menu keys and inspection. Keep solid blue AAEA and solid
 level traces, including estimates. Preserve explicit estimate labels
 and dashed indices. Keep the signed Directivity convention. Revisit

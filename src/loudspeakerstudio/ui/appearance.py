@@ -1,4 +1,4 @@
-"""Session-local colors and compact toolbar symbols for the engineering workspace."""
+"""Application colors and compact toolbar symbols for the engineering workspace."""
 
 from dataclasses import dataclass
 from pathlib import Path
@@ -154,6 +154,12 @@ _SYMBOLS = {
     "M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5",
     "dark": "M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z",
 }
+
+
+def system_theme() -> Theme:
+    """Read the platform hint independently of our palette. Unknown keeps dark."""
+    scheme = QApplication.styleHints().colorScheme()
+    return LIGHT if scheme == Qt.ColorScheme.Light else DARK
 
 
 def symbol(name: str, theme: Theme) -> QIcon:

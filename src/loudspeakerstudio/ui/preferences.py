@@ -21,6 +21,25 @@ from loudspeakerstudio.simulation.partial import LW_PARTIAL, PARTIAL_NAMES
 _OPTIONAL = frozenset(PARTIAL_NAMES) - {LW_PARTIAL}
 
 
+class Appearance(StrEnum):
+    """The user's choice, independent of the current desktop colors."""
+
+    SYSTEM = "system"
+    LIGHT = "light"
+    DARK = "dark"
+
+    @classmethod
+    def restore(cls, store: QSettings) -> "Appearance":
+        value = store.value("appearance/preference")
+        try:
+            return cls(value) if isinstance(value, str) else cls.SYSTEM
+        except ValueError:
+            return cls.SYSTEM
+
+    def save(self, store: QSettings) -> None:
+        store.setValue("appearance/preference", self.value)
+
+
 class Side(StrEnum):
     BOTH = "Both"
     POSITIVE = "Positive"

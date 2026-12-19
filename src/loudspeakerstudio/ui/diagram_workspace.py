@@ -178,11 +178,13 @@ class DiagramWorkspace(QWidget):
         old.release_results()
         self.kinds[position] = kind
         self.store.setValue(assignment(position), kind.value)
+        created = (position, kind) not in self._shells
         panel = self._mount(position)
         self.axes.mount(panel)
         panel.inspection.cursor.setChecked(cursor)
         self._link()
-        panel.apply_theme(self.theme)
+        if created or panel.theme != self.theme:
+            panel.apply_theme(self.theme)
         if self.replaced:
             self.replaced(position)
         panel.show()
@@ -198,6 +200,10 @@ class DiagramWorkspace(QWidget):
         self.theme = theme
         self.setStyleSheet(f"#diagrams {{background: {theme.border}}}")
         for panel in self.panels:
+            # Menu swatches are rendered on opening and would keep the old inks.
+            button = panel.selector.curves
+            if button and button.menu() and button.menu().isVisible():
+                button.menu().close()
             panel.apply_theme(theme)
 
     def first(self, kind: Kind) -> SolvedDiagram:

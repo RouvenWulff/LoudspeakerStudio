@@ -89,9 +89,11 @@ def test_launch_from_another_directory_and_exit_cleanly(tmp_path: Path) -> None:
     program = """
 import runpy
 from importlib.metadata import version
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication
+from loudspeakerstudio.ui import project_actions
+project_actions.QSettings = lambda *_: QSettings("ui.ini", QSettings.Format.IniFormat)
 app = QApplication([])
 def verify():
     from loudspeakerstudio.ui.about import AboutDialog

@@ -64,13 +64,14 @@ its own visual design. Do not copy proprietary assets or implementation details.
 
 ### Appearance preferences in Phase 7.4-A
 
-Approved for future implementation. Provide exactly one checked option in
+Natively accepted by the owner on Apple Silicon macOS. Provide exactly one checked option in
 **View → Appearance** across the application.
 
 - **System Default** is the initial preference for new installations and
   the safe fallback for missing or invalid settings. Resolve the effective
   theme from the operating system at startup. Follow supported appearance
-  changes while running, keeping **System Default** stored and checked.
+  changes while running, keeping **System Default** selected. When Qt
+  reports an unknown scheme, display Dark and keep following the system.
 - **Light** and **Dark** apply immediately and persist across restarts.
   Ignore operating system changes while an explicit choice is active.
   Returning to **System Default** immediately resumes system tracking.
@@ -469,6 +470,42 @@ controls, keyboard adjustment and direct interaction in the schematic.
 Switching series must leave the current value intact. The user decides whether
 to round it. Series selection and tolerance are independent.
 
+### Interactive Numeric Input Fields
+
+**Phase 7.4-F** is approved for development before the initial external
+Alpha. Provide a shared interaction model for suitable physical numeric
+fields. Preserve precise direct entry under each field's existing rules.
+Support Up and Down, wheel and high-resolution trackpad input. Where
+meaningful, Shift selects coarse steps and Command on macOS or Control
+on Windows and Linux selects fine steps. Preserve system accessibility,
+platform shortcuts and text editing.
+
+Wheel changes require both intentional focus by click or keyboard
+navigation and the pointer over that field. Unfocused controls let the
+parent scroll. Follow the [focus and gesture rules](ui-design-guidelines.md#interactive-numeric-input-fields)
+and preserve direct wheel editing on the schematic.
+
+In Component Properties include resistance, capacitance, inductance,
+inductor DCR, capacitor ESR where available and other suitable physical
+quantities. Reuse schematic stepping, preferred numbers, unit conversion,
+formatting and decade transitions. Keep manual entry independent of the
+series. For E12, one step from 0.68 mH gives 0.82 mH up or 0.56 mH down.
+For a continuous DCR field, 0.33 Ω might step to 0.34 Ω or 0.32 Ω.
+Exclude designations, text, enumerations and tolerance menus.
+
+Accepted adjustments update the field, schematic label and project
+together. Give immediate feedback for single steps. Keep scrolling
+responsive through the established background simulation coordination,
+bounded queues, stale-result rejection and stable diagram presentation.
+Coalesce safe intermediate work while always completing the final value
+or showing its validation or calculation error. Preserve scientific checks
+and recovery. Prevent accumulated rounding drift. Consider one undo/redo
+group per continuous adjustment gesture within the editing architecture.
+
+Reuse the [same behavior](architecture.md#interactive-numeric-input-fields)
+for [future Enclosure inputs](enclosure.md#interactive-numeric-input-fields)
+when the corresponding models have been validated.
+
 ### Future schematic label spacing
 
 In the two-way native review, the L4 value almost touched driver D2.
@@ -818,9 +855,10 @@ estimation. The following scope includes future diagram work.
    on Apple Silicon. Keep the extended native resource checks open.
 9. **7.3.1** delivered [conventional Group Delay](group-delay.md), accepted
    by the product owner on Apple Silicon macOS.
-10. **7.4** extends selection to 1, 2, 4 and 6 diagram layouts,
-    maximization, coordinated axes and full header simplification.
-    **7.4-A** includes [persistent appearance preferences](#appearance-preferences-in-phase-74-a).
+10. **7.4-A** delivered [appearance preferences](#appearance-preferences-in-phase-74-a)
+    and [Palette A](#scientific-curve-palette-a), accepted on Apple Silicon macOS.
+    **7.4-B through E** cover [headers, layouts, splitters, persistence and adaptive rendering](#diagram-configuration).
+    **7.4-F** adds [interactive numeric input fields](#interactive-numeric-input-fields) before the external Alpha.
 11. **7.5** integrates snapshots, overlays and comparisons into Crossover.
 
 Integrate and validate the science and complete native acceptance at
@@ -943,16 +981,26 @@ before implementation. No selector, model field or migration ships in 7.3.1.
 
 ### Diagram configuration
 
-**Approved for Phase 7.4 – Configurable Diagram Workspace.** Provide a
-compact layout selector that preserves plot space. The following
-arrangements are proposed defaults.
+Phase 7.4-A retains the standard six positions. The following decisions
+are approved for later packages. Implementation requires separate approval.
 
-| Diagram count | Arrangement |
-| ---: | --- |
-| 1 | One full-size view |
-| 2 | Two vertically stacked views |
-| 4 | Two columns by two rows |
-| 6 | Two columns by three rows |
+**7.4-B** keeps the [compact header controls](#consistent-diagram-headers-and-controls).
+
+**7.4-C** provides a graphical selector. Use accurate miniature views,
+an unmistakable active state, names where useful, mouse and keyboard
+access and an accessible return to the default. Exclude the side-by-side
+2 × 1 layout. Offer exactly these eight arrangements.
+
+| Layout | Arrangement |
+| --- | --- |
+| 2 × 3 | Two columns and three rows, the current default |
+| 2 × 2 | Four equal panels |
+| 1 + 4 | Full-width upper panel above a two-by-two grid |
+| 1 + 2 | Full-width upper panel above two smaller panels |
+| 2 + 1 | Two smaller panels above a full-width lower panel |
+| 1 × 3 | Three full-width panels stacked vertically |
+| 1 × 2 | Two full-width panels stacked vertically |
+| 1 × 1 | One panel |
 
 Let users select the type independently in each position, including
 multiple instances of one type. Offer only implemented views. Candidates
@@ -962,24 +1010,42 @@ horizontal and vertical sonograms, electrical transfer functions and
 group delay. Never add a placeholder to fill the list.
 An implemented view with insufficient measurements must explain the gap.
 
-Support rearranging and resizing diagrams, independent or synchronized axes,
-curve visibility and interactive legends. Double-clicking a diagram header
-or using a compact maximize/restore icon temporarily fills the diagram
-workspace with that diagram. Restore the prior arrangement, axis settings,
-visible curves and inspection tool settings. Reuse existing results.
-Presentation changes must leave the electrical and acoustic results intact.
+Keep independent and synchronized axes, curve visibility and interactive
+legends. Double-click a noninteractive header area or use the context
+menu to maximize and restore. Escape restores too. Keep the crossover
+editor visible and fully usable. Restore the exact previous layout,
+axes, visible curves and inspection state. Reuse scientific results.
 
-Store the preferred layout and the type in each position as global user
-preferences. Restore them at application startup and when opening another
-project. Allow a return to the default arrangement. Keep temporary
-maximization separate from the preferred layout. Neither a layout change
-nor a type selection may modify project data or original recordings.
+In both the chosen 1 × 1 layout and temporary maximization, keep the
+header directly below workspace navigation. Center only the chart in
+the remaining space as needed for approximately 4:3. Allow margins,
+avoid excessive empty space and favor readable labels without clipping
+or distortion. Retain linked frequency navigation and inspection.
+
+**7.4-D** adds adjustable splitters between diagrams and local
+persistence. Restore the selected layout, per-position assignments,
+individual display preferences, splitter proportions and temporarily
+hidden configurations across restarts and projects. Use the existing
+clickable titles for type selection.
+Keep temporary maximization separate. Reset Diagram Layout restores
+the standard arrangement and default dividers without touching unrelated
+preferences. Preserve project data and original measurements. Consider
+named presets later. Exclude unrestricted floating docks and unlimited
+diagram creation. Diagram exchange by drag and drop is an optional
+enhancement to reconsider after external Alpha feedback. It is outside
+Phase 7.4 and imposes no requirement on the initial Alpha.
+
+**7.4-E** adapts enlarged sonogram rasters to chart size and pixel density.
+Share scientific data, bound caches and raster memory, release inactive
+images and avoid repeated calculation while resizing. Compare identical
+realistic two-, three- and four-way systems with and without visible
+sonograms. Retain the scientific model and Turbo default.
 
 #### Scientific curve Palette A
 
-The owner selected Palette A after interactive visual review. Phase 7.4
-will apply these quieter colors in place of the saturated default cyan
-and magenta. Production colors remain unchanged in 7.3.1.
+The owner explicitly accepted Palette A visually on Apple Silicon
+macOS. Phase 7.4-A applies these colors to compatible system and
+filtered driver responses. See [identity and visual checks](appearance.md).
 
 | Role | Dark Theme | Light Theme |
 | --- | --- | --- |
@@ -999,10 +1065,11 @@ future Excess Group Delay. Match identification, Data Tips, cursor markers
 and highlighting to the curve. Fit future snapshots and comparisons into
 the same hierarchy.
 
-During implementation define how identities scale beyond six drivers.
-Evaluate color vision accessibility and thin, overlapping curves in both
-themes. Supplement color with labels or line styles where needed. Review
-the running application visually before accepting Phase 7.4. Separate
+Use stable schematic identities before filtering. Keep slots beyond six
+distinct where possible using a deterministic hue progression. Evaluate
+thin overlapping curves and color vision accessibility in both themes.
+Review the running application before acceptance and consider additional
+labels or line patterns if needed. Separate
 approval is required to change Spinorama scientific colors, angular
 Directivity gradients, Turbo or Classic sonograms, schematic interaction
 colors, diagnostics and warnings, branding or navigation accents.
@@ -1046,10 +1113,14 @@ layouts. See the [width and scaling checks](ui-design-guidelines.md#frequency-gr
 
 #### Consistent diagram headers and controls
 
-Phase 7.4 will reduce permanent controls across measurement and simulation
-diagrams. Use a left title, a compact centered primary selector where
-relevant and the unit on the right. Keep placement stable across states.
-Replace the permanent + and − buttons with discoverable range actions.
+Phase 7.4-B preserves the clickable title and dropdown indicator,
+visible **Curves** text button, visually grouped **−** and **+** controls
+where applicable, and the appropriate unit. Keep the title left, the
+primary selector centered where relevant and the unit on the right.
+Keep placement stable across states. Keep frequent actions direct
+and specialized settings in their menus, including sonogram settings.
+Keep interactive controls out of maximize gestures and omit a permanent
+maximize icon. This supersedes earlier proposals to remove these controls.
 Retain mouse and keyboard operation, **Axis Settings** and **Reset View**.
 Combine direction mode and visibility in one menu per Directivity plot.
 Show the active mode on its button. Preserve the approved

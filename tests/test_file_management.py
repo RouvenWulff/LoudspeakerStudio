@@ -354,7 +354,7 @@ def test_scaled_import_and_application_quit(tmp_path: Path) -> None:
     """A fresh Qt process is needed to change display scaling and run Quit."""
     program = """
 from pathlib import Path
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtWidgets import QApplication,QMessageBox
 from loudspeakerstudio.application.measurement_import import ImportPlan
 from loudspeakerstudio.application.measurement_target import Group
@@ -362,6 +362,8 @@ from loudspeakerstudio.ui.appearance import LIGHT
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.measurement_dialog import MeasurementDialog
 
+from loudspeakerstudio.ui import project_actions
+project_actions.QSettings = lambda *_: QSettings("ui.ini", QSettings.Format.IniFormat)
 app=QApplication([])
 font=app.font()
 font.setPointSize(17)

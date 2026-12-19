@@ -1,5 +1,55 @@
 # Development status
 
+## Phase 7.4-A – completed and accepted on Apple Silicon
+
+The product owner completed [native acceptance](appearance.md#native-acceptance)
+on Apple Silicon macOS and explicitly approved scientific curve Palette A.
+The development baseline was `a26ad683b35341e8187c5bbf505120f2db51dc1d`
+on `main`. See [appearance and scientific curves](appearance.md) for measurements.
+View → Appearance defaults to System Default and follows supported Qt
+desktop changes. Unknown displays Dark. Light, Dark and the existing
+toolbar shortcut persist locally. Palette A covers SPL, Acoustic Phase
+and conventional Group Delay with stable numbered schematic identities.
+Impedance uses primary blue. Spatial, angular, sonogram and schematic
+colors retain their own roles. No changes to project schema 3, scientific
+algorithms, numerical acceptance criteria or dependencies.
+
+Before native acceptance, the full Qt Offscreen run with warnings as errors passed
+2,493 of 2,501 collected tests in 178.18 s. The eight known longdouble
+precision and range skips remain. An earlier run exposed an obsolete
+UI assertion equating the 0° reference with the system sum. Each has an
+exact color check now. All 170 targeted UI cases, 645 cases at 2× and
+93 private C5 cases passed. The private comparison reproduced 15 arrays
+bit for bit. The local gallery of 41 pairs is outside version control.
+In [400 switches](appearance.md#local-measurements), tracked resources
+remained bounded while allocator use increased on both revisions.
+Repeat the longer memory review on a native desktop.
+
+For the checkpoint, four new regression cases cover ordinary two-way
+renames, shared recordings, version switching and reopening. The final
+Offscreen run with warnings as errors passed 2,497 of 2,505 cases in
+180.98 s with the same eight skips and no failures. Fresh checks passed
+174 targeted cases, 86 affected cases at 2× and 93 private C5 cases.
+All 15 reference arrays matched bit for bit. Ten appearance changes
+preserved 221 buffers without restarting scientific calculations.
+
+The [identity investigation](appearance.md#identity-checks-at-the-checkpoint)
+confirmed stable colors for ordinary two-way renames and documented
+the limits of reconstructing former slots after structural edits. The
+approved mapping is unchanged. Automated system notifications were
+simulated. Keep the extended memory review, Intel macOS, Windows, Linux
+and outstanding scientific validation open.
+
+The [approved sequence](product-vision.md#approved-sequence) continues
+with compact headers in 7.4-B, eight graphical layouts and temporary
+maximization in C, adjustable splitters and layout persistence in D,
+adaptive rendering in E and [interactive numeric input fields](product-requirements.md#interactive-numeric-input-fields)
+in F before the external Alpha. Clickable titles retain independent type
+selection. Diagram drag and drop is optional after Alpha feedback and
+outside Phase 7.4. Major Enclosure implementation follows the Alpha.
+The six-slot workspace and header geometry remain unchanged. Await
+separate implementation authorization.
+
 ## Phase 7.3.1 – completed and accepted on Apple Silicon
 
 The product owner completed [native acceptance](group-delay.md#native-acceptance)
@@ -32,11 +82,8 @@ still apply. The research archives and 19 review images stay outside Git.
 
 The [future driver Phase Source](product-requirements.md#future-driver-phase-source)
 requires Measured Phase by default and explicit opt-in for reconstruction.
-[Palette A](product-requirements.md#scientific-curve-palette-a) is approved
-for Phase 7.4 with a visual review. The owner also approved persistent
-[appearance preferences](product-requirements.md#appearance-preferences-in-phase-74-a)
-for Phase 7.4-A. These are future requirements. Phase 7.4 implementation
-requires separate authorization. Preserve the outstanding reviews below.
+The owner approved Palette A and persistent application appearance for
+7.4-A. See the current handover above. Preserve the outstanding reviews below.
 
 ## Phase 7.3-B – completed and accepted on Apple Silicon
 
@@ -1382,12 +1429,9 @@ complex sum per direction before spatial averaging. Retain the
 [coverage and presentation requirements](product-requirements.md#spinorama-and-spatial-results)
 for estimates, sonograms, configurable layouts and final acceptance.
 
-Offer a compact selector for one, two, four or six diagrams. Proposed arrangements are full size, a vertical pair, 2 × 2
-and two columns by three rows. Let each position show a working diagram
-type. Restore the user's global layout and type choices at startup and
-across projects. Double-clicking a header or using a compact icon should
-maximize or restore that diagram without losing axes, curves or inspection
-settings or changing any calculation.
+The [approved eight layouts](product-requirements.md#diagram-configuration)
+supersede the initial proposal for four layouts and a maximize icon.
+Preserve axes, curves and inspection settings without recalculating.
 
 Plan group delay and keep impedance phase optional. Give Filter Transfer
 an electrical magnitude and optional electrical filter phase. Distinguish both phase

@@ -36,6 +36,7 @@ from loudspeakerstudio.simulation.spatial import Direction as Polar
 
 from .appearance import Theme
 from .crossover import CrossoverWorkspace
+from .curve_styles import IMPEDANCE_RANK, driver_ranks
 from .delay_diagram import DelayDiagram
 from .delay_results import DelayResults
 from .diagram_layout import DEFAULTS, Kind, Position, Presentation
@@ -637,6 +638,7 @@ class ResultsController:
                         e.frequency_hz,
                         e.impedance_magnitude_ohm,
                         e.impedance_phase_deg,
+                        rank=IMPEDANCE_RANK,
                     )
                 ]
                 if e
@@ -1215,6 +1217,7 @@ class ResultsController:
         self._message = " · ".join(filter(None, message))
         self.canvas.view.setAccessibleDescription(self._message)
         self.curves = {}
+        self.ranks = driver_ranks(elements(p), self.ranks)
         self.unit = "dB"
         a = result.acoustic
         if a:
@@ -1227,7 +1230,6 @@ class ResultsController:
                 else "dB"
             )
             for c in elements(active):
-                self.ranks.setdefault(c.component_id, len(self.ranks))
                 r = a.individuals.get(c.component_id)
                 if r:
                     d = p.get_driver(r.driver_id)
