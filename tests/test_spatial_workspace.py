@@ -49,6 +49,8 @@ from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.preferences import Side, visible_rect
 from loudspeakerstudio.ui.spatial_details import describe
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 def ready(qtbot: QtBot, w: MainWindow) -> SpatialSnapshot:
     qtbot.waitUntil(lambda: not w.results.busy, timeout=10000)

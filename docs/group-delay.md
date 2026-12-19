@@ -2,8 +2,8 @@
 
 ## Reading a delay plot
 
-Choose **Group Delay** from any Crossover diagram title. The original
-six defaults remain. The initial trace is the on-axis system delay.
+Choose **Group Delay** from any Crossover diagram title in any
+[layout](diagram-layouts.md). The initial trace is the on-axis system delay.
 Use **Curves** to toggle the system or an electrically filtered driver
 directly. **Show All** includes drivers. **Result details…** explains
 timing assumptions, gaps and reduced reliability. A selected path can

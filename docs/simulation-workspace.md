@@ -80,22 +80,32 @@ Tab moves between controls. Space opens Curves or operates a focused
 range button. Impedance options stay in its plot menu. Both sonograms
 show their reference and keep **Sonogram Settings…** in the plot menu.
 
-The six positions have equal column widths and these defaults.
+Choose [Diagram Layout](diagram-layouts.md) to show one to six positions
+or temporarily maximize one. The initial **1 + 2** arrangement uses these
+six logical slots.
 
-| Left | Right |
-| --- | --- |
-| SPL | Acoustic Phase |
-| Impedance | Spinorama |
-| Horizontal Directivity | Vertical Directivity |
+| Slot | Diagram | Initial position |
+| --- | --- | --- |
+| 1 | SPL | Full width, upper 60% |
+| 2 | Horizontal Directivity | Lower left |
+| 3 | Impedance | Lower right |
+| 4 | Acoustic Phase | Hidden |
+| 5 | Spinorama | Hidden |
+| 6 | Horizontal Sonogram | Hidden |
+
+The lower plots initially share the width equally. Drag a divider to
+change the proportions for this layout. A divider ignores double-clicks.
+The last selection and proportions return on restart. See [migration
+and reset](diagram-layouts.md#local-preferences-and-reset) for earlier profiles.
 
 Choose any type in any position, including six copies. For example, put
-SPL in both upper positions and use **Curves** to compare the sum with the
+SPL in both upper positions of 2 × 3 and use **Curves** to compare the sum with the
 individual drivers. Two copies of Horizontal Directivity can show opposite
 sides. Two Spinorama plots can show different levels and indices. They all
 use the same solved data and the same three spatial calculation settings.
 Each plot has its own highlighting and [axis links](#shared-navigation-in-phase-73-a1).
 Measurement Cursor still shares
-one frequency across the six plots. Only the active plot shows a Data Tip.
+one frequency across the visible plots. Only the active plot shows a Data Tip.
 
 The application remembers each position's type locally across restarts,
 projects and versions. Each position and type remembers its own manual
@@ -105,10 +115,12 @@ back restores detached choices and adopts linked intervals. Local automatic
 fitting follows available data. Earlier Spinorama and Directivity
 preferences appear at the original positions. An unknown type restores that position's default.
 
-**View → Reset Diagram Layout** restores just the six assignments in the
-table. It preserves presentation choices, measurements, versions, theme,
-geometry and scientific settings. Neither switching nor resetting edits
-a project. Use **Reset View** on a plot for its axis defaults.
+**View → Reset Diagram Layout** exits temporary maximization and restores
+only the selected layout's initial proportions. All six assignments,
+presentation choices and other layouts' proportions survive. The selected
+layout and restored proportions persist across restarts. An explicit 1 × 1
+remains unchanged. Neither switching nor resetting edits a project.
+Use **Reset View** on a plot for its axis defaults.
 
 The first Crossover split allocates 40% to editing and 60% to diagrams.
 Drag the dividers to customize the arrangement. The application stores
@@ -216,7 +228,7 @@ including delayed identification and highlighting. See the
 ## Inspecting a curve
 
 The shared [diagram controls](measurement-import.md#diagram-controls)
-apply to both Drivers plots and all six Crossover plots.
+apply to both Drivers plots and all visible Crossover plots.
 Scroll to pan vertically. Cmd + wheel on macOS or Ctrl + wheel on
 Windows/Linux adjusts the upper limit, as do the header buttons.
 Use 5 dB for SPL and both directivity plots, 5 Ω for impedance and
@@ -373,8 +385,8 @@ Sonogram** entries. Use **Sonogram Settings…** for palette, reference,
 span, upper limit, angle range, interpolation and isobars. **Axis Settings…**
 also accepts custom angular limits. **Spatial Calculation Settings…**
 changes the global assumptions in every affected diagram.
-Phase 7.4 [layout options](product-requirements.md#diagram-configuration)
-will provide eight arrangements for one to six diagrams.
+The [7.4-C and D layout options](diagram-layouts.md) provide eight
+adjustable arrangements for one to six diagrams.
 Changing layout or maximizing a panel must preserve existing results and
 inspection settings. Global layout preferences must stay separate from
 measurements and project files. Sonograms require directional coverage
@@ -391,8 +403,8 @@ references and sampling limitations. Use Axis Settings for explicit ms
 limits, the wheel to translate and Shift + wheel or the scale buttons to change the upper limit.
 Reset View restores −2 to 8 ms. Local ranges survive live edits. Use
 the coherent system sum and follow the [delay validation plan](spinorama.md#delay-validation-in-phase-731).
-Keep Acoustic Phase independent with its current wrap gaps. The default
-layout stays at six diagrams. Reuse driver colors, Sum styling, per-curve
+Keep Acoustic Phase independent with its current wrap gaps. All six
+slots support Group Delay. Reuse driver colors, Sum styling, per-curve
 visibility, Measurement Cursor, Data Tips and hover highlighting.
 
 ### Data Tip positioning
@@ -476,15 +488,16 @@ pauses that link across Crossover and keeps individual checkmarks.
   fitted range lies entirely outside that window, it becomes the shared
   default for this project and version. Detached directional views can
   return to local automatic fitting. Keep curve choices and link settings.
-  **Reset Diagram Layout** only restores type assignments.
+  **Reset Diagram Layout** restores only the current layout's proportions.
 - Presentation settings stay local across restarts. On upgrade the first
   valid non-default linked interval on each axis in reading order seeds
   the group. The legacy level seed applies to the first compatible group.
   [Storage and validation](architecture.md#crossover-axis-links) keep these
   choices separate from schema 3 and from scientific settings.
 
-Equal visible frequency intervals use common labels at a density that fits
-the narrowest visible member, including detached copies at the same bounds.
+At equal frequency intervals, each group of full-width or half-width plots
+shares labels that fit its narrowest visible member. This includes detached
+copies at the same bounds. A full-width plot can show additional labels.
 The Measurement Cursor still shares its frequency independently. Drivers
 has separate navigation. See the [performance comparison](performance-axes.md).
 

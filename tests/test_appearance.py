@@ -217,6 +217,7 @@ def test_open_dialogs(qtbot: QtBot, tmp_path: Path) -> None:
         (DARK, "E8EDF2 669DFF FFAB52 52CE96 B397F5 F27B82 D9C85C", "F0F3F6"),
     ],
 )
+@pytest.mark.usefixtures("six_diagrams")
 def test_palette_and_multiple_plots(
     qtbot: QtBot, theme: Theme, inks: str, axis: str
 ) -> None:

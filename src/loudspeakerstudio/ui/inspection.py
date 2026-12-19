@@ -18,7 +18,7 @@ from PySide6.QtCore import (
     QTimer,
 )
 from PySide6.QtGui import QColor, QMouseEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QWidget
 
 from .appearance import APP_NAME, Theme
 from .diagram_view import Samples
@@ -134,6 +134,7 @@ class Inspection(QObject):
         self._viewport = diagram.plot.viewport()
         self._viewport.setMouseTracking(True)
         self._viewport.installEventFilter(self)
+        diagram.plot.installEventFilter(self)
 
     def link(self, impedance: "Inspection", *others: "Inspection") -> None:
         """Share the frequency across plots, keeping each readout local."""
@@ -274,6 +275,15 @@ class Inspection(QObject):
             self._show(f, low + fraction * (high - low))
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if watched is self.diagram.plot and isinstance(watched, QWidget):
+            # Centering the chart can move the plot without moving its viewport.
+            if (
+                event.type() == QEvent.Type.Move
+                and watched.geometry() != self.overlay.geometry()
+            ):
+                self.overlay.setGeometry(watched.geometry())
+                self._geometry_changed()
+            return False
         if watched is not self._viewport:
             # A window paint can already be in the queue ahead of our timer.
             if event.type() == QEvent.Type.UpdateRequest and self._pending is not None:

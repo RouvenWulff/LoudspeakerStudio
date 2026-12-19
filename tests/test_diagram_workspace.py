@@ -26,7 +26,7 @@ from loudspeakerstudio.application.project_files import save_project
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
 from loudspeakerstudio.ui.diagram_layout import (
-    DEFAULTS,
+    LEGACY_DEFAULTS,
     Kind,
     Position,
     Presentation,
@@ -37,6 +37,8 @@ from loudspeakerstudio.ui.inspection_overlay import number
 from loudspeakerstudio.ui.preferences import Side
 from loudspeakerstudio.ui.result_plots import SolvedDiagram, SpinoramaDiagram
 from loudspeakerstudio.ui.sonogram import SonogramDiagram
+
+pytestmark = pytest.mark.usefixtures("six_diagrams")
 
 LEFT = Position.TOP_LEFT
 RIGHT = Position.TOP_RIGHT
@@ -57,7 +59,7 @@ def test_all_positions_and_identical_plots(
     d = w.diagrams
     c = w.results
     snap = ready(qtbot, w)
-    assert d.kinds == DEFAULTS
+    assert d.kinds == LEGACY_DEFAULTS
     before = tmp_path / "before.lss"
     after = tmp_path / "after.lss"
     save_project(before, p, s.simulation)
@@ -106,7 +108,7 @@ def test_all_positions_and_identical_plots(
                 )
         w.reset_diagrams.trigger()
         flush()
-        assert d.kinds == DEFAULTS
+        assert d.kinds == dict.fromkeys(Position, kind)
         submit.assert_not_called()
         solve.assert_not_called()
         add.assert_not_called()
@@ -191,7 +193,11 @@ def test_local_visibility_axes_reset_and_restart(qtbot: QtBot) -> None:
     geometry = restored.geometry()
     restored.reset_diagrams.trigger()
     flush()
-    assert layout.kinds == DEFAULTS and layout.response.state == view
+    assert layout.kinds == d.kinds
+    assert layout.plots[LEFT].state.show_phase
+    assert layout.plots[LEFT].inspection.extrema.isChecked()
+    layout.select(LEFT, Kind.SPL)
+    assert layout.response.state == view
     assert key in restored.results.spl_menus[LEFT].hidden
     assert restored.results.preferences.spatial == BOTH
     assert restored.results.snapshot is snap and layout.theme == LIGHT
@@ -218,7 +224,7 @@ def test_migration_malformed_and_duplicate_selections(
     ready(qtbot, w)
     c = w.results
     d = w.diagrams
-    assert d.kinds == DEFAULTS and d.response.state == d.response.defaults
+    assert d.kinds == LEGACY_DEFAULTS and d.response.state == d.response.defaults
     assert not c.spl_menus[LEFT].hidden
     assert d.impedance.inspection.extrema.isChecked()
     assert c.preferences.sides[H] == Side.BOTH
@@ -475,6 +481,9 @@ w=MainWindow()
 d=w.diagrams
 pos=Position.TOP_LEFT
 if sys.argv[2]=="write":
+    from loudspeakerstudio.ui.arrangements import Arrangement
+    d.arrange(Arrangement.GRID)
+    d.select(Position.BOTTOM_LEFT,Kind.HORIZONTAL)
     d.select(pos,Kind.HORIZONTAL)
     menu=w.results.direction_menus[pos].button.menu()
     menu.aboutToShow.emit()

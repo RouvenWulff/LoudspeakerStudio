@@ -26,6 +26,8 @@ from loudspeakerstudio.ui.preferences import Side
 from loudspeakerstudio.ui.result_plots import ResultDiagram
 from loudspeakerstudio.ui.spatial_details import INDEX, METRICS
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 @pytest.fixture
 def workspace(qtbot: QtBot) -> MainWindow:

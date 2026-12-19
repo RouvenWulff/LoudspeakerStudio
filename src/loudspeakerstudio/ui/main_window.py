@@ -48,6 +48,7 @@ from .appearance import (
 from .crossover import CrossoverWorkspace
 from .diagram_workspace import DiagramWorkspace
 from .drivers import DriversWorkspace
+from .layout_picker import LayoutPicker
 from .measurement_dialog import MeasurementDialog
 from .preferences import Appearance, restore_window, save_window
 from .project_actions import ProjectActions
@@ -123,6 +124,10 @@ class MainWindow(QMainWindow):
         self.crossover.versions.currentIndexChanged.connect(self._activate)
         self.diagrams = DiagramWorkspace(self.files.settings)
         self.diagrams.axes.add_menu(self.axis_menu)
+        self.layout_picker = LayoutPicker(self.diagrams, self.layout_action)
+        self.layout_entry = self.toolbar.insertWidget(
+            self.new_entry, self.layout_picker
+        )
         self.splitter.addWidget(self.crossover)
         self.splitter.addWidget(self.diagrams)
         self.pages = QStackedWidget()
@@ -216,6 +221,7 @@ class MainWindow(QMainWindow):
         self.properties_action.setChecked(True)
         view.addAction(self.properties_action)
         view.addAction(self._action("Reset Workspace Layout", self._reset_layout))
+        self.layout_action = view.addAction("Diagram Layout")
         self.reset_diagrams = self._action(
             "Reset Diagram Layout", lambda: self.diagrams.reset_layout()
         )
@@ -299,7 +305,7 @@ class MainWindow(QMainWindow):
         new.setDefaultAction(self.new_action)
         new.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         new.setAutoRaise(True)
-        bar.addWidget(new)
+        self.new_entry: QAction = bar.addWidget(new)
         self.theme_action = self._action("Switch theme", self._toggle_theme)
         bar.addAction(self.theme_action)
 
@@ -327,6 +333,8 @@ class MainWindow(QMainWindow):
         first = page is self.splitter and not self._crossover_initialized
         self.workspace.setChecked(page is self.splitter)
         self.drivers_button.setChecked(page is self.drivers)
+        self.layout_entry.setVisible(page is self.splitter)
+        self.layout_action.setEnabled(page is self.splitter)
         self.properties_action.setEnabled(page is self.splitter)
         if page is self.drivers and not self._drivers_initialized:
             self.drivers.refresh()
@@ -423,6 +431,7 @@ class MainWindow(QMainWindow):
         self.counts.setStyleSheet(f"color: {theme.muted}; padding: 2px 6px")
         self.crossover.apply_theme(theme)
         self.diagrams.apply_theme(theme)
+        self.layout_picker.apply_theme(theme)
         self.drivers.apply_theme(theme)
         for about in self.findChildren(AboutDialog):
             about.apply_theme(theme)

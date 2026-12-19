@@ -19,6 +19,8 @@ from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
 from loudspeakerstudio.ui.interactive_diagram import InteractiveDiagram
 from loudspeakerstudio.ui.result_plots import Curve
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 def point(d: InteractiveDiagram, x: float, y: float, *, phase: bool = False) -> QPointF:
     view = d.phase_view if phase else d.view

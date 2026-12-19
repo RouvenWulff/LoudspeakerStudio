@@ -3,7 +3,7 @@
 from math import log10
 
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import QLocale, Qt
+from PySide6.QtCore import QLocale, QRect, Qt
 from PySide6.QtGui import (
     QColor,
     QFontMetrics,
@@ -72,6 +72,29 @@ def _grid(
     grid.setZValue(-10)
     grid.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
     return grid
+
+
+class _PlotBox(QGridLayout):
+    """Fit the entire chart including axes and legend below the fixed header."""
+
+    single = False
+
+    def setGeometry(self, rect: QRect) -> None:
+        if self.single:
+            minimum = self.minimumSize()
+            width = min(
+                rect.width(), max(minimum.width(), round(rect.height() * 4 / 3))
+            )
+            height = min(
+                rect.height(), max(minimum.height(), round(rect.width() * 3 / 4))
+            )
+            rect = QRect(
+                rect.x() + (rect.width() - width) // 2,
+                rect.y() + (rect.height() - height) // 2,
+                width,
+                height,
+            )
+        super().setGeometry(rect)
 
 
 class Diagram(QWidget):
@@ -161,7 +184,7 @@ class Diagram(QWidget):
         self.view.sigResized.connect(self._label_ticks)
         self._label_ticks()
 
-        self.plot_box = box = QGridLayout()
+        self.plot_box = box = _PlotBox()
         box.addWidget(self.plot, 0, 0)
         self.empty = QLabel("No data")
         self.empty.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)

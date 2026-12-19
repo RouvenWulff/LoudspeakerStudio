@@ -25,6 +25,8 @@ from loudspeakerstudio.ui.delay_diagram import DelayDiagram
 from loudspeakerstudio.ui.diagram_layout import DEFAULTS, Kind, Position
 from loudspeakerstudio.ui.main_window import MainWindow
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 def drain(qtbot: QtBot, w: MainWindow) -> None:
     qtbot.waitUntil(
@@ -84,6 +86,9 @@ def test_lazy_shared_curves_and_retirement(qtbot: QtBot) -> None:
     assert not s.modified
     old = weakref.ref(delays.cache[None].seconds)
     w.reset_diagrams.trigger()
+    assert w.diagrams.panels == panels and delays.cache[None].seconds is old()
+    for pos, kind in DEFAULTS.items():
+        w.diagrams.select(pos, kind)
     drain(qtbot, w)
     gc.collect()
     assert w.diagrams.kinds == DEFAULTS and not delays.cache and old() is None

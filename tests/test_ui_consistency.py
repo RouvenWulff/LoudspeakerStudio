@@ -26,6 +26,8 @@ from loudspeakerstudio.ui.result_plots import Curve
 from loudspeakerstudio.ui.schematic_preview import Preview
 from loudspeakerstudio.ui.schematic_symbols import GRID, SymbolItem, oriented_path
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 @pytest.mark.parametrize("theme", [LIGHT, DARK])
 @pytest.mark.parametrize(

@@ -97,6 +97,7 @@ class SolvedDiagram(InteractiveDiagram):
         super().__init__(title, unit, scale, phase_overlay=unit == "Ω", selectable=True)
         self.setToolTip("")
         self.inspection.simulated = True
+        self.column_span = 1
         self.selector.title.choices.aboutToShow.connect(self.inspection.clear)
         self.message = "No data"
         self.curves: list[Curve] = []

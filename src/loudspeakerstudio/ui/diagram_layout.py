@@ -34,6 +34,16 @@ class Kind(StrEnum):
 
 DEFAULTS = {
     Position.TOP_LEFT: Kind.SPL,
+    Position.TOP_RIGHT: Kind.HORIZONTAL,
+    Position.MIDDLE_LEFT: Kind.IMPEDANCE,
+    Position.MIDDLE_RIGHT: Kind.PHASE,
+    Position.BOTTOM_LEFT: Kind.SPINORAMA,
+    Position.BOTTOM_RIGHT: Kind.HORIZONTAL_SONOGRAM,
+}
+
+# These pairs own the historical, unscoped curve and direction settings.
+LEGACY_DEFAULTS = {
+    Position.TOP_LEFT: Kind.SPL,
     Position.TOP_RIGHT: Kind.PHASE,
     Position.MIDDLE_LEFT: Kind.IMPEDANCE,
     Position.MIDDLE_RIGHT: Kind.SPINORAMA,
@@ -44,14 +54,6 @@ DEFAULTS = {
 
 def assignment(position: Position) -> str:
     return f"diagrams/positions/{position}/type"
-
-
-def selected(store: QSettings, position: Position) -> Kind:
-    raw = store.value(assignment(position))
-    try:
-        return Kind(raw)
-    except ValueError:
-        return DEFAULTS[position]
 
 
 def _pair(value: object) -> Limits:
@@ -70,7 +72,7 @@ class Presentation:
     def __init__(self, store: QSettings, position: Position, kind: Kind) -> None:
         self.store = store
         self.prefix = f"diagrams/positions/{position}/{kind}/"
-        self.original = DEFAULTS[position] == kind
+        self.original = LEGACY_DEFAULTS[position] == kind
 
     def side(self) -> Side:
         try:

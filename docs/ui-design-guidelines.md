@@ -504,21 +504,18 @@ Compute extrema over the complete series and label offscreen extrema
 phase can extend beyond ±180°.
 
 Keep the numerical grid fixed while thinning tick labels for limited
-space. Use two equal columns with these default assignments.
-
-| Left | Right |
-| --- | --- |
-| SPL | Acoustic Phase |
-| Impedance | Spinorama |
-| Horizontal Directivity | Vertical Directivity |
+space. Start in 1 + 2 with full-width SPL in the upper 60% and
+Horizontal Directivity and Impedance sharing the lower 40% equally.
+Keep Acoustic Phase, Spinorama and Horizontal Sonogram in the three
+hidden slots.
 
 Each Crossover title is an interactive type selector. Retain the bold
 title, a small downward triangle, subtle hover background, keyboard focus
 outline and full accessible name. Mark the current type among the nine
 choices. Apply the [compact header](#diagram-headers-in-phase-74) to all six positions.
 Changing a type updates only that position. **View → Reset Diagram
-Layout** restores these assignments with individual presentation choices
-intact. Preserve the separate splitter reset command.
+Layout** preserves all assignments and individual presentation choices.
+Keep Reset Workspace Layout independent.
 
 Fit the initial level range to the available angles in each plane. Keep
 manual limits across visibility changes. Show all computable
@@ -588,7 +585,7 @@ Apply the same rules to [future cabinet controls](enclosure.md#interactive-numer
 
 ## Future capabilities
 
-Configurable diagram layouts and calculated tolerance overlays remain future work.
+The [layout selector](diagram-layouts.md) controls visible diagrams. Calculated tolerance overlays remain future work.
 Keep unimplemented plots inactive.
 
 ### Future schematic labels and export
@@ -609,27 +606,31 @@ Use **Spinorama** for the [six related curves](product-requirements.md#spinorama
 CTA-2034 names the method. Include **Predicted In-Room Response** as PIR.
 Distinguish standard results, estimates and insufficient coverage.
 
-The approved future **7.4-C** selector uses accurate miniatures for the
+The **7.4-C** selector before New Project uses accurate miniatures for the
 [eight arrangements](product-requirements.md#diagram-configuration).
-Show 2 × 3 (default), 2 × 2, 1 + 4, 1 + 2, 2 + 1, 1 × 3, 1 × 2 and
+Show 2 × 3, 2 × 2, 1 + 4, 1 + 2 (default), 2 + 1, 1 × 3, 1 × 2 and
 1 × 1. Exclude 2 × 1. Mark the active layout clearly, add names where
 helpful and support keyboard, pointer and accessible default restoration.
 Keep each position's type independently selectable. Offer working types
 only and retain temporarily hidden configurations.
 
-Double-click an unused header area or use the context menu to maximize
+Double-click an unused header or plot area or use the context menu to maximize
 and restore. Escape restores. Keep the editor usable and recover the exact
 previous arrangement, curves, axes and inspection tools. In both temporary
-maximization and persistent 1 × 1, attach the header directly below
+maximization and the persistent 1 × 1 layout, attach the header directly below
 navigation. Center only the plot in the remaining area when useful for
 approximately 4:3. Allow modest margins without distortion, clipping or
 illegible labels. Keep frequency navigation and inspection synchronized.
 
-**7.4-D** provides adjustable splitters. Use clickable titles to select
+**7.4-D** uses thin separators with larger transparent hit targets,
+directional resize cursors and accent feedback on hover. Align paired
+rows on one column boundary. Drag separators to resize adjacent regions.
+Double-clicking a separator has no effect. Use clickable titles to select
 diagram types. Restore the chosen layout, assignments, per-diagram display
 preferences, hidden configurations and splitter proportions across
-restarts and projects. Reset Diagram Layout returns to the standard grid,
-assignments and divider proportions without changing unrelated preferences.
+restarts and projects. Reset Diagram Layout ends temporary maximization
+and restores only the selected layout's default row and column proportions.
+Keep 1 × 1 unchanged when explicitly selected.
 Leave diagram drag and drop for possible review after external Alpha
 feedback. Named presets may follow. Avoid floating docks or unlimited panels.
 
@@ -652,7 +653,7 @@ remains visible against bright colors and gaps. See [diagram configuration](prod
 #### Group Delay in Phase 7.3.1
 
 Offer **Group Delay** as an additional selectable diagram in ms. Retain
-six default diagrams and keep wrapped **Acoustic Phase** separate. Use
+six logical positions and keep wrapped **Acoustic Phase** separate. Use
 **Curves** for a flat list of system and active filtered driver responses.
 Initially show the system alone. Keep the zero reference subtle. Identify
 the source in [delay inspection](group-delay.md) and show time in ms.
@@ -670,7 +671,7 @@ for 20 Hz to 20 kHz. Match major and minor ticks and grid styling,
 formatting, fonts and plot geometry. Compare actual plotting widths after
 vertical labels and margins, including secondary axes. Keep diagram
 columns equal and align plot areas where practical. For each visible
-group with equivalent ranges, measure label fit on the narrowest usable
+group with equivalent ranges and column spans, measure label fit on the narrowest usable
 plot width. Switch all members between full and reduced label sets
 together. Preserve font sizes and stable plot bounds. Prevent overlap,
 needless omissions and oscillation near a width threshold.

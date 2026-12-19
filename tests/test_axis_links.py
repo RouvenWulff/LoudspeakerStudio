@@ -23,12 +23,15 @@ from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.simulation import AcousticReference
 from loudspeakerstudio.simulation.partial import AVAILABLE_DI
 from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
+from loudspeakerstudio.ui.arrangements import Arrangement
 from loudspeakerstudio.ui.diagram_controls import AxisDialog
-from loudspeakerstudio.ui.diagram_layout import DEFAULTS, Kind, Position, Presentation
+from loudspeakerstudio.ui.diagram_layout import Kind, Position, Presentation
 from loudspeakerstudio.ui.diagram_view import DiagramView
 from loudspeakerstudio.ui.diagram_workspace import DiagramWorkspace
 from loudspeakerstudio.ui.inspection_overlay import number
 from loudspeakerstudio.ui.results import _level_group
+
+pytestmark = pytest.mark.usefixtures("six_diagrams")
 
 LEFT = Position.TOP_LEFT
 RIGHT = Position.TOP_RIGHT
@@ -229,9 +232,11 @@ def test_detached_ranges_layout_and_restart(qtbot: QtBot) -> None:
     b.link_frequency.trigger()
     b.link_level.trigger()
     b.apply_view(replace(b.state, frequency=LOCAL, magnitude=(55, 93)))
-    d.reset_layout()
-    assert d.kinds == DEFAULTS
     retired = b.state
+    d.reset_layout()
+    assert d.plots[RIGHT] is b and b.state == retired
+    assert not b.link_frequency.isChecked() and not b.link_level.isChecked()
+    d.select(RIGHT, Kind.PHASE)
     d.response.adjust(1, False)
     d.impedance.apply_view(replace(d.impedance.state, frequency=(100, 8000)))
     assert b.state == retired and b.inspection.cache.image.isNull()
@@ -256,6 +261,8 @@ def test_detached_ranges_layout_and_restart(qtbot: QtBot) -> None:
     b.link_level.trigger()
     assert b.state.magnitude == (65, 115) and b.state.frequency == FULL
     d.reset_layout()
+    assert d.plots[RIGHT] is b and b.state.frequency == FULL
+    d.select(RIGHT, Kind.PHASE)
     assert d.phase.state.frequency == (100, 8000)
 
 
@@ -462,6 +469,7 @@ def test_retired_shells_and_hidden_views(
     d = DiagramWorkspace(
         QSettings(str(tmp_path / f"shell{cycle}.ini"), QSettings.Format.IniFormat)
     )
+    d.arrange(Arrangement.GRID)
     qtbot.addWidget(d)
     d.show()
     settle()

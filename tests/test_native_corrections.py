@@ -22,6 +22,8 @@ from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
 from loudspeakerstudio.ui.preferences import Side
 from loudspeakerstudio.ui.schematic_symbols import oriented_path
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 def settle() -> None:
     for _ in range(3):

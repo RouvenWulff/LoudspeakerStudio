@@ -43,7 +43,7 @@ unit follows. Long endpoints extend inward to clear chart edges. If the
 two limits alone exceed the available width, the renderer compresses
 their text horizontally. Very long limits may be harder to read at minimum
 size. Wider views restore space for intermediate labels. Linked plots
-use the narrowest visible member at each identical interval.
+use the narrowest visible member at each identical interval and column span.
 
 ## Geometry
 

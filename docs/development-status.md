@@ -1,5 +1,98 @@
 # Development status
 
+## Phases 7.4-C and 7.4-D – completed and accepted on Apple Silicon macOS
+
+The owner [accepted the combined package](diagram-layouts.md#owner-review)
+on Apple Silicon macOS, including the final reset and splitter corrections.
+The eight graphical layouts support temporary maximization and restoration.
+Single diagrams keep a top-aligned header above an approximately 4:3 chart.
+The combined checkpoint builds on `8714758365d1f9dc8ae3f6b7b8e4cce97621937a`
+on `main`.
+
+[Layout selection and proportions](diagram-layouts.md) now survive
+application restarts independently of project data. Fresh profiles use
+1 + 2. SPL fills the upper 60%. Horizontal
+Directivity and Impedance split the lower 40%. Acoustic Phase, Spinorama
+and Horizontal Sonogram occupy slots 4 to 6. Profiles with evidence of a
+customized six-plot grid retain their original assignments. The layout
+chosen in a previous C session alone left no recoverable preference.
+
+Drag a divider to resize adjacent regions. A double-click on a divider
+does nothing. Eligible diagram areas still toggle temporary maximization.
+Reset Diagram Layout exits temporary maximization and restores only the
+selected layout's default proportions across restarts. All assignments,
+including hidden slots, individual display choices and other layouts'
+proportions survive. Reset Workspace Layout remains independent. Schema 3,
+scientific algorithms, tolerances, palette and dependencies remain unchanged.
+
+The owner approved the [risk-based validation policy](../AGENTS.md#risk-based-validation).
+Routine changes use affected and neighboring tests. Approved checkpoints
+require full validation, reusing results for identical tested code and
+environments where appropriate.
+
+The final combined checkpoint run on Apple Silicon macOS used Qt
+Offscreen, isolated preferences and warnings as errors. Of 2,564 tests,
+2,556 passed in 192.50 s with no failures. Eight skipped cases require
+extra longdouble precision or exponent range unavailable on this platform.
+Ruff lint and formatting, strict mypy and Git integrity checks passed.
+
+For the corrections, all 163 focused Qt Offscreen tests passed with
+warnings as errors on Apple Silicon. All 43 layout and splitter tests
+also passed at 2×. They cover all eight layouts, resetting while
+maximized, isolated application restarts, inactive divider double-clicks
+and subsequent dragging.
+
+Before these corrections, Apple Silicon Qt Offscreen with warnings as
+errors passed 2,548 of 2,556 tests in 189.10 s. Eight known longdouble precision and exponent
+range skips remain. All 131 neighboring tests passed. The 17 C layout
+cases and 18 D splitter cases passed at 2×. The new tests use isolated
+settings and include separate application processes. Two test setup
+errors were corrected during development. The cursor must be inside
+the fixture's relative level bounds, and dragging a column must start
+away from the row handle at an intersection. The tests now also check
+which handle receives the intersection. A separate pixel check verified
+hover feedback in both themes.
+
+[7.4-E](product-vision.md#approved-sequence) retains adaptive sonogram
+rendering, performance and resource validation, including the unresolved
+[long-session memory observation](diagram-layouts.md#measurements).
+7.4-F covers interactive numeric fields. Diagram drag and drop remains
+deferred pending external Alpha feedback. No later phase has started.
+
+### Phase 7.4-C implementation and validation history
+
+Started on `main` at `8714758365d1f9dc8ae3f6b7b8e4cce97621937a`.
+The [eight layouts](diagram-layouts.md) share the six existing positions,
+their nine type choices and the existing scientific results. **Layout**
+before New Project and **View → Diagram Layout** open the same graphical
+picker in Crossover. Maximize a visible diagram from the plot menu or
+by double-clicking free header or plot space. The editor remains usable.
+Workspace sizing remains independent of diagram layout.
+In C the session layout survived project and version changes. Startup used
+2 × 3 with locally remembered assignments and display preferences.
+
+Normal headers remain 28 logical pixels. The single chart below the
+header measured 860 × 645 at 1440 × 900. Compatible ranges follow the
+active group and full-width rows can use additional frequency labels.
+Hidden positions release display data and rejoin current publications.
+No scientific algorithms, tolerances, palette definitions, schema 3
+data or dependencies changed.
+
+Apple Silicon Qt Offscreen with warnings as errors passed 2,530 of
+2,538 tests in 195.25 s. Eight known longdouble precision and range
+skips remain. The first run exposed a lost cursor anchor during resize.
+The move handler now reprojects that anchor. The original test passed
+unchanged alongside a new centered-plot regression. The sequential runs
+also passed 491 targeted UI cases, 733 cases at 2× and 93 private C5
+cases. Ruff lint and format, strict mypy, pip check, scientific import
+isolation, documentation links and Git checks passed. All 149 scientific
+arrays checked on synthetic and private inputs matched the baseline
+bit for bit. See [measurements](diagram-layouts.md#measurements) for
+timings, resource checks and remaining memory and latency questions.
+
+The combined acceptance covers Apple Silicon macOS. Cross-platform
+checks and extended native performance investigations remain open.
+
 ## Phase 7.4-B – completed and accepted on Apple Silicon
 
 Work started on `main` at `a408e2dbfbce25f4cf24b16c681f047ddfffd858`.
@@ -490,8 +583,8 @@ Directivity and AAEA. This confirms only the reviewed workflows. Individual
 items from the previous native checklist remain open where unverified.
 
 The six fixed positions now accept any implemented type independently
-through the title menu. **View → Reset Diagram Layout** restores the
-default assignments. [Local settings](simulation-workspace.md#workspace-layout)
+through the title menu. See the [current layout reset behavior](diagram-layouts.md#local-preferences-and-reset).
+[Local settings](simulation-workspace.md#workspace-layout)
 preserve distinct selections, ranges, sign filters and impedance options.
 The three scientific settings stay shared. [Plot replacement](architecture.md#flexible-diagram-selection-in-phase-73-a)
 reuses the current results. No changes to scientific methods, project

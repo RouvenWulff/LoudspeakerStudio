@@ -286,10 +286,12 @@ class AxisLinks(QObject):
 
     def label(self) -> None:
         self._labels.stop()
-        groups: dict[Limits, list[SolvedDiagram]] = {}
+        groups: dict[tuple[Limits, int], list[SolvedDiagram]] = {}
         for panel in self.workspace.panels:
             if panel.isVisible():
-                groups.setdefault(panel.state.frequency, []).append(panel)
+                # Full-width rows need not lose labels to a half-width neighbor.
+                key = panel.state.frequency, panel.column_span
+                groups.setdefault(key, []).append(panel)
         for panels in groups.values():
             first = panels[0]
             labels = frequency_labels(

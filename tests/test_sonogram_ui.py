@@ -26,7 +26,7 @@ from loudspeakerstudio.simulation.sonogram import Sonogram
 from loudspeakerstudio.ui import sonogram_jobs
 from loudspeakerstudio.ui.appearance import DARK, LIGHT
 from loudspeakerstudio.ui.diagram_controls import AxisDialog
-from loudspeakerstudio.ui.diagram_layout import DEFAULTS, Kind, Position
+from loudspeakerstudio.ui.diagram_layout import Kind, Position
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.sonogram import SonogramDiagram, palette
 from loudspeakerstudio.ui.sonogram_raster import (
@@ -40,6 +40,8 @@ from loudspeakerstudio.ui.sonogram_raster import (
     prepare,
 )
 from loudspeakerstudio.ui.sonogram_settings import SonogramSettings
+
+pytestmark = pytest.mark.usefixtures("six_diagrams")
 
 LEFT = Position.TOP_LEFT
 RIGHT = Position.TOP_RIGHT
@@ -199,8 +201,14 @@ def test_dialog_restart_and_layout_reset(qtbot: QtBot, tmp_path: Path) -> None:
     assert restored.options == saved and restored.state.magnitude == (0, 90)
     assert not restored.link_frequency.isChecked()
     assert plot(second, RIGHT).options == Options()
+    drain(qtbot, second)
+    field = restored.field
+    assert field is not None
     second.reset_diagrams.trigger()
-    assert second.diagrams.kinds == DEFAULTS
+    assert second.diagrams.kinds[LEFT] == second.diagrams.kinds[RIGHT] == HOR
+    assert restored.field is field and not restored.image.pixmap().isNull()
+    assert not restored.link_frequency.isChecked() and restored.options == saved
+    second.diagrams.select(LEFT, Kind.SPL)
     assert restored.image.pixmap().isNull() and restored.field is None
     assert second.files.settings.value("unrelated") == "saved"
     assert plot(second).options == saved
@@ -291,6 +299,9 @@ def test_shared_samples_and_retirement(qtbot: QtBot) -> None:
         assert not a.message
         assert a.image.pixmap().cacheKey() != b.image.pixmap().cacheKey()
     w.reset_diagrams.trigger()
+    assert a.field is b.field and a.field is not None
+    w.diagrams.select(LEFT, Kind.SPL)
+    w.diagrams.select(RIGHT, Kind.PHASE)
     drain(qtbot, w)
     for panel in (a, b):
         assert not panel.field and panel.image.pixmap().isNull()

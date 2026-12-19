@@ -729,19 +729,17 @@ before use.
 
 ## Simulation diagrams
 
-The current Crossover workspace starts with six diagram instances in
-two equal columns and three rows.
+Start a fresh Crossover workspace in **1 + 2** with full-width SPL
+above Horizontal Directivity and Impedance. Use 60% and 40% row heights
+and equal lower widths. Keep Acoustic Phase, Spinorama and Horizontal
+Sonogram assigned to hidden slots 4 to 6. Preserve customized profiles on
+[upgrade](diagram-layouts.md#local-preferences-and-reset).
 
-| Left | Right |
-| --- | --- |
-| SPL | Acoustic Phase |
-| Impedance | Spinorama |
-| Horizontal Directivity | Vertical Directivity |
-
-Phase 7.3.1 retains the 7.3-A defaults. Support all 54 position and
+Support all 54 position and
 type combinations and simultaneous copies. Use the title menu to replace
 one diagram at a time. Persist assignments and individual presentation
-choices locally. **View → Reset Diagram Layout** resets only assignments.
+choices locally. **View → Reset Diagram Layout** restores only the
+selected arrangement's initial proportions.
 Keep the three scientific settings shared. Never request another solution
 for a presentation change. See [workspace behavior](simulation-workspace.md#workspace-layout).
 
@@ -858,7 +856,9 @@ estimation. The following scope includes future diagram work.
 10. **7.4-A** delivered [appearance preferences](#appearance-preferences-in-phase-74-a)
     and [Palette A](#scientific-curve-palette-a), accepted on Apple Silicon macOS.
     **7.4-B** completed [compact headers](#consistent-diagram-headers-and-controls) with native acceptance on Apple Silicon macOS.
-    **7.4-C through E** cover [layouts, splitters, persistence and adaptive rendering](#diagram-configuration).
+    **7.4-C and D** implement [eight layouts, temporary maximization,
+    splitters and persistence](diagram-layouts.md). **7.4-E** covers
+    [adaptive rendering](#diagram-configuration).
     **7.4-F** adds [interactive numeric input fields](#interactive-numeric-input-fields) before the external Alpha.
 11. **7.5** integrates snapshots, overlays and comparisons into Crossover.
 
@@ -984,7 +984,9 @@ before implementation. No selector, model field or migration ships in 7.3.1.
 
 **7.4-B** retains the standard six positions with
 [compact header controls](#consistent-diagram-headers-and-controls).
-The following packages require separate implementation approval.
+The owner [accepted 7.4-C and 7.4-D](diagram-layouts.md#owner-review)
+on Apple Silicon macOS, including the revised reset and divider behavior.
+Later packages require separate approval.
 
 **7.4-C** provides a graphical selector. Use accurate miniature views,
 an unmistakable active state, names where useful, mouse and keyboard
@@ -993,10 +995,10 @@ access and an accessible return to the default. Exclude the side-by-side
 
 | Layout | Arrangement |
 | --- | --- |
-| 2 × 3 | Two columns and three rows, the current default |
-| 2 × 2 | Four equal panels |
+| 2 × 3 | Two aligned columns and three rows |
+| 2 × 2 | Four initially equal panels |
 | 1 + 4 | Full-width upper panel above a two-by-two grid |
-| 1 + 2 | Full-width upper panel above two smaller panels |
+| 1 + 2 | Default full-width upper panel above two smaller panels |
 | 2 + 1 | Two smaller panels above a full-width lower panel |
 | 1 × 3 | Three full-width panels stacked vertically |
 | 1 × 2 | Two full-width panels stacked vertically |
@@ -1011,7 +1013,7 @@ group delay. Never add a placeholder to fill the list.
 An implemented view with insufficient measurements must explain the gap.
 
 Keep independent and synchronized axes, curve visibility and interactive
-legends. Double-click a noninteractive header area or use the context
+legends. Double-click a noninteractive header area or empty plot space, or use the context
 menu to maximize and restore. Escape restores too. Keep the crossover
 editor visible and fully usable. Restore the exact previous layout,
 axes, visible curves and inspection state. Reuse scientific results.
@@ -1027,9 +1029,17 @@ persistence. Restore the selected layout, per-position assignments,
 individual display preferences, splitter proportions and temporarily
 hidden configurations across restarts and projects. Use the existing
 clickable titles for type selection.
-Keep temporary maximization separate. Reset Diagram Layout restores
-the standard arrangement and default dividers without touching unrelated
-preferences. Preserve project data and original measurements. Consider
+Keep separate proportions for every arrangement. Align the column boundary
+across paired rows. Protect minimum sizes and recover preferred proportions
+when constraints relax. Closing while maximized must restore the underlying
+selection. Drag dividers to resize adjacent regions. Double-clicking a
+divider must leave the display and saved preferences unchanged.
+
+Reset Diagram Layout ends temporary maximization and persistently restores
+the selected arrangement's initial proportions. Keep the selected layout,
+all visible and hidden assignments, display settings, curve choices, filters,
+axis ranges and links, and other layouts' proportions. Leave an explicit
+1 × 1 unchanged. Preserve project data and original measurements. Consider
 named presets later. Exclude unrestricted floating docks and unlimited
 diagram creation. Diagram exchange by drag and drop is an optional
 enhancement to reconsider after external Alpha feedback. It is outside
@@ -1106,7 +1116,7 @@ set on diagrams that previously differed. Investigate actual plot widths
 and reserved vertical-axis margins even when panel widths match.
 
 Use equal column widths and compatible plot geometry where practical.
-Group visible comparable diagrams by equivalent frequency range. Choose
+Group visible comparable diagrams by equivalent frequency range and column span. Choose
 one common label set using the narrowest plot area in each group. Show
 all preferred labels whenever they fit. Otherwise reduce density together.
 Keep existing font sizes, stable geometry and optimized cursor rendering.

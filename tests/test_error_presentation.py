@@ -22,6 +22,8 @@ from loudspeakerstudio.ui.diagram_layout import Kind, Position
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.simulation_feedback import electrical_advice, electrical_issue
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 def unreliable(p: m.Project) -> m.Project:
     """A real, unrepresentable branch balance on the source terminals."""

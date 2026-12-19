@@ -95,7 +95,7 @@ to measurements.
 ### Crossover workspace
 
 On first use the main splitter assigns 40% to schematic editing and 60%
-to the two equal diagram columns after layout. Resizing preserves the user's split subject to minimum sizes.
+to the diagram area. Resizing preserves the user's split subject to minimum sizes.
 Below the version controls, a vertical splitter reserves a compact height
 based on the largest normal form. The schematic absorbs extra height.
 A user adjustment persists in QSettings in logical pixels, independent
@@ -111,12 +111,12 @@ Curve styles resolve these slots per theme, independently of calculations,
 project serialization, result availability and visibility.
 
 [DiagramWorkspace](../src/loudspeakerstudio/ui/diagram_workspace.py) mounts
-one independent PyQtGraph panel per position with a [default assignment](product-requirements.md#simulation-diagrams).
+one independent PyQtGraph panel per visible position with a [default assignment](product-requirements.md#simulation-diagrams).
 Each starts without data. Logarithmic frequency spans 20 Hz to 20 kHz as an initial
 viewport only. SPL uses relative dB or calibrated dB SPL. Impedance
 uses ohms and acoustic phase uses degrees. Power and DI have no shared
 vertical scale or assumed power reference.
-All six plots use the same interactive viewport as Drivers.
+All Crossover plots use the same interactive viewport as Drivers.
 Window placement uses local settings and available logical screen
 rectangles independently of project data and saved splitter proportions.
 The display state supplies the increment and vertical bounds. Axis margins
@@ -139,10 +139,44 @@ no measured coverage. Spinorama uses the
 [Position and Kind](../src/loudspeakerstudio/ui/diagram_layout.py)
 separate the address of a grid cell from the scientific view it presents.
 The six row-major addresses are top-left, top-right, middle-left,
-middle-right, bottom-left and bottom-right. Default type IDs are
-`spl`, `acoustic-phase`, `impedance`, `spinorama`,
-`horizontal-directivity` and `vertical-directivity`, respectively.
-Only the grid uses row and column arithmetic. Labels and menu order are
+middle-right, bottom-left and bottom-right. These historical names are
+stable slot IDs. In 7.4-D the respective default types are `spl`,
+`horizontal-directivity`, `impedance`, `acoustic-phase`, `spinorama` and
+`horizontal-sonogram`. Fresh profiles use slots 1 to 3 in **1 + 2**.
+[Arrangement](../src/loudspeakerstudio/ui/arrangements.py) maps a prefix
+of these stable addresses to rows and column spans. Each row specifies its
+plot count and relative height. The toolbar and View action open a single
+[layout picker](../src/loudspeakerstudio/ui/layout_picker.py) that draws
+the same rows. The picker reflects the persistent arrangement.
+Only the optional maximized position belongs to the session. Maximizing overrides the mapping with
+one cell for that position. The plot layout fits axes, labels and any
+sonogram legend into the largest practical 4:3 box below the header.
+Inspection tracks both plot moves and viewport resizes.
+
+[DiagramGrid](../src/loudspeakerstudio/ui/diagram_grid.py) uses one
+QGridLayout with spanning rows. A seven-pixel mouse target straddles the
+one-pixel gap. Qt computes geometry from row and column stretches, respecting
+the compact headers, minimum plot sizes and legends. Handles follow the grid's
+cell rectangles. A drag changes adjacent stretches without remounting plots.
+On release the affected axis is stored as positive integer shares totaling
+10,000 under `diagrams/layout/proportions/<name>/<axis>`. Validate length and
+sum on read. Resize and temporary maximization never save effective sizes.
+
+Restore `diagrams/layout/selection` by stable enum name before mounting.
+The [migration rules](diagram-layouts.md#local-preferences-and-reset)
+preserve sparse historical grids. Keep the original position and type
+pairs for legacy preference lookup independently of the new defaults.
+
+The workspace keeps all six type choices in `kinds`. Only mounted
+positions appear in `plots`. On a change, retire departing shells before
+mounting replacements, then update the result bindings once for the
+whole transition. Keep common widgets live. The display coordinator
+withdraws inactive menus and reconciles Group Delay and sonogram consumers
+against the new visible set. Only new recipients need ordinary, directional
+or Spinorama data from the current publication. See [measurements and
+ownership checks](diagram-layouts.md#measurements).
+
+Labels and menu order are
 presentation choices. The PLOTS table selects the title, unit, initial
 scale and widget factory. Identical types can occupy any number of cells.
 
@@ -153,9 +187,8 @@ group and releases cached pixels. The workspace closes old menus and
 dialogs and blocks idle actions. Retired plots lose their subscriptions,
 layers, sample data, Data Tips and selection. Qt owns one reusable widget
 per visited position and type, with controls wired once. This bounds
-the workspace at six active and at most 48 inactive widgets for the
-nine current types. Destroying the workspace releases them together.
-On selection the workspace links the six current inspections, transfers
+the workspace at 54 shells in total, one to six active at a time. Destroying the workspace releases them together.
+On selection the workspace links the visible inspections, transfers
 cursor mode and applies the current theme. Only the changed cell needs
 its data bound again.
 
@@ -184,7 +217,13 @@ Discard malformed ranges as a unit. Refit automatic ranges from live data.
 Store hidden driver UUIDs, sum, angles and result names independently.
 No QSettings value changes project serialization or schema 3.
 
-**Reset Diagram Layout** clears assignments alone. For a future type add
+**Reset Diagram Layout** removes the proportions group of the selected
+arrangement only. After temporary maximization the usual restore path
+reads the initial proportions. Otherwise the grid reapplies its stretches
+without remounting any plot. A persistent 1 × 1 needs no action. The
+dividers use ordinary drag handling and have no double-click command.
+
+For a future type add
 its stable ID and factory, bind its local presentation to supported data
 and test it in every position and in duplicate. Retain the same assignment,
 reset and retirement paths. Phase 7.3-B adds `horizontal-sonogram`
@@ -192,8 +231,8 @@ and `vertical-sonogram`. Each shares the logarithmic frequency coordinate
 and retains its own angular range and color scale. The [raster queue](sonograms.md#rendering-and-ownership)
 shares current grids by plane and interpolation mode, discards obsolete
 batches and releases inactive pictures. Phase 7.3.1
-adds [Group Delay](group-delay.md) in milliseconds. Future Phase 7.4
-packages retain coordinated axes across eight layouts.
+adds [Group Delay](group-delay.md) in milliseconds. Phase 7.4-C
+retains coordinated axes across eight layouts.
 
 In 7.4-B, [DiagramHeader](../src/loudspeakerstudio/ui/diagram_selector.py)
 owns shared typography, button geometry and styling. Drivers retains its
@@ -240,7 +279,7 @@ row based on font height and clearance below the lowest ordinate. Use
 configured Hz limits directly to format the endpoints. Position values
 on the log scale. Reserve room for the first number and its unit.
 Drivers computes its own labels for each independent view. Group visible
-Crossover plots by exact Hz limits. Use the narrowest ViewBox and
+Crossover plots by exact Hz limits and column span. Use the narrowest ViewBox and
 actual label advances from the participating fonts. Keep the two limits,
 then fit major labels with six logical pixels of separation. Preserve grid
 lines independently. Long custom endpoints may use horizontal font fitting
@@ -572,7 +611,7 @@ distinction between measured samples, supported interpolation and gaps.
 The visible angular bounds provide no evidence of measured coverage.
 
 Keep the [layout and type preferences](product-requirements.md#diagram-configuration)
-outside the project model. Future layouts must link only visible compatible
+outside the project model. Layouts link only visible compatible
 instances. Maximization and restoration are view operations.
 Preserve the panel state and reuse numerical results across layout changes.
 An independently switchable tolerance layer will need calculated bounds
@@ -1466,19 +1505,19 @@ Represent these distinctions in `models` independently of the storage schema.
 | Project driver instance | Level adjustment and manual time offset shared across versions, provisionally also target distance |
 | Diagram instance | Local axes, visible curves and display options. Smoothing and project comparison versions remain future work |
 
-The [approved future packages](product-requirements.md#diagram-configuration)
+The [diagram layout packages](product-requirements.md#diagram-configuration)
 leave numerical results independent of workspace geometry. Retain the
 [7.4-B controls](diagram-headers.md) and exclude them from header gestures.
 
 - **7.4-C** maps six logical positions to the eight graphical choices.
-  Keep hidden slots and type selection independent. Save a temporary
-  maximize state separately from 1 × 1. Restore via double-click, context
+  Keep hidden slots and type selection independent. Keep temporary
+  maximization in memory separately from the saved 1 × 1 choice. Restore via double-click, context
   menu or Escape. Leave the editor active. Pin the header below navigation
   and constrain only the chart toward 4:3. Retain linked axes and inspection.
 - **7.4-D** keeps title-based selection and adds adjustable splitters.
   Persist layout, assignments, individual display preferences, hidden
   configurations, splitter proportions and [synchronization choices](product-requirements.md#synchronization)
-  locally across restarts. Scope reset to diagram layout keys. Keep the
+  locally across restarts. Scope reset to the selected layout's proportions. Keep the
   fixed position limit and avoid unrestricted docking. Revisit diagram
   drag and drop only after external Alpha feedback.
 - **7.4-E** shares data across views, coalesces resize work, bounds

@@ -21,6 +21,8 @@ from loudspeakerstudio.ui.preferences import Side
 from loudspeakerstudio.ui.result_plots import SpinoramaDiagram
 from loudspeakerstudio.ui.sonogram import SonogramDiagram
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 @pytest.mark.parametrize("large", [False, True])
 def test_control_geometry_in_every_cell(qtbot: QtBot, large: bool) -> None:

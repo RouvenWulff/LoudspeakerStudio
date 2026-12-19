@@ -44,6 +44,8 @@ from loudspeakerstudio.ui.appearance import LIGHT
 from loudspeakerstudio.ui.diagram_layout import Kind, Position
 from loudspeakerstudio.ui.preferences import Side
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 SEVEN = FRONT[:7]
 
 

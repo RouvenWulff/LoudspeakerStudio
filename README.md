@@ -221,7 +221,16 @@ on electrically active paths. Ordinary imports assume a common measurement
 setup and comparable excitation. Verify timing and level consistency before
 relying on a sum.
 
-In **Crossover**, click a diagram title to choose any of the nine
+In **Crossover**, use **Layout** just before **New Project** or
+**View → Diagram Layout** to choose one of [eight arrangements](docs/diagram-layouts.md).
+Double-click empty header space to enlarge a diagram while keeping the
+editor available. Double-click again or press Escape with focus in the
+diagram to return. On first use, **1 + 2** shows SPL above Horizontal
+Directivity and Impedance. Drag the dividers to resize adjacent plots.
+The application remembers the layout and each arrangement's proportions
+locally. Existing custom grids keep their assignments.
+
+Click a diagram title to choose any of the nine
 available types. A shortened title shows its full name on hover.
 Use the centered **Curves** button to select traces where available.
 In both **Drivers** and **Crossover**, the joined **−** and **+** buttons
@@ -232,11 +241,14 @@ axes are [linked by default](docs/simulation-workspace.md#shared-navigation-in-p
 Uncheck **Link Frequency Axis** or **Link Level Axis** in a plot menu to
 navigate independently. **View → Diagram Axes** controls **Synchronize SPL Axes**
 and **Synchronize Frequency Axes** across Crossover. **View → Reset Diagram Layout**
-restores the original assignments.
+exits temporary maximization and restores the current layout's initial
+row heights and column widths. Your diagram choices and the proportions
+of other layouts stay intact. Double-clicking a divider has no effect.
 These [display choices](docs/simulation-workspace.md#workspace-layout) stay
-on this computer. In the default layout SPL shows 0° magnitude beside Acoustic Phase. Each
-has its own **Curves** menu for individual drivers and **Sum**. The second
-row holds Impedance and **Spinorama**. Open the Spinorama context menu and
+on this computer. SPL shows 0° magnitude. Both SPL and Acoustic Phase have
+a **Curves** menu for individual drivers and **Sum**. Choose **Spinorama**
+from a title menu or reveal slot 5 in **2 × 3** on a fresh profile.
+Open the Spinorama context menu and
 choose **Spatial Calculation Settings…** to set system symmetry by plane
 or enable experimental rear estimation.
 These local choices start off and persist across projects and restarts.
@@ -264,7 +276,7 @@ The cursor reports the unclipped level and the origin of the direction.
 
 Hover near a curve in **Crossover** or **Drivers** to highlight its full
 visible trace. Enable [Measurement Cursor](docs/simulation-workspace.md#inspecting-a-curve)
-from a plot's context menu to inspect values. The six Crossover plots
+from a plot's context menu to inspect values. The visible Crossover plots
 share a frequency, as do the two Drivers plots in their own workspace.
 Only the active plot highlights the selected curve and shows its Data Tip.
 Manual calibration and measurement voltage controls are deferred.

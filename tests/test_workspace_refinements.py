@@ -26,6 +26,8 @@ from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.preferences import Side
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 SWEEPS = {H: (-30, 0, 15, 30), V: (-30, -10, 0, 25)}
 
 

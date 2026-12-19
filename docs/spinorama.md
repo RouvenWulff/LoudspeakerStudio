@@ -819,8 +819,9 @@ separately, then repeat with asymmetric controls.
    on Apple Silicon. **7.3.1** adds selectable
    [conventional Group Delay](#delay-validation-in-phase-731).
 6. **7.4-B** consolidates the [diagram headers](diagram-headers.md).
-   **7.4-C through E** will provide [eight layouts](product-requirements.md#diagram-configuration),
-   maximization, splitters and adaptive rendering. Retain the 7.3-A.1
+   **7.4-C** provides [eight layouts and maximization](diagram-layouts.md).
+   **7.4-D** adds splitters and persistence. **7.4-E** will address
+   adaptive rendering. Retain the 7.3-A.1
    [common logarithmic frequency axes](product-requirements.md#frequency-axes-in-phase-73-a1)
    and [independent SPL and frequency synchronization](product-requirements.md#synchronization).
    Carry angular provenance through the diagram phases. Retain the Curves

@@ -20,6 +20,8 @@ from loudspeakerstudio.ui.diagram_view import Limits
 from loudspeakerstudio.ui.interactive_diagram import InteractiveDiagram
 from loudspeakerstudio.ui.sonogram import SonogramDiagram
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 def check_axis(plot: InteractiveDiagram, first: str, last: str) -> None:
     axis = plot.frequency

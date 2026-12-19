@@ -4,7 +4,8 @@
 
 Select **Horizontal Sonogram** or **Vertical Sonogram** from any Crossover
 plot title. Compare the same plane beside Directivity or duplicate a plot
-with another reference. The six default assignments stay the same.
+with another reference. In the [7.4-D defaults](diagram-layouts.md),
+slot 6 is Horizontal Sonogram. Choose 2 × 3 to reveal it.
 **Sonogram Settings…** changes the current position and type.
 Each position and type remembers the reference, palette, span, upper
 limits, angular range, interpolation, isobar settings and frequency link

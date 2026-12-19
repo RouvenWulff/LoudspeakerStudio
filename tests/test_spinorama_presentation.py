@@ -24,6 +24,8 @@ from loudspeakerstudio.ui.inspection_overlay import number
 from loudspeakerstudio.ui.result_plots import Curve, SpinoramaDiagram
 from loudspeakerstudio.ui.spatial_details import INDEX
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 class Monitor(QObject):
     def __init__(self) -> None:

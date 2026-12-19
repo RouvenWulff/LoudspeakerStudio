@@ -36,8 +36,8 @@ mandatory manufacturer database, online service or cloud account.
 | 7.3.1 | [Conventional Group Delay](group-delay.md) completed and accepted by the owner on Apple Silicon macOS |
 | 7.4-A | [Persistent appearance and scientific Palette A](appearance.md#native-acceptance) completed and natively accepted on Apple Silicon macOS |
 | 7.4-B | [Compact headers](diagram-headers.md#native-acceptance) completed and accepted by the owner on Apple Silicon macOS |
-| 7.4-C | [Eight graphical layouts](product-requirements.md#diagram-configuration), temporary maximization with a usable editor and top-attached header |
-| 7.4-D | Adjustable splitters and local persistence of layouts, assignments, display preferences and hidden configurations |
+| 7.4-C | [Eight graphical layouts and temporary maximization](diagram-layouts.md#owner-review) completed and accepted on Apple Silicon macOS |
+| 7.4-D | [Adjustable splitters, persistent layouts and 1 + 2 default](diagram-layouts.md#owner-review) completed and accepted on Apple Silicon macOS |
 | 7.4-E | Adaptive high-DPI sonogram rasters, bounded resources and matched performance comparisons |
 | 7.4-F | [Interactive Numeric Input Fields](product-requirements.md#interactive-numeric-input-fields) across applicable controls before the external Alpha |
 | 7.5 | [Snapshots, overlays and comparative analysis](product-requirements.md#snapshots-and-comparisons) in Crossover |
@@ -45,14 +45,14 @@ mandatory manufacturer database, online service or cloud account.
 The [memory and performance review and movement preference](pre-sonogram-review.md)
 passed automated validation and a native smoke test on Apple Silicon.
 The extended native review and cross-platform checks remain open.
-The designs for 7.4-C through F are approved. Implementation requires
+The designs for 7.4-E and F are approved. Implementation requires
 separate authorization. Clickable titles provide type selection in each
 position. Reconsider diagram drag and drop only in response to external
 Alpha feedback. It is outside Phase 7.4 and the initial Alpha requirements.
 The [per-instance Phase Source](product-requirements.md#future-driver-phase-source)
 is approved future work without a scheduled phase. It will require
-a timing and alignment study before changing coherent sums. When Phase 7.4 adds
-maximized diagrams, [evaluate adaptive sonogram resolution](sonograms.md#future-evaluation).
+a timing and alignment study before changing coherent sums. In 7.4-E,
+[evaluate adaptive sonogram resolution](sonograms.md#future-evaluation).
 The owner explicitly approved [scientific curve Palette A](product-requirements.md#scientific-curve-palette-a).
 [Minimum-phase and excess analysis](group-delay.md#boundary-experiments)
 remain separate research work without an initial external Alpha dependency.

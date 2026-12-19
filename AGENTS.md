@@ -112,7 +112,37 @@ Use pytest for automated testing.
 - Never weaken or remove tests merely to make an implementation pass.
 - Clearly distinguish verified functionality from unverified functionality.
 
-Run relevant tests before reporting a task as completed.
+### Risk-based validation
+
+- For routine work, run new and directly affected tests plus neighboring
+  regressions. Check Ruff lint and formatting for code changes, strict
+  mypy where applicable, the Git diff and whitespace, and relevant
+  documentation and links. Add checks in proportion to the actual risk.
+- Run the complete automated suite before committing an approved package,
+  for substantial architectural, cross-cutting or scientific changes,
+  and when targeted failures suggest a wider regression. Reuse verified
+  results when the relevant implementation, tests, configuration and
+  execution environment are unchanged. Documentation-only edits normally
+  leave application test results valid.
+- Preserve scientific tests and tolerances. Run relevant analytical
+  references, private data regressions and full scientific comparisons
+  when calculations, preparation, solver behavior, scientific ownership
+  or correctness are affected. Skip routine private C5 runs for unrelated
+  presentation changes. Report failures and how they were addressed.
+- Use focused measurements where sufficient. Reserve extensive benchmarks,
+  stress tests and memory investigations for explicit optimization work,
+  performance-critical changes, material changes to resource ownership
+  or background work, suspected regressions and major milestones or
+  releases. Keep benchmarks and full test suites separate.
+- Target affected components at high DPI. Run comprehensive HiDPI and
+  documentation checks at relevant milestones. Check dependency consistency
+  after dependency or environment changes and before releases.
+- Protect substantial uncommitted work before significant modifications.
+  An adequate recoverable Git checkpoint usually suffices. Verify external
+  research archives when changed or at relevant backup and release
+  milestones. Preserve existing tests, archives and backups.
+- Keep reports concise and distinguish new checks, reused results,
+  findings and remaining limitations.
 
 The product owner performs visual acceptance in the native application.
 Record the reported scope and platform separately from automated results.

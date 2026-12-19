@@ -37,6 +37,8 @@ from loudspeakerstudio.ui.result_plots import SpinoramaDiagram
 from loudspeakerstudio.ui.schematic_symbols import SymbolItem
 from loudspeakerstudio.ui.spatial_details import INDEX
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 @pytest.fixture
 def seven(qtbot: QtBot) -> MainWindow:

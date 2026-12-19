@@ -33,6 +33,8 @@ from loudspeakerstudio.ui.inspection_overlay import frequency, number
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.result_plots import Curve, ResultDiagram
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 H = MeasurementPlane.HORIZONTAL
 
 

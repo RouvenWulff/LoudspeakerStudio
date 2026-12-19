@@ -20,6 +20,8 @@ from loudspeakerstudio.ui.inspection_overlay import frequency, number
 from loudspeakerstudio.ui.interactive_diagram import InteractiveDiagram
 from loudspeakerstudio.ui.result_plots import Curve
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 def move(d: InteractiveDiagram, x: float, y: float) -> None:
     point = d.plot.mapFromScene(d.view.mapViewToScene(QPointF(x, y)))

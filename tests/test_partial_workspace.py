@@ -29,6 +29,8 @@ from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
 from loudspeakerstudio.ui.inspection_overlay import number
 from loudspeakerstudio.ui.spatial_details import describe, unavailable_reason
 
+pytestmark = pytest.mark.usefixtures("six_diagrams")
+
 
 def test_seven_angles_and_persistence(qtbot: QtBot) -> None:
     p = fixture(2, FRONT[:7])

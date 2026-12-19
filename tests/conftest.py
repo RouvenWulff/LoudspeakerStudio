@@ -1,5 +1,7 @@
 """Keep editor tests independent of the computer's saved UI preferences."""
 
+from pathlib import Path
+
 import pytest
 
 
@@ -19,3 +21,16 @@ def local_ui_preferences(
         "QSettings",
         lambda *_: QSettings(path, QSettings.Format.IniFormat),
     )
+
+
+@pytest.fixture
+def six_diagrams(tmp_path: Path) -> None:
+    """Exercise the original six simultaneous plots on an existing user profile."""
+    from PySide6.QtCore import QSettings
+
+    from loudspeakerstudio.ui.diagram_layout import LEGACY_DEFAULTS, assignment
+
+    store = QSettings(str(tmp_path / "local.ini"), QSettings.Format.IniFormat)
+    for position, kind in LEGACY_DEFAULTS.items():
+        store.setValue(assignment(position), kind.value)
+    store.sync()

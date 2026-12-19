@@ -372,6 +372,7 @@ def test_splitter_properties_and_explicit_reset(window: MainWindow) -> None:
     assert not window.session.modified
 
 
+@pytest.mark.usefixtures("six_diagrams")
 def test_six_empty_log_frequency_plots(window: MainWindow) -> None:
     panels = window.diagrams.panels
     # The visible text may be abbreviated to fit the persistent controls.
@@ -594,6 +595,7 @@ def test_both_splits_survive_theme_change_and_reset_together(
     assert left.versions.currentData() == project.active_version.version_id
 
 
+@pytest.mark.usefixtures("six_diagrams")
 def test_grid_coordinates_and_empty_plots_survive_resizing(window: MainWindow) -> None:
     # Each path consists of independent line segments in ViewBox coordinates.
     scales = {

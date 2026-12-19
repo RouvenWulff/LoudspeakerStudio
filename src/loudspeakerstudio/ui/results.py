@@ -39,7 +39,7 @@ from .crossover import CrossoverWorkspace
 from .curve_styles import IMPEDANCE_RANK, driver_ranks
 from .delay_diagram import DelayDiagram
 from .delay_results import DelayResults
-from .diagram_layout import DEFAULTS, Kind, Position, Presentation
+from .diagram_layout import LEGACY_DEFAULTS, Kind, Position, Presentation
 from .diagram_workspace import DiagramWorkspace
 from .driver_measurements import DriverMeasurements
 from .inspection_overlay import number
@@ -501,7 +501,7 @@ class ResultsController:
         legacy = settings.value("diagrams/impedanceExtrema")
         measured.setChecked(settings.value(key, legacy) in (True, "true"))
         measured.toggled.connect(lambda checked: settings.setValue(key, checked))
-        for pos in Position:
+        for pos in diagrams.plots:
             self._bind(pos)
         diagrams.replaced = self._replace
 
@@ -516,7 +516,7 @@ class ResultsController:
                 self._filter(
                     pos,
                     self.preferences.sides[PLANES[kind]]
-                    if DEFAULTS[pos] == kind
+                    if LEGACY_DEFAULTS[pos] == kind
                     else binding.side,
                 )
             return
@@ -607,21 +607,31 @@ class ResultsController:
     def sides(self) -> dict[Position, Side]:
         return {p: b.side for p, b in self._active.items() if b.side}
 
-    def _replace(self, pos: Position) -> None:
-        self._active[pos].clear()
-        self._bind(pos)
+    @sample_batch()
+    def _replace(self) -> None:
+        """Publish the current generation only to newly visible bindings."""
+        plots = self.workspace.plots
+        for pos, binding in list(self._active.items()):
+            if pos not in plots or self._bound.get(plots[pos]) is not binding:
+                binding.clear()
+                del self._active[pos]
+        added = [pos for pos in plots if pos not in self._active]
+        for pos in added:
+            self._bind(pos)
+        self._active = {pos: self._active[pos] for pos in plots}
         self._delays()
         self.maps.publish(
             self.angular,
             self.snapshot,
             self._blocked or ("Updating…" if self.busy else ""),
         )
-        if pos in self.spin_menus:
-            self._spinorama(self._spatial_message, pos)
-        elif pos in self.direction_menus:
-            self._directional(pos)
-        else:
-            self._ordinary(pos)
+        for pos in added:
+            if pos in self.spin_menus:
+                self._spinorama(self._spatial_message, pos)
+            elif pos in self.direction_menus:
+                self._directional(pos)
+            else:
+                self._ordinary(pos)
 
     def _ordinary(self, pos: Position) -> None:
         result = self.model.current
@@ -771,7 +781,7 @@ class ResultsController:
         if self.direction_menus.get(pos) is not choices or self.sides[pos] == side:
             return
         kind = self.workspace.kinds[pos]
-        if DEFAULTS[pos] == kind:
+        if LEGACY_DEFAULTS[pos] == kind:
             self.preferences.set_side(PLANES[kind], side)
         elif self.sides[pos] != side:
             Presentation(self.preferences.store, pos, kind).save_side(side)
@@ -781,8 +791,8 @@ class ResultsController:
     def _mode(self, plane: MeasurementPlane) -> None:
         for pos in self.direction_menus:
             if (
-                self.workspace.kinds[pos] == DEFAULTS[pos]
-                and PLANES[DEFAULTS[pos]] == plane
+                self.workspace.kinds[pos] == LEGACY_DEFAULTS[pos]
+                and PLANES[LEGACY_DEFAULTS[pos]] == plane
             ):
                 self._filter(pos, self.preferences.sides[plane])
                 self._directional(pos)
@@ -1165,16 +1175,16 @@ class ResultsController:
         self.live.shutdown()
         self.maps.suspend(False, "No data")
         self.maps.shutdown()
-        for delay_panel in self.delays.panels():
-            delay_panel.release_results()
         self.delays.shutdown()
         self.busy = False
         self._published = self._context = self.snapshot = None
         self.angular = {}
-        for panel, binding in self._bound.items():
-            if binding.spin or binding.angles:
-                binding.clear()
-                panel.release_results()
+        self._shown = self._inputs = self._reference_context = ()
+        self.curves.clear()
+        for pos, panel in self.workspace.plots.items():
+            self._active[pos].clear()
+            panel.release_results()
+            panel.inspection.cache.release()
 
     def _details(self, pos: Position | None = None) -> None:
         if self.snapshot and self.spin_menus:
@@ -1273,6 +1283,6 @@ class ResultsController:
                     )
             if summed := _sum(result):
                 self.curves[None] = summed
-        for pos in Position:
+        for pos in self._active:
             self._ordinary(pos)
         self._delays()
