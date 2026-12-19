@@ -350,7 +350,18 @@ writes these preferences. Reproduce another user's choices separately.
 Both visual filters default to Positive and retain their independent
 selections. Explicitly hidden Spinorama curves persist separately.
 Available-Angle Energy Average starts visible when supported. Only changes
-in scientific inputs request analysis. Merely opening settings does nothing.
+in scientific inputs or requests for missing results start analysis.
+Merely opening settings does nothing.
+
+Since [7.4-E](adaptive-sonograms.md), a new generation without visible
+spatial consumers skips the desktop sweep. Directivity and Sonogram
+request their planes plus shared physical axes. The complete inventory
+still determines conflicts. A plane-only publication contains original
+and mirrored directions with no aggregate quality report. Spinorama
+and explicit spatial analysis retain full coverage and diagnostics.
+Revealing another plane or Spinorama can expand the current request
+and reuse electrical results and sums. A current superset can survive
+a layout change until the next input change.
 
 The GUI updates the conventional reference response, impedance and
 phase immediately. It retains immediate measured sweeps up to eleven

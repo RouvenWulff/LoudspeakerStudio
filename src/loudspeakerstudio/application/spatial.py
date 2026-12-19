@@ -109,6 +109,9 @@ class SpatialSnapshot:
     electrical: Mapping[RangeHz, ElectricalResponse]
     problem: str
     failure: NetworkError | None
+    # Plane-only desktop publications contain exact and mirrored directions,
+    # with no aggregate quality report. Explicit analysis always requests all.
+    planes: frozenset[MeasurementPlane] | None = None
 
 
 def _same(a: AcousticMeasurement, b: AcousticMeasurement) -> bool:
@@ -214,9 +217,11 @@ class SpatialCache:
         owner: workspace.WorkspaceSimulation,
         project: Project,
         settings: SpatialSettings,
-        gap: float,
-        phase: DriverPhase,
-        allow: bool,
+        gap: float = 15,
+        phase: DriverPhase = "system",
+        allow: bool = False,
+        *,
+        planes: frozenset[MeasurementPlane] | None = None,
     ) -> SpatialSnapshot:
         from . import simulation as workspace
 
@@ -274,7 +279,11 @@ class SpatialCache:
             settings,
             allow,
         )
-        if self._snapshot is not None and key == self._key:
+        if (
+            self._snapshot is not None
+            and key == self._key
+            and self._snapshot.planes == planes
+        ):
             return self._snapshot
         for component, series in records.items():
             for m in series:
@@ -294,12 +303,12 @@ class SpatialCache:
             allow,
             settings,
         )
-        # Only the symmetry / rear policy changed. Original coherent sums
-        # and electrical solutions are independent of these system choices.
+        # Demand and symmetry / rear policy do not affect original sums
+        # or electrical solutions. A broader request can reuse both.
         if self._snapshot and key[:-2] == self._key[:-2] and allow == self._key[-1]:
             run.electrical.update(self._snapshot.electrical)
             run.sums.update(self._sums)
-        self._snapshot = run.calculate(owner)
+        self._snapshot = run.calculate(owner, planes)
         self._sums = run.sums
         self._key = key
         return self._snapshot
@@ -485,9 +494,9 @@ class _Calculation:
         self.sums[key] = total
         return total
 
-    def _evaluate(
+    def _observations(
         self, band: RangeHz | None = None
-    ) -> tuple[dict[PhysicalKey, AngularResult], QualityReport]:
+    ) -> tuple[list[Observation], dict[PhysicalKey, SummationResult]]:
         originals = []
         failed = dict(self.failures)
         for key, (d, inputs, available, distinct) in self.plans.items():
@@ -507,6 +516,12 @@ class _Calculation:
                         mode="wrapped",
                     )
                 )
+        return originals, failed
+
+    def _evaluate(
+        self, band: RangeHz | None = None
+    ) -> tuple[dict[PhysicalKey, AngularResult], QualityReport]:
+        originals, failed = self._observations(band)
         reserved = [self.targets[k] for k in failed]
         if self.phase == "system":
             queries = interpolate(
@@ -602,7 +617,19 @@ class _Calculation:
             ):
                 self.sums[key, band] = original
 
-    def calculate(self, owner: workspace.WorkspaceSimulation) -> SpatialSnapshot:
+    def calculate(
+        self,
+        owner: workspace.WorkspaceSimulation,
+        planes: frozenset[MeasurementPlane] | None = None,
+    ) -> SpatialSnapshot:
+        if planes is not None:
+            # Resolve aliases and conflicts over the entire inventory before
+            # narrowing the work. Both planes need the forward and rear axes.
+            self.axes = {
+                k: d
+                for k, d in self.axes.items()
+                if k[0] == "axis" or d.plane in planes
+            }
         current = owner.current
         e = current.electrical
         if e is not None:
@@ -637,6 +664,50 @@ class _Calculation:
                 ):
                     self.sums[key, available] = current_sum
         self._reuse_originals(owner)
+        if planes is None:
+            queries, quality, reports = self._aggregate()
+        else:
+            originals, failed = self._observations()
+            points = apply_symmetry(
+                originals,
+                symmetry=self.symmetry,
+                unavailable=[self.targets[k] for k in failed],
+            )
+            queries = {q.requested.key: q for q in points}
+            quality, reports = {}, []
+        interpolated = {
+            band: frozenset(
+                k
+                for k, m in self.loads.items()
+                if not np.isin(response.frequency_hz, m.frequency_hz).all()
+            )
+            for band, response in self.electrical.items()
+        }
+        return SpatialSnapshot(
+            self.project.project_id,
+            self.project.active_version.version_id,
+            self.settings,
+            self.gap,
+            self.phase,
+            self.allow,
+            current.inactive,
+            MappingProxyType(self.records),
+            MappingProxyType(queries),
+            MappingProxyType(quality),
+            tuple(reports),
+            MappingProxyType(self.loads),
+            MappingProxyType(interpolated),
+            MappingProxyType(self.electrical),
+            self.problem,
+            self.failure,
+            planes,
+        )
+
+    def _aggregate(
+        self,
+    ) -> tuple[
+        dict[PhysicalKey, AngularResult], dict[str, ResultQuality], list[QualityReport]
+    ]:
         queries, initial = self._evaluate()
         reports = [initial]
         quality = dict(initial.results)
@@ -671,29 +742,4 @@ class _Calculation:
         for key, query in queries.items():
             if query.diagnostics == ("common_frequency_grid_required",):
                 queries[key] = self._aligned_query(query)
-        interpolated = {
-            band: frozenset(
-                k
-                for k, m in self.loads.items()
-                if not np.isin(response.frequency_hz, m.frequency_hz).all()
-            )
-            for band, response in self.electrical.items()
-        }
-        return SpatialSnapshot(
-            self.project.project_id,
-            self.project.active_version.version_id,
-            self.settings,
-            self.gap,
-            self.phase,
-            self.allow,
-            current.inactive,
-            MappingProxyType(self.records),
-            MappingProxyType(queries),
-            MappingProxyType(quality),
-            tuple(reports),
-            MappingProxyType(self.loads),
-            MappingProxyType(interpolated),
-            MappingProxyType(self.electrical),
-            self.problem,
-            self.failure,
-        )
+        return queries, quality, reports

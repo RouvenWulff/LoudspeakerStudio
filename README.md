@@ -273,6 +273,9 @@ see level by frequency and angle. The default compares each direction to
 0° at the same frequency. Right-click for **Sonogram Settings…**. Choose
 0° to 90° for positive-only measurements. Blank areas lack evidence.
 The cursor reports the unclipped level and the origin of the direction.
+While resizing or zooming, the current image scales immediately. After
+movement stops, [finer display grids](docs/adaptive-sonograms.md) can
+show more detail within the limits of the measurements.
 
 Hover near a curve in **Crossover** or **Drivers** to highlight its full
 visible trace. Enable [Measurement Cursor](docs/simulation-workspace.md#inspecting-a-curve)

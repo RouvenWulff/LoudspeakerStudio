@@ -1,4 +1,4 @@
-"""Bounded, device-independent image preparation. No Qt objects on the worker."""
+"""Bounded, geometry-aware image preparation. No Qt objects on the worker."""
 
 from dataclasses import dataclass
 from math import ceil, log10
@@ -75,6 +75,7 @@ def isobars(
     levels: range,
     *,
     bands: Real | None = None,
+    breaks: list[tuple[slice, NDArray[np.intp]]] | None = None,
     reuse: dict[int, Real] | None = None,
 ) -> Real:
     """March only finite cells. At a saddle keep the high corners separate."""
@@ -93,6 +94,9 @@ def isobars(
     valid = np.isfinite(low) & np.isfinite(high)
     if bands is not None:
         valid &= (bands[:-1] == bands[1:])[:, None]
+    if breaks:
+        for rows, columns in breaks:
+            valid[rows, columns] = False
     for level in missing:
         indices = np.flatnonzero(valid & (low < level) & (high >= level))
         y, x = np.divmod(indices, low.shape[1])
@@ -130,7 +134,28 @@ def colors(z: Real, options: Options, palette: NDArray[np.uint8]) -> NDArray[np.
     return lut[np.rint(index).astype(np.intp)].view(np.uint8).reshape(*z.shape, 4)
 
 
-type Key = tuple[Sonogram, Options]
+type Size = tuple[int, int]
+BASE: Size = (960, 361)
+type Key = tuple[Sonogram, Options, Size]
+
+
+def resolution(
+    field: Sonogram,
+    width: float,
+    height: float,
+    ratio: float,
+    log_frequency: tuple[float, float],
+    angles: tuple[float, float],
+) -> Size:
+    """Choose nested full-field grids from physical pixels per decade and degree."""
+    left, right = map(log10, field.band)
+    columns = width * ratio * (right - left) / (log_frequency[1] - log_frequency[0])
+    rows = height * ratio * 360 / (angles[1] - angles[0])
+    # Subdivide existing intervals so the original grid remains represented.
+    # Cap the cost even at extreme zoom or on very large displays.
+    nx = 2 if columns > BASE[0] else 1
+    ny = 3 if rows > 720 else 2 if rows > 360 else 1
+    return (BASE[0] - 1) * nx + 1, (BASE[1] - 1) * ny + 1
 
 
 @dataclass(slots=True)
@@ -140,7 +165,36 @@ class Samples:
     raw: Real | None = None
 
 
-type Grids = dict[tuple[Sonogram, bool], Samples]
+type GridKey = tuple[Sonogram, bool, Size]
+type Grids = dict[GridKey, Samples]
+
+
+def _null_breaks(
+    field: Sonogram, options: Options, angles: Real, width: int
+) -> list[tuple[slice, NDArray[np.intp]]]:
+    """Break contours even if a narrow spectral null falls between columns."""
+    breaks = []
+    for i, angle in enumerate(field.angles):
+        source = field.rows.get(angle)
+        if source is None:
+            continue
+        nulls = source.frequency_hz[np.isneginf(source.level_db)]
+        if not nulls.size:
+            continue
+        # A null invalidates the adjacent frequency intervals. At the
+        # reference angle this also affects every normalized direction.
+        hz = np.geomspace(*field.band, width)
+        columns = np.unique(np.searchsorted(hz, nulls).clip(1, width - 1) - 1)
+        rows = slice(None)
+        if angle != 0 or not options.normalized:
+            lo = field.angles[max(0, i - 1)]
+            hi = field.angles[min(len(field.angles) - 1, i + 1)]
+            if not options.interpolate:
+                lo, hi = (lo + angle) / 2, (hi + angle) / 2
+            start = max(0, int(np.searchsorted(angles, lo, side="right")) - 1)
+            rows = slice(start, int(np.searchsorted(angles, hi)))
+        breaks.append((rows, columns))
+    return breaks
 
 
 def prepare(
@@ -150,26 +204,27 @@ def prepare(
     if samples is None:
         samples = {}
     rasters = {}
-    grids: dict[tuple[Sonogram, bool, bool], Real] = {}
-    contours: dict[tuple[Sonogram, bool, bool], dict[int, Real]] = {}
-    angles = np.arange(-180.0, 181.0)
+    normalized: dict[GridKey, Real] = {}
+    contours: dict[tuple[GridKey, bool], dict[int, Real]] = {}
     for key, palette in jobs.items():
-        field, o = key
+        field, o, size = key
+        width, height = size
+        angles = np.linspace(-180.0, 180.0, height)
         left, right = map(log10, field.band)
         if left >= right:
             raise ValueError("No frequency span")
-        raw = field, o.interpolate, False
-        cache = samples.setdefault((field, o.interpolate), Samples())
+        grid = field, o.interpolate, size
+        cache = samples.setdefault(grid, Samples())
         if cache.raw is None:
-            hz = np.geomspace(*field.band, 960)
+            hz = np.geomspace(*field.band, width)
             cache.raw = field.levels(
                 hz, angles, normalized=False, interpolate=o.interpolate
             )
-        grids[raw] = cache.raw
-        grid = field, o.interpolate, o.normalized
-        if grid not in grids:
-            grids[grid] = field.normalize(grids[raw], grids[raw][180])
-        z = grids[grid]
+        z = cache.raw
+        if o.normalized:
+            if grid not in normalized:
+                normalized[grid] = field.normalize(z, z[height // 2])
+            z = normalized[grid]
         paths = np.empty((0, 2))
         if o.contours:
             bottom = o.top - o.span
@@ -189,6 +244,12 @@ def prepare(
                         for x in angles
                     ]
                 )
-            paths = isobars(z, levels, bands=bands, reuse=contours.setdefault(grid, {}))
+            paths = isobars(
+                z,
+                levels,
+                bands=bands,
+                breaks=_null_breaks(field, o, angles, width),
+                reuse=contours.setdefault((grid, o.normalized), {}),
+            )
         rasters[key] = Raster(colors(z, o, palette), paths, left, right)
     return rasters

@@ -33,6 +33,7 @@ from loudspeakerstudio.simulation import (
     solve_network,
 )
 from loudspeakerstudio.simulation.directional import DriverPhase
+from loudspeakerstudio.simulation.spatial import Direction as Polar
 from loudspeakerstudio.simulation.spatial import Real
 from loudspeakerstudio.simulation.topology import driven_circuit
 
@@ -473,6 +474,18 @@ class WorkspaceSimulation:
             allow_reduction,
         )
 
+    def directional_snapshot(
+        self,
+        project: Project,
+        settings: SpatialSettings,
+        planes: frozenset[MeasurementPlane],
+    ) -> SpatialSnapshot:
+        """Original and mirrored directions for live plots without Spinorama."""
+        self.refresh(project)
+        return self._spatial.request(
+            self, effective_project(project), settings, planes=planes
+        )
+
     def _original_sum(
         self,
         direction: Direction,
@@ -508,8 +521,10 @@ class WorkspaceSimulation:
     ) -> tuple[object, ...]:
         return context, choice, tuple(self.metadata.get(m) for m in records.values())
 
-    def angular_results(self, project: Project) -> dict[Direction, Results]:
-        """Resolve all recorded directions independently of visibility."""
+    def angular_results(
+        self, project: Project, *, planes: frozenset[MeasurementPlane] | None = None
+    ) -> dict[Direction, Results]:
+        """Resolve original directions, always including both shared axes."""
         self.refresh(project)
         active = effective_project(project)
         base = scope(active, None)
@@ -527,6 +542,9 @@ class WorkspaceSimulation:
         return {
             direction: self._angular_response(active, base, direction, records)
             for direction, records in groups.items()
+            if planes is None
+            or direction[0] in planes
+            or Polar(*direction).key[0] == "axis"
         }
 
     def angular(self, project: Project, direction: Direction) -> Results:

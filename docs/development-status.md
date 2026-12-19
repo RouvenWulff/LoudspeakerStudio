@@ -1,5 +1,42 @@
 # Development status
 
+## Phase 7.4-E – completed and accepted on Apple Silicon macOS
+
+The product owner [completed native acceptance](adaptive-sonograms.md#scientific-checks-and-acceptance)
+on Apple Silicon macOS and reported that all tested interactions felt
+responsive and smooth, including the adaptive sonogram views.
+
+Based on the accepted 7.4-C/D checkpoint
+`d7f20c4500c459f512bbf9b13517e9f56e4c3266` on `main`.
+[Adaptive sonograms and live processing](adaptive-sonograms.md) use the
+inner plot size, device scaling and visible ranges. Grids range from
+960 × 361 to 1919 × 1081. Current pixels and contours scale during
+geometry changes. After 80 ms of quiet only changed tiers need new work.
+Inspection still samples the scientific field. Measurements, calculations,
+tolerances, dependencies and schema 3 remain unchanged.
+
+The controller requests the mounted planes and shared axes for each new
+input. Spinorama and explicit analysis retain the full calculation.
+The default layout settled in about 55, 72 and 82 ms on controlled two-,
+three- and four-way edits, compared with 102, 138 and 155 ms for the
+historical six diagrams. Detailed high-DPI images take longer to finish.
+The [memory follow-up](adaptive-sonograms.md#memory) found no confirmed
+ownership defect. Resident growth under repeated type changes remains
+partly unexplained. The invisible Cocoa probe was a resource check only.
+
+On Apple Silicon macOS with Qt Offscreen, isolated preferences and
+warnings as errors, the full suite passed 2,570 of 2,578 cases in
+196.96 s. Eight known cases skipped for longdouble precision or range.
+All 142 targeted 2× cases passed across the initial run and one corrected
+test. Its original expectation assumed 361 rows at any pixel ratio.
+The test now checks the actual plot height at the current pixel ratio.
+A comparison of 386 scientific arrays matched the accepted build exactly.
+
+Continue monitoring long-session memory growth during release validation.
+Native checks on Intel macOS, Windows and Linux remain open. Phase 7.4-F
+remains the next functional package and requires separate implementation
+authorization.
+
 ## Phases 7.4-C and 7.4-D – completed and accepted on Apple Silicon macOS
 
 The owner [accepted the combined package](diagram-layouts.md#owner-review)
@@ -53,11 +90,10 @@ away from the row handle at an intersection. The tests now also check
 which handle receives the intersection. A separate pixel check verified
 hover feedback in both themes.
 
-[7.4-E](product-vision.md#approved-sequence) retains adaptive sonogram
-rendering, performance and resource validation, including the unresolved
+[7.4-E](adaptive-sonograms.md) follows up the original
 [long-session memory observation](diagram-layouts.md#measurements).
 7.4-F covers interactive numeric fields. Diagram drag and drop remains
-deferred pending external Alpha feedback. No later phase has started.
+deferred pending external Alpha feedback.
 
 ### Phase 7.4-C implementation and validation history
 

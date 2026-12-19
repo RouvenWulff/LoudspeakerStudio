@@ -3,10 +3,15 @@
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 
-from loudspeakerstudio.models import Project
+from loudspeakerstudio.models import MeasurementPlane, Project
 from loudspeakerstudio.simulation.spatial import Direction as Polar
 
-from .simulation import Direction, Results, WorkspaceSimulation, directions
+from .simulation import (
+    Direction,
+    Results,
+    WorkspaceSimulation,
+    directions,
+)
 from .spatial import SpatialCache, SpatialSettings, SpatialSnapshot
 
 type Sweep = dict[Direction, Results]
@@ -19,16 +24,29 @@ class Request:
     project: Project
     settings: SpatialSettings
     sweep: Sweep | None
+    planes: frozenset[MeasurementPlane] | None = None
 
     def calculate(self) -> Publication:
         owner = self.owner
-        snapshot = owner.spatial(self.project, self.settings)
+        if self.planes is None:
+            snapshot = owner.spatial(self.project, self.settings)
+        else:
+            snapshot = owner.directional_snapshot(
+                self.project, self.settings, self.planes
+            )
         if self.sweep is not None:
             return snapshot, self.sweep
         sweep: Sweep = {}
         for direction in directions(self.project):
             # Keep scoped decisions and conflicting physical axes independent.
-            query = snapshot.directions.get(Polar(*direction).key)
+            key = Polar(*direction).key
+            if (
+                self.planes is not None
+                and key[0] != "axis"
+                and direction[0] not in self.planes
+            ):
+                continue
+            query = snapshot.directions.get(key)
             total = query.spectrum.source if query and query.spectrum else None
             if (
                 total
@@ -68,10 +86,13 @@ class LiveAnalysis:
         project: Project,
         settings: SpatialSettings,
         sweep: Sweep | None,
+        planes: frozenset[MeasurementPlane] | None = None,
     ) -> None:
         if self.closed:
             return
-        self.pending = Request(owner.detached(self.cache), project, settings, sweep)
+        self.pending = Request(
+            owner.detached(self.cache), project, settings, sweep, planes
+        )
         if self.future is None:
             self._start()
 

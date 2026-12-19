@@ -1045,7 +1045,7 @@ diagram creation. Diagram exchange by drag and drop is an optional
 enhancement to reconsider after external Alpha feedback. It is outside
 Phase 7.4 and imposes no requirement on the initial Alpha.
 
-**7.4-E** adapts enlarged sonogram rasters to chart size and pixel density.
+[7.4-E](adaptive-sonograms.md) adapts sonogram rasters to chart size and pixel density.
 Share scientific data, bound caches and raster memory, release inactive
 images and avoid repeated calculation while resizing. Compare identical
 realistic two-, three- and four-way systems with and without visible

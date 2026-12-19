@@ -30,6 +30,7 @@ from loudspeakerstudio.ui.diagram_layout import Kind, Position
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.sonogram import SonogramDiagram, palette
 from loudspeakerstudio.ui.sonogram_raster import (
+    BASE,
     CLASSIC,
     Grids,
     Key,
@@ -312,7 +313,7 @@ def test_shared_samples_and_retirement(qtbot: QtBot) -> None:
 
 def test_fractional_failed_direction_blocks_contours() -> None:
     field = Sonogram({0: row(0, [0] * 3), 0.5: None, 1: row(1, [-10] * 3)}, 15)
-    key = field, Options(contours=True)
+    key = field, Options(contours=True), BASE
     pixels = prepare({key: np.ones((256, 4), dtype=np.uint8)})[key]
     assert not pixels.segments.size
     assert not pixels.rgba[182:].any()

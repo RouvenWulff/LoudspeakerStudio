@@ -634,8 +634,9 @@ Keep 1 × 1 unchanged when explicitly selected.
 Leave diagram drag and drop for possible review after external Alpha
 feedback. Named presets may follow. Avoid floating docks or unlimited panels.
 
-**7.4-E** must keep enlarged high-DPI sonograms sharp with bounded
-adaptive rasters, shared results and inactive image release. Test resizing
+[7.4-E](adaptive-sonograms.md) uses bounded adaptive rasters, shares
+results and releases inactive images. Keep the current picture visible
+during geometry changes. Check isobar alignment after refinement. Test resizing
 on the same realistic two-, three- and four-way systems with sonograms
 shown and hidden. Preserve Turbo as default and retain the science.
 

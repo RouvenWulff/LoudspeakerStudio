@@ -487,6 +487,8 @@ class ResultsController:
         self._reference_context: tuple[object, ...] = ()
         self._blocked = ""
         self._requested: SpatialSettings | None = None
+        # None means full Spinorama, an empty set means no spatial consumer.
+        self._planes: frozenset[MeasurementPlane] | None = frozenset()
         self.preferences = Preferences(settings, self._schedule, self._mode)
         self._spatial_message = "No spatial data"
         self.ranks: dict[UUID, int] = {}
@@ -528,6 +530,7 @@ class ResultsController:
             return
         if isinstance(panel, SonogramDiagram):
             panel.changed = partial(self.maps.request, panel)
+            panel.geometry_changed.connect(self.maps.resized)
             panel.spatial_action.triggered.connect(
                 partial(self.preferences.edit, panel)
             )
@@ -619,6 +622,8 @@ class ResultsController:
         for pos in added:
             self._bind(pos)
         self._active = {pos: self._active[pos] for pos in plots}
+        if (added and self._planes is not None) or self.live.pending:
+            self._schedule()
         self._delays()
         self.maps.publish(
             self.angular,
@@ -1026,8 +1031,29 @@ class ResultsController:
         active = effective_project(p)
         key = self.model.spatial_identity(active)
         changed = key != self._inputs
-        if not changed and self._requested == self.preferences.spatial:
-            return
+        planes = (
+            None
+            if self.spin_menus
+            else frozenset(
+                [PLANES[self.workspace.kinds[pos]] for pos in self.direction_menus]
+                + [panel.plane for panel in self.maps.panels()]
+            )
+        )
+        expanding = not changed and self._requested == self.preferences.spatial
+        if expanding and self.live.pending:
+            # A waiting replacement has no results to preserve. Restrict it
+            # to current demand, or withdraw it if its last consumer left.
+            if planes == self._planes:
+                return
+        elif expanding:
+            # Keep current results (including a running superset) across
+            # layout changes. Only newly required directions justify a job.
+            if self._planes is None or (planes is not None and planes <= self._planes):
+                return
+            if planes is not None:
+                planes |= self._planes
+        demand_changed = planes != self._planes
+        self._planes = planes
         # A failed solve carries no new calibration evidence. Retain only
         # presentation metadata, scoped to the original driver assignments
         # and recordings even if a temporary open lead removes an active path.
@@ -1061,7 +1087,15 @@ class ResultsController:
                 for dialog in menu.panel.findChildren(QDialog, "spatialDetails"):
                     dialog.close()
         self.snapshot = None
-        self.generation += 1
+        if not expanding:
+            self.generation += 1
+        if planes is not None and not planes:
+            self.angular = {}
+            self._published = None
+            self.busy = False
+            self.live.release_cache()
+            self.maps.suspend(False, "No spatial data")
+            return
         counts = direction_counts(active)
         directions_count = len(counts)
         self._axes_pending = {
@@ -1082,9 +1116,9 @@ class ResultsController:
             and not result.reduction
             and not any(c.reduced for c in self.model.context_choices.values())
         )
-        if changed:
+        if changed or demand_changed:
             self.angular = (
-                self.model.angular_results(p)
+                self.model.angular_results(p, planes=planes)
                 if directions_count <= 11 and not common_failure
                 else {}
             )
@@ -1095,16 +1129,18 @@ class ResultsController:
             self._published = None
         self._context = context
         self.busy = bool(directions_count)
-        self.maps.suspend(
-            self._published is not None and not self._blocked,
-            self._blocked or ("Updating…" if self.busy else "No angles measured"),
-        )
+        if not expanding:
+            self.maps.suspend(
+                self._published is not None and not self._blocked,
+                self._blocked or ("Updating…" if self.busy else "No angles measured"),
+            )
         if self.busy:
             self.live.submit(
                 self.model,
                 p,
                 self._requested,
                 self.angular if common_failure else self.angular or None,
+                planes,
             )
             self.timer.start()
             self._spinorama("Updating…")

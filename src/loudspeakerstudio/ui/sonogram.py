@@ -8,7 +8,7 @@ from textwrap import fill
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
 from numpy.typing import NDArray
-from PySide6.QtCore import QRectF, Qt
+from PySide6.QtCore import QEvent, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QImage,
@@ -34,7 +34,7 @@ from .diagram_layout import Presentation
 from .diagram_view import Limits
 from .inspection_overlay import number
 from .result_plots import SolvedDiagram
-from .sonogram_raster import CLASSIC, Options, Raster
+from .sonogram_raster import CLASSIC, Options, Raster, Size, resolution
 from .sonogram_settings import SonogramSettings, read_options, save_options
 
 
@@ -95,6 +95,8 @@ class Legend(QWidget):
 class SonogramDiagram(SolvedDiagram):
     """Own only current graphics. Inspection samples the field directly."""
 
+    geometry_changed = Signal()
+    resolution: Size | None = None
     plane: MeasurementPlane
     changed: Callable[[], None] | None = None
 
@@ -114,6 +116,10 @@ class SonogramDiagram(SolvedDiagram):
             item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
             self.view.addItem(item, ignoreBounds=True)
         self.legend = Legend(self)
+        # Keep splitter minima stable while waiting for the first publication.
+        self.setMinimumWidth(self.plot.minimumWidth() + self.legend.width())
+        self.view.sigResized.connect(self._resized)
+        self.view.sigRangeChanged.connect(self._resized)
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.plot_box.addWidget(self.legend, 0, 1)
         self.selector.fixed_axis()
@@ -127,6 +133,25 @@ class SonogramDiagram(SolvedDiagram):
         self.spatial_action = menu.addAction("Spatial Calculation Settings…")
         self._axes()
 
+    def _resized(self) -> None:
+        self.geometry_changed.emit()
+
+    def event(self, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.DevicePixelRatioChange:
+            self.geometry_changed.emit()
+        return super().event(event)
+
+    def target_size(self) -> Size:
+        assert self.field is not None
+        return resolution(
+            self.field,
+            self.view.width(),
+            self.view.height(),
+            self.devicePixelRatioF(),
+            self.state.log_frequency,
+            self.state.ordinate,
+        )
+
     def restore(self, prefs: Presentation, plane: MeasurementPlane) -> None:
         self.plane = plane
         self.options = read_options(prefs)
@@ -138,6 +163,7 @@ class SonogramDiagram(SolvedDiagram):
         if self.options == options:
             return
         self.options = options
+        self.resolution = None
         save_options(self.preferences, options)
         if self.field:
             # Keep the legend column in place during a palette or scale change.
@@ -207,6 +233,7 @@ class SonogramDiagram(SolvedDiagram):
         self.legend.update()
 
     def clear_image(self, message: str) -> None:
+        self.resolution = None
         self.image.setPixmap(QPixmap())
         self.lines.setPath(QPainterPath())
         self.message = message
@@ -220,6 +247,7 @@ class SonogramDiagram(SolvedDiagram):
 
     def suspend(self, compatible: bool, message: str) -> None:
         self.field = None
+        self.resolution = None
         if compatible and not self.image.pixmap().isNull():
             self.inspection.pause()
         else:
@@ -227,6 +255,7 @@ class SonogramDiagram(SolvedDiagram):
 
     def share_image(self, source: "SonogramDiagram") -> None:
         """Share Qt's implicit pixel and path storage for the same live result."""
+        self.resolution = source.resolution
         self.image.setPixmap(source.image.pixmap())
         self.image.setTransform(source.image.transform())
         self.lines.setPath(source.lines.path())
@@ -236,15 +265,19 @@ class SonogramDiagram(SolvedDiagram):
     def display_raster(self, r: Raster) -> None:
         h, w, _ = r.rgba.shape
         dx = (r.right - r.left) / (w - 1)
+        self.resolution = w, h
+        dy = 360.0 / (h - 1)
         origin = -180.0
         image = QImage(r.rgba.tobytes(), w, h, 4 * w, QImage.Format.Format_RGBA8888)
         self.image.setPixmap(QPixmap.fromImage(image))
-        self.image.setTransform(QTransform(dx, 0, 0, 1, r.left - dx / 2, origin - 0.5))
+        self.image.setTransform(
+            QTransform(dx, 0, 0, dy, r.left - dx / 2, origin - dy / 2)
+        )
         path = QPainterPath()
         if r.segments.size:
             path = pg.arrayToQPath(r.segments[:, 0], r.segments[:, 1], connect="pairs")
         self.lines.setPath(path)
-        self.lines.setTransform(QTransform(dx, 0, 0, 1, r.left, origin))
+        self.lines.setTransform(QTransform(dx, 0, 0, dy, r.left, origin))
         self._show_image()
 
     def _show_image(self) -> None:

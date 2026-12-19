@@ -131,16 +131,17 @@ uses marching squares on the unclipped grid. Interpolate crossings
 linearly on dB edges. Equality belongs to the high side. In diagonal
 saddles keep the high corners disconnected, one of the two consistent
 [connectivity choices](https://scikit-image.org/docs/stable/api/skimage.measure.html#skimage.measure.find_contours).
-Skip cells with any missing or infinite corner, intervening failed angles
-or distinct discrete bands. Isobars describe the sampled field. They do
-not increase angular resolution.
+Skip cells with any missing or infinite corner, intervening failed angles,
+spectral nulls between columns or distinct discrete bands. Isobars
+describe the sampled field and preserve the original measurement limits.
 
 ## Rendering and ownership
 
-One level field per visible plane feeds a logarithmically spaced 960-column
-display grid across the union of recorded frequencies and 361 rows at 1°
-spacing. This is close to the usual 958-frequency working grid. Fixed
-sampling limits work and memory at 2× and keeps isobars stable on resize.
+One level field per visible plane feeds a logarithmically spaced
+[adaptive display grid](adaptive-sonograms.md) across the union of
+recorded frequencies and the full signed angular domain. The minimum
+remains 960 × 361. The maximum is 1919 × 1081. The inner plot's physical
+pixel dimensions and axis spans determine both subdivisions.
 The image transform aligns cell centers and contour vertices. Nearest-cell
 display avoids blending across missing data. At extreme zoom, boundaries
 can differ by half a cell and isolated, sub-degree or narrow spectral
@@ -150,13 +151,15 @@ lines for detail. Screen scale never increases measurement resolution.
 [SonogramJobs](../src/loudspeakerstudio/ui/sonogram_jobs.py) accepts the
 current publication and keeps one running batch plus the latest request per
 visible plot. A single worker owns numerical preparation. A field identity
-and immutable options identify eligible recipients. Keep one raw float64
-grid per active plane and interpolation mode (about 2.64 MiB each).
+and immutable options plus resolution identify eligible recipients. Keep
+one raw float64 grid per active field, resolution and interpolation mode.
 Normalize once per compatible batch, reuse equal contour levels and map
 packed colors with NumPy. A 960 × 361 RGBA buffer costs about 1.32 MiB.
 Only the GUI thread creates QImage, QPixmap and graphics paths. Identical
 views share Qt storage. The existing display cache handles cursor redraws.
-A resize, navigation or inspection never resubmits the simulation or raster.
+Resizing and navigation scale the current image immediately. A change of
+grid after 80 ms of quiet can request a new raster. Inspection reads the
+scientific field. None of these operations requests a new simulation.
 
 Compatible edits retain the last picture and suspend inspection until
 replacement. An incompatible project, version, failed calculation or
@@ -166,6 +169,8 @@ detached inputs. It cannot deliver to a retired plot. The worker has no
 widget references. Closing drops pending work and the worker handle.
 
 ## Performance and resource checks
+
+These historical results describe 7.3-B. See the [7.4-E comparison](adaptive-sonograms.md#measurements) for current behavior.
 
 Compare a clean export of `2df5b02f933e4fb8437b913ecb57932f3ca32a85`
 with this phase in the same environment. ARM64 macOS 15.3.2, Python
@@ -368,15 +373,6 @@ checks remain open unless separately confirmed.
 
 ## Future evaluation
 
-- In 7.4-E, following the 7.4-C layout work, evaluate adaptive raster
-  resolution against the fixed 960 × 361 grid. Compare detail, gaps,
-  contour placement, update time and memory at different display scales.
-  Keep the scientific sampling rules and cursor independent of pixel density.
-- In 7.4-E, repeat the same edits on each realistic two-, three-
-  and four-way project with and without visible sonograms. Hold the
-  network, directional data, settings and window size constant. The
-  current multi-way timings include sonograms and cannot isolate their
-  incremental cost.
 - Monitor peak and settled native memory during high-resolution rendering,
   repeated resizing, live updates, plot retirement and window closure.
   The Offscreen resource checks leave native allocator behavior open.

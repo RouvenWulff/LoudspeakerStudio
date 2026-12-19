@@ -199,9 +199,10 @@ snapshot. A pending result keeps its updating state. Publication looks up
 the mounted recipients at delivery time. A job never captures a widget.
 Plot selection can request a raster from published data without submitting
 a new simulation.
-Keep the common spatial request even when its plots are absent so the
-latest validated results and diagnostic information are available on a
-type change. Skip rendering and menu construction for absent types.
+On a new input, request the planes needed by mounted Directivity and
+Sonogram views. Spinorama requests the full analysis. Reuse a current
+superset or expand demand through the same worker on a type change.
+See [request and image ownership](adaptive-sonograms.md).
 Mutable plot items and device images belong to individual instances.
 The original named accessors locate an instance only when that type is
 present. Code handling arbitrary layouts must use the position maps.

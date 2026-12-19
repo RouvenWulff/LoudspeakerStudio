@@ -71,8 +71,8 @@ Both single views pin the full-width header below navigation. The plot,
 axes and any sonogram legend share a centered rectangle below it. The
 rectangle targets 4:3 and yields to minimum sizes. Axis margins can make
 the inner data rectangle a different shape. The existing scientific
-frequency mapping, angular domain and raster resolution are unchanged.
-A larger sonogram can expose the limits of the fixed display raster.
+frequency mapping and angular domain remain unchanged. The
+[display raster](adaptive-sonograms.md) adapts to the inner plot.
 
 At the standard 40% editor allocation with the normal font the SPL chart
 measured 488 × 366 in an 820 × 600 window, 860 × 645 at 1440 × 900 and
@@ -165,7 +165,7 @@ equivalence for the inputs tested. Scientific coverage limits still apply.
 ## Measurements
 
 These measurements describe Phase 7.4-C with the historical six-plot
-startup configuration. The long-session observation remains open for 7.4-E.
+startup configuration. See the [7.4-E memory follow-up](adaptive-sonograms.md#memory).
 
 Apple Silicon macOS, Qt Offscreen, Fusion, Python 3.13.18 and PySide6
 6.12.1. The baseline uses the 7.4-B commit `8714758`. The two builds
