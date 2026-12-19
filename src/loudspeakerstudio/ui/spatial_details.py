@@ -266,26 +266,32 @@ def describe(q: ResultQuality) -> str:
 
 
 def details(parent: QWidget, snapshot: SpatialSnapshot) -> None:
+    entries = []
+    for q in snapshot.quality.values():
+        label = _label(q.curve.name)
+        # Dependency bands can differ from their independently plotted curves.
+        content = "\n\n".join(describe(item) for item in (q, *q.dependencies))
+        entries.append((label if q.available else label + " · unavailable", content))
+    result_dialog(parent, "Spatial result details", "spatialDetails", entries)
+
+
+def result_dialog(
+    parent: QWidget, title: str, name: str, entries: list[tuple[str, str]]
+) -> None:
     dialog = QDialog(parent)
-    dialog.setObjectName("spatialDetails")
-    dialog.setWindowTitle("Spatial result details")
+    dialog.setObjectName(name)
+    dialog.setWindowTitle(title)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     layout = QVBoxLayout(dialog)
     picker = QComboBox()
     picker.setAccessibleName("Scientific result")
     layout.addWidget(picker)
     text = QTextBrowser()
-    results = list(snapshot.quality.values())
-    for q in results:
-        label = _label(q.curve.name)
-        picker.addItem(label if q.available else label + " · unavailable")
+    for label, _ in entries:
+        picker.addItem(label)
 
     def select(index: int) -> None:
-        result = results[index]
-        # Dependency bands can differ from their independently plotted curves.
-        text.setPlainText(
-            "\n\n".join(describe(q) for q in (result, *result.dependencies))
-        )
+        text.setPlainText(entries[index][1])
 
     picker.currentIndexChanged.connect(select)
     select(0)

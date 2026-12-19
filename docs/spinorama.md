@@ -816,8 +816,8 @@ separately, then repeat with asymmetric controls.
    In the [approved sequence](product-vision.md#approved-sequence),
    **7.3-B** added separate Horizontal Sonogram and Vertical Sonogram
    diagrams. The owner [accepted the presentation](sonograms.md#native-acceptance)
-   on Apple Silicon. **7.3.1** will add selectable
-   [Group Delay and Excess Group Delay](#delay-validation-in-phase-731).
+   on Apple Silicon. **7.3.1** adds selectable
+   [conventional Group Delay](#delay-validation-in-phase-731).
 6. **7.4** will provide configurable 1, 2, 4 and 6 diagram layouts,
    maximization, the 7.3-A.1 [common logarithmic frequency axes](product-requirements.md#frequency-axes-in-phase-73-a1),
    [independent SPL and frequency synchronization](product-requirements.md#synchronization) and
@@ -853,6 +853,7 @@ Estimates cannot be reported as measured or standards-compliant.
 
 ### Delay validation in Phase 7.3.1
 
+See [methods, evidence and limits](group-delay.md).
 Derive system Group Delay from the continuous phase of the coherently
 summed complex acoustic response. Never average driver delays. Evaluate
 individual drivers only where their phase and timing support it. Keep
@@ -866,9 +867,9 @@ the current discontinuity-aware wrapped Acoustic Phase display separate.
   Require scientific justification for smoothing, clipping or time
   corrections. Keep the [Phase 4.4 screenshot comparison](simulation-workspace.md#phase-44--deferred-validation)
   open until references, conventions and crossover settings are matched.
-- Independently validate minimum-phase reconstruction and Excess Group
-  Delay, including sensitivity to limited frequency coverage. Withhold
-  results where the required phase or reference is unavailable.
+- Maintain separate scientific validation of minimum-phase reconstruction
+  and excess delay. Their finite-band limitations and availability play
+  no role in the conventional diagram. Both analysis features are deferred.
 
 From 7.3-A.1, shared frequency transforms and optional synchronized navigation
 must preserve scientific coverage, references, normalization and results.

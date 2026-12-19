@@ -217,7 +217,7 @@ on electrically active paths. Ordinary imports assume a common measurement
 setup and comparable excitation. Verify timing and level consistency before
 relying on a sum.
 
-In **Crossover**, click a diagram title to choose any of the eight
+In **Crossover**, click a diagram title to choose any of the nine
 available types. Copies have independent curve selections. Compatible
 axes are [linked by default](docs/simulation-workspace.md#shared-navigation-in-phase-73-a1).
 Uncheck **Link Frequency Axis** or **Link Level Axis** in a plot menu to
@@ -237,6 +237,12 @@ indices in dB with Measurement Cursor. Select only indices to use a
 The two Directivity plots start in **Positive**. Each remembers its own
 **Positive**, **Negative** or **Both** filter. Use **Curves** for individual
 traces and **Show All** to restore them.
+
+Choose [Group Delay](docs/group-delay.md) for the on-axis system delay
+in milliseconds. **Curves** lets you show the system and each active
+filtered driver independently. Check **Result details…** for missing
+intervals, sampling limits and timing assumptions. The diagram leaves
+the recorded phase and the crossover simulation unchanged.
 
 Choose [Horizontal Sonogram or Vertical Sonogram](docs/sonograms.md) to
 see level by frequency and angle. The default compares each direction to

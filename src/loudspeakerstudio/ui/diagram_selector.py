@@ -45,6 +45,7 @@ class DiagramTitle(QToolButton):
             "Vertical Sonogram": ("V Sonogram", "V Sono.", "V"),
             "Acoustic Phase": ("Phase",),
             "Spinorama": ("Spin.",),
+            "Group Delay": ("Delay", "GD"),
             "Impedance": ("Imp.",),
         }
         fm = self.fontMetrics()

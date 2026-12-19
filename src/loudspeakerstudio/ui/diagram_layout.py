@@ -29,6 +29,7 @@ class Kind(StrEnum):
     VERTICAL = "vertical-directivity"
     HORIZONTAL_SONOGRAM = "horizontal-sonogram"
     VERTICAL_SONOGRAM = "vertical-sonogram"
+    DELAY = "group-delay"
 
 
 DEFAULTS = {

@@ -41,12 +41,29 @@ controls reachable. Check macOS, Windows and Linux. Store geometry
 application-wide, independently of projects and splitters. Moving and
 resizing must preserve the project modified flag and splitter preferences.
 
+## Appearance selection in Phase 7.4-A
+
+The [approved appearance preferences](product-requirements.md#appearance-preferences-in-phase-74-a)
+will replace the session-only theme selector. In **View → Appearance**,
+show **System Default**, **Light** and **Dark** as mutually exclusive
+choices. The check mark represents the saved preference. When following
+the system, leave **System Default** checked as the effective colors change.
+Apply explicit choices immediately and keep them through system changes.
+Returning to **System Default** should immediately match the system.
+
+Keep the sun/moon toolbar control synchronized with the effective theme.
+For example, when the system supplies dark mode, activating the control
+applies and saves **Light** and checks it in the menu. On restart, resolve
+the local preference before showing the window. Check for startup flashes,
+including on first launch and after an invalid setting. Verify both themes
+across workspaces and diagram resets on macOS, Windows and Linux.
+
 ## Current visual defaults
 
 ### Color and branding
 
-Start in dark mode. Offer light mode in the header and **View → Theme**.
-Theme selection is local to the session. Define colors in
+Phase 7.3.1 starts in dark mode and offers light mode in the header and
+**View → Theme**. Theme selection is local to the session. Define colors in
 [`ui/appearance.py`](../src/loudspeakerstudio/ui/appearance.py). Use the Qt palette
 for standard widgets and scoped styles for workspace controls. Apply the
 same colors to custom painting and PyQtGraph.
@@ -602,8 +619,11 @@ remains visible against bright colors and gaps. See [diagram configuration](prod
 
 Offer **Group Delay** as an additional selectable diagram in ms. Retain
 six default diagrams and keep wrapped **Acoustic Phase** separate. Use
-**Curves** for independent visibility of the system, meaningful driver
-responses and **Excess Group Delay** on the same millisecond axis.
+**Curves** for a flat list of system and active filtered driver responses.
+Initially show the system alone. Keep the zero reference subtle. Identify
+the source in [delay inspection](group-delay.md) and show time in ms.
+Retain existing colors until the separately approved
+[Palette A](product-requirements.md#scientific-curve-palette-a) work in Phase 7.4.
 Match SPL driver colors and Sum styling. Keep valid negative values and
 show gaps for unavailable results. Reuse navigation, Measurement Cursor,
 diagram-specific Data Tips and dynamic highlighting.

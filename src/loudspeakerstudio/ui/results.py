@@ -36,6 +36,8 @@ from loudspeakerstudio.simulation.spatial import Direction as Polar
 
 from .appearance import Theme
 from .crossover import CrossoverWorkspace
+from .delay_diagram import DelayDiagram
+from .delay_results import DelayResults
 from .diagram_layout import DEFAULTS, Kind, Position, Presentation
 from .diagram_workspace import DiagramWorkspace
 from .driver_measurements import DriverMeasurements
@@ -432,6 +434,7 @@ class ResultsController:
         self.angular: dict[Direction, Results] = {}
         self.live = LiveAnalysis()
         self.maps = SonogramJobs(diagrams)
+        self.delays = DelayResults(diagrams)
         self.timer = QTimer(diagrams)
         self.timer.setInterval(8)
         self.timer.timeout.connect(self._publish)
@@ -484,6 +487,9 @@ class ResultsController:
         binding = _Binding()
         self._bound[panel] = self._active[pos] = binding
         prefs = Presentation(self.preferences.store, pos, kind)
+        if isinstance(panel, DelayDiagram):
+            panel.bind(_button("Choose visible delay curves"), self.delays.request)
+            return
         if isinstance(panel, SonogramDiagram):
             panel.changed = partial(self.maps.request, panel)
             panel.spatial_action.triggered.connect(
@@ -578,6 +584,7 @@ class ResultsController:
     def _replace(self, pos: Position) -> None:
         self._active[pos].clear()
         self._bind(pos)
+        self._delays()
         self.maps.publish(
             self.angular,
             self.snapshot,
@@ -1128,6 +1135,9 @@ class ResultsController:
         self.live.shutdown()
         self.maps.suspend(False, "No data")
         self.maps.shutdown()
+        for delay_panel in self.delays.panels():
+            delay_panel.release_results()
+        self.delays.shutdown()
         self.busy = False
         self._published = self._context = self.snapshot = None
         self.angular = {}
@@ -1158,6 +1168,14 @@ class ResultsController:
             else _reason(result)
         )
         menu.update(available, "°", reason, problems)
+
+    def _delays(self) -> None:
+        self.delays.update(
+            self.session.project,
+            self.model.current,
+            self.ranks,
+            _reason(self.model.current),
+        )
 
     @sample_batch()
     def refresh(self) -> None:
@@ -1227,3 +1245,4 @@ class ResultsController:
                 self.curves[None] = summed
         for pos in Position:
             self._ordinary(pos)
+        self._delays()

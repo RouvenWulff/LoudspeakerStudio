@@ -11,6 +11,7 @@ from loudspeakerstudio.models import MeasurementPlane
 
 from .appearance import DARK, Theme
 from .axis_links import AxisLinks
+from .delay_diagram import DelayDiagram
 from .diagram_layout import DEFAULTS, Kind, Position, Presentation, assignment, selected
 from .result_plots import ResultDiagram, SolvedDiagram, SpinoramaDiagram, TraceDiagram
 from .sonogram import SonogramDiagram
@@ -20,6 +21,7 @@ _LEVEL = (60, 110, 5)
 PLOTS: dict[Kind, tuple[str, str, tuple[int, int, int], type[SolvedDiagram]]] = {
     Kind.SPL: ("SPL", "dB", _LEVEL, ResultDiagram),
     Kind.PHASE: ("Acoustic Phase", "°", (-180, 180, 45), TraceDiagram),
+    Kind.DELAY: ("Group Delay", "ms", (-2, 8, 1), DelayDiagram),
     Kind.IMPEDANCE: ("Impedance", "Ω", (0, 40, 5), ResultDiagram),
     Kind.SPINORAMA: ("Spinorama", "dB", _LEVEL, SpinoramaDiagram),
     Kind.HORIZONTAL: ("Horizontal Directivity", "dB", _LEVEL, TraceDiagram),
@@ -131,7 +133,9 @@ class DiagramWorkspace(QWidget):
             prefs,
             kind in (Kind.SPL, Kind.SPINORAMA, Kind.HORIZONTAL, Kind.VERTICAL),
         )
-        panel.controls.wheel.shift_range = panel.link_level is not None
+        panel.controls.wheel.shift_range = (
+            panel.link_level is not None or kind == Kind.DELAY
+        )
         if kind == Kind.IMPEDANCE:
             key = prefs.prefix + "extrema"
             legacy = (

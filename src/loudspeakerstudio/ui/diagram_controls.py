@@ -101,7 +101,9 @@ class AxisDialog(QDialog):
         rows = [
             ("Frequency (Hz)", state.frequency),
             (
-                "Angle (°)"
+                "Delay (ms)"
+                if state.delay
+                else "Angle (°)"
                 if state.angular
                 else "Directivity index (dB)"
                 if state.di_only
@@ -194,6 +196,8 @@ class DiagramControls(QObject):
         button.setText(text)
         quantity = {"Ω": "impedance", "°": "phase", "dB": "level"}.get(unit, "SPL")
         description = f"{verb} upper {quantity} limit by {self.increment} {unit}"
+        if unit == "ms":
+            description = f"{verb} upper delay limit by one scale step"
         button.setToolTip(description)
         button.setAccessibleName(description)
         button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)

@@ -101,8 +101,10 @@ based on the largest normal form. The schematic absorbs extra height.
 A user adjustment persists in QSettings in logical pixels, independent
 of selection and project. Collapse keeps the header and restores the
 expanded height. **View → Reset Workspace Layout** clears the override.
-See the [UI design guidelines](ui-design-guidelines.md). The dark
-initial theme and optional light theme are session-local presentation choices.
+See the [UI design guidelines](ui-design-guidelines.md). In Phase 7.3.1
+the dark initial theme and optional light theme remain session-local.
+The approved [Phase 7.4-A preference](product-requirements.md#appearance-preferences-in-phase-74-a)
+will separate the stored application choice from the effective theme.
 
 [DiagramWorkspace](../src/loudspeakerstudio/ui/diagram_workspace.py) mounts
 one independent PyQtGraph panel per position with a [default assignment](product-requirements.md#simulation-diagrams).
@@ -147,8 +149,8 @@ group and releases cached pixels. The workspace closes old menus and
 dialogs and blocks idle actions. Retired plots lose their subscriptions,
 layers, sample data, Data Tips and selection. Qt owns one reusable widget
 per visited position and type, with controls wired once. This bounds
-the workspace at six active and at most 42 inactive widgets for the
-eight current types. Destroying the workspace releases them together.
+the workspace at six active and at most 48 inactive widgets for the
+nine current types. Destroying the workspace releases them together.
 On selection the workspace links the six current inspections, transfers
 cursor mode and applies the current theme. Only the changed cell needs
 its data bound again.
@@ -186,7 +188,7 @@ and `vertical-sonogram`. Each shares the logarithmic frequency coordinate
 and retains its own angular range and color scale. The [raster queue](sonograms.md#rendering-and-ownership)
 shares current grids by plane and interpolation mode, discards obsolete
 batches and releases inactive pictures. Phase 7.3.1
-adds Group Delay and Excess Group Delay. Phase 7.4 extends the layout to
+adds [Group Delay](group-delay.md) in milliseconds. Phase 7.4 extends the layout to
 1, 2, 4 and 6 panels, maximization, coordinated axes and simpler headers.
 
 ### Crossover axis links
@@ -336,9 +338,9 @@ series on the original frequency grid and project through their own axes.
 Sonograms evaluate their level field at the cursor frequency and angle.
 Only the hovered member builds a [Data Tip](ui-design-guidelines.md#diagram-inspection).
 Primary phase uses the same
-finite-neighbor and half-turn checks as optional phase inspection. Extend
-the group to future frequency plots such as Filter Transfer
-and Group Delay.
+finite-neighbor and half-turn checks as optional phase inspection.
+Group Delay uses its own millisecond ordinate and shares only frequency.
+Extend the group to future frequency plots such as Filter Transfer.
 
 While a diagram is visible, `ui.plot_cache.PlotCache` uses a Qt graphics
 effect to retain one device-resolution pixmap per plot. It captures the
@@ -1389,6 +1391,43 @@ and caller-supplied reference information keyed by original recordings.
 Phase 4.1 result once and returns immutable component and total responses.
 A blocked sum carries structured findings without a partial total.
 Reference declarations belong to the simulation call and result.
+
+### Derived on-axis delay
+
+The [delay calculation](group-delay.md) is downstream of coherent summation.
+`application.delay` supplies the published 0° complex total and active
+filtered contributions with their own coverage and timing evidence.
+`simulation.group_delay` differentiates the actual complex response without
+Qt or project dependencies. `ui.delay_results` shares one synchronous
+derivative and one display curve per requested path in the current
+publication. A new publication invalidates both. Removing the last
+instance releases the data. `ui.delay_diagram` owns local visibility,
+inspection and the time view. These controls never call the solver.
+
+`simulation.minimum_phase` contains the separate scientific reference
+and excess calculation. The research adapter imports it only on an
+explicit scientific call. The live diagram has no transform worker,
+queue, reconstruction cache or fallback. See the [limitations](group-delay.md#boundary-experiments).
+
+### Future Phase Source
+
+The approved [driver property](product-requirements.md#future-driver-phase-source)
+belongs upstream of filtering and summation, on the driver instance in
+each version. A future schema migration may be needed. Version duplication
+must copy the selection independently. Preserve recordings, measured defaults
+and reversible switching. Reuse the reconstruction on original magnitudes
+only after validating its suitability for this different purpose.
+
+Keep phase-dependent operations unavailable when required phase is missing.
+Resolve measured propagation, time references and acoustic center offsets
+explicitly before enabling reconstruction. Independent reconstruction can
+destroy inter-driver alignment.
+Investigate explicit timing controls or reference metadata, consistency
+across angles and how to avoid double-applying delays. Preserve polarity
+and independent timing and distance settings. Quantify changes to crossover
+sums and directional radiation. Include source choice, references and
+reconstruction provenance in invalidation of all affected results.
+This extension remains outside Phase 7.3.1.
 
 ## Project data and ownership
 

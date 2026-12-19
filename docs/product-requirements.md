@@ -62,6 +62,29 @@ its own visual design. Do not copy proprietary assets or implementation details.
 - Keep the interface responsive during simulations. Provide interactive
   diagrams with clearly labeled physical quantities and units.
 
+### Appearance preferences in Phase 7.4-A
+
+Approved for future implementation. Provide exactly one checked option in
+**View → Appearance** across the application.
+
+- **System Default** is the initial preference for new installations and
+  the safe fallback for missing or invalid settings. Resolve the effective
+  theme from the operating system at startup. Follow supported appearance
+  changes while running, keeping **System Default** stored and checked.
+- **Light** and **Dark** apply immediately and persist across restarts.
+  Ignore operating system changes while an explicit choice is active.
+  Returning to **System Default** immediately resumes system tracking.
+- Keep the sun/moon toolbar button. Switch to the opposite of the effective
+  theme, save that explicit **Light** or **Dark** choice and update the
+  menu check mark, including when starting from **System Default**.
+
+Use the existing local application preferences on macOS, Windows and
+Linux. Apply the effective theme before the first main window becomes
+visible to avoid a flash of the wrong theme. Preserve the preference
+across projects, crossover versions, workspaces and diagram layout resets.
+Keep it outside project files. Appearance changes must leave the project
+state, scientific data and simulation results unchanged.
+
 ### Window Geometry & Position Persistence
 
 Implemented for native review independently of Phase 7.4.
@@ -678,7 +701,7 @@ two equal columns and three rows.
 | Impedance | Spinorama |
 | Horizontal Directivity | Vertical Directivity |
 
-Phase 7.3-B retains the 7.3-A defaults. Support all 48 position and
+Phase 7.3.1 retains the 7.3-A defaults. Support all 54 position and
 type combinations and simultaneous copies. Use the title menu to replace
 one diagram at a time. Persist assignments and individual presentation
 choices locally. **View → Reset Diagram Layout** resets only assignments.
@@ -793,9 +816,11 @@ estimation. The following scope includes future diagram work.
    preceded **7.3-B**. The owner accepted the [sonogram presentation,
    Turbo palette and workspace integration](sonograms.md#native-acceptance)
    on Apple Silicon. Keep the extended native resource checks open.
-9. Add selectable Group Delay and Excess Group Delay in **7.3.1**.
+9. **7.3.1** delivered [conventional Group Delay](group-delay.md), accepted
+   by the product owner on Apple Silicon macOS.
 10. **7.4** extends selection to 1, 2, 4 and 6 diagram layouts,
     maximization, coordinated axes and full header simplification.
+    **7.4-A** includes [persistent appearance preferences](#appearance-preferences-in-phase-74-a).
 11. **7.5** integrates snapshots, overlays and comparisons into Crossover.
 
 Integrate and validate the science and complete native acceptance at
@@ -865,21 +890,56 @@ The [Phase 4.4 validation](simulation-workspace.md#phase-44--deferred-validation
 will compare AAEA with VituixCAD under reduced angular resolution and
 reduced angular coverage. This remains deferred.
 
-### Group Delay and Excess Group Delay in Phase 7.3.1
+### Group Delay in Phase 7.3.1
 
 After sonograms and before the configurable workspace, offer **Group Delay**
 as a selectable diagram in milliseconds. Keep the six default positions.
 Preserve the independent wrapped **Acoustic Phase** diagram and its gaps
 at discontinuities. Do not require a shared phase and delay dual axis.
 
-Offer system Group Delay, independently selectable **Excess Group Delay**
-on the same time axis and individual driver delays where scientifically
-supported. Give each curve independent visibility. Reuse driver colors,
+Offer conventional Group Delay for the system and each active electrically
+filtered driver with adequate phase and timing. Give each curve independent
+visibility. Reuse driver colors,
 Sum styling, navigation, Measurement Cursor, diagram-specific Data Tips
 and dynamic highlighting. Derive system delay from the coherent complex
 sum. Averaging driver delays loses the effects of interference. Follow
 the [scientific validation plan](spinorama.md#delay-validation-in-phase-731)
 and leave unsupported intervals empty.
+
+Start with just the system visible and a local −2 to +8 ms range.
+Preserve signed delays and real offsets. Show limitations in Result details.
+A valid magnitude alone cannot supply conventional delay. Preserve the
+[scientific reference and excess tests](group-delay.md#minimum-phase-estimate)
+separately. Minimum Phase GD, Excess Group Delay, reconstruction controls,
+manual tails and measurement validity metadata are deferred without a
+deadline or initial external Alpha dependency.
+
+### Future driver Phase Source
+
+The approved default and preferred source for every imported measurement
+is **Measured Phase**, including existing projects. Offer **Minimum Phase**
+only by explicit selection per driver instance in the crossover editor,
+preferably in Component Properties. Never replace measured phase silently.
+Missing, unsupported or questionable data must never trigger automatic
+reconstruction. Explain missing or unsupported phase and keep operations
+requiring unavailable phase disabled.
+
+Store the choice per instance and crossover version in the project.
+Copy it independently on version duplication. Preserve the imported
+recording so returning to Measured Phase is lossless. Analysis and driver
+excitation are separate decisions. Selecting any future Minimum Phase GD
+curve must leave the crossover simulation unchanged.
+
+For Minimum Phase, reconstruct from the original applicable acoustic
+magnitude, preserving it within independently justified numerical error.
+Identify reconstruction and its limitations. Retain independent polarity,
+user timing and distance corrections under documented reference conventions.
+Resolve relative timing and acoustic centers without silently removing or
+applying measured delay twice. Treat on-axis and off-axis data consistently.
+Plan project migration before implementation. Recompute affected
+coherent sums and directional results and invalidate
+dependent caches. Review the [architecture and alignment questions](architecture.md#future-phase-source)
+before implementation. No selector, model field or migration ships in 7.3.1.
 
 ### Diagram configuration
 
@@ -898,8 +958,8 @@ Let users select the type independently in each position, including
 multiple instances of one type. Offer only implemented views. Candidates
 include frequency response, impedance, acoustic and electrical phase,
 power response, directivity index, horizontal and vertical directivity,
-horizontal and vertical sonograms, electrical transfer functions and,
-once implemented, group delay. Never add a placeholder to fill the list.
+horizontal and vertical sonograms, electrical transfer functions and
+group delay. Never add a placeholder to fill the list.
 An implemented view with insufficient measurements must explain the gap.
 
 Support rearranging and resizing diagrams, independent or synchronized axes,
@@ -914,6 +974,38 @@ preferences. Restore them at application startup and when opening another
 project. Allow a return to the default arrangement. Keep temporary
 maximization separate from the preferred layout. Neither a layout change
 nor a type selection may modify project data or original recordings.
+
+#### Scientific curve Palette A
+
+The owner selected Palette A after interactive visual review. Phase 7.4
+will apply these quieter colors in place of the saturated default cyan
+and magenta. Production colors remain unchanged in 7.3.1.
+
+| Role | Dark Theme | Light Theme |
+| --- | --- | --- |
+| System response | #E8EDF2 | #202832 |
+| Driver 1 | #669DFF | #245BCD |
+| Driver 2 | #FFAB52 | #C45100 |
+| Driver 3 | #52CE96 | #008354 |
+| Driver 4 | #B397F5 | #7741BC |
+| Driver 5 | #F27B82 | #BC3044 |
+| Driver 6 | #D9C85C | #827200 |
+
+Keep the system visually dominant. Preserve each driver's assigned color
+across SPL, Acoustic Phase, Group Delay and compatible diagram instances,
+even when other curves are hidden. Use primary blue for impedance where
+appropriate and for future Minimum Phase GD. Reserve dashed orange for
+future Excess Group Delay. Match identification, Data Tips, cursor markers
+and highlighting to the curve. Fit future snapshots and comparisons into
+the same hierarchy.
+
+During implementation define how identities scale beyond six drivers.
+Evaluate color vision accessibility and thin, overlapping curves in both
+themes. Supplement color with labels or line styles where needed. Review
+the running application visually before accepting Phase 7.4. Separate
+approval is required to change Spinorama scientific colors, angular
+Directivity gradients, Turbo or Classic sonograms, schematic interaction
+colors, diagnostics and warnings, branding or navigation accents.
 
 #### Simulation diagnostics in Phase 7.4
 

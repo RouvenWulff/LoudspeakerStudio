@@ -115,6 +115,11 @@ and undefined phase (NaN). A residual in the input phasors remains a residual.
 Deep nulls are sensitive to measurement uncertainty and floating-point
 rounding. The calculation does not establish accuracy beyond its inputs.
 
+The [on-axis delay diagram](group-delay.md) uses the final complex sum
+for Group Delay. Each driver curve uses its own filtered complex response.
+Interference can change the system delay. These observations preserve
+the summation inputs.
+
 ## Availability and diagnostics
 
 | Status | Meaning |

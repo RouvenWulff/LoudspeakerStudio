@@ -250,6 +250,16 @@ absent on an otherwise valid magnitude. Keep other upstream failures in
 the caller's snapshot. No project-wide inference can recover discarded
 input evidence.
 
+## Derived delay results
+
+[Delay analysis](group-delay.md) consumes on-axis results separately from
+spatial composites. It reuses finite and unavailable bin states, adds an
+independent reduced-reliability mask and records the source assumptions.
+Missing phase, a null, an unresolved rotation or a gap can interrupt a
+derivative. Boundary assumptions from the separate reconstruction study
+never affect the diagram. The Result details dialog explains bands, suspected folds,
+nulls and timing assumptions.
+
 ## Validation
 
 [Regression tests](../tests/test_quality.py) cover measured, analytical

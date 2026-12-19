@@ -375,8 +375,12 @@ specifies the calculation order, coverage requirements and estimate labels.
 
 ### Group Delay in Phase 7.3.1
 
-Offer a selectable millisecond view for system Group Delay, supported
-individual drivers and separately selectable Excess Group Delay. Use
+Select [Group Delay](group-delay.md) for an independent linear time axis.
+**Curves** starts with the system alone. Select each active filtered
+driver directly or choose Show All. Result details lists coverage, time
+references and sampling limitations. Use Axis Settings for explicit ms
+limits, the wheel to translate and Shift + wheel or the scale buttons to change the upper limit.
+Reset View restores −2 to 8 ms. Local ranges survive live edits. Use
 the coherent system sum and follow the [delay validation plan](spinorama.md#delay-validation-in-phase-731).
 Keep Acoustic Phase independent with its current wrap gaps. The default
 layout stays at six diagrams. Reuse driver colors, Sum styling, per-curve
@@ -440,7 +444,7 @@ to participate. These choices also start on. Turning off a global switch
 pauses that link across Crossover and keeps individual checkmarks.
 
 - Edit the two frequency limits in **Axis Settings…** for a logarithmic
-  overview or detail. All eight types share the same bounds in Hz when
+  overview or detail. All nine types share the same bounds in Hz when
   linked. There is no separate wheel zoom or horizontal pan gesture on
   these plots. Data gaps and the limits of each recording remain intact.
 - Move the acoustic range with the wheel. Shift + wheel, the existing

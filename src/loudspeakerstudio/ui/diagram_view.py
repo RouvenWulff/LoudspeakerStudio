@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from dataclasses import dataclass, replace
-from math import isfinite, log10
+from math import floor, isfinite, log10
 
 import numpy as np
 from numpy.typing import NDArray
@@ -43,6 +43,7 @@ class DiagramView:
     directivity: Limits | None = None
     di_only: bool = False
     angular: bool = False
+    delay: bool = False
 
     def __post_init__(self) -> None:
         if not 0 < self.frequency[0] < self.frequency[1] < float("inf"):
@@ -59,7 +60,9 @@ class DiagramView:
         low, high = self.vertical_limits
         if self.magnitude[0] < low or self.magnitude[1] > high:
             unit = (
-                "°"
+                "ms"
+                if self.delay
+                else "°"
                 if self.wrapped_phase or self.angular
                 else "Ω"
                 if self.impedance
@@ -72,6 +75,8 @@ class DiagramView:
     @property
     def vertical_limits(self) -> Limits:
         """Permitted primary display range, independent of data and secondary phase."""
+        if self.delay:
+            return -_GRAPHICS_MAX, _GRAPHICS_MAX
         if self.wrapped_phase or self.angular:
             return WRAPPED_PHASE_LIMITS
         return IMPEDANCE_LIMITS if self.impedance else LEVEL_LIMITS
@@ -98,7 +103,14 @@ class DiagramView:
         if not steps:
             return None
         low, high = self.ordinate
-        delta = self.step * steps
+        delta: float = self.step * steps
+        if self.delay:
+            # One major division, including sub-millisecond close-ups.
+            base = 10.0 ** floor(log10((high - low) / 10))
+            delta = steps * next(
+                n * base for n in (1, 2, 5, 10, 20) if n * base >= (high - low) / 10
+            )
+
         new_low = low if upper_only else low + delta
         try:
             return self.with_ordinate((new_low, high + delta))

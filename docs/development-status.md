@@ -1,5 +1,43 @@
 # Development status
 
+## Phase 7.3.1 – completed and accepted on Apple Silicon
+
+The product owner completed [native acceptance](group-delay.md#native-acceptance)
+of conventional Group Delay on an Apple Silicon MacBook Air running macOS.
+The acceptance covers this implementation on that platform.
+
+The initial external Alpha scope is [conventional Group Delay](group-delay.md)
+for the coherent system and individual electrically filtered drivers.
+The ninth type is available in all six positions. The system starts
+visible at −2 to +8 ms. The default layout, solver, acoustic inputs,
+acceptance tolerances, project schema 3 and dependencies are unchanged.
+The working implementation is based on
+`821125fc0116f171842d30f8e00cfa3d5dc5a06a` on `main`.
+
+The earlier three-quantity UI and development files are archived locally
+outside the checkout. The [scientific study](group-delay.md#boundary-experiments)
+and automated reconstruction tests remain available. Minimum Phase GD,
+Excess Group Delay and reconstruction settings are deferred. No
+reconstruction runs in the diagram. A complete sample comparison with
+the archived implementation reproduced the grids, complex responses,
+delays and both masks bit for bit. See [measurements](group-delay.md#measurement-protocol)
+for performance and shared result ownership.
+
+At the checkpoint, Qt Offscreen with warnings as errors collected 2,474
+tests on Apple Silicon. 2,466 passed in 179.61 s. Eight skips concern
+longdouble precision and exponent range. All 120 targeted scientific and
+workspace checks passed again. Source and test checksums matched the
+accepted build, so the earlier 449 passes at 2× and 93 private C5 passes
+still apply. The research archives and 19 review images stay outside Git.
+
+The [future driver Phase Source](product-requirements.md#future-driver-phase-source)
+requires Measured Phase by default and explicit opt-in for reconstruction.
+[Palette A](product-requirements.md#scientific-curve-palette-a) is approved
+for Phase 7.4 with a visual review. The owner also approved persistent
+[appearance preferences](product-requirements.md#appearance-preferences-in-phase-74-a)
+for Phase 7.4-A. These are future requirements. Phase 7.4 implementation
+requires separate authorization. Preserve the outstanding reviews below.
+
 ## Phase 7.3-B – completed and accepted on Apple Silicon
 
 Work started on clean `main` at
@@ -32,8 +70,7 @@ Crossover integration using a real horizontal-only project. The
 [earlier extended review](pre-sonogram-review.md#native-acceptance),
 including stationary Option movement, remain open.
 
-Phase 7.3.1 Group Delay and Excess Group Delay is next and requires
-separate authorization. Follow up on [resolution, performance and memory](sonograms.md#future-evaluation)
+Follow up on [resolution, performance and memory](sonograms.md#future-evaluation)
 when reviewing large plots and multi-way systems. Performance Optimization B
 and the [Phase 4.4 VituixCAD comparison](simulation-workspace.md#phase-44--deferred-validation)
 remain deferred. Intel macOS, Windows and Linux remain unverified here.
@@ -666,8 +703,8 @@ research. Phase 4.4 includes the [observed phase difference](simulation-workspac
 with VituixCAD. Further real measurements, validation below 500 Hz and
 testing on other platforms remain open.
 
-The owner also approved future [Group Delay and Excess Group Delay](product-requirements.md#group-delay-and-excess-group-delay-in-phase-731)
-in 7.3.1 and [shared frequency axes](product-requirements.md#frequency-axes-in-phase-73-a1)
+The original delay proposal was narrowed to [conventional Group Delay](product-requirements.md#group-delay-in-phase-731)
+for 7.3.1. The owner also approved [shared frequency axes](product-requirements.md#frequency-axes-in-phase-73-a1)
 and [optional synchronized navigation](product-requirements.md#synchronization)
 in 7.3-A.1. Only the requirements are recorded here. The six default diagrams
 and their current interactions remain unchanged.

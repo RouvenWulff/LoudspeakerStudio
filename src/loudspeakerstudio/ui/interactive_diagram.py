@@ -37,6 +37,7 @@ class InteractiveDiagram(Diagram):
         self.defaults = DiagramView(
             (scale[0], scale[1]),
             impedance=unit == "Ω",
+            delay=unit == "ms",
             step=scale[2],
             wrapped_phase=self.primary_phase,
         )
@@ -149,6 +150,7 @@ class InteractiveDiagram(Diagram):
         self.state = replace(
             state,
             angular=self.defaults.angular,
+            delay=self.defaults.delay,
             impedance=self.defaults.impedance,
             wrapped_phase=self.defaults.wrapped_phase,
             step=self.defaults.step,
