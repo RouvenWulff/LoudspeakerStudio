@@ -106,6 +106,7 @@ def exercise(root: Path) -> None:
             bill.format.setCurrentText("PDF")
             if not bill.encode().startswith(b"%PDF"):
                 raise RuntimeError("BOM export")
+            bill.render_preview()
         finally:
             bill.reject()
     finally:

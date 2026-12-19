@@ -20,6 +20,10 @@ The [fourth run](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/5
 reached the separate extraction but the GUI process timed out. Capture
 startup exceptions and blocked Python stacks only for the synthetic smoke
 test. Keep the 120-second limit and require the complete result marker.
+The [diagnostic run](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/50556145853)
+identified the excluded Qt PDF module imported by the purchasing dialog.
+Include Qt PDF and exercise the actual PDF preview during smoke testing.
+Include PDFium and its embedded libraries in the notice and source review.
 Require a passing build, artifact inspection, desktop validation and
 redistribution review before external testing.
 

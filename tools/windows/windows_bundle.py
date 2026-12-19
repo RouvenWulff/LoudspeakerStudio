@@ -165,7 +165,6 @@ def freeze(work: Path, info: Path) -> Path:
         "PySide6.QtWebEngineCore",
         "PySide6.QtWebEngineWidgets",
         "PySide6.QtWebEngineQuick",
-        "PySide6.QtPdf",
         "PySide6.QtPdfWidgets",
         "PySide6.QtQml",
         "PySide6.QtQuick",
@@ -175,10 +174,9 @@ def freeze(work: Path, info: Path) -> Path:
     folder = work / "dist" / APP
     internal = folder / "_internal"
     runtime_metadata(internal)
-    if not list(internal.rglob("qwindows.dll")) or not list(
-        internal.rglob("Qt6Core.dll")
-    ):
-        raise RuntimeError("Qt Windows platform or dynamically linked Qt missing")
+    for library in ("qwindows.dll", "Qt6Core.dll", "Qt6Pdf.dll"):
+        if not any(internal.rglob(library)):
+            raise RuntimeError(f"Missing Qt runtime library {library}")
     notices(folder)
     return folder
 

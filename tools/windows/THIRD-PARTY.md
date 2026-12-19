@@ -18,6 +18,8 @@ from the distributor alongside the binary. The upstream project is
   source available through the distributor. See [Qt licenses and third-party
   components](https://doc.qt.io/qt-6.12/licensing.html) and
   [Qt for Python](https://doc.qt.io/qtforpython-6/).
+  The bill of materials preview uses Qt PDF, including PDFium and its
+  third-party components. See [Qt PDF licensing](https://doc.qt.io/qt-6/qtpdf-licensing.html).
 - **NumPy and SciPy** use BSD-style licenses and incorporate components
   with additional terms, including numerical libraries and compiler
   runtimes. See licenses/numpy and licenses/scipy for the wheel notices.
