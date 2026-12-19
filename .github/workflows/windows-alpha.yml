@@ -37,13 +37,17 @@ jobs:
       - name: Exercise Windows data paths, simulation, recovery and UI
         env:
           QT_QPA_PLATFORM: offscreen
-        run: >-
-          python -m pytest -q -rs -W error
-          tests/test_alpha.py tests/test_portable_alpha.py tests/test_project_files.py
-          tests/test_recovery.py tests/test_file_management.py tests/test_editing.py
-          tests/test_network.py tests/test_acoustic.py tests/test_summation.py
-          tests/test_group_delay.py tests/test_spinorama.py tests/test_sonogram.py
-          tests/test_bom.py tests/test_export.py tests/test_packages.py
+        # On Windows the offscreen plugin uses FreeType, not the native font database.
+        run: |
+          $env:QT_QPA_FONTDIR = Join-Path $env:SystemRoot 'Fonts'
+          python -c "from PySide6.QtGui import QGuiApplication, QFontDatabase, QFontInfo; app = QGuiApplication([]); fonts = QFontDatabase.families(); print('Offscreen fonts:', len(fonts), QFontInfo(app.font()).family()); assert fonts"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m pytest -q -rs -W error `
+            tests/test_alpha.py tests/test_portable_alpha.py tests/test_project_files.py `
+            tests/test_recovery.py tests/test_file_management.py tests/test_editing.py `
+            tests/test_network.py tests/test_acoustic.py tests/test_summation.py `
+            tests/test_group_delay.py tests/test_spinorama.py tests/test_sonogram.py `
+            tests/test_bom.py tests/test_export.py tests/test_packages.py
       - name: Freeze, extract, run the packaged GUI and hash the tested ZIP
         run: python tools/windows/windows_bundle.py
       - name: Upload build outputs for review

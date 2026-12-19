@@ -1,5 +1,16 @@
 # Development status
 
+## Windows Alpha build validation — 2026-12-20
+
+The [Alpha checkpoint](https://github.com/RouvenWulff/LoudspeakerStudio/commit/7071bb8c9b1208ee5b61da9dee1e3e02c3dc2847)
+is on main. The [first Windows run](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/50554299661)
+passed 443 checks and failed nine PDF text checks and two layout checks
+before packaging. The Windows offscreen plugin uses FreeType. Point its
+test process at the runner's installed Fonts directory and verify font
+availability. Keep the native frozen test independent of this setting.
+Require a passing build, artifact inspection, desktop validation and
+redistribution review before external testing.
+
 ## 7.6 and Windows x64 Alpha preparation — 2026-12-20
 
 Local preparation on main at `cbbbd6d125f6756bd4e524ebb637895b023bd5a5`.
