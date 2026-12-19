@@ -137,7 +137,11 @@ def test_drag_rotate_delete(window: MainWindow) -> None:
     layout = s.project.active_version.layout
     assert layout and layout.parts[-1].position == (14, 9)
     QTest.mouseClick(port, RIGHT, pos=view.mapFromScene(210, 135))
-    fit, nav, rotate, separator, delete = view.menu.actions()
+    fit, nav, rotate, split, *states, separator, delete = view.menu.actions()
+    assert split.isSeparator()
+    assert [a.text() for a in states] == ["Active", "Bypassed", "Open Circuit"]
+    assert all(a.isCheckable() and not a.menu() for a in states)
+    assert [a.isChecked() for a in states] == [True, False, False]
     assert fit.text() == "Zoom to Fit" and nav.isSeparator()
     assert separator.isSeparator()
     assert delete.text() == "Delete"
@@ -236,7 +240,11 @@ def test_edge_placement_and_terminal(window: MainWindow) -> None:
     assert view.sceneRect().contains(bounds)
     assert view.mapFromScene(0, 0) == QPoint(0, 0)
     QTest.mouseClick(port, RIGHT, pos=QPoint(10, 2))
-    fit, nav, _, separator, delete = view.menu.actions()
+    fit, nav, _, split, *states, separator, delete = view.menu.actions()
+    assert split.isSeparator()
+    assert [a.text() for a in states] == ["Active", "Bypassed", "Open Circuit"]
+    assert all(a.isCheckable() and not a.menu() for a in states)
+    assert [a.isChecked() for a in states] == [True, False, False]
     assert fit.text() == "Zoom to Fit" and nav.isSeparator()
     assert separator.isSeparator()
     view.menu.close()

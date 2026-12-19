@@ -28,19 +28,21 @@ def window(qtbot: QtBot) -> MainWindow:
     return show(qtbot, ProjectSession())
 
 
-def centered(canvas: SchematicCanvas, fit: bool = True) -> None:
+def anchored(canvas: SchematicCanvas, corner: QPointF) -> None:
     v = canvas.view
-    rect = QRectF(v.viewport().rect())
+    delta = v.viewportTransform().map(corner)
+    assert abs(delta.x()) <= 1 and abs(delta.y()) <= 1
     occupied = v.viewportTransform().mapRect(canvas.content_bounds())
-    delta = occupied.center() - rect.center()
-    assert abs(delta.x()) <= 0.501 and abs(delta.y()) <= 0.501
-    if fit:
-        fraction = max(
-            occupied.width() / rect.width(), occupied.height() / rect.height()
-        )
-        assert fraction <= 0.900001
-        if v.transform().m11() < 0.9:
-            assert fraction == pytest.approx(0.9)
+    scale = v.transform().m11()
+    assert 0.225 <= scale <= 0.9
+    gap = min(
+        0.95 * v.viewport().width() - occupied.right(),
+        0.95 * v.viewport().height() - occupied.bottom(),
+    )
+    if scale > 0.225:
+        assert gap >= -1
+    if 0.225 < scale < 0.9:
+        assert abs(gap) <= 1
 
 
 @pytest.mark.parametrize("theme", [LIGHT, DARK])
@@ -104,9 +106,14 @@ def test_center_and_repeated_zoom(window: MainWindow) -> None:
     assert v.transform().m11() == pytest.approx(0.81)
     assert bar.percentage.text() == "90%"
     v.setFocus()
+    corner = v.mapToScene(QPoint())
     QTest.keyClick(v, KEY.Key_0, CTRL)
     assert v.transform().m11() == 0.9
-    assert (v.viewportTransform().map(anchor) - center).manhattanLength() <= 1.001
+    assert v.viewportTransform().map(corner).manhattanLength() <= 1.001
+    after = v.viewportTransform()
+    for _ in range(10):
+        bar.percentage.click()
+        assert v.viewportTransform() == after
 
 
 def test_gestures_and_version_state(window: MainWindow) -> None:
@@ -135,9 +142,10 @@ def test_gestures_and_version_state(window: MainWindow) -> None:
     window.session.create_version()
     assert bar.percentage.text() == "100%"
     second = window.session.project.active_version
+    corner = v.mapToScene(QPoint())
     bar.fit.click()
     fitted = v.viewportTransform()
-    assert v.mapToScene(QPoint()).x() < 0
+    assert v.mapToScene(QPoint()) == corner
     window.session.activate_version(first.version_id)
     assert v.viewportTransform() == state and bar.percentage.text() == "163%"
     window.session.activate_version(second.version_id)
@@ -162,6 +170,7 @@ def test_small_fit_no_edit(window: MainWindow, method: str) -> None:
     ):
         bar.zoom_in.click()
         wheel(v.viewport(), pixels=QPoint(-20, -10), phase=Qt.ScrollPhase.ScrollUpdate)
+        corner = v.mapToScene(QPoint())
         if method == "menu":
             QTest.mouseClick(v.viewport(), RIGHT, pos=QPoint(190, 100))
             assert [a.text() for a in v.menu.actions()] == ["Zoom to Fit"]
@@ -172,7 +181,7 @@ def test_small_fit_no_edit(window: MainWindow, method: str) -> None:
         else:
             QTest.mouseClick(bar.fit, LEFT)
         QApplication.processEvents()
-        centered(c)
+        anchored(c, corner)
         assert v.transform().m11() == 0.9 and v.origin == origin
         bar.zoom_in.click()
         bar.percentage.click()
@@ -213,8 +222,9 @@ def test_fit_persistent_content(
     c.style_wire(route)
     v.scene().addRect(6000, -5000, 350, 450)
     assert c.content_bounds() == bounds
+    corner = v.mapToScene(QPoint())
     v.zoom_to_fit()
-    centered(c)
+    anchored(c, corner)
     state = v.viewportTransform()
     assert not v.viewport().grab().isNull()
     v.zoom_to_fit()
@@ -236,8 +246,9 @@ def test_wire_bends_and_minimum(qtbot: QtBot, x: int) -> None:
     c.show()
     QApplication.processEvents()
     assert c.content_bounds().right() > x * 15
+    corner = c.view.mapToScene(QPoint())
     c.tools.fit.click()
-    centered(c, fit=x == 45)
+    anchored(c, corner)
     if x == 500:
         assert c.view.transform().m11() == 0.225 and not c.tools.zoom_out.isEnabled()
 
@@ -261,9 +272,10 @@ def test_fit_once_at_current_height(window: MainWindow, expanded: bool) -> None:
     if area.toggle.isChecked() != expanded:
         area.toggle.click()
     QApplication.processEvents()
+    corner = c.view.mapToScene(QPoint())
     c.tools.fit.click()
     v = c.view
-    centered(c, fit=c.content_bounds().height() * 0.225 <= v.viewport().height() * 0.9)
+    anchored(c, corner)
     state = v.viewportTransform()
     height = v.viewport().height()
     area.toggle.click()
@@ -296,8 +308,9 @@ def test_loss_field_and_caption_extent(
     extra = QGraphicsSimpleTextItem(f"{label} 0.335 Ω", symbol)
     extra.setPos(100, 0)
     symbol.captions.append((extra, c.theme.muted))
+    corner = c.view.mapToScene(QPoint())
     c.tools.fit.click()
-    centered(c)
+    anchored(c, corner)
     assert c.content_bounds().right() == extra.sceneBoundingRect().right()
     assert loss.text().replace(",", ".") == "0.335"
 
@@ -521,10 +534,31 @@ def test_limits_restore_and_roundoff(window: MainWindow) -> None:
 def test_continuous_fit_then_discrete_step(window: MainWindow) -> None:
     c = window.crossover.canvas
     v = c.view
-    bounds = QRectF(0, 0, v.viewport().width() / 0.73, 50)
     for button, label in [(c.tools.zoom_in, "80%"), (c.tools.zoom_out, "70%")]:
+        origin = v.mapToScene(QPoint())
+        bounds = QRectF(origin.x(), origin.y(), 0.95 * v.viewport().width() / 0.657, 50)
         v.fit_content(bounds)
         assert v.transform().m11() == pytest.approx(0.657)
         assert c.tools.percentage.text() == "73%"
         button.click()
         assert c.tools.percentage.text() == label
+
+
+def test_fit_panned_past_origin(window: MainWindow) -> None:
+    canvas = window.crossover.canvas
+    v = canvas.view
+    window.session.place_symbol(Tool.C, (42, 22))
+    previous = window.session.project
+    v._pan(QPoint(-93, -111))
+    corner = v.mapToScene(QPoint())
+    scene = v.sceneRect()
+    bounds = canvas.content_bounds()
+    assert bounds.left() < corner.x() and bounds.top() < corner.y()
+    v.zoom_to_fit()
+    anchored(canvas, corner)
+    transform = v.viewportTransform()
+    for _ in range(10):
+        v.zoom_to_fit()
+        assert transform == v.viewportTransform()
+    assert scene == v.sceneRect() and bounds == canvas.content_bounds()
+    assert window.session.project is previous

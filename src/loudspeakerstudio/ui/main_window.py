@@ -1,5 +1,6 @@
 """LoudspeakerStudio's single-window desktop workspace."""
 
+import sys
 from collections.abc import Callable
 from html import escape
 
@@ -18,11 +19,14 @@ from PySide6.QtWidgets import (
     QApplication,
     QInputDialog,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
+    QPlainTextEdit,
     QSizePolicy,
     QSplitter,
     QStackedWidget,
+    QTextEdit,
     QToolBar,
     QToolButton,
     QWidget,
@@ -45,13 +49,16 @@ from .appearance import (
     system_theme,
     title_font,
 )
+from .comparison_controls import ComparisonControls
 from .crossover import CrossoverWorkspace
 from .diagram_workspace import DiagramWorkspace
 from .drivers import DriversWorkspace
 from .layout_picker import LayoutPicker
 from .measurement_dialog import MeasurementDialog
+from .numeric_edit import NumericDraft
 from .preferences import Appearance, restore_window, save_window
 from .project_actions import ProjectActions
+from .recovery import Recovery
 from .results import ResultsController
 from .workspace_sizes import SplitPreference
 
@@ -102,7 +109,9 @@ class MainWindow(QMainWindow):
     def __init__(self, session: ProjectSession | None = None) -> None:
         super().__init__()
         self.session = session or ProjectSession()
+        self.recovery: Recovery | None = None
         self._initial_layout = True
+        self._ref: object = None
         self.logo = QPixmap(str(LOGO))
         if self.logo.isNull():
             raise RuntimeError(f"Unable to load {APP_NAME} logo from {LOGO}")
@@ -122,12 +131,15 @@ class MainWindow(QMainWindow):
             lambda message: self.statusBar().showMessage(message, 8000)
         )
         self.crossover.versions.currentIndexChanged.connect(self._activate)
+        for editor in self.crossover.properties.findChildren(NumericDraft):
+            editor.history_changed.connect(self._edit_actions)
         self.diagrams = DiagramWorkspace(self.files.settings)
         self.diagrams.axes.add_menu(self.axis_menu)
         self.layout_picker = LayoutPicker(self.diagrams, self.layout_action)
         self.layout_entry = self.toolbar.insertWidget(
             self.new_entry, self.layout_picker
         )
+        self.group_separator = self.toolbar.insertSeparator(self.new_entry)
         self.splitter.addWidget(self.crossover)
         self.splitter.addWidget(self.diagrams)
         self.pages = QStackedWidget()
@@ -150,7 +162,15 @@ class MainWindow(QMainWindow):
             self.drivers.measurements,
             settings,
         )
+        self.compare_controls = ComparisonControls(self)
+        self.compare_entry = self.toolbar.insertWidget(
+            self.layout_entry, self.compare_controls
+        )
+        self.session.confirm_clear = self._confirm_clear
         self.session.on_change = self._refresh
+        app = QApplication.instance()
+        assert isinstance(app, QApplication)
+        self._focus_connection = app.focusChanged.connect(self._focus_changed)
         self.drivers.changed.connect(self._refresh)
         self.drivers.editor.rejected.connect(
             lambda message: self.statusBar().showMessage(message, 8000)
@@ -210,11 +230,36 @@ class MainWindow(QMainWindow):
         self.save_as_action.setShortcut(QKeySequence.StandardKey.SaveAs)
         file.addActions([self.save_action, self.save_as_action, self.rename_action])
         file.addSeparator()
+        from .bom_dialog import BillDialog
+        from .graphics_dialog import GraphicsDialog
+
+        self.graphics_action = self._action(
+            "Export Graphics…", lambda: GraphicsDialog(self).open()
+        )
+        self.bom_action = self._action(
+            "Export Bill of Materials…", lambda: BillDialog(self).open()
+        )
+        file.addActions([self.graphics_action, self.bom_action])
+        file.addSeparator()
         quit_action = self._action("Quit", self.close)
         quit_action.setMenuRole(QAction.MenuRole.QuitRole)
         quit_action.setShortcut(QKeySequence.StandardKey.Quit)
         file.addAction(quit_action)
 
+        edit = self.menuBar().addMenu("&Edit")
+        self.undo_action = self._action("Undo", lambda: self._history(False))
+        self.redo_action = self._action("Redo", lambda: self._history(True))
+        self.undo_action.setShortcuts(QKeySequence.StandardKey.Undo)
+        redo = QKeySequence.keyBindings(QKeySequence.StandardKey.Redo)
+        for shortcut in (
+            ("Ctrl+Shift+Z",)
+            if sys.platform == "darwin"
+            else ("Ctrl+Shift+Z", "Ctrl+Y")
+        ):
+            if QKeySequence(shortcut) not in redo:
+                redo.append(QKeySequence(shortcut))
+        self.redo_action.setShortcuts(redo)
+        edit.addActions([self.undo_action, self.redo_action])
         view = self.menuBar().addMenu("&View")
         self.properties_action = QAction("Component Properties", self)
         self.properties_action.setCheckable(True)
@@ -267,13 +312,13 @@ class MainWindow(QMainWindow):
         self.addToolBar(bar)
         self.brand = QLabel()
         self.brand.setAccessibleName(APP_NAME)
-        self.brand.setContentsMargins(9, 0, 12, 0)
+        self.brand.setContentsMargins(5, 0, 6, 0)
         self.brand.setFont(title_font(brand=True))
         bar.addWidget(self.brand)
         bar.addSeparator()
         self.project_name = _ProjectName()
         self.project_name.setTextFormat(Qt.TextFormat.PlainText)
-        self.project_name.setContentsMargins(10, 0, 3, 0)
+        self.project_name.setContentsMargins(5, 0, 2, 0)
         self.project_name.setSizePolicy(
             QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Preferred
         )
@@ -300,14 +345,98 @@ class MainWindow(QMainWindow):
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(spacer)
-        bar.addSeparator()
         new = QToolButton()
+        self.new_button = new
+        new.setAccessibleName("New Project")
         new.setDefaultAction(self.new_action)
         new.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         new.setAutoRaise(True)
         self.new_entry: QAction = bar.addWidget(new)
         self.theme_action = self._action("Switch theme", self._toggle_theme)
         bar.addAction(self.theme_action)
+
+    def _confirm_clear(self) -> bool:
+        button = QMessageBox.StandardButton
+        return (
+            QMessageBox.question(
+                self,
+                "Reference active",
+                "Continue and remove the temporary reference? "
+                "Switching versions keeps your current edits.",
+                button.Yes | button.Cancel,
+                button.Cancel,
+            )
+            == button.Yes
+        )
+
+    def _focus_changed(self, previous: QWidget | None, current: QWidget | None) -> None:
+        self.session.end_gesture()
+        self._edit_actions()
+
+    def _local_history(self) -> bool:
+        focus = QApplication.focusWidget()
+        if isinstance(focus, NumericDraft):
+            return not focus.project_history
+        return isinstance(focus, (QLineEdit, QTextEdit, QPlainTextEdit))
+
+    def _edit_actions(self) -> None:
+        local = self._local_history()
+        history = self.session.history
+        for action, label, entries in (
+            (self.undo_action, "Undo", history.past),
+            (self.redo_action, "Redo", history.future),
+        ):
+            action.setText(label + " " + entries[-1].label if entries else label)
+            action.setEnabled(bool(entries) and not local)
+
+    def _history(self, redo: bool) -> None:
+        if self._local_history():
+            return
+        self.crossover.canvas.view.cancel()
+        self.session.undo(redo)
+        self.drivers.refresh()
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if hasattr(self, "compare_controls"):
+            self._fit_toolbar()
+
+    def _fit_toolbar(self) -> None:
+        style = Qt.ToolButtonStyle
+        controls = self.compare_controls.buttons
+        buttons = [self.new_button, self.layout_picker, *controls]
+        fixed = 0
+        for action in self.toolbar.actions():
+            w = self.toolbar.widgetForAction(action)
+            if (
+                action.isVisible()
+                and w
+                and w not in [self.compare_controls, self.project_name, *buttons]
+            ):
+                fixed += w.sizeHint().width()
+        free = self.width() - fixed - self.project_name.minimumWidth() - 90
+        # Reserve both reference commands even when only Set Reference is shown.
+        free -= sum(
+            max(32, b.iconSize().width() + 16) for b in buttons if b is not controls[1]
+        )
+        for group in (
+            [controls[0]],
+            controls[1:],
+            [self.layout_picker],
+            [self.new_button],
+        ):
+            cost = sum(
+                b.fontMetrics().horizontalAdvance(b.text()) + 8
+                for b in group
+                if b is not controls[1]
+            )
+            show = cost <= free
+            if show:
+                free -= cost
+            for b in group:
+                b.setToolButtonStyle(
+                    style.ToolButtonTextBesideIcon if show else style.ToolButtonIconOnly
+                )
 
     def showEvent(self, event: QShowEvent) -> None:
         """Allocate the initial split once, after Qt has laid out the window."""
@@ -333,7 +462,10 @@ class MainWindow(QMainWindow):
         first = page is self.splitter and not self._crossover_initialized
         self.workspace.setChecked(page is self.splitter)
         self.drivers_button.setChecked(page is self.drivers)
+        self.group_separator.setVisible(page is self.splitter)
         self.layout_entry.setVisible(page is self.splitter)
+        self.compare_entry.setVisible(page is self.splitter)
+        self._fit_toolbar()
         self.layout_action.setEnabled(page is self.splitter)
         self.properties_action.setEnabled(page is self.splitter)
         if page is self.drivers and not self._drivers_initialized:
@@ -416,7 +548,7 @@ class MainWindow(QMainWindow):
         )
         for button in (self.workspace, self.drivers_button):
             button.setStyleSheet(
-                "QToolButton {padding: 6px 10px; border-bottom: 2px solid transparent;}"
+                "QToolButton {padding: 6px 7px; border-bottom: 2px solid transparent;}"
                 f"QToolButton:checked {{background: {theme.header};"
                 f"border-bottom-color: {theme.accent};}}"
             )
@@ -432,6 +564,8 @@ class MainWindow(QMainWindow):
         self.crossover.apply_theme(theme)
         self.diagrams.apply_theme(theme)
         self.layout_picker.apply_theme(theme)
+        self.compare_controls.sync(theme)
+        self._fit_toolbar()
         self.drivers.apply_theme(theme)
         for about in self.findChildren(AboutDialog):
             about.apply_theme(theme)
@@ -466,6 +600,15 @@ class MainWindow(QMainWindow):
         if path is not None and not self.session.modified:
             self.crossover.canvas.capture_saved_views()
         self.results.refresh()
+        self._edit_actions()
+        if self._ref is not self.session.reference:
+            self._fit_toolbar()
+            self._ref = self.session.reference
+            props = self.crossover.properties
+            props.show_selection(props.summary.text())
+        self.compare_controls.sync(self._theme)
+        if self.recovery:
+            self.recovery.changed()
         self.delete_action.setEnabled(len(project.crossover_versions.versions) > 1)
         self.state.setText(
             "Unsaved changes"
@@ -475,7 +618,10 @@ class MainWindow(QMainWindow):
             else "New project"
         )
         selected = self.crossover.versions.currentText()
-        self.active.setText(f"  ·  {selected}")
+        self.active.setText(
+            ("  ·  Reference active" if self.session.reference else "")
+            + f"  ·  {selected}"
+        )
         # Count placements in the complete design, including disconnected parts.
         parts = version.circuit.components
         drivers = sum(isinstance(c, DriverElement) for c in parts)
@@ -521,7 +667,7 @@ class MainWindow(QMainWindow):
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setIcon(QMessageBox.Icon.Warning)
         box.setText(text)
-        box.setInformativeText("This action cannot be undone.")
+        box.setInformativeText("You can undo this deletion during this session.")
         box.setStandardButtons(button | QMessageBox.StandardButton.Cancel)
         box.setDefaultButton(QMessageBox.StandardButton.Cancel)
         confirmed = box.exec() == button
@@ -546,6 +692,13 @@ class MainWindow(QMainWindow):
         if self.files.approve():
             self.crossover.canvas.remember_view()
             save_window(self, self.files.settings)
+            if self.recovery:
+                self.recovery.close()
+            self.session.confirm_clear = None
+            self._ref = None
+            self.session.reference = None
+            self.session.comparisons = ()
+            QObject.disconnect(self._focus_connection)
             self.results.shutdown()
             if self._scheme_connection is not None:
                 QObject.disconnect(self._scheme_connection)

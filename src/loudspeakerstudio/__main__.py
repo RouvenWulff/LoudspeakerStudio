@@ -8,6 +8,7 @@ from PySide6.QtWidgets import QApplication
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.ui.appearance import APP_NAME
 from loudspeakerstudio.ui.main_window import MainWindow
+from loudspeakerstudio.ui.recovery import Recovery, directory
 
 
 def main(session: ProjectSession | None = None) -> int:
@@ -22,6 +23,15 @@ def main(session: ProjectSession | None = None) -> int:
     app.setStyle("Fusion")
     window = MainWindow(session)
     app.setWindowIcon(window.windowIcon())
+    try:
+        recovery = Recovery(window, directory())
+        if session is None:
+            recovery.startup()
+        window.recovery = recovery
+    except OSError:
+        window.statusBar().showMessage(
+            "Local recovery unavailable. Save your changes regularly."
+        )
     window.show()
     return app.exec()
 

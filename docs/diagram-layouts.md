@@ -4,7 +4,8 @@
 
 In Crossover, open **Layout** just before **New Project**, or choose
 **View → Diagram Layout**. Both open the same two rows of four miniatures.
-The toolbar icon shows the chosen arrangement. The accent marks the active
+The outlined icon opens the choices. Its tooltip names the layout.
+The accent marks the active
 choice, and a dashed outline shows keyboard focus. Click a miniature or
 use the arrow keys and Return, Enter or Space. Escape cancels. Selecting
 the current layout leaves the workspace intact. The toolbar control
@@ -56,7 +57,7 @@ Double-click an unused part of a header, double-click empty space inside
 the axes or choose **Maximize Diagram** from the plot menu. The same
 gestures, **Restore Diagram**, or Escape with focus in the diagram bring
 back the original arrangement. Use the header or context menu while the
-Measurement Cursor is active. Curve hits, axis margins, control buttons
+Measurement Cursor is active. Curve hits, [integrated legends](crossover-comparison.md#integrated-legends), axis margins, control buttons
 and modified clicks are excluded from plot maximization. Menus and dialogs
 take Escape first. In the editor, Escape retains its normal editing role.
 

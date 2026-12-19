@@ -1,6 +1,6 @@
 """Screen-aware list popups in Qt logical coordinates."""
 
-from PySide6.QtCore import QRect, Qt
+from PySide6.QtCore import QRect, QSize, Qt
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QComboBox,
@@ -24,6 +24,13 @@ def popup_rect(control: QRect, available: QRect, width: int, height: int) -> QRe
     return QRect(
         x, max(available.top(), min(y, available.bottom() + 1 - height)), width, height
     )
+
+
+def selection_rect(control: QWidget, size: QSize) -> QRect:
+    """Resolve the owning screen in Qt logical units, including offset displays."""
+    anchor = QRect(control.mapToGlobal(control.rect().topLeft()), control.size())
+    screen = QGuiApplication.screenAt(anchor.center()) or control.screen()
+    return popup_rect(anchor, screen.availableGeometry(), size.width(), size.height())
 
 
 class _ListStyle(QProxyStyle):
@@ -62,12 +69,6 @@ class Dropdown(QComboBox):
         popup = view.window()
         if not view.isVisible() or popup is self.window():
             return
-        control = QRect(self.mapToGlobal(self.rect().topLeft()), self.size())
-        screen = QGuiApplication.screenAt(control.center()) or self.screen()
-        popup.setGeometry(
-            popup_rect(
-                control, screen.availableGeometry(), popup.width(), popup.height()
-            )
-        )
+        popup.setGeometry(selection_rect(self, popup.size()))
         if self.currentIndex() >= 0:
             view.scrollTo(view.currentIndex())

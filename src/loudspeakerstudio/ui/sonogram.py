@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import replace
-from functools import lru_cache
+from functools import lru_cache, partial
 from textwrap import fill
 
 import numpy as np
@@ -10,6 +10,7 @@ import pyqtgraph as pg  # type: ignore[import-untyped]
 from numpy.typing import NDArray
 from PySide6.QtCore import QEvent, QRectF, Qt, Signal
 from PySide6.QtGui import (
+    QActionGroup,
     QColor,
     QImage,
     QLinearGradient,
@@ -38,11 +39,16 @@ from .sonogram_raster import CLASSIC, Options, Raster, Size, resolution
 from .sonogram_settings import SonogramSettings, read_options, save_options
 
 
-@lru_cache(maxsize=2)
-def palette(classic: bool) -> NDArray[np.uint8]:
+@lru_cache(maxsize=4)
+def palette(classic: bool, difference: bool = False) -> NDArray[np.uint8]:
     """Turbo uses PyQtGraph's bundled Apache-2.0 table by Anton Mikhailov."""
-    if classic:
-        rgb = np.array([list(bytes.fromhex(value)) for value in CLASSIC])
+    if classic or difference:
+        colors = (
+            ("2047A0", "65B8DB", "F6F6F2", "EF9D64", "A71C39")
+            if difference
+            else CLASSIC
+        )
+        rgb = np.array([list(bytes.fromhex(value)) for value in colors])
         x = np.linspace(0, 1, len(rgb))
         channels = [np.interp(np.linspace(0, 1, 256), x, col) for col in rgb.T]
         table = np.column_stack([*channels, np.full(256, 255)]).round().astype(np.uint8)
@@ -61,14 +67,16 @@ class Legend(QWidget):
 
     def paintEvent(self, event: QPaintEvent) -> None:
         panel = self.panel
-        options = panel.options
+        options = panel.render_options
         rect = panel.view.sceneBoundingRect()
         top = rect.top()
         height = rect.height()
         if height < 1:
             return
         gradient = QLinearGradient(0, top + height, 0, top)
-        for i, (r, g, b, _) in enumerate(palette(options.classic)):
+        for i, (r, g, b, _) in enumerate(
+            palette(options.classic, panel.mode == "Difference")
+        ):
             gradient.setColorAt(i / 255, QColor(int(r), int(g), int(b)))
         with QPainter(self) as painter:
             painter.fillRect(self.rect(), QColor(panel.theme.canvas))
@@ -106,6 +114,9 @@ class SonogramDiagram(SolvedDiagram):
         self.primary_phase = False
         self.options = Options()
         self.field: Sonogram | None = None
+        self.current_field: Sonogram | None = None
+        self.mode = "Current"
+        self.switch: Callable[[], None] | None = None
         self.image = QGraphicsPixmapItem()
         self.image.setShapeMode(QGraphicsPixmapItem.ShapeMode.BoundingRectShape)
         self.image.setZValue(-20)
@@ -130,8 +141,32 @@ class SonogramDiagram(SolvedDiagram):
         menu.addSeparator()
         self.options_action = menu.addAction("Sonogram Settings…")
         self.options_action.triggered.connect(self._settings)
+        self.modes = menu.addMenu("Temporary Reference")
+        self.modes.menuAction().setVisible(False)
+        self.mode_group = QActionGroup(self.modes)
+        for name in ("Current", "Reference", "Difference"):
+            action = self.modes.addAction(name)
+            action.setCheckable(True)
+            action.setChecked(name == self.mode)
+            self.mode_group.addAction(action)
+            action.triggered.connect(partial(self.set_mode, name))
         self.spatial_action = menu.addAction("Spatial Calculation Settings…")
         self._axes()
+
+    @property
+    def render_options(self) -> Options:
+        if self.mode == "Difference":
+            return replace(
+                self.options, span=20, relative_top=10, raw_top=10, contours=False
+            )
+        return self.options
+
+    def set_mode(self, name: str) -> None:
+        self.mode = name
+        for action in self.mode_group.actions():
+            action.setChecked(action.text() == name)
+        if self.switch:
+            self.switch()
 
     def _resized(self) -> None:
         self.geometry_changed.emit()
@@ -213,19 +248,28 @@ class SonogramDiagram(SolvedDiagram):
             )
         if self.view.width() < 165 and pair.mirrored and pair.lower != pair.upper:
             origin = "Interp. · mirrored"
+        if self.mode == "Difference":
+            return f"{label}\nΔ Reference {number(level)} dB\n{origin}"
+        if self.mode == "Reference":
+            label += "\nReference"
         return f"{label}\n{number(level)} {self.unit.text()}\n{origin}"
 
     def refresh_curves(self) -> None:
         self.empty.setText(fill(self.message, width=19))
         self.empty.setVisible(bool(self.message))
         self.unit.setText(
-            "dB re 0°"
-            if self.options.normalized
-            else "dB SPL"
-            if self.field and self.field.absolute
-            else "dB rel."
-            if self.field
-            else "dB"
+            ("Δ dB re 0°" if self.options.normalized else "Δ dB")
+            if self.mode == "Difference"
+            else ("Ref · " if self.mode == "Reference" else "")
+            + (
+                "dB re 0°"
+                if self.options.normalized
+                else "dB SPL"
+                if self.field and self.field.absolute
+                else "dB rel."
+                if self.field
+                else "dB"
+            )
         )
         self.plot.setAccessibleName(
             f"{self.accessibleName()} · {self.unit.text()} · {self.message}"
@@ -242,6 +286,10 @@ class SonogramDiagram(SolvedDiagram):
         self.legend.hide()
 
     def release_results(self) -> None:
+        self.current_field = None
+        self.mode = "Current"
+        self.mode_group.actions()[0].setChecked(True)
+        self.modes.menuAction().setVisible(False)
         self.field = None
         self.clear_image("No data")
 

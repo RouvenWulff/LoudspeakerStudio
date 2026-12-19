@@ -1,13 +1,73 @@
 """Compact keyboard-accessible title and primary controls for a result plot."""
 
-from PySide6.QtCore import QEvent, QPoint, Qt
-from PySide6.QtGui import QKeyEvent, QPainter, QPaintEvent, QPolygon, QResizeEvent
+from PySide6.QtCore import QEvent, QPoint, QRect, QSize, Qt
+from PySide6.QtGui import (
+    QIcon,
+    QKeyEvent,
+    QPainter,
+    QPaintEvent,
+    QPolygon,
+    QResizeEvent,
+)
 from PySide6.QtWidgets import QFrame, QLabel, QMenu, QToolButton, QWidget
 
 from .appearance import Theme, title_font
+from .dropdown import selection_rect
 
 
-class DiagramTitle(QToolButton):
+class DropdownButton(QToolButton):
+    """Keep title and workspace arrows identical, including compact buttons."""
+
+    def sizeHint(self) -> QSize:
+        size = super().sizeHint()
+        if not self.icon().isNull():
+            text = self.toolButtonStyle() != Qt.ToolButtonStyle.ToolButtonIconOnly
+            size.setWidth(
+                self.iconSize().width()
+                + 20
+                + (5 + self.fontMetrics().horizontalAdvance(self.text()) if text else 0)
+            )
+        return size
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        painter = QPainter(self)
+        if self.isEnabled() and (self.underMouse() or self.isDown()):
+            painter.fillRect(self.rect(), self.palette().highlight())
+        if self.hasFocus():
+            painter.setPen(self.palette().accent().color())
+            painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
+        painter.setPen(self.palette().buttonText().color())
+        left = 2
+        if not self.icon().isNull():
+            size = self.iconSize()
+            mode = QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled
+            self.icon().paint(
+                painter,
+                QRect(
+                    5, (self.height() - size.height()) // 2, size.width(), size.height()
+                ),
+                Qt.AlignmentFlag.AlignCenter,
+                mode,
+            )
+            left = size.width() + 10
+            if self.toolButtonStyle() == Qt.ToolButtonStyle.ToolButtonIconOnly:
+                left = self.width()
+        painter.drawText(
+            self.rect().adjusted(left, 0, -10, 0),
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+            self.text() if left < self.width() else "",
+        )
+        x, y = self.width() - 7, self.height() // 2
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setBrush(self.palette().buttonText())
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.drawPolygon(
+            QPolygon([QPoint(x - 4, y - 2), QPoint(x + 4, y - 2), QPoint(x, y + 2)])
+        )
+        painter.end()
+
+
+class DiagramTitle(DropdownButton):
     """Use a non-blocking popup so selecting a type can retire its own header."""
 
     def __init__(self, title: str, parent: QWidget) -> None:
@@ -25,7 +85,9 @@ class DiagramTitle(QToolButton):
     def open_choices(self) -> None:
         if self.choices.isEmpty():
             return
-        self.choices.popup(self.mapToGlobal(QPoint(0, self.height())))
+        rect = selection_rect(self, self.choices.sizeHint())
+        self.choices.setMaximumHeight(rect.height())
+        self.choices.popup(rect.topLeft())
         current = next(a for a in self.choices.actions() if a.isChecked())
         self.choices.setActiveAction(current)
 
@@ -66,28 +128,6 @@ class DiagramTitle(QToolButton):
             min(width, fm.horizontalAdvance(text) + padding),
             parent.height() - 2,
         )
-
-    def paintEvent(self, event: QPaintEvent) -> None:
-        painter = QPainter(self)
-        if self.underMouse() or self.isDown():
-            painter.fillRect(self.rect(), self.palette().highlight())
-        if self.hasFocus():
-            painter.setPen(self.palette().accent().color())
-            painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
-        painter.setPen(self.palette().buttonText().color())
-        painter.drawText(
-            self.rect().adjusted(2, 0, -10, 0),
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            self.text(),
-        )
-        x, y = self.width() - 7, self.height() // 2
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.setBrush(self.palette().buttonText())
-        painter.setPen(Qt.PenStyle.NoPen)
-        painter.drawPolygon(
-            QPolygon([QPoint(x - 4, y - 2), QPoint(x + 4, y - 2), QPoint(x, y + 2)])
-        )
-        painter.end()
 
 
 class DiagramHeader(QFrame):

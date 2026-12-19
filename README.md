@@ -149,15 +149,20 @@ schematic position and zoom separately for each project and version.
 
 Before starting another project, opening a file or quitting, choose **Save**,
 **Don’t Save** or **Cancel** for unsaved changes. Cancelling a save or a
-failed save stops the pending action. There is no autosave or backup.
+failed save stops the pending action. [Local recovery](docs/crossover-comparison.md#automatic-local-recovery)
+keeps up to two generations of confirmed unsaved changes, independently
+of your project file. Keep separate backups.
 Open Recent keeps up to ten local paths. Use **Clear Recent Projects** to
 forget them. Startup never reopens a file automatically.
 
 Use **−** and **+** above the drawing to zoom around the viewport center
 using 24 levels from 25% to 500%. Pinch and Zoom to Fit remain continuous.
-Click the percentage to reset to **100%**. With the schematic focused,
+Click the percentage to reset to **100%** with the upper-left corner fixed.
+With the schematic focused,
 press **Cmd+0** on macOS or **Ctrl+0** on Windows/Linux to reset, or
 **F** for [Zoom to Fit](docs/schematic-editor.md#zoom-and-navigation).
+Fit keeps the same upper-left point. Pan first to reveal parts above or
+to the left of that point.
 
 Click a symbol to inspect it. Hold Cmd on macOS or Ctrl on Windows/Linux
 and turn the wheel to zoom at the pointer. A supported trackpad pinch
@@ -219,7 +224,22 @@ To inspect a routed example and a symbol sheet, run
 Switch versions and zoom out to inspect the full drawings. This separate
 development project contains no measurements.
 
-New saves use [schema 3](docs/project-format.md) for per-symbol polarity.
+Use [Edit history, Set Reference and Compare](docs/crossover-comparison.md)
+to try crossover changes and inspect differences. For a permanent
+alternative, duplicate a version. The **Component State** selector offers
+Active, Bypassed and Open Circuit for resistors, inductors and capacitors.
+Right-click a line diagram for **Legend** visibility and placement.
+Automatic identifies visible comparisons and references. Choose Always
+Show for individual curves. Click a legend for the complete list.
+Use [Export Graphics or Export Bill of Materials](docs/export.md) in File
+for printable designs, PNG diagrams or a CSV shopping list. Export any
+of the nine diagram types for an existing crossover version without
+changing your workspace. Set the aspect ratio separately for drawings,
+single diagrams and layouts. Single diagrams start at 3:2. Each dialog
+remembers its own output settings.
+
+[Schema 4](docs/project-format.md) preserves electrical state overrides.
+All-active designs still save as schema 3 with per-symbol polarity.
 Schema 1 and 2 files open without topology changes. Use Save As to keep
 a copy for older builds.
 
@@ -315,8 +335,7 @@ Phase 7.1.4-A is complete and approved. Use the opt-in
 crossover version and its assigned measurements in Python. System
 magnitude interpolation is the default. Complex driver interpolation
 requires explicit angular phase evidence. The [desktop integration](docs/live-spatial.md#desktop-analysis)
-runs spatial analysis in the background. The project format remains
-schema 3. When sharing projects, also share the analysis settings used
+runs spatial analysis in the background. When sharing projects, also share the analysis settings used
 to generate the results. During compatible component edits, a previous
 plot can remain visible while inspection waits for the new result.
 **Curves** lets you choose visibility for the next result. The owner
@@ -393,8 +412,12 @@ window behavior, display scaling or other OS versions.
 
 LoudspeakerStudio is currently in early development.
 
-The [development roadmap](docs/product-vision.md#approved-sequence) has
-no fixed release schedule. With Measurement Cursor off, rest on a highlighted
+The owner [accepted 7.5-A and B](docs/phase-75-acceptance.md) on Apple
+Silicon macOS. Ordinary feature development is frozen for the external
+Alpha. See the [roadmap and backlog](docs/product-vision.md) for validation,
+distribution and the conditional January 2027 publication target.
+
+With Measurement Cursor off, rest on a highlighted
 curve for about 550 ms for [curve identification](docs/ui-design-guidelines.md#delayed-curve-identification).
 The optional [Enclosure workspace](docs/enclosure.md) remains planned.
 Current crossover design uses measured driver data and requires no cabinet model.

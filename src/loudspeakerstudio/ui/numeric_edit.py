@@ -3,8 +3,16 @@
 from fractions import Fraction
 
 from PySide6.QtCore import QEvent, Qt, Signal
-from PySide6.QtGui import QFocusEvent, QInputDevice, QKeyEvent, QMouseEvent, QWheelEvent
-from PySide6.QtWidgets import QApplication, QLineEdit
+from PySide6.QtGui import (
+    QContextMenuEvent,
+    QFocusEvent,
+    QInputDevice,
+    QKeyEvent,
+    QKeySequence,
+    QMouseEvent,
+    QWheelEvent,
+)
+from PySide6.QtWidgets import QApplication, QLineEdit, QMenu
 
 _MOD = Qt.KeyboardModifier
 _PHASE = Qt.ScrollPhase
@@ -12,9 +20,95 @@ _PIXELS_PER_STEP = 20
 _ANGLE_UNITS_PER_STEP = 120
 
 
-class NumericEdit(QLineEdit):
+class NumericDraft(QLineEdit):
+    """Treat the native undo records since the last binding or commit as one draft."""
+
+    history_changed = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.project_history = False
+        self.textEdited.connect(self.local_history)
+
+    def local_history(self) -> None:
+        if self.project_history:
+            self.project_history = False
+            self.history_changed.emit()
+
+    def confirmed(self) -> None:
+        if self.hasFocus():
+            self.project_history = True
+            self.history_changed.emit()
+
+    def end_draft(self) -> None:
+        """Clear Qt's edit stack even if formatting leaves the same string."""
+        self.local_history()
+        if self.isUndoAvailable() or self.isRedoAvailable():
+            pos = self.cursorPosition()
+            start, end = self.selectionStart(), self.selectionEnd()
+            self.setText(self.text())
+            if start >= 0:
+                anchor = end if pos == start else start
+                self.setSelection(anchor, pos - anchor)
+            else:
+                self.setCursorPosition(pos)
+        self.setModified(False)
+
+    def undo(self) -> None:
+        while self.isUndoAvailable() and not self.isReadOnly():
+            super().undo()
+
+    def redo(self) -> None:
+        while self.isRedoAvailable() and not self.isReadOnly():
+            super().redo()
+
+    def event(self, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.FocusOut:
+            self.local_history()
+        if isinstance(event, QKeyEvent) and event.type() in (
+            QEvent.Type.ShortcutOverride,
+            QEvent.Type.KeyPress,
+        ):
+            undo = event.matches(QKeySequence.StandardKey.Undo)
+            redo = event.matches(QKeySequence.StandardKey.Redo) or (
+                event.key() == Qt.Key.Key_Z
+                and event.modifiers() == (_MOD.ControlModifier | _MOD.ShiftModifier)
+            )
+            if undo or redo:
+                if self.project_history:
+                    event.ignore()
+                    return False
+                event.accept()
+                if event.type() == QEvent.Type.KeyPress:
+                    if undo:
+                        self.undo()
+                    else:
+                        self.redo()
+                return True
+        return super().event(event)
+
+    def createStandardContextMenu(self) -> QMenu:
+        menu = super().createStandardContextMenu()
+        for action in menu.actions():
+            command = {"edit-undo": self.undo, "edit-redo": self.redo}.get(
+                action.objectName()
+            )
+            if command is not None:
+                action.triggered.disconnect()
+                action.triggered.connect(command)
+        return menu
+
+    def contextMenuEvent(self, event: QContextMenuEvent) -> None:
+        menu = self.createStandardContextMenu()
+        menu.setParent(self, menu.windowFlags())
+        menu.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        menu.popup(event.globalPos())
+
+
+class NumericEdit(NumericDraft):
     """Emit signed steps and the Shift flag. The owner defines their units."""
 
+    boundary = Signal(bool)
     stepped = Signal(int, bool)
 
     def __init__(self) -> None:
@@ -25,6 +119,8 @@ class NumericEdit(QLineEdit):
 
     def reset_motion(self) -> None:
         """A phased stream must begin here, even if Qt redirects later updates."""
+        if getattr(self, "_gesture", False):
+            self.boundary.emit(False)
         self._gesture = False
         self._remainder = Fraction()
         self._coarse = False
@@ -106,6 +202,7 @@ class NumericEdit(QLineEdit):
         if phase == _PHASE.ScrollBegin:
             self.reset_motion()
             self._gesture = True
+            self.boundary.emit(True)
         elif phase == _PHASE.ScrollUpdate and not self._gesture:
             return
 

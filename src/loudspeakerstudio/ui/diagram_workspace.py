@@ -15,6 +15,7 @@ from .axis_links import AxisLinks
 from .delay_diagram import DelayDiagram
 from .diagram_grid import PROPORTIONS, DiagramGrid
 from .diagram_layout import Kind, Position, Presentation, assignment
+from .diagram_legend import PlotLegend
 from .result_plots import ResultDiagram, SolvedDiagram, SpinoramaDiagram, TraceDiagram
 from .sonogram import SonogramDiagram
 
@@ -43,7 +44,7 @@ class DiagramWorkspace(QWidget):
 
     layout_changed = Signal()
 
-    def __init__(self, store: QSettings) -> None:
+    def __init__(self, store: QSettings, *, single: Position | None = None) -> None:
         super().__init__()
         self.setObjectName("diagrams")
         self.store = store
@@ -56,9 +57,9 @@ class DiagramWorkspace(QWidget):
         # Idle shells retain no plotted observations or rendered pixels.
         self._shells: dict[tuple[Position, Kind], SolvedDiagram] = {}
         self.replaced: Callable[[], None] | None = None
-        self.maximum: Position | None = None
+        self.maximum: Position | None = single
         self._actions: dict[SolvedDiagram, QAction] = {}
-        for position in self.arrangement.cells(None):
+        for position in self.arrangement.cells(single):
             self._mount(position)
         self._place()
         self.axes.initialize()
@@ -86,6 +87,19 @@ class DiagramWorkspace(QWidget):
             if action.data() == kind.value:
                 action.setChecked(True)
         return panel
+
+    def retained_position(self, kind: Kind) -> Position:
+        for pos, existing in reversed(self._shells):
+            if existing == kind:
+                return pos
+        keys = self.store.allKeys()
+        for pos in Position:
+            prefix = Presentation(self.store, pos, kind).prefix
+            if any(k.startswith(prefix) for k in keys):
+                return pos
+        return next(
+            (pos for pos in Position if self.kinds[pos] == kind), Position.TOP_LEFT
+        )
 
     def _create(self, position: Position) -> SolvedDiagram:
         kind = self.kinds[position]
@@ -130,6 +144,8 @@ class DiagramWorkspace(QWidget):
         panel.controls.wheel.shift_range = (
             panel.link_level is not None or kind == Kind.DELAY
         )
+        if not isinstance(panel, SonogramDiagram):
+            panel.plot_legend = PlotLegend(panel, prefs)
         panel.controls.menu.addSeparator()
         action = panel.controls.menu.addAction("Maximize Diagram")
         self._actions[panel] = action
@@ -172,6 +188,9 @@ class DiagramWorkspace(QWidget):
         self.grid.configure(Arrangement.SINGLE if self.maximum else self.arrangement)
 
     def _retire(self, panel: SolvedDiagram) -> None:
+        # A retained plot may have been used long after its first mount.
+        key = next(k for k, value in self._shells.items() if value is panel)
+        self._shells[key] = self._shells.pop(key)
         panel.inspection.group = (panel.inspection,)
         for menu in panel.findChildren(QMenu):
             menu.close()

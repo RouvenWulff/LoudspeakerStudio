@@ -2,7 +2,9 @@
 
 This document describes intended behavior. The [architecture guide](architecture.md)
 assigns responsibilities to the existing packages. The [project guidelines](../AGENTS.md)
-apply throughout development.
+apply throughout development. The [roadmap and backlog](product-vision.md)
+control sequencing. The external Alpha feature freeze takes precedence
+over earlier initial-release targets.
 
 Unless marked otherwise, the requirements below are **approved for the
 initial release**. Optional controls let users opt in. **Proposals** need
@@ -273,12 +275,15 @@ with access to legacy layouts.
 ### Schematic zoom and navigation
 
 Provide [local zoom controls](schematic-editor.md#zoom-and-navigation)
-with a clickable scale readout, center-based zoom and a one-time fit
-of all persistent content. Use 24 discrete levels from 25% through 500%
+with a clickable scale readout, center-based zoom steps and a one-time fit
+based on persistent content and the fixed upper-left viewport point.
+Content above or left of that point requires manual panning.
+Use 24 discrete levels from 25% through 500%
 for the toolbar and modified mouse wheel. Allow continuous pinch and fit
 within the same limits, with fit capped at 100%. Preserve selection,
 movement mode, diagram axes and all simulation results. Scope the
-shortcuts to the idle canvas.
+shortcuts to the idle canvas. Both reset commands preserve the upper-left
+viewport point and return to 0.90 without centering.
 
 After external Alpha feedback, consider direct trackpad value adjustment
 on schematic components. The gesture and modifiers remain undecided.
@@ -344,7 +349,7 @@ for loaded designs without a source. The solver retains multi-source support.
 The first Ground at a source's grounded negative anchor moves and turns with
 the source. It can also be moved, rotated or deleted separately. Moving it
 away ends the graphical association. The electrical reference is unchanged.
-Undo/Redo remains future work.
+Undo and Redo include these edits.
 
 ### Direct wiring
 
@@ -432,7 +437,7 @@ toggle the same two orientations as initial toolbar placement. Refresh the
 movement and contact previews. Preserve polarity and all connections required
 by Keep connections or Disconnect on move. Escape must restore the original
 position, orientation and connectivity. Treat movement and rotation as one
-atomic edit for future Undo/Redo.
+atomic edit for Undo/Redo.
 
 ### Driver assignment in Phase 6.4
 
@@ -513,9 +518,10 @@ bounded queues, stale-result rejection and stable diagram presentation.
 Coalesce safe intermediate work while always completing the final value
 or showing its validation or calculation error. Preserve scientific checks
 and recovery. Prevent accumulated rounding drift. Preserve ordinary text
-undo and redo. Project-wide history remains outside this phase.
-For future project history, consider grouping each continuous adjustment
-into one undoable edit.
+undo and redo. Group manual numeric changes within one unconfirmed
+field edit into one local undo step. Separate confirmed changes in
+project history. Group continuous adjustments into one confirmed edit in
+[project history](crossover-comparison.md#edit-history).
 
 Reuse the [same behavior](architecture.md#interactive-numeric-input-fields)
 for [future Enclosure inputs](enclosure.md#interactive-numeric-input-fields)
@@ -534,9 +540,11 @@ future schematic editor work.
 
 ### Future inductor labels and component specifications
 
-The outstanding label requirement is to show explicit inductor DC resistance
-(DCR) directly below the inductance in either orientation. Include explicit
-zero and omit the line when DCR is unspecified.
+Offer optional technical annotations beside compact schematic symbols in
+either orientation. Show inductor DC resistance (DCR) below inductance
+and capacitor ESR beside the corresponding value. Display only explicitly
+supplied values, including zero. Unset or null values take no space.
+Review [label collisions](#future-schematic-label-spacing) first.
 
 For **new placements only**, start with 1 mH, 0.5 Ω DCR, optional 1.0 mm wire
 diameter and unspecified tolerance. The editable DCR is a practical
@@ -553,11 +561,10 @@ such as DCR. Leave unknown specifications unspecified.
 
 ### Component electrical states
 
-A future extension will give passive components mutually exclusive **Normal**,
-**Bypass** and **Open Circuit** states. Normal uses the original device.
-Bypass joins both terminals with an ideal short. Open Circuit removes
-the branch electrically. Drivers initially support Normal and Open Circuit
-only. Preserve symbols, connections and original properties in every
+Passive components have mutually exclusive **Active**, **Bypassed**
+and **Open Circuit** states. Active uses the original device. Bypassed
+joins both terminals with an ideal short. Open Circuit removes the branch
+electrically. A driver open state remains a future consideration. Preserve symbols, connections and original properties in every
 state. Distinguish each state on the schematic. Persist the choice per
 version and support Undo, Redo and immediate live updates.
 
@@ -594,7 +601,7 @@ Current nominal simulations must reuse results on tolerance-only edits.
 Offer Not specified, ±1%, ±2%, ±5%, ±10%, ±20% and Custom. Preserve
 explicit zero. Store the nominal percentage independently of DCR and ESR.
 
-**Future analysis and Phase 7 display.** Give calculated envelopes an
+**Future analysis and display.** Give calculated envelopes an
 independent visibility control, dashed boundaries and subtle shading
 between them. Draw them only when supported by a scientific calculation.
 Plan simultaneous variation of multiple components, justified worst-case
@@ -834,7 +841,7 @@ on demand. A calculated sum can depend entirely on measured drivers.
 Distinguish unavailable curves from undefined points and valid silence.
 Spatial weight conveys neither accuracy nor confidence.
 
-Follow the [Phase 7 roadmap](spinorama.md#approved-roadmap) for practical
+Follow the [spatial analysis criteria](spinorama.md#approved-roadmap) for practical
 15° sweeps, independent horizontal and vertical symmetry and subsequent
 estimation. The following scope includes future diagram work.
 
@@ -861,7 +868,7 @@ estimation. The following scope includes future diagram work.
 7. **7.3-A.3** stabilizes [error presentation and schematic accents](error-presentation.md).
    The owner accepted 7.3-A.1 through 7.3-A.3 and the current balance
    correction on Apple Silicon. [Component electrical states](#component-electrical-states)
-   remain a separate future requirement.
+   were delivered in 7.5-A.
 8. The [resource review](pre-sonogram-review.md) and native smoke test
    preceded **7.3-B**. The owner accepted the [sonogram presentation,
    Turbo palette and workspace integration](sonograms.md#native-acceptance)
@@ -876,13 +883,43 @@ estimation. The following scope includes future diagram work.
     [adaptive rendering](#diagram-configuration).
     **7.4-F** adds [interactive numeric input fields](#interactive-numeric-input-fields).
     **7.4-G** adds [schematic zoom and navigation](#schematic-zoom-and-navigation) before the external Alpha.
-11. **7.5** integrates snapshots, overlays and comparisons into Crossover.
+11. **7.5-A** integrates [editing, comparison, temporary references and recovery](crossover-comparison.md).
+12. **7.5-B** integrates per-plot legends, [graphical export and bills of materials](export.md).
+    The owner [accepted both phases](phase-75-acceptance.md) on Apple Silicon macOS.
 
 Integrate and validate the science and complete native acceptance at
 each applicable stage.
 
 Retain the future worst-case and Monte Carlo analyses and display of
 scientifically calculated tolerance envelopes.
+
+### Phase 7.6-B verification
+
+**Required before release validation is closed.** The independent owner
+checklist left P-46 (intentional recovery discard), P-47 (named recovery),
+P-48 (unnamed recovery) and P-49 (fallback to the second generation)
+untested. Run them in isolation with disposable data and verify the
+originals remain unchanged. See the [owner results](phase-75-acceptance.md#owner-results-and-focused-retest).
+
+Also verify project portability for both [schema 3](project-format.md#schema-3)
+and [schema 4](project-format.md#schema-4). Use an all-active version set
+and one with a passive state override respectively.
+
+1. Save a representative project with imported frequency responses,
+   measured acoustic phase, horizontal and vertical angular measurements
+   and complex impedance. Record driver properties, multiple crossover
+   versions, passive properties and applicable states, and scientific results.
+2. In an isolated test environment make the original measurement files
+   unavailable. Independently open a copy of each `.lss` with no access
+   to the original directories, local driver libraries or a warm application cache.
+3. Verify the required measurements, driver properties and versions
+   survive, then recalculate and compare the scientific results.
+4. Compare the embedded samples and metadata to the originals. Check
+   independence from absolute paths and external files, and avoid
+   disclosing private paths. Record results for each schema and machine.
+
+These checks remain open. Limit portability claims to configurations
+actually demonstrated on another computer.
 
 ### Spatial settings and Directivity in Phase 7.1.4
 
@@ -899,7 +936,7 @@ always take priority. Preserve recordings.
 Refresh affected live and spatial results on change without recurring
 modal prompts. Persist the three scientific choices locally for the
 whole application across launches, projects, versions and duplication.
-These choices never modify a design. Retain schema 3 without new fields.
+These local choices never modify a design or add project fields.
 A system symmetry choice cannot establish symmetry for individual drivers.
 
 Follow the [integration review](architecture.md#spatial-integration-in-714-a).
@@ -1088,7 +1125,7 @@ across SPL, Acoustic Phase, Group Delay and compatible diagram instances,
 even when other curves are hidden. Use primary blue for impedance where
 appropriate and for future Minimum Phase GD. Reserve dashed orange for
 future Excess Group Delay. Match identification, Data Tips, cursor markers
-and highlighting to the curve. Fit future snapshots and comparisons into
+and highlighting to the curve. Fit version comparisons and the temporary reference into
 the same hierarchy.
 
 Use stable schematic identities before filtering. Keep slots beyond six
@@ -1314,23 +1351,20 @@ current linked range without resetting other views. Keep independent
 settings when unlinked. Navigation changes neither the simulation
 nor the project modification state.
 
-### Snapshots and comparisons
+### Version comparison and temporary reference
 
-Phase 7.5 will integrate comparisons into Crossover. Provide **Create
-Snapshot** with a rapid keyboard shortcut and automatic name, **Rename
-Snapshot**, **Show Snapshot as Overlay**, **Restore Snapshot**, **Create
-Version from Snapshot**, management and deletion. Persist snapshots with
-the project. Undo and Redo navigate edits. Snapshots identify reproducible
-saved states. Versions are independently editable alternatives. Restoring
-a snapshot must itself support Undo.
+[Phase 7.5-A](crossover-comparison.md) integrates Set Reference and Compare
+in Crossover. Retain one editable version, up to two comparison versions
+and one independent session-only reference. Restore is undoable. Clear
+keeps current edits. Neither command can resurrect the temporary reference.
+Use versions for permanent alternatives. Persistent snapshots and snapshot
+management are excluded. External measurement overlays and customized
+line styles remain separate future considerations.
 
-Capture component values, connectivity, polarity, electrical states,
-scientific settings, measurement references and every other dependency
-needed to reproduce the simulation. Investigate immutable references and
-measurement deduplication before designing storage. Schema 3 is unchanged
-in this phase. Allow comparisons with other versions, external measurement
-overlays and scientifically meaningful differences. Let users adjust
-reference colors, line styles and transparency.
+Keep derived results separate from history, recovery, local preferences
+and persistent inputs. Use only scientifically compatible data for
+differences. Include automatic local recovery for named and unnamed
+projects without automatically overwriting original files.
 
 ### Display smoothing
 
@@ -1409,12 +1443,35 @@ This is a long-term feasibility study. No importer is available.
 
 Retain the [active-version instance counts](schematic-editor.md#feedback-and-counts)
 before purchasing consolidation, including disconnected passives and any
-future bypassed or open placements.
+bypassed or open placements.
 
-This approved future package has no phase number yet. Offer vector PDF,
-lossless PNG and JPG export independent of viewport, zoom, selection and
-application theme. Provide options for the project title, crossover
-version, complete schematic and either or both optional lists.
+**Phase 7.5-B is accepted on Apple Silicon macOS.** See the
+[output guide](export.md) for supported settings and the current physical
+specifications. Keep future purchasing attributes in the grouping rules
+as they become available. Export the crossover
+schematic, an individual diagram or the current diagram layout as PNG or
+PDF only. Offer independent Light and Dark rendering, an optional
+schematic grid, transparent PNG where appropriate, optional project and
+version identification, component values and diagram legends. Provide
+resolution and paper settings. Preserve the complete drawing independently
+of viewport, zoom and selection. Allow all nine diagram types and
+independent version export without changing the workspace. Keep
+[output preferences](export.md#remembered-settings) local and independent
+for each dialog. Remember the whole graphic aspect ratio per content
+type, including custom PNG dimensions and custom PDF proportions.
+Fit the graphic on the chosen paper without distortion. Enable branding
+independently by default in both dialogs. Keep CSV free of branding.
+Support primary impedance markers. Let the live Automatic key identify
+visible comparisons and references, with explicit per-plot overrides.
+Provide automatic collision checks,
+explicit corners and a below-plot legend independently of the live view.
+
+Offer a CSV or PDF bill of materials with optional drivers and purchasing
+checkboxes. Start PDF purchasing sheets in A4 portrait. Combine values
+and engineering units in print and keep numeric CSV fields separate.
+Identify designations, DCR, ESR and tolerance. Make the
+treatment of bypassed and open components explicit. Preserve the
+following purchasing rules.
 
 - **Component list.** Identify each component individually and sort
   designations naturally, for example R1, R2, R10.
@@ -1429,6 +1486,9 @@ version, complete schematic and either or both optional lists.
   or larger build. Leave the individual component list, schematic and
   electrical simulation unchanged.
 
+Numerical simulation result export in FRD, ZMA, CSV or TXT is deferred.
+The CSV approval here covers purchasing data only.
+
 ## Future Enclosure workspace
 
 The [Enclosure requirements](enclosure.md) define the approved scope and
@@ -1437,12 +1497,11 @@ project. Enclosure is optional. Preserve measurement-only design without
 complete Thiele-Small data. Retain one Crossover workspace with optional
 [Low Frequency Extension](enclosure.md#low-frequency-extension) per driver
 and version, disabled by default. These features require separate development
-and scientific validation. No phase number is assigned.
+and scientific validation under [8.1–8.5](product-vision.md#enclosure-after-publication).
 
 ## Deferred features
 
-- Enclosure implementation, including the [planned models](enclosure.md#drivers-and-model-scope),
-  cone excursion, port velocity and longer-term exploration of horns.
+- Longer-term research into horns beyond the [approved enclosure models](enclosure.md#drivers-and-model-scope).
 - Baffle geometry design and diffraction simulation, graphical driver
   placement, X/Y/Z coordinates, geometric propagation delays, acoustic-center
   geometry and individual driver orientation.
@@ -1450,7 +1509,6 @@ and scientific validation. No phase number is assigned.
   near-field and far-field measurements and SPL tracing tools.
 - Active crossovers, DSP and automatic crossover optimization.
 - Multi-component worst-case and Monte Carlo tolerance analysis.
-- Separate immutable simulation snapshots.
 
 ### Bass-reflex port end corrections
 

@@ -109,6 +109,7 @@ class DelayResults:
                         np.full(source.hz.shape, np.nan),
                         rank,
                         path is None,
+                        path=path,
                     )
 
         for panel in panels:
@@ -119,7 +120,7 @@ class DelayResults:
                 for path in panel.labels
                 if panel.selected(path) and path in self.curves
             ]
-            if not visible or panel.curves != visible:
+            if not visible or panel.primary != visible:
                 reason = next(
                     (why for path, why in problems.items() if panel.selected(path)),
                     "No curves selected",

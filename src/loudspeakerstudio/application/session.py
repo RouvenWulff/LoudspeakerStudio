@@ -10,6 +10,7 @@ from loudspeakerstudio.models import (
     ACVoltageSource,
     Circuit,
     CircuitNode,
+    ComponentState,
     DriverDefinition,
     DriverElement,
     Polarity,
@@ -20,6 +21,7 @@ from loudspeakerstudio.models.schematic import Layout, Placement, Point, Target
 
 from . import component_fields, schematic, wiring
 from .driver_fields import edit_field
+from .editing import History, State
 from .measurement_target import MeasurementTarget
 from .project_files import load_project, save_project
 from .simulation import WorkspaceSimulation
@@ -60,11 +62,23 @@ class ProjectSession:
         self._path: Path | None = None
         self.simulation = WorkspaceSimulation(self.project.project_id)
         self.simulation.on_reference_change = self._changed
+        self.history = History()
+        self.reference: State | None = None
+        self.comparisons: tuple[UUID, ...] = ()
+        self.confirm_clear: Callable[[], bool] | None = None
+        self._previous = self.state()
         self.on_change: Callable[[], None] | None = None
 
     def _notify(self) -> None:
+        valid = {v.version_id for v in self.project.crossover_versions.versions}
+        self.comparisons = tuple(
+            uid
+            for uid in self.comparisons
+            if uid in valid and uid != self.project.active_version.version_id
+        )
         if self.on_change:
             self.on_change()
+        self._previous = self.state()
 
     @property
     def project(self) -> Project:
@@ -87,6 +101,8 @@ class ProjectSession:
         if target is None:
             raise ValueError("Choose a project file first")
         save_project(target, self.project, self.simulation)
+        self.end_gesture()
+        self.history.saved = self.history.revision
         self._path = target
         self._modified = False
         self._notify()
@@ -117,38 +133,170 @@ class ProjectSession:
         self._replace(project, WorkspaceSimulation(project.project_id), None)
 
     def _replace(
-        self, project: Project, simulation: WorkspaceSimulation, path: Path | None
+        self,
+        project: Project,
+        simulation: WorkspaceSimulation,
+        path: Path | None,
+        *,
+        recovered: bool = False,
     ) -> None:
+        self.history = History()
+        self.reference = None
+        self.comparisons = ()
         self.simulation.on_reference_change = None
         self.simulation = simulation
         self.simulation.on_reference_change = self._changed
         self._project = project
         self._path = path
-        self._modified = False
+        self._modified = recovered
+        if recovered:
+            self.history.saved = -1
         self._notify()
 
+    def state(self) -> State:
+        return State.read(self.project, self.simulation)
+
+    def recover(self, state: State) -> None:
+        """A recovery starts an unsaved session without an overwrite target."""
+        self._replace(state.project, state.workspace(), None, recovered=True)
+
+    def gesture_boundary(self, begin: bool) -> None:
+        self.history.gesture = None
+        self.history.continuous = begin
+
+    def end_gesture(self) -> None:
+        self.gesture_boundary(False)
+
+    def _release(self) -> bool:
+        if self.reference and (not self.confirm_clear or not self.confirm_clear()):
+            return False
+        self.reference = None
+        return True
+
+    def _protect(self, target: State) -> bool:
+        ref = self.reference
+        if not ref:
+            return True
+        if (
+            ref.conflict(target.project)
+            or target.metadata != ref.metadata
+            or target.confirmed != ref.confirmed
+        ):
+            return self._release()
+        return True
+
     def _changed(self) -> None:
+        # The workspace calls back after a recording declaration has changed.
+        after = self.state()
+        self._previous.apply(self.simulation)
+        if self._protect(after):
+            self.history.record(self._previous, "Change Measurement References")
+            after.apply(self.simulation)
+            self._modified = True
+        self._notify()
+
+    def _apply(
+        self, updated: Project, label: str = "Edit Project", key: object = None
+    ) -> None:
+        if updated == self.project:
+            return
+        before = self.state()
+        if not self._protect(replace(before, project=updated)):
+            return
+        self.history.record(before, label, key, updated.active_version.version_id)
+        self._project = updated
         self._modified = True
         self._notify()
 
-    def _apply(self, updated: Project) -> None:
-        if updated != self._project:
-            self._project = updated
-            self._changed()
+    def undo(self, redo: bool = False) -> None:
+        entries = self.history.future if redo else self.history.past
+        if not entries or not self._protect(entries[-1].state):
+            return
+        target = self.history.move(self.state(), redo)
+        target.apply(self.simulation)
+        self._project = target.project
+        self._modified = self.history.saved != self.history.revision
+        self._notify()
+
+    def redo(self) -> None:
+        self.undo(True)
+
+    def compare(self, ids: tuple[UUID, ...]) -> None:
+        versions = self.project.crossover_versions
+        if (
+            len(set(ids)) != len(ids)
+            or len(ids) > 2
+            or versions.active_version.version_id in ids
+        ):
+            raise ValueError("Choose up to two other versions")
+        for uid in ids:
+            versions.get(uid)
+        self.end_gesture()
+        self.comparisons = ids
+        self._notify()
+
+    def set_reference(self) -> None:
+        if self.reference is None:
+            self.end_gesture()
+            self.reference = self.state()
+            self._notify()
+
+    def clear_reference(self) -> None:
+        self.end_gesture()
+        self.reference = None
+        self._notify()
+
+    def restore_reference(self) -> None:
+        if self.reference is None:
+            return
+        current = self.state()
+        target = self.reference.restore(current)
+        self.reference = None
+        self.end_gesture()
+        if target.project != self.project or dict(target.choices) != dict(
+            current.choices
+        ):
+            self.history.record(current, "Restore Reference")
+            self._project = target.project
+            target.apply(self.simulation)
+            self._modified = True
+        self._notify()
+
+    def set_component_state(self, owner: UUID, state: ComponentState) -> None:
+        v = self.project.active_version
+        part = component_fields.component(v, owner)
+        if not isinstance(part, component_fields.PASSIVES):
+            raise ValueError("Choose a passive component")
+        updated = component_fields.update(v, replace(part, state=state))
+        label = {
+            ComponentState.ACTIVE: "Activate",
+            ComponentState.BYPASSED: "Bypass",
+            ComponentState.OPEN_CIRCUIT: "Open",
+        }[state]
+        self._apply(self.project.update_version(updated), label + " Component")
 
     def rename_project(self, name: str) -> None:
         """Change the project's display name."""
-        self._apply(self.project.rename(name))
+        self._apply(self.project.rename(name), "Rename Project")
 
     def activate_version(self, version_id: UUID) -> None:
         """Navigate without changing the dirty state. Save the active ID on save."""
         if self.project.active_version.version_id != version_id:
-            self._project = self.project.activate_version(version_id)
+            target = self.project.activate_version(version_id)
+            if not self._release():
+                return
+            self.end_gesture()
+            if version_id in self.comparisons:
+                self.comparisons = tuple(
+                    self.project.active_version.version_id if i == version_id else i
+                    for i in self.comparisons
+                )
+            self._project = target
             self._notify()
 
     def create_version(self) -> None:
         """Create and activate a design with the source and reference only."""
-        self._apply(_start(self.project.create_version()))
+        self._apply(_start(self.project.create_version()), "Create Version")
 
     def place_symbol(
         self,
@@ -185,14 +333,28 @@ class ProjectSession:
             driver_id = driver.driver_id
         if driver_id is not None:
             version = component_fields.assign(project, version, owner, driver_id)
-        self._apply(project.update_version(version))
+        self._apply(project.update_version(version), "Place Component")
         return owner
 
-    def edit_component(self, owner: UUID, key: str, text: str) -> None:
+    def edit_component(
+        self, owner: UUID, key: str, text: str, *, stepping: bool = False
+    ) -> None:
         """Confirm a single engineering field in the active version."""
         v = self.project.active_version
         part = component_fields.edit(component_fields.component(v, owner), key, text)
-        self._apply(self.project.update_version(component_fields.update(v, part)))
+        name = next(
+            (
+                f.label
+                for f in component_fields.FIELDS.get(type(part), ())
+                if f.key == key
+            ),
+            "Designation" if key == "reference" else "Tolerance",
+        )
+        self._apply(
+            self.project.update_version(component_fields.update(v, part)),
+            "Change " + name,
+            (v.version_id, owner, key) if stepping else None,
+        )
 
     def step_component(self, owner: UUID, series: str, steps: int) -> None:
         """Apply one wheel event as one immutable edit."""
@@ -200,14 +362,19 @@ class ProjectSession:
         part = component_fields.stepped(
             component_fields.component(v, owner), series, steps
         )
-        self._apply(self.project.update_version(component_fields.update(v, part)))
+        field = component_fields.FIELDS[type(part)][0]
+        self._apply(
+            self.project.update_version(component_fields.update(v, part)),
+            "Change " + field.label,
+            (v.version_id, owner, field.key, series),
+        )
 
     def assign_driver(self, owner: UUID, driver_id: UUID) -> None:
         """Reassign the recording without changing the wiring."""
         v = component_fields.assign(
             self.project, self.project.active_version, owner, driver_id
         )
-        self._apply(self.project.update_version(v))
+        self._apply(self.project.update_version(v), "Assign Driver")
 
     def set_component_polarity(self, owner: UUID, polarity: Polarity) -> None:
         """Change only this symbol, including when several use one recording."""
@@ -217,7 +384,7 @@ class ProjectSession:
             raise ValueError("Choose a valid driver polarity.")
         if v.element_polarity(part) != polarity:
             updated = component_fields.update(v, replace(part, polarity=polarity))
-            self._apply(self.project.update_version(updated))
+            self._apply(self.project.update_version(updated), "Change Polarity")
 
     def connect_wire(
         self,
@@ -237,17 +404,17 @@ class ProjectSession:
             open_start=open_start,
             open_end=open_end,
         )
-        self._apply(self.project.update_version(v))
+        self._apply(self.project.update_version(v), "Connect Wire")
 
     def delete_wire(self, route_id: UUID) -> None:
         """Remove one path and resolve its former electrical node."""
         v = wiring.cut(self.project.active_version, {route_id})
-        self._apply(self.project.update_version(v))
+        self._apply(self.project.update_version(v), "Delete Wire")
 
     def delete_selection(self, owners: set[UUID], wire_ids: set[UUID]) -> None:
         """Remove all eligible selected objects as one edit."""
         v = wiring.cut(self.project.active_version, wire_ids, owners=owners)
-        self._apply(self.project.update_version(v))
+        self._apply(self.project.update_version(v), "Delete Selection")
 
     def move_symbols(
         self,
@@ -269,38 +436,46 @@ class ProjectSession:
             direct=direct,
             series=series,
         )
-        self._apply(self.project.update_version(v))
+        self._apply(self.project.update_version(v), "Move Components")
 
     def transform_symbol(self, owner: UUID, point: Point | None = None) -> None:
         """Move once, or rotate one quarter turn when point is omitted."""
         version = schematic.transform(self.project.active_version, owner, point)
-        self._apply(self.project.update_version(version))
+        self._apply(
+            self.project.update_version(version),
+            "Rotate Component" if point is None else "Move Component",
+        )
 
     def delete_symbol(self, owner: UUID) -> None:
         """Remove one symbol and retain its wiring in one edit."""
         version = schematic.remove(self.project.active_version, owner)
-        self._apply(self.project.update_version(version))
+        self._apply(self.project.update_version(version), "Delete Component")
 
     def set_layout(self, layout: Layout) -> None:
         """Validate a complete layout and adopt it as one immutable edit."""
         version = replace(self.project.active_version, layout=layout)
-        self._apply(self.project.update_version(version))
+        self._apply(self.project.update_version(version), "Edit Layout")
 
     def duplicate_version(self) -> None:
         """Duplicate the active design and select the copy."""
         self._apply(
-            self.project.duplicate_version(self.project.active_version.version_id)
+            self.project.duplicate_version(self.project.active_version.version_id),
+            "Duplicate Version",
         )
 
     def rename_version(self, name: str) -> None:
         """Rename the active design without changing its number."""
         self._apply(
-            self.project.rename_version(self.project.active_version.version_id, name)
+            self.project.rename_version(self.project.active_version.version_id, name),
+            "Rename Version",
         )
 
     def delete_version(self) -> None:
         """Delete the active design after confirmation by the caller."""
-        self._apply(self.project.delete_version(self.project.active_version.version_id))
+        self._apply(
+            self.project.delete_version(self.project.active_version.version_id),
+            "Delete Version",
+        )
 
     def _available_name(self, base: str, number: int) -> str:
         names = {driver.name for driver in self.project.drivers}
@@ -316,7 +491,7 @@ class ProjectSession:
     def add_driver(self) -> UUID:
         """Append an empty project driver and return its selection ID."""
         driver = self._empty_driver()
-        self._apply(self.project.add_driver(driver))
+        self._apply(self.project.add_driver(driver), "Add Driver")
         return driver.driver_id
 
     def duplicate_driver(self, driver_id: UUID) -> UUID:
@@ -330,12 +505,12 @@ class ProjectSession:
             definition=replace(source.definition, definition_id=uuid4()),
             settings=source.settings,
         )
-        self._apply(self.project.add_driver(copy))
+        self._apply(self.project.add_driver(copy), "Duplicate Driver")
         return copy.driver_id
 
     def rename_driver(self, driver_id: UUID, name: str) -> None:
         """Preserve the project driver's identity and all version references."""
-        self._apply(self.project.rename_driver(driver_id, name))
+        self._apply(self.project.rename_driver(driver_id, name), "Rename Driver")
 
     def edit_driver_field(self, driver_id: UUID, key: str, text: str) -> None:
         """Apply one completed field edit to the latest driver snapshot."""
@@ -343,11 +518,11 @@ class ProjectSession:
             self.rename_driver(driver_id, text)
             return
         updated = edit_field(self.project.get_driver(driver_id), key, text)
-        self._apply(self.project.update_driver(updated))
+        self._apply(self.project.update_driver(updated), "Change Driver Properties")
 
     def remove_driver(self, driver_id: UUID) -> None:
         """Remove a confirmed driver subject to the project's reference checks."""
-        self._apply(self.project.remove_driver(driver_id))
+        self._apply(self.project.remove_driver(driver_id), "Remove Driver")
 
     def measurement_target(self, driver_id: UUID) -> MeasurementTarget:
         """Capture a project-owned driver snapshot before asking for user choices."""
@@ -362,7 +537,8 @@ class ProjectSession:
         definition = plan.validate()
         target.check(self.project)
         self._apply(
-            self.project.update_driver(replace(target.driver, definition=definition))
+            self.project.update_driver(replace(target.driver, definition=definition)),
+            "Import Measurements",
         )
 
     def remove_measurements(
@@ -371,4 +547,4 @@ class ProjectSession:
         """Apply a confirmed removal only to the reviewed snapshot."""
         target.check(self.project)
         driver = replace(target.driver, definition=target.without(slots))
-        self._apply(self.project.update_driver(driver))
+        self._apply(self.project.update_driver(driver), "Remove Measurements")

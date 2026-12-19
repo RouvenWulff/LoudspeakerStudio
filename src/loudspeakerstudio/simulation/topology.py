@@ -3,7 +3,7 @@
 from dataclasses import replace
 from uuid import UUID
 
-from loudspeakerstudio.models import ACVoltageSource, Circuit
+from loudspeakerstudio.models import ACVoltageSource, Circuit, Component, ComponentState
 
 
 def driven_branches(circuit: Circuit, source: UUID) -> set[UUID]:
@@ -53,12 +53,51 @@ def driven_branches(circuit: Circuit, source: UUID) -> set[UUID]:
     return set(edges)
 
 
+def electrical_circuit(circuit: Circuit) -> Circuit:
+    """Contract ideal links on a transient graph, retaining invalid sources."""
+    parent: dict[UUID, UUID] = {}
+
+    def root(node: UUID) -> UUID:
+        trail = []
+        while node in parent:
+            trail.append(node)
+            node = parent[node]
+        for child in trail:
+            parent[child] = node
+        return node
+
+    active: list[Component] = []
+    for part in circuit.components:
+        state = getattr(part, "state", ComponentState.ACTIVE)
+        if state is ComponentState.ACTIVE:
+            active.append(part)
+        elif state is ComponentState.BYPASSED:
+            p, n = part.positive_node_id, part.negative_node_id
+            if p is not None and n is not None and root(p) != root(n):
+                parent[root(p)] = root(n)
+    if len(active) == len(circuit.components):
+        return circuit
+    parts = []
+    for part in active:
+        a, b = part.positive_node_id, part.negative_node_id
+        p = root(a) if a else None
+        n = root(b) if b else None
+        if p is not None and p == n and not isinstance(part, ACVoltageSource):
+            continue
+        parts.append(replace(part, positive_node_id=p, negative_node_id=n))
+    ground = circuit.ground_node_id
+    return replace(
+        circuit, components=parts, ground_node_id=root(ground) if ground else None
+    )
+
+
 def driven_circuit(circuit: Circuit) -> Circuit:
     """Project an editing snapshot without changing the strict network solver.
 
     Keep invalid sources for diagnostics. Never drop a branch on a driven
     path on account of its parameters, measurements or solved current.
     """
+    circuit = electrical_circuit(circuit)
     sources = [c for c in circuit.components if isinstance(c, ACVoltageSource)]
     if len(sources) != 1:
         return circuit

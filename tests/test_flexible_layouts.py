@@ -144,9 +144,15 @@ def test_graphical_picker_and_navigation(qtbot: QtBot) -> None:
     w = window(qtbot)
     d = w.diagrams
     b = w.layout_picker
-    assert w.toolbar.actions().index(w.layout_entry) + 1 == w.toolbar.actions().index(
-        w.new_entry
-    )
+    actions = w.toolbar.actions()
+    start = actions.index(w.compare_entry)
+    assert actions[start : start + 4] == [
+        w.compare_entry,
+        w.layout_entry,
+        w.group_separator,
+        w.new_entry,
+    ]
+    assert w.group_separator.isSeparator() and not actions[start - 1].isSeparator()
     assert w.layout_action.text() == "Diagram Layout"
     assert list(b.buttons) == LAYOUTS and len(LAYOUTS) == 8
     for theme in (LIGHT, DARK):

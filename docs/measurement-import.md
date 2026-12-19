@@ -158,7 +158,8 @@ records, the current plane, the impedance record or all measurements on
 the selected driver. All measurements includes unknown planes and impedance.
 Check the scope, driver, count and file details before confirming. Cancel
 keeps everything. Source files and other drivers, including duplicates,
-remain intact. There is no undo. Save the project to retain accepted changes.
+remain intact. Removal is one [undoable edit](crossover-comparison.md#edit-history).
+Save the project to retain accepted changes.
 
 ## Read, preview and validate
 

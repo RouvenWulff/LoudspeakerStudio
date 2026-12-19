@@ -776,6 +776,9 @@ separately, then repeat with asymmetric controls.
 
 ## Approved roadmap
 
+This section records the spatial analysis milestones and their scientific
+constraints. The [product roadmap](product-vision.md) governs sequencing.
+
 1. **7.1.1** implements the spatial primitives above.
 2. **7.1.2** implements the seven independent Spinorama calculations.
 3. **7.1.3-A** implements supported angular interpolation. **7.1.3-B**
@@ -831,8 +834,9 @@ separately, then repeat with asymmetric controls.
    the narrowest applicable visible plot area.
    Replace redundant success messages with [contextual diagnostics](product-requirements.md#simulation-diagnostics-in-phase-74).
 
-Separate future schematic work includes [inductor labels and component specifications](product-requirements.md#future-inductor-labels-and-component-specifications)
-and the unnumbered package [Schematic Export & Bill of Materials (BOM)](product-requirements.md#schematic-export--bill-of-materials-bom).
+Phase 7.5-B delivered [graphics export and bills of materials](export.md).
+See the [product roadmap and backlog](product-vision.md) for scheduling,
+including future [schematic annotations and specifications](product-requirements.md#future-inductor-labels-and-component-specifications).
 
 Future symmetry controls must be independent per plane. Measured values
 on either side take priority. Never infer vertical symmetry or substitute

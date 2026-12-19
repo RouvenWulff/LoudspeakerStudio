@@ -1,7 +1,7 @@
 """Resolution-independent schematic navigation, independent of the project."""
 
 from bisect import bisect_left, bisect_right
-from math import ceil, floor, isfinite
+from math import ceil, floor, inf, isfinite, nextafter
 from time import monotonic
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, Signal
@@ -72,6 +72,7 @@ class SchematicView(QGraphicsView):
         self.setAccessibleName("Schematic")
         self.setMouseTracking(True)
         self.theme = DARK
+        self._last_fit: tuple[QRectF, QRect, QTransform] | None = None
         self._space = False
         self._drag: QPoint | None = None
         self._button = Qt.MouseButton.NoButton
@@ -93,7 +94,14 @@ class SchematicView(QGraphicsView):
             left = min(left, floor(bounds.left() - GRID))
             top = min(top, floor(bounds.top() - GRID))
         self.setSceneRect(left, top, _FAR_EDGE - left, _FAR_EDGE - top)
-        self._anchor(QPointF(left, top) if source is None else origin)
+        if source is None:
+            # Start on the first whole pixel inside the drawing. A previous
+            # view at the same scale can still have a fractional translation.
+            self.setTransform(QTransform.fromScale(DEFAULT_SCALE, DEFAULT_SCALE))
+            self.horizontalScrollBar().setValue(ceil(left * DEFAULT_SCALE))
+            self.verticalScrollBar().setValue(ceil(top * DEFAULT_SCALE))
+        else:
+            self._anchor(origin)
 
     def _anchor(
         self,
@@ -102,27 +110,40 @@ class SchematicView(QGraphicsView):
         *,
         allow_margin: bool = False,
     ) -> None:
-        target = (self.transform().map(point) - (position or QPointF())).toPoint()
+        scale = self.transform().m11()
+        target = (point - (position or QPointF()) / scale) * scale
         area = self.sceneRect()
-        corner = self.transform().map(area.topLeft())
-        if allow_margin and (target.x() < corner.x() or target.y() < corner.y()):
-            # A centered view can extend above or left of the editable origin.
-            # Half a device-independent pixel keeps inward rounding stable
-            # after saving and restoring a fractional transform.
-            scale = self.transform().m11()
-            if target.x() < corner.x():
-                area.setLeft((target.x() - 0.5) / scale)
-            if target.y() < corner.y():
-                area.setTop((target.y() - 0.5) / scale)
+        if allow_margin:
+            # Previously saved views may extend above or left of the layout.
+            area.setLeft(min(area.left(), target.x() / scale))
+            area.setTop(min(area.top(), target.y() / scale))
             self.setSceneRect(area)
-            corner = self.transform().map(area.topLeft())
-        self.horizontalScrollBar().setValue(max(ceil(corner.x()), target.x()))
-        self.verticalScrollBar().setValue(max(ceil(corner.y()), target.y()))
+
+        def limit(edge: float) -> float:
+            # The inverse transform must stay inside the editable area even
+            # when a negative bound rounds outward by one floating-point step.
+            value = edge * scale
+            if value * (1 / scale) < edge:
+                return nextafter(value, inf)
+            return value
+
+        target.setX(max(limit(area.left()), target.x()))
+        target.setY(max(limit(area.top()), target.y()))
+        # Qt scrollbars store integers. Keep the fractional remainder in
+        # the absolute transform so the next zoom reads the actual anchor.
+        scroll = target.toPoint()
+        residual = QPointF(scroll) - target
+        transform = QTransform(scale, 0, 0, scale, residual.x(), residual.y())
+        if self.transform() != transform:
+            self.setTransform(transform)
+        self.horizontalScrollBar().setValue(scroll.x())
+        self.verticalScrollBar().setValue(scroll.y())
 
     def view_state(self) -> str:
         """Store logical scene coordinates independent of display density."""
-        point = self.mapToScene(QPoint())
-        return f"{point.x()} {point.y()} {self.transform().m11()}"
+        matrix = self.viewportTransform()
+        scale = matrix.m11()
+        return f"{-matrix.dx() / scale} {-matrix.dy() / scale} {scale}"
 
     def restore_view(self, state: str) -> None:
         """Ignore invalid local preferences, keeping the initial view."""
@@ -141,9 +162,10 @@ class SchematicView(QGraphicsView):
     def resizeEvent(self, event: QResizeEvent) -> None:
         # Qt can perform additional layout passes on show, split or screen
         # change. Retain the current logical corner, including any later pan.
-        point = self.mapToScene(QPoint())
+        matrix = self.viewportTransform()
         super().resizeEvent(event)
-        self._anchor(point)
+        if self.viewportTransform() != matrix:
+            self._anchor(matrix.inverted()[0].map(QPointF()))
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
@@ -182,34 +204,47 @@ class SchematicView(QGraphicsView):
         self._anchor(anchor, position)
 
     def zoom(self, position: QPoint, factor: float) -> None:
-        """Keep the scene point under the cursor within scrollbar rounding."""
+        """Keep the scene point under the cursor within scroll limits."""
         self._zoom_at(QPointF(position), self.transform().m11() * factor)
 
     def zoom_center(self, scale: float) -> None:
         self._zoom_at(QRectF(self.viewport().rect()).center(), scale)
 
     def fit_content(self, bounds: QRectF) -> None:
-        """Center once, leaving 5% on each side of the limiting dimension."""
-        viewport = QRectF(self.viewport().rect())
+        """Fit the reachable edges while keeping the top-left scene point."""
+        viewport = self.viewport().rect()
         if bounds.isEmpty() or viewport.isEmpty():
             return
-        scale = min(
-            DEFAULT_SCALE,
-            0.9 * viewport.width() / bounds.width(),
-            0.9 * viewport.height() / bounds.height(),
-        )
-        self._set_scale(scale)
-        self._anchor(bounds.center(), viewport.center(), allow_margin=True)
+        if self._last_fit == (bounds, viewport, self.viewportTransform()):
+            return
+        anchor = self.mapToScene(QPoint())
+        # Scaling about this corner cannot reveal content above or to its left.
+        width = bounds.right() - anchor.x()
+        height = bounds.bottom() - anchor.y()
+        scale = DEFAULT_SCALE
+        if width > 0:
+            scale = min(scale, 0.95 * viewport.width() / width)
+        if height > 0:
+            scale = min(scale, 0.95 * viewport.height() / height)
+        if self.transform().m11() != max(MIN_SCALE, scale):
+            self._set_scale(scale)
+            self._anchor(anchor)
+        # Reuse an identical fit without another transform round trip.
+        self._last_fit = (QRectF(bounds), viewport, self.viewportTransform())
 
     def _pan(self, delta: QPoint) -> None:
-        # Qt rounds scroll limits to the nearest pixel. Round inward for
-        # negative scene coordinates at fractional zoom to avoid overscroll.
+        # At a limit the old fractional remainder may prevent reaching
+        # the edge with an integer scrollbar change alone.
+        x, y = self.horizontalScrollBar(), self.verticalScrollBar()
+        target = QPoint(x.value(), y.value()) - delta
         corner = self.transform().map(self.sceneRect().topLeft())
-        for bar, shift, minimum in (
-            (self.horizontalScrollBar(), delta.x(), corner.x()),
-            (self.verticalScrollBar(), delta.y(), corner.y()),
-        ):
-            bar.setValue(max(ceil(minimum), bar.value() - shift))
+        if target.x() < corner.x() or target.y() < corner.y():
+            self._anchor(
+                self.mapToScene(QPoint()) - QPointF(delta) / self.transform().m11()
+            )
+        else:
+            x.setValue(target.x())
+            y.setValue(target.y())
 
     def step_selected(self, steps: int) -> bool:
         """Editors may consume physical detents for a single eligible part."""

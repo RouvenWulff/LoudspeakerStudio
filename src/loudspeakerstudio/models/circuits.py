@@ -18,6 +18,14 @@ from ._numeric import Scalar, finite_scalar
 from .drivers import Polarity
 
 
+class ComponentState(Enum):
+    """Electrical treatment independent of physical placement."""
+
+    ACTIVE = "Active"
+    BYPASSED = "Bypassed"
+    OPEN_CIRCUIT = "Open Circuit"
+
+
 class ValueAdjustmentMode(Enum):
     """Per-component editing preference, independent of value and tolerance."""
 
@@ -88,11 +96,14 @@ class _TwoTerminal:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class _Passive(_TwoTerminal):
+    state: ComponentState = ComponentState.ACTIVE
     tolerance_percent: Scalar | None = None
     adjustment_mode: ValueAdjustmentMode = ValueAdjustmentMode.FREE
 
     def _validate_passive(self, name: str, supplied: Scalar) -> None:
         self._validate_common()
+        if not isinstance(self.state, ComponentState):
+            raise TypeError("Expected ComponentState")
         if not isinstance(self.adjustment_mode, ValueAdjustmentMode):
             raise TypeError("adjustment_mode must be a ValueAdjustmentMode")
         nominal = finite_scalar(name, supplied)

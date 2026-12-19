@@ -341,7 +341,9 @@ stale-result rejection before automatic graphical refresh.
 
 ## Desktop analysis
 
-The previous schema 4 proposal is superseded. Schema 3 remains in force.
+Spatial settings stay local in both project schemas 3 and 4. The earlier
+proposal to persist them in the project was superseded. [Schema 4](project-format.md#schema-4)
+instead records passive component state overrides.
 [Local preferences](../src/loudspeakerstudio/ui/preferences.py) own three
 independent scientific options, all initially false. The E90 key identifies
 version 1 of the experiment. QSettings restores the choices across launches,

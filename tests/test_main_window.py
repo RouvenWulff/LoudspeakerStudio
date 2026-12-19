@@ -62,7 +62,7 @@ def _confirm(
             assert dialog.button(QMessageBox.StandardButton.Save)
             assert "lost" in dialog.informativeText()
         else:
-            assert "cannot be undone" in dialog.informativeText()
+            assert "can undo this deletion" in dialog.informativeText()
         assert dialog.defaultButton() == dialog.button(
             QMessageBox.StandardButton.Cancel
         )
@@ -92,7 +92,9 @@ from importlib.metadata import version
 from PySide6.QtCore import QSettings, QTimer
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication
-from loudspeakerstudio.ui import project_actions
+from pathlib import Path
+from loudspeakerstudio.ui import project_actions, recovery
+recovery.directory = lambda: Path.cwd() / "Recovery"
 project_actions.QSettings = lambda *_: QSettings("ui.ini", QSettings.Format.IniFormat)
 app = QApplication([])
 def verify():
@@ -100,6 +102,7 @@ def verify():
     from loudspeakerstudio.ui.main_window import MainWindow
     window, = [w for w in app.topLevelWidgets() if isinstance(w, MainWindow)]
     assert window.isVisible() and not window.logo.isNull()
+    assert window.recovery.root == Path.cwd() / "Recovery"
     assert app.applicationName() == "LoudspeakerStudio"
     assert app.applicationDisplayName() == "LoudspeakerStudio"
     assert app.organizationName() == "LoudspeakerStudio"

@@ -1,5 +1,6 @@
 """Original vector artwork in logical scene units, with horizontal leads."""
 
+from decimal import Decimal
 from html import escape
 
 from PySide6.QtCore import QPointF, Qt
@@ -87,18 +88,35 @@ def value_label(part: m.Component, project: m.Project) -> str:
         value, unit = float(part.capacitance_f), "F"
     else:
         value, unit = float(part.inductance_h), "H"
-    for scale, prefix in (
-        (1e6, "M"),
-        (1e3, "k"),
-        (1, ""),
-        (1e-3, "m"),
-        (1e-6, "µ"),
-        (1e-9, "n"),
-        (1e-12, "p"),
+    return engineering_label(value, unit)
+
+
+def engineering_label(value: float, unit: str, decimal: str | None = None) -> str:
+    """Share SI prefix thresholds. Print retains the full stored precision."""
+    for power, prefix in (
+        (6, "M"),
+        (3, "k"),
+        (0, ""),
+        (-3, "m"),
+        (-6, "µ"),
+        (-9, "n"),
+        (-12, "p"),
     ):
-        if value >= scale:
-            return f"{number(value / scale, significant=6)} {prefix}{unit}"
-    return f"{number(value, significant=6)} {unit}"
+        if value >= 10.0**power:
+            break
+    else:
+        power, prefix = 0, ""
+    if decimal is None:
+        digits = number(value / 10.0**power, significant=6)
+    else:
+        return print_quantity(value, prefix + unit, decimal, power)
+    return f"{digits} {prefix}{unit}"
+
+
+def print_quantity(value: float, unit: str, decimal: str, power: int = 0) -> str:
+    quantity = Decimal(str(value)).scaleb(-power).normalize()
+    digits = format(quantity, "f" if -9 <= quantity.adjusted() < 18 else "g")
+    return digits.replace(".", decimal) + " " + unit
 
 
 def oriented_path(
@@ -134,6 +152,8 @@ class SymbolItem(QGraphicsPathItem):
             )
         )
         self.theme = theme
+        self.state = getattr(part, "state", m.ComponentState.ACTIVE)
+        self.orientation = rotation
         self._hovered = False
         self.captions: list[tuple[QGraphicsSimpleTextItem, str]] = []
         self.protected = isinstance(part, m.ACVoltageSource)
@@ -143,6 +163,8 @@ class SymbolItem(QGraphicsPathItem):
         self.label = "" if source else part.reference if part else "Ground"
         self.value = value_label(part, project) if part else ""
         self.setToolTip(escape(f"{self.label} {self.value}".strip()))
+        if self.state is not m.ComponentState.ACTIVE:
+            self.setToolTip(self.toolTip() + " · " + self.state.value)
         if part is not None:
             vertical = rotation in (90, 270)
             captions = []
@@ -252,4 +274,21 @@ class SymbolItem(QGraphicsPathItem):
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
         painter.setPen(pen)
+        if self.state is m.ComponentState.ACTIVE:
+            painter.drawPath(self.path())
+            return
+        painter.save()
+        painter.setOpacity(0.32)
         painter.drawPath(self.path())
+        painter.restore()
+        painter.save()
+        painter.rotate(self.orientation)
+        end = 2 * GRID
+        if self.state is m.ComponentState.BYPASSED:
+            painter.drawLine(-end, 0, end, 0)
+        else:
+            for sign in (-1, 1):
+                painter.drawLine(sign * end, 0, sign * 10, 0)
+                painter.drawEllipse(QPointF(sign * 8, 0), 2, 2)
+            painter.drawLine(-6, -1, 5, -6)
+        painter.restore()

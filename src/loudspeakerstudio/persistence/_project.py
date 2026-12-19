@@ -59,6 +59,11 @@ def _version(v: m.CrossoverVersion) -> Object:
     for component in c.components:
         kind, names = _PARTS[type(component)]
         parts.append({"kind": kind, **_values(component, _TERMINALS + " " + names)})
+        if (
+            isinstance(component, (m.Resistor, m.Inductor, m.Capacitor))
+            and component.state is not m.ComponentState.ACTIVE
+        ):
+            parts[-1]["state"] = component.state.value
     return {
         "id": str(v.version_id),
         "number": v.number,
@@ -81,6 +86,12 @@ def _part(data: Any, schema: int) -> m.Component:
             continue
         if cls is m.DriverElement and schema < 3:
             names = "driver_id"
+        if (
+            schema >= 4
+            and cls in (m.Resistor, m.Capacitor, m.Inductor)
+            and "state" in data
+        ):
+            names += " state"
         row = fields(data, "kind " + _TERMINALS + " " + names)
         args: Object = {}
         for name, value in row.items():
@@ -88,6 +99,8 @@ def _part(data: Any, schema: int) -> m.Component:
                 continue
             if name.endswith("_id"):
                 args[name] = None if value is None else uid(value)
+            elif name == "state":
+                args[name] = m.ComponentState(value)
             elif name == "adjustment_mode":
                 args[name] = m.ValueAdjustmentMode(value)
             elif name == "polarity" and value is not None:

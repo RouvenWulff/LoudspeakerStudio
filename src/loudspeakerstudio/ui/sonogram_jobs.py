@@ -10,7 +10,7 @@ from loudspeakerstudio.application.live import Sweep
 from loudspeakerstudio.application.sonogram import directional_field
 from loudspeakerstudio.application.spatial import SpatialSnapshot
 from loudspeakerstudio.models import MeasurementPlane
-from loudspeakerstudio.simulation.sonogram import Sonogram
+from loudspeakerstudio.simulation.sonogram import Difference, Sonogram
 
 from .diagram_workspace import DiagramWorkspace
 from .sonogram import SonogramDiagram, palette
@@ -34,6 +34,9 @@ class SonogramJobs:
         self.pending: dict[SonogramDiagram, Key] = {}
         self.samples: Grids = {}
         self.running: set[Key] = set()
+        self.reference: dict[MeasurementPlane, Sonogram] = {}
+        self.enabled = False
+        self.compatible = False
         self.closed = False
         workspace.destroyed.connect(self.shutdown)
 
@@ -70,7 +73,9 @@ class SonogramJobs:
         self.pending.clear()
         self.samples.clear()
         for panel in self.panels():
-            panel.suspend(compatible, message)
+            panel.current_field = None
+            if panel.mode != "Reference":
+                panel.suspend(compatible and panel.mode == "Current", message)
 
     def publish(
         self, sweep: Sweep, snapshot: SpatialSnapshot | None, message: str
@@ -78,14 +83,20 @@ class SonogramJobs:
         panels = self.panels()
         fields: dict[MeasurementPlane, Sonogram] = {}
         for panel in panels:
-            if panel.field:
-                fields[panel.plane] = panel.field
+            if panel.current_field:
+                fields[panel.plane] = panel.current_field
         for panel in list(self.pending):
             if panel not in panels:
                 del self.pending[panel]
         for panel in panels:
-            if panel.field or not snapshot:
-                if not snapshot and panel.image.pixmap().isNull():
+            if panel.mode == "Current" and panel.field and not panel.current_field:
+                panel.current_field = panel.field
+            if panel.current_field or not snapshot:
+                if (
+                    not snapshot
+                    and panel.mode != "Reference"
+                    and panel.image.pixmap().isNull()
+                ):
                     panel.clear_image(message or "No angles measured")
                 continue
             try:
@@ -93,12 +104,56 @@ class SonogramJobs:
                     fields[panel.plane] = directional_field(
                         panel.plane, sweep, snapshot
                     )
-                panel.field = fields[panel.plane]
+                panel.current_field = fields[panel.plane]
             except ValueError as exc:
-                panel.clear_image(message or str(exc))
+                if panel.mode != "Reference":
+                    panel.clear_image(message or str(exc))
             else:
-                self.request(panel)
+                if panel.mode != "Reference":
+                    self.switch(panel)
 
+        self._trim()
+
+    def set_reference(
+        self, enabled: bool, fields: dict[MeasurementPlane, Sonogram], compatible: bool
+    ) -> None:
+        before = self.reference
+        changed = compatible != self.compatible
+        self.enabled, self.reference, self.compatible = enabled, fields, compatible
+        for panel in self.panels():
+            panel.modes.menuAction().setVisible(enabled)
+            if not enabled and panel.mode != "Current":
+                panel.set_mode("Current")
+            elif panel.mode != "Current" and (
+                before.get(panel.plane) is not fields.get(panel.plane)
+                or (changed and panel.mode == "Difference")
+            ):
+                self.switch(panel)
+
+    def switch(self, panel: SonogramDiagram) -> None:
+        self.pending.pop(panel, None)
+        panel.clear_image("Preparing…")
+        panel.field = None
+        ref = self.reference.get(panel.plane)
+        if panel.mode == "Current":
+            panel.field = panel.current_field
+        elif panel.mode == "Reference":
+            panel.field = ref
+        elif panel.current_field and ref:
+            if not self.compatible:
+                panel.clear_image("Different measurements or spatial settings")
+                self._trim()
+                return
+            try:
+                panel.field = Difference(panel.current_field, ref)
+            except ValueError as exc:
+                panel.clear_image(str(exc))
+                self._trim()
+                return
+        if panel.field:
+            self.request(panel)
+        else:
+            panel.clear_image("No compatible data")
         self._trim()
 
     def _trim(self) -> None:
@@ -121,6 +176,12 @@ class SonogramJobs:
         if not field:
             return
         reference = field.rows.get(0)
+        if isinstance(field, Difference) and panel.options.normalized:
+            axis = field.reference.rows.get(0)
+            if axis is None or not np.isfinite(axis.level_db).any():
+                panel.clear_image("No common 0° reference")
+                self._trim()
+                return
         if panel.options.normalized and (
             reference is None or not np.isfinite(reference.level_db).any()
         ):
@@ -148,7 +209,7 @@ class SonogramJobs:
                 return
         if not panel.resolution:
             panel.inspection.pause()
-        self.pending[panel] = field, panel.options, size
+        self.pending[panel] = field, panel.render_options, size
         self._trim()
         if not self.timer.isActive():
             self.timer.start(0)
@@ -182,7 +243,10 @@ class SonogramJobs:
             self._trim()
             self.resized()
         if self.pending:
-            jobs = {key: palette(key[1].classic) for key in self.pending.values()}
+            jobs = {
+                key: palette(key[1].classic, isinstance(key[0], Difference))
+                for key in self.pending.values()
+            }
             self.running = set(jobs)
             for field, options, size in jobs:
                 self.samples.setdefault((field, options.interpolate, size), Samples())
@@ -190,6 +254,7 @@ class SonogramJobs:
             self.timer.start(4)
 
     def shutdown(self) -> None:
+        self.reference.clear()
         self.closed = True
         self.timer.stop()
         self.resize_timer.stop()

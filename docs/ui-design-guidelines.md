@@ -113,11 +113,17 @@ browser only when the user activates the link. Support Tab, Return and Escape.
 
 ### Dropdown placement
 
-Use the shared list popup for crossover versions, driver classification
-and import settings. Prefer the area below the control on its current
+Use `Dropdown` for all application selection fields, including editable
+widths, export, driver, measurement, spatial and sonogram choices.
+The shared style disables Qt's menu-style combo popup. Use the same
+geometry helper for the layout picker and diagram title choices.
+Prefer the area below the control on its current
 screen. If it does not fit, use the larger side, clamp to usable screen
 geometry in logical coordinates and scroll long lists. Keep the selected
 item visible. Escape cancels and Return confirms the highlighted item.
+Keep native dialogs, menu bars, submenus and context menus under Qt and
+platform control. Verify macOS focus, scroll and display transitions
+physically. Offscreen tests cover logical geometry only.
 
 ### Typography, spacing and controls
 
@@ -408,7 +414,7 @@ placement artwork within the same row. Keep both movement buttons at
 
 Use the same 25%–500% limits for all zoom operations. At the pointer,
 Cmd/Ctrl + wheel uses the toolbar levels and native pinch stays continuous.
-Keep fitting continuous too. Step from the displayed whole percentage
+Keep fitting continuous and anchored at the upper-left viewport point. Step from the displayed whole percentage
 and disable the corresponding button at either displayed limit.
 Pan with the middle button, two-finger scrolling in both axes or Space
 and primary-button drag. Use a closed hand while dragging. Keep the view
@@ -575,7 +581,11 @@ The [7.4-F interaction](product-requirements.md#interactive-numeric-input-fields
 in Component Properties offers regular and Shift-based coarse steps only.
 Keep direct entry, Up/Down and the existing nominal −/+ buttons available.
 Describe the steps in the tooltip and accessible description. Preserve
-native text shortcuts and assistive technology conventions.
+native text shortcuts and assistive technology conventions. Group
+unconfirmed numeric edits into one local undo step. Return hands a
+changed value to project history. Keep plain text fields independent.
+For a single passive put the three [state actions](schematic-editor.md#component-state)
+directly in the context menu as a separated, exclusive group.
 
 Accept wheel steps only over a field the user deliberately focused by
 click or keyboard navigation. Hover alone must allow parent scrolling.
@@ -602,9 +612,9 @@ Keep unimplemented plots inactive.
 
 ### Future schematic labels and export
 
-For [inductors](product-requirements.md#future-inductor-labels-and-component-specifications),
-place explicit DCR directly below inductance, including 0 Ω. Omit the
-line when unset. Keep the stack upright, centered above horizontal
+For [optional technical labels](product-requirements.md#future-inductor-labels-and-component-specifications),
+place explicit DCR directly below inductance and ESR by the capacitor value.
+Show 0 Ω when supplied. Omit the line and spacing when unset. Keep the stack upright, centered above horizontal
 symbols and left-aligned beside vertical ones. Apply the same spacing
 in previews. Edit inductance, DCR and wire diameter independently.
 Keep optional part specifications distinct from simulation inputs.
@@ -901,8 +911,35 @@ See the [rendered checks](error-presentation.md#schematic-rendering).
 Use [Palette A](appearance.md) and the [spatial styles](visual-refinements.md#curve-styles)
 for curves, menu keys and inspection. Keep solid blue AAEA and solid
 level traces, including estimates. Preserve explicit estimate labels
-and dashed indices. Keep the signed Directivity convention. Revisit
-comparison line styles when snapshots enter scope.
+and dashed indices. Keep the signed Directivity convention. Preserve scientific role colors
+in [comparisons](crossover-comparison.md#compare) and identify versions
+by line pattern, [integrated legend](crossover-comparison.md#integrated-legends)
+and inspection. In Crossover order the actions as Set Reference (or
+Restore then Clear), Compare, Layout, one separator, New Project and
+Appearance. Hide the contextual group with its separator in Drivers. Use the diagram title arrow for Compare and
+Layout, an outlined Layout icon and no arrows on direct actions. Reserve
+navigation space first. Retain accessible names and tooltips in icon mode.
+
+Keep line legends inside the scientific rectangle, with normal type,
+a 70% opaque theme background, subtle border and opaque trace samples.
+Start at the upper left. Default to Automatic for visible comparisons
+and references. Offer Always Show and Always Hide per instance. Wrap
+complete entries across columns and open dense lists over the plot.
+Keep the move cursor and accessible trace names. Do not cover curves
+with a duplicate tooltip on hover. Preserve geometry when comparisons
+change. Paint legends independently
+of the cached plot throughout visibility changes and dragging. Keep the
+sonogram scale.
+For [export](export.md), use a compact left settings panel, a large
+expandable preview, output details, suggested filename and explicit
+Reset, Cancel and Export actions. Keep the dialog in the application
+theme. Show BOM pages on opaque white paper, initially A4 portrait.
+Keep graphic export placement separate from draggable screen legends.
+Place Aspect Ratio below PNG Width. Show Height for Custom PNG, or a
+unitless proportion for Custom PDF. Enable both wordmarks by default.
+Center graphic titles across the whole page independently of the
+right-aligned wordmark. Keep the approved foreground and red from the
+output theme. Follow the [export defaults](export.md#remembered-settings).
 
 ## Drivers and Crossover diagram interactions
 

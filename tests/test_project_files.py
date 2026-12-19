@@ -409,7 +409,7 @@ def saved(tmp_path: Path) -> Path:
     return path
 
 
-@pytest.mark.parametrize("version", [0, -1, 4, "1", None, True, 1.0])
+@pytest.mark.parametrize("version", [0, -1, 5, "1", None, True, 1.0])
 def test_bad_version(saved: Path, version: object) -> None:
     files = _read(saved)
     _json(files, "manifest.json", {"format": "LoudspeakerStudio", "schema": version})

@@ -6,6 +6,7 @@ from contextvars import ContextVar
 from dataclasses import dataclass, replace
 from math import ceil, floor
 from typing import TYPE_CHECKING
+from uuid import UUID
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
@@ -16,6 +17,7 @@ from PySide6.QtWidgets import QLabel
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
 from .curve_styles import REFERENCE, SPATIAL, angular, driver, themed
+from .diagram_legend import PlotLegend, entry
 from .diagram_view import DiagramView, Limits, Samples
 from .interactive_diagram import InteractiveDiagram
 from .spatial_details import AAEA
@@ -23,6 +25,15 @@ from .spatial_details import AAEA
 if TYPE_CHECKING:
     from .axis_links import AxisLinks
     from .diagram_layout import Presentation
+
+
+def comparison_color(slot: int, theme: Theme) -> QColor:
+    colors = (
+        ("#ffad59", "#c6a2ff", "#45d4be")
+        if theme == DARK
+        else ("#b75000", "#763fb7", "#007969")
+    )
+    return QColor(colors[slot - 1])
 
 
 @dataclass(frozen=True, eq=False)
@@ -40,10 +51,34 @@ class Curve:
 
     metric: str = ""
     plane: str = ""
+    slot: int = 0
+    owner: str = ""
+    path: UUID | None = None
+    comparable: bool = True
+    level_unit: str = ""
 
     @property
-    def style(self) -> tuple[int, bool, float | None, bool, str, bool]:
-        return self.rank, self.total, self.angle, self.dashed, self.metric, self.index
+    def role(self) -> tuple[object, ...]:
+        return self.metric, self.angle, self.path
+
+    @property
+    def pen_style(self) -> Qt.PenStyle:
+        style = Qt.PenStyle
+        if self.slot:
+            return (style.DashLine, style.DotLine, style.DashDotLine)[self.slot - 1]
+        return style.DashLine if self.dashed else style.SolidLine
+
+    @property
+    def style(self) -> tuple[int, bool, float | None, bool, str, bool, int]:
+        return (
+            self.rank,
+            self.total,
+            self.angle,
+            self.dashed,
+            self.metric,
+            self.index,
+            self.slot,
+        )
 
     def width(self, theme: Theme) -> float:
         if self.total:
@@ -57,6 +92,8 @@ class Curve:
             return themed(SPATIAL[self.metric], theme)
         if self.angle is not None:
             return angular(self.angle, theme)
+        if self.slot:
+            return comparison_color(self.slot, theme)
         if self.total:
             return themed(REFERENCE, theme)
         return driver(self.rank, theme)
@@ -65,6 +102,7 @@ class Curve:
 class SolvedDiagram(InteractiveDiagram):
     """The data arrays always remain in original Hz and physical units."""
 
+    plot_legend: PlotLegend
     managed_plot = True
     view_changed = Signal(object)
     axes: "AxisLinks | None" = None
@@ -101,12 +139,19 @@ class SolvedDiagram(InteractiveDiagram):
         self.selector.title.choices.aboutToShow.connect(self.inspection.clear)
         self.message = "No data"
         self.curves: list[Curve] = []
+        self.primary: list[Curve] = []
+        self.extra: list[Curve] = []
+        self.active_label = ""
+        self.hidden_roles: frozenset[object] = frozenset()
+        self._primary_unit = unit
         self.layers: list[tuple[pg.PlotDataItem, pg.PlotDataItem | None]] = []
         self.theme = DARK
 
     def release_results(self) -> None:
         """Drop all buffers and graphic layers, including a suspended sweep."""
         self.inspection.selection = None
+        self.extra = []
+        self.active_label = ""
         self._render([], self.unit.text(), "No data")
 
     def inspection_layers(self) -> Iterator[Layer]:
@@ -114,21 +159,45 @@ class SolvedDiagram(InteractiveDiagram):
 
     def identification(self, index: int, name: str) -> str:
         c = self.curves[index]
+        owner = c.owner or self.active_label
+        prefix = owner + " · " if owner else ""
+        name = c.name
         if c.angle is not None and c.plane:
             sign = "+" if c.angle > 0 else ""
-            label = f"{c.plane} · {sign}{name}".replace("-", "−")
+            label = prefix + f"{c.plane} · {sign}{name}".replace("-", "−")
             if c.origin == "System symmetry":
                 return label + " · Mirrored"
             if c.origin == "Shared measured axis":
                 return label + " · Shared axis"
             return label
         if c.metric == AAEA:
-            return f"{AAEA} (AAEA)"
-        return c.metric or name
+            return prefix + f"{AAEA} (AAEA)"
+        return prefix + (c.metric or name)
+
+    def legend_name(self, index: int) -> str:
+        """A Directivity title already identifies the plane. Tips still need it."""
+        c = self.curves[index]
+        if c.angle is None or not c.plane:
+            return self.identification(index, c.name)
+        owner = c.owner or self.active_label
+        prefix = owner + " · " if owner else ""
+        angle = str(abs(float(c.angle))).removesuffix(".0")
+        sign = "+" if c.angle > 0 else "−" if c.angle < 0 else ""
+        suffix = {
+            "System symmetry": " · Mirrored",
+            "Shared measured axis": " · Shared axis",
+        }.get(c.origin, "")
+        qualifier = c.name.partition("°")[2]
+        return f"{prefix}{sign}{angle}°{qualifier}{suffix}"
 
     def inspection_keys(self) -> Iterator[tuple[str, QColor, bool]]:
         for c in self.curves:
-            yield c.name, c.color(self.theme), c.total
+            owner = c.owner or self.active_label
+            yield (
+                (owner + " · " if owner else "") + c.name,
+                c.color(self.theme),
+                c.total and not c.slot,
+            )
 
     def ordinate_values(self, c: Curve) -> Samples:
         return c.phase if self.primary_phase else c.magnitude
@@ -141,7 +210,7 @@ class SolvedDiagram(InteractiveDiagram):
                 c.phase if self.phase_overlay else None,
             )
 
-    def _render(self, curves: list[Curve], unit: str, message: str) -> None:
+    def _draw(self, curves: list[Curve], unit: str, message: str) -> None:
         restyle = len(curves) != len(self.curves) or any(
             old.style != new.style for old, new in zip(self.curves, curves, strict=True)
         )
@@ -172,6 +241,48 @@ class SolvedDiagram(InteractiveDiagram):
         self.update_display()
         if restyle:
             self.style_curves()
+
+    def overlays(self, label: str, extra: list[Curve]) -> None:
+        if (
+            self.active_label != label
+            or len(self.extra) != len(extra)
+            or any(
+                old.magnitude is not new.magnitude
+                or old.owner != new.owner
+                or old.slot != new.slot
+                or old.comparable != new.comparable
+                or old.role != new.role
+                for old, new in zip(self.extra, extra, strict=True)
+            )
+        ):
+            self.active_label = label
+            self.extra = extra
+            self._render(self.primary, self._primary_unit, self.message)
+
+    def _render(self, curves: list[Curve], unit: str, message: str) -> None:
+        self.primary = curves
+        self._primary_unit = unit
+        extra = self.extra
+        if extra:
+            extra = [
+                c
+                for c in extra
+                if not (
+                    (c.metric and c.metric in self.hidden_roles)
+                    or (c.angle is not None and c.angle in self.hidden_roles)
+                )
+            ]
+            if not curves and unit.startswith("dB"):
+                unit = next(
+                    (c.level_unit for c in extra if c.level_unit and not c.index), unit
+                )
+            if unit in ("dB SPL", "dB rel."):
+                extra = [
+                    c
+                    for c in extra
+                    if c.index or not c.level_unit or c.level_unit == unit
+                ]
+        self._draw(curves + extra if extra else curves, unit, message)
 
     def refresh_curves(self) -> None:
         visible = False
@@ -221,6 +332,8 @@ class SolvedDiagram(InteractiveDiagram):
             if self.state.impedance
             else "−∞ dB"
         )
+        if hasattr(self, "plot_legend"):
+            self.plot_legend.sync()
         self.empty.setText(message)
         self.empty.setVisible(bool(message))
         self.plot.setAccessibleName(
@@ -237,18 +350,23 @@ class SolvedDiagram(InteractiveDiagram):
     def style_curves(self) -> None:
         ratio = self.devicePixelRatioF()
         for c, (left, right) in zip(self.curves, self.layers, strict=True):
-            color = c.color(self.theme)
-            _style_curve(left, c, color, c.width(self.theme) * ratio)
-            if right is not None:
-                right.setPen(
-                    pg.mkPen(color, width=1.3 * ratio, style=Qt.PenStyle.DashLine)
-                )
-                right.setSymbolBrush(color)
+            for item, phase in ((left, False), (right, True)):
+                if item is not None:
+                    key = entry(c, "", self.theme, phase)
+                    pen = key.pen()
+                    # View transforms must never stretch the screen stroke.
+                    pen.setCosmetic(True)
+                    pen.setWidthF(key.width * ratio)
+                    item.setPen(pen)
+                    item.setSymbolBrush(key.color)
+            left.setZValue(3 if c.total else 1)
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
         super().apply_theme(theme)
         self.style_curves()
+        if hasattr(self, "plot_legend"):
+            self.plot_legend.sync()
 
 
 def _crosses_view(
@@ -324,18 +442,6 @@ def _samples(values: Samples, phase: bool) -> PlotData:
         "symbolSize": np.where(isolated, 5, 0) if markers else 5,
         "symbolPen": None,
     }
-
-
-def _style_curve(
-    item: pg.PlotDataItem, curve: Curve, color: QColor, width: float
-) -> None:
-    style = Qt.PenStyle.DashLine if curve.dashed else Qt.PenStyle.SolidLine
-    pen = pg.mkPen(color, width=width, style=style)
-    if curve.dashed:
-        pen.setCapStyle(Qt.PenCapStyle.FlatCap)
-    item.setPen(pen)
-    item.setZValue(3 if curve.total else 1)
-    item.setSymbolBrush(color)
 
 
 class ResultDiagram(SolvedDiagram):
@@ -514,7 +620,7 @@ class SpinoramaDiagram(TraceDiagram):
         else:
             super().reset()
 
-    def _render(self, curves: list[Curve], unit: str, message: str) -> None:
+    def _draw(self, curves: list[Curve], unit: str, message: str) -> None:
         # Empty and withdrawn publications carry no new selection evidence.
         if curves:
             di_only = all(c.index for c in curves)
@@ -530,7 +636,7 @@ class SpinoramaDiagram(TraceDiagram):
                     button.setToolTip(hint)
         self._offset = self._index_zero()
         self._indices = {c: self._project(c) for c in curves if c.index}
-        super()._render(curves, "DI (dB)" if self.state.di_only else unit, message)
+        super()._draw(curves, "DI (dB)" if self.state.di_only else unit, message)
 
     def update_display(self) -> None:
         # A range or translation can change the origin without new samples.

@@ -1,5 +1,291 @@
 # Development status
 
+## Phase 7.5-A and 7.5-B complete — 2026-12-19
+
+The owner accepted [editing, comparison and recovery](crossover-comparison.md)
+and [legends and exports](export.md) on Apple Silicon macOS. The
+[independent 55-case review](phase-75-acceptance.md#owner-results-and-focused-retest)
+went from 48 passes, one failure and six skips to **51 passes, no unresolved
+failures and four deferred recovery checks**. Immediate legend updates
+and dragging (P-24), independent positions (P-25), zoom and reset (P-05),
+numeric Undo/Redo (P-10), direct state actions and both sonogram planes
+with references (P-34) passed the focused retest. The subsequent approved
+removal of duplicate live legend tooltips has automated coverage only.
+
+The [roadmap and backlog](product-vision.md) govern future work. Ordinary
+features are frozen until external Alpha publication. Next is **7.6-A,
+independent scientific validation**. Keep [P-46 through P-49 and isolated
+project portability](product-requirements.md#phase-76-b-verification),
+native memory observation and other platform checks open. No release
+or further development phase is part of this checkpoint.
+
+The initial automated checkpoint run found six failures in schematic view
+restoration (2,816 passed, eight skipped in 277.08 s). Five invalid or absent
+preferences exposed fractional initial positioning. One version switch
+lost exact transform equality after a zoom and pan. Restoring the previous
+inward whole-pixel start for existing layouts resolves both cases without
+rounding later zoom anchors. The correction has automated coverage only.
+No scientific thresholds or existing assertions changed in this cleanup.
+
+### Final automated validation
+
+The corrected build passed **2,822 tests in 273.13 s** with no failures
+on Apple Silicon macOS (Python 3.13.18, Qt Offscreen, isolated preferences,
+warnings as errors). Eight of 2,830 cases skipped because longdouble
+lacks extra precision or exponent range here. All 11 targeted restoration
+and zoom tests and 116 targeted 2× checks passed, including live legend
+interaction and accessibility. Ruff lint and format, strict mypy, pip check,
+50 Qt-independent submodule imports, local links and anchors, the 55
+repository checklist rows, Git integrity and whitespace checks passed.
+
+The 226-file source, test and configuration manifest is
+`c64eed797f5e52655a03054a8a643f2292e34ccccbe8cb965538e2de79dbb85e`.
+The dependency listing matched the earlier 7.5-B run. The two view modules
+and legend test were the only code and test changes from the focused
+acceptance build. All automated results above were obtained afresh.
+Earlier private C5 and performance results remain historical evidence
+only. They were neither repeated nor counted as new checkpoint checks.
+
+## Historical checkpoint notes
+
+Earlier validation counts, pending reviews and planning statements below
+describe their respective stages. Use the current status above for handover.
+
+## Phase 7.5 – final corrections before focused native retest
+
+The following changes addressed the original owner observations.
+
+- **P-24 failed.** The cached plot included its viewport children and
+  could redisplay old pixels without painting the legend. The live key
+  now moves as a separate widget above the plot. Qt restores the area
+  it leaves. Plot moves also update the anchor while results are pending.
+- **P-05 passed with an observation.** The [zoom measurements](phase-75-acceptance.md#zoom-measurements)
+  distinguish a change of anchor from lost fractional scroll values.
+  The view transform retains those fractions. Reset and Fit preserve the
+  current upper-left point. Toolbar zoom still uses the viewport center.
+- **P-10 passed with an observation.** One local Undo now reverses a
+  manual numerical draft. A confirmed change uses project history.
+- The additional usability correction exposes the three mutually exclusive
+  passive states directly in the schematic context menu.
+
+Qt Offscreen on Apple Silicon used isolated preferences and warnings as
+errors. Before the fix, SPL, Directivity and Impedance had zero legend
+paint events and unchanged window pixels on Always Show. The new
+`tests/test_interaction_fixes.py` reads the offscreen window buffer
+without forcing a widget paint. It checks two intermediate drag positions,
+old pixels, release, mode switches, a second instance and cache reuse.
+It also covers precision, numeric editing and the direct state actions.
+
+All 288 neighboring tests passed. The first focused and 2× runs caught
+a positioning issue during maximization while comparison data was
+pending. After correcting that case, 261 focused tests and 115 selected
+2× checks passed. Ruff lint and formatting, strict mypy, local links,
+all 55 repository IDs and whitespace passed. The 226-file source, test
+and configuration manifest is
+`3c64d8506d69ad8c3fe3d1adef184553dbc99a8067d4b59258e068ded13193b3`.
+The previous 225-file manifest matched before editing. All 78 existing
+paths were preserved on main at `ae400049997c7fb476d1d526fce367f43e84064b`.
+No staging, commit or push. Reserve the complete suite for the authorized
+joint Git checkpoint. Phase 7.6 has not started.
+
+## Phase 7.5 – third corrections before consolidated native testing
+
+All 76 paths from the previous package were present and its 223-file
+manifest matched before editing. The uncommitted changes on main at
+`ae400049997c7fb476d1d526fce367f43e84064b` now include two additional
+test modules. No pull, staging, commit or push was performed.
+
+- [Interactive legends](crossover-comparison.md#integrated-legends) in
+  Automatic identify only visible comparison and reference sources.
+  Always Show lists individual curves. Always Hide suppresses the key.
+  The local per-instance mode and relative anchor survive a restart.
+  Columns, wrapped names and scrollable details keep dense keys usable.
+  Identical strokes or coincident curves still require inspection.
+- [Aspect Ratio](export.md#aspect-ratio) is local to each content type.
+  Single diagrams start at 3:2. Drawings and layouts start at Automatic.
+  Fixed dimensions include headers and keys. PDF fits within the chosen
+  paper. Existing scientific data, export legend choices and the
+  adaptive sonogram raster limits remain independent of live legends.
+- Both output dialogs default to branding on, respect stored off values
+  and reset independently. CSV remains free of presentation elements.
+
+On Apple Silicon macOS, 75 focused cases and 249 adjacent regressions
+passed with isolated settings, Qt Offscreen and warnings as errors.
+Another 102 checks passed at 2× scale. The tests include real PNG sizes,
+rendered PDF alignment, a separate process restart and 28 visible angle
+traces grouped under four names. The 60 MP boundary used a bounded
+preview. A regression exposed premature saving of a size rejected by the
+diagram layout after Return. The corrected test verifies restoration of
+the previous dimensions. Ruff lint and format, strict mypy, pip check,
+local links, acceptance IDs and whitespace passed. The current 225-file
+source, test and configuration manifest is
+`a451e6ab7edae877291eb89027e7bbff45f54decd32b37b93e796bba05b38c8b`.
+
+The [55 native scenarios](phase-75-acceptance.md) retain IDs 01–49
+and add 50–55. Physical display, pointer and trackpad behavior, printing,
+the owner's project and other platforms remain pending. Reserve the full
+suite for the authorized checkpoint after consolidated native acceptance.
+The external Alpha roadmap is unchanged.
+
+## Phase 7.5 – second corrections
+
+The second package builds on all 67 uncommitted paths from the first
+correction review. The branch remains main at `ae400049997c7fb476d1d526fce367f43e84064b`.
+The [49 native cases](phase-75-acceptance.md) keep their original IDs.
+
+- [Graphics and purchasing](export.md) remember separate local choices
+  even on cancellation. Reset is scoped to the dialog. Graphic titles
+  stay centered with the default two-color credit. PNG starts at 1200 px,
+  supports 400–8192 px and checks output height and memory limits.
+- All nine types are selectable. Duplicate names describe visible rows
+  and columns. Other versions and hidden plots use a private presentation
+  and detached calculation without switching the live project. An
+  overlay alone cannot validate missing primary data. A temporary
+  reference remains with the active version.
+- Optional impedance extrema use the primary magnitude samples inside
+  the frequency range. Automatic legend placement reserves the markers
+  and text. Application selection fields share below-first placement.
+
+On Apple Silicon macOS, 64 export and purchasing tests and 543 adjacent
+tests passed with Qt Offscreen, isolated settings and warnings as errors.
+An additional 91 cases passed at 2×. Checks included a separate process
+restart, rendered title coordinates, actual PNG and PDF output, stale
+requests, synthetic version results against separately requested solves,
+and impedance against an analytical series load. Large dimensions were
+checked with bounded previews and geometry assertions. Ruff lint and
+format, strict mypy, pip check, local links, acceptance IDs and whitespace
+passed. The 223-file source, test and configuration manifest is
+`7a6b10b2e65ca534702ec3651aa13d29b0a7a01f4b16fb3efe0e4a2d95bc67dc`.
+The dependency listing is unchanged.
+
+Physical macOS dropdown placement, Retina and multi-display interaction,
+actual printing, the owner's project and other platforms remain pending.
+Run the complete suite at the authorized checkpoint after native review.
+No commit or push was made.
+
+## Phase 7.5-A and B – first correction package
+
+An initial owner inspection led to twelve corrections on the uncommitted
+combined implementation. Use the updated [scenarios](phase-75-acceptance.md)
+for native review. No Git checkpoint has been made.
+
+- Set Reference (or Restore and Clear) precedes Compare and Layout.
+  [Fit](schematic-editor.md#zoom-and-navigation) keeps the upper-left
+  point. Content above or left of it requires manual panning.
+- The [purchasing sheet](export.md#export-bill-of-materials) defaults to
+  opaque white A4 portrait. It uses schematic engineering units and
+  compact quantities. Missing optional fields disappear only in print.
+  Inactive parts carry inline labels when included. CSV keeps numeric
+  values and units separate.
+- Optional output branding follows the app's two-color wordmark. Both
+  legend types use compact angles. [Export placement](export.md#export-legends)
+  checks line crossings at output size and falls back below the plot.
+  Explicit controls allow corner selection and single-system labels.
+  Live positions and scientific inputs stay independent of these options.
+
+Targeted validation on Apple Silicon macOS used Qt Offscreen, isolated
+settings and warnings as errors. All 272 selected cases passed, plus
+99 repeat checks at 2× scale. The new `test_export_corrections.py`
+covers rendered paper and wordmark colors, PDF text, seven synthetic
+angles in a 1+2 layout, line crossings, dense legends and preview reuse.
+Ruff lint and format, strict mypy, pip check, local documentation links,
+acceptance IDs and whitespace passed. Native Retina interaction, actual
+printing, the owner's project and other platforms remain unverified.
+Run the full suite at the Git checkpoint after native acceptance.
+
+The historical first-correction 218-file manifest using the
+command below is `aad412b5d0b26d24a3b3b4a2a88e06dfeb3e494fd9df09630306f132862e92fe`.
+The local dependency listing is unchanged.
+
+## Phase 7.5-B – implementation before the consolidated corrections
+
+A and B remain uncommitted on main at the same base. The owner will
+review the [combined checklist](phase-75-acceptance.md) in one session on a working
+copy, with a separate disposable environment for recovery. No native
+acceptance, Git checkpoint or next phase is implied.
+
+- Header and [integrated legends](crossover-comparison.md#integrated-legends)
+  replace the shared key. The affected UI modules are `appearance`,
+  `comparison`, `comparison_controls`, `diagram_legend`, `diagram_selector`,
+  `diagram_workspace`, `layout_picker`, `main_window` and `result_plots`.
+- [Export](export.md) uses `application.bom` and UI modules `bom_dialog`,
+  `bom_pdf`, `export_chart`, `export_dialog`, `export_output`,
+  `graphics_dialog` and `graphics_export`. No new dependencies, scientific
+  changes or additional project schema are required.
+- Regression coverage is in `test_bom.py`, `test_export.py`,
+  `test_comparison.py` and `test_flexible_layouts.py`. The latter two
+  reflect the new grouping and the removal of the shared row.
+
+The combined Qt Offscreen run with warnings as errors passed 2,754 of
+2,762 cases in 242.46 s on 2026-12-19. Eight existing longdouble cases
+skipped for lack of extra precision or range. There were no failures.
+The 22 added tests include all eight layouts, vector PDF text extraction,
+CSV round trips and cancellation. During development 146 neighboring
+checks and 84 checks at 2× passed. After preserving cosmetic stroke widths
+under view transforms, 46 focused 2× checks passed on the final code.
+The full run includes this correction. Ruff lint and format, strict mypy,
+pip check, Qt-free BOM imports, local links and whitespace checks passed.
+The private C5 suite was not repeated for B. Dialog disposal checks do
+not establish long-session memory behavior. Native rendering, printing,
+platform file pickers and other platforms still require review.
+
+The following historical manifest identifies the pre-correction run only.
+It no longer describes the current code. That run used Python
+3.13.18, PySide6 6.12.1, PyQtGraph 0.14.0, NumPy 2.5.5, SciPy 1.18.1,
+pytest 9.2.0 and pytest-qt 4.5.0 on Apple Silicon macOS. Generate the
+manifest from the repository root in the same environment.
+
+```sh
+git ls-files -co --exclude-standard -- src tests pyproject.toml | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256
+python -m pip --disable-pip-version --no-cache-dir freeze --all | shasum -a 256
+```
+
+| Manifest | SHA-256 |
+| --- | --- |
+| 216 source, test and configuration files | `30f5ea3a7ec3f044fb244f8daf2c2926ad30512beb6263bd40b641f62baa916f` |
+| Local dependency listing including editable path | `f3a96eefd6ddb505036bc1c8a57d1f038998193b97ac11cab87244741ed1beef` |
+
+## Phase 7.5-A – implementation before combined native acceptance
+
+Work started on main at `ae400049997c7fb476d1d526fce367f43e84064b`.
+[Editing, comparison and recovery](crossover-comparison.md) use the
+existing session transaction boundary, immutable project graph and
+validated project writer. The session keeps 100 operations, up to two
+comparison versions alongside the editable version and one temporary
+reference. R, L and C state overrides require [schema 4](project-format.md#schema-4).
+All-active designs still save as schema 3. Reset Zoom keeps the upper-left
+viewport point. No solver acceptance threshold changed.
+
+The A-only full suite with Qt Offscreen and warnings as errors passed
+2,732 tests in 223.53 s on Apple Silicon macOS, with zero failures
+and eight known skips for longdouble precision or exponent range.
+The 38 new cases include cross-version redo, ideal branches, reference
+ownership, cursor and map differences, recovery failures and stale writes.
+All 183 focused 2× tests passed. The private C5 workflows passed all
+93 configurations on 958 frequencies with the production solver checks
+and finite returned branch currents. No private inputs are included.
+Ruff lint and formatting, strict mypy, pip check and Qt-free imports
+of the scientific and application layers passed. The entry-point test
+now redirects recovery storage as well as preferences into its temporary
+directory.
+
+A focused Qt Offscreen check used two synthetic drivers, 13 directions
+per driver and six mounted diagrams on Apple Silicon. Median synchronous
+E12 step times were 9.76 ms alone, 15.99 ms with two comparison versions
+and 15.77 ms with both plus the reference. Each measurement used twelve
+alternating steps after two warm-ups. It excludes later event delivery,
+spatial publication and painting. Comparison jobs were reused throughout
+the edits. After 15 Set Reference/Clear cycles and worker completion, all
+15 reference states were released. One recovery submission took 0.81 ms
+and the subsequent edit remained pending. These observations provide no
+long-term process memory or native responsiveness guarantee.
+
+Numerical simulation result export is deferred. Persistent snapshots
+are excluded. Use the [combined checklist](phase-75-acceptance.md)
+for owner review. Intel macOS, Windows, Linux, extended memory
+observation, direct trackpad editing on the drawing and outstanding
+scientific research retain their previous status.
+
 ## Phase 7.4-G – completed with the approved zoom refinement
 
 The product owner completed native acceptance of [schematic navigation](schematic-editor.md#zoom-and-navigation),

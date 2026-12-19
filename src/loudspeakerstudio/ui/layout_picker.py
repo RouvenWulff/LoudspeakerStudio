@@ -2,14 +2,15 @@
 
 from functools import partial
 
-from PySide6.QtCore import QEvent, QObject, QRect, QRectF, QSize, Qt
+from PySide6.QtCore import QEvent, QObject, QRectF, QSize, Qt
 from PySide6.QtGui import QAction, QColor, QIcon, QKeyEvent, QPainter, QPixmap
 from PySide6.QtWidgets import QFrame, QGridLayout, QToolButton
 
-from .appearance import Theme
+from .appearance import ICON_SIZE, Theme, symbol
 from .arrangements import Arrangement
+from .diagram_selector import DropdownButton
 from .diagram_workspace import DiagramWorkspace
-from .dropdown import popup_rect
+from .dropdown import selection_rect
 
 
 def miniature(layout: Arrangement, size: QSize, color: str) -> QIcon:
@@ -37,18 +38,18 @@ def miniature(layout: Arrangement, size: QSize, color: str) -> QIcon:
     return icon
 
 
-class LayoutPicker(QToolButton):
+class LayoutPicker(DropdownButton):
     """Use one non-blocking popup, keeping focus separate from the active choice."""
 
     def __init__(self, diagrams: DiagramWorkspace, action: QAction) -> None:
         super().__init__()
         self.diagrams = diagrams
         self.action = action
-        self.setText("Layout ▾")
+        self.setText("Layout")
         self.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAutoRaise(True)
-        self.setIconSize(QSize(24, 18))
+        self.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
         self.popup = QFrame(self, Qt.WindowType.Popup)
         self.popup.setObjectName("layoutChoices")
         self.popup.setAccessibleName("Diagram Layout")
@@ -98,7 +99,7 @@ class LayoutPicker(QToolButton):
         self.setAccessibleName(name)
         self.setToolTip(name)
         self.action.setToolTip(name)
-        self.setIcon(miniature(current, self.iconSize(), self.theme.text))
+        self.setIcon(symbol("layout", self.theme))
         self.action.setIcon(self.icon())
         for layout, button in self.buttons.items():
             button.setChecked(layout == current)
@@ -110,13 +111,7 @@ class LayoutPicker(QToolButton):
             self.popup.close()
             return
         self.popup.ensurePolished()
-        hint = self.popup.sizeHint()
-        rect = QRect(self.mapToGlobal(self.rect().topLeft()), self.size())
-        self.popup.setGeometry(
-            popup_rect(
-                rect, self.screen().availableGeometry(), hint.width(), hint.height()
-            )
-        )
+        self.popup.setGeometry(selection_rect(self, self.popup.sizeHint()))
         self.popup.show()
         self.buttons[self.diagrams.arrangement].setFocus(
             Qt.FocusReason.PopupFocusReason

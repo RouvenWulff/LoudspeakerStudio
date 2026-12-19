@@ -1,7 +1,7 @@
 # Enclosure workspace requirements
 
 **Approved future scope.** This document defines a major optional workspace.
-Implementation, scientific validation and scheduling require separate work.
+Implementation and scientific validation remain open.
 The current application supports [manual driver parameters](architecture.md#manual-thiele-small-data)
 and measurement-based crossover design. No cabinet model is required for
 that workflow, now or in the future.
@@ -15,7 +15,7 @@ duplicating and deleting variants such as Compact Closed Box, Monitor Bass
 Reflex, Deep Bass Reflex and Floorstanding. Make driver associations
 explicit and resolve affected references on deletion. Preserve the inputs
 and choices required to reproduce each design. Compare variants through
-the future [snapshots and overlays](product-requirements.md#snapshots-and-comparisons).
+a future extension of [version comparison and temporary references](product-requirements.md#version-comparison-and-temporary-reference).
 
 | Internal view | Primary purpose |
 | --- | --- |
@@ -288,17 +288,10 @@ has been validated or adopted through this checkpoint.
 
 ## Proposed dependencies
 
-The [approved sequence](product-vision.md#approved-sequence) retains its
-priorities. The [standalone external Alpha](product-vision.md#standalone-external-alpha)
-precedes major Enclosure implementation. Enclosure has no assigned phase
-number or implementation approval.
-
-1. Driver TSP and mechanical properties
-2. Cabinet geometry and volume accounting
-3. Closed-box and bass-reflex scientific foundations
-4. Interactive Enclosure workspace
-5. Low Frequency Extension and main crossover integration
-6. Internal standing-wave analysis
-7. Practical IHA calculator
-8. Coupled absorber effectiveness simulation
-9. Advanced enclosure types and construction features
+Follow the [approved post-Alpha sequence](product-vision.md#enclosure-after-publication).
+Driver and mechanical data precede interactive geometry and volume
+accounting. Validate closed-box and bass-reflex models before using them
+for operating limits. Internal modes inform practical IHA design.
+Low Frequency Extension requires separately validated measurement
+integration. Coupled absorber effectiveness, advanced enclosure types
+and construction features remain distinct follow-up work.

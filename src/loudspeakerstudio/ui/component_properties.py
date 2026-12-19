@@ -22,7 +22,7 @@ from loudspeakerstudio.application.session import ProjectSession
 
 from .appearance import Theme
 from .driver_assignment import Choice
-from .numeric_edit import NumericEdit
+from .numeric_edit import NumericDraft, NumericEdit
 from .schematic import SchematicCanvas
 
 _PREFERENCE = "schematic/preferredSeries"
@@ -87,7 +87,23 @@ class ComponentProperties(QWidget):
         )
         self._row(self.tolerance, "Tolerance", 3)
         self.tolerance.activated.connect(self._tolerance)
-        self.custom = self._entry("Custom", 4)
+        self.state = Choice("Component State")
+        self.state.addItems([s.value for s in m.ComponentState])
+        self._row(self.state, "Component State", 5)
+        self.state.activated.connect(
+            lambda i: self._apply(
+                lambda uid: self.session.set_component_state(
+                    uid, list(m.ComponentState)[i]
+                )
+            )
+        )
+        self.original = QLabel()
+        self.original.setTextFormat(Qt.TextFormat.PlainText)
+        self._row(self.original, "Reference Value", 6)
+        self.grid.setRowStretch(5, 0)
+        self.grid.setRowStretch(7, 1)
+        self.custom = NumericDraft()
+        self._install(self.custom, "Custom", 4)
         self.units = {
             editor: QLabel() for editor in (self.nominal, self.loss, self.custom)
         }
@@ -149,7 +165,9 @@ class ComponentProperties(QWidget):
         part = fields.component(self.session.project.active_version, self.owner)
         field = next(f for f in fields.FIELDS[type(part)] if f.key == key)
         text = fields.adjusted_text(field, part, steps, coarse)
-        self._apply(lambda owner: self.session.edit_component(owner, key, text))
+        self._apply(
+            lambda owner: self.session.edit_component(owner, key, text, stepping=True)
+        )
 
     def _row(self, widget: QWidget, label: str, row: int) -> None:
         title = QLabel(label)
@@ -167,6 +185,7 @@ class ComponentProperties(QWidget):
 
     def _numeric(self, label: str, row: int) -> NumericEdit:
         editor = NumericEdit()
+        editor.boundary.connect(self.session.gesture_boundary)
         editor.stepped.connect(lambda count, coarse: self._step(editor, count, coarse))
         self._install(editor, label, row)
         return editor
@@ -187,7 +206,9 @@ class ComponentProperties(QWidget):
         if isinstance(widget, QLineEdit) and widget in self.units:
             self.units[widget].setVisible(show)
 
-    def _value(self, editor: QLineEdit, field: NumericField, part: m.Component) -> None:
+    def _value(
+        self, editor: NumericDraft, field: NumericField, part: m.Component
+    ) -> None:
         self.keys[editor] = field.key
         text = _display(field, part)
         if isinstance(editor, NumericEdit):
@@ -204,13 +225,11 @@ class ComponentProperties(QWidget):
                 )
             editor.setToolTip(hint)
             editor.setAccessibleDescription(hint)
-            if not editor.isModified() and editor.text() != text:
-                cursor = editor.cursorPosition()
-                editor.setText(text)
-                if editor.hasFocus():
-                    editor.setCursorPosition(min(cursor, len(text)))
-        else:
+        if not editor.isModified() and editor.text() != text:
+            cursor = editor.cursorPosition()
             editor.setText(text)
+            if editor.hasFocus():
+                editor.setCursorPosition(min(cursor, len(text)))
         self.rows[editor].setText(field.label if editor != self.custom else "Custom")
         editor.setAccessibleName(f"{field.label} ({field.unit})")
         self.units[editor].setText(field.unit)
@@ -238,7 +257,10 @@ class ComponentProperties(QWidget):
         )
         if rebound:
             for editor in self.keys:
-                editor.setModified(False)
+                if isinstance(editor, NumericDraft):
+                    editor.end_draft()
+                else:
+                    editor.setModified(False)
         self._simulation = self.session.simulation
         self.owner = owner
         self.version = version.version_id
@@ -262,6 +284,8 @@ class ComponentProperties(QWidget):
                 self._value(editor, field, part)
                 visible.append(editor)
             if isinstance(part, fields.PASSIVES):
+                self.state.setCurrentText(part.state.value)
+                visible.append(self.state)
                 percent = part.tolerance_percent
                 index = (
                     0
@@ -281,6 +305,20 @@ class ComponentProperties(QWidget):
                 inverted = version.element_polarity(part) is m.Polarity.INVERTED
                 self.polarity.setCurrentIndex(int(inverted))
                 visible.extend((self.driver, self.polarity))
+        ref = self.session.reference
+        if ref and part and type(part) in fields.FIELDS:
+            old = next(
+                (
+                    p
+                    for p in ref.project.active_version.circuit.components
+                    if p.component_id == owner and type(p) is type(part)
+                ),
+                None,
+            )
+            if old:
+                field = fields.FIELDS[type(part)][0]
+                self.original.setText(f"{_display(field, old)} {field.unit}")
+                visible.append(self.original)
         for widget in self.rows:
             self._visible(widget, widget in visible)
         if rebound:
@@ -304,15 +342,25 @@ class ComponentProperties(QWidget):
             self.show_selection(self.text())
 
     def _commit(self, editor: QLineEdit) -> None:
-        if editor not in self.keys or not editor.isModified():
+        if editor not in self.keys:
             return
-        editor.setModified(False)
+        modified = editor.isModified()
+        if isinstance(editor, NumericDraft):
+            if modified or editor.isRedoAvailable():
+                editor.end_draft()
+        else:
+            editor.setModified(False)
+        if not modified:
+            return
         text = editor.text()
         key = self.keys[editor]
         if editor == self.custom and not text.strip():
             self.show_selection(self.text())
             return
+        before = self.session.project
         self._apply(lambda owner: self.session.edit_component(owner, key, text))
+        if isinstance(editor, NumericDraft) and self.session.project is not before:
+            editor.confirmed()
 
     def finish(self) -> None:
         """Finish a pending field before saving from a menu or shortcut."""
@@ -326,7 +374,10 @@ class ComponentProperties(QWidget):
             and event.type() == QEvent.Type.KeyPress
         ):
             if event.key() == Qt.Key.Key_Escape:
-                watched.setModified(False)
+                if isinstance(watched, NumericDraft):
+                    watched.end_draft()
+                else:
+                    watched.setModified(False)
                 self.show_selection(self.text())
                 self.canvas.view.setFocus()
                 return True
@@ -352,6 +403,7 @@ class ComponentProperties(QWidget):
         self._apply(lambda owner: self.session.set_component_polarity(owner, polarity))
 
     def apply_theme(self, theme: Theme) -> None:
+        self.original.setStyleSheet(f"color: {theme.muted}")
         self.setAutoFillBackground(True)
         self.setStyleSheet(
             theme.button_style() + f"QLabel {{color: {theme.muted};}}"

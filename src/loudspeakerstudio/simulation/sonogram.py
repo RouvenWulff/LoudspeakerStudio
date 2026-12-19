@@ -144,3 +144,62 @@ class Sonogram:
             )[0, 0]
         )
         return None if np.isnan(db) else (db, support)
+
+
+class Difference(Sonogram):
+    """Pointwise dB difference. Both fields must independently support each cell."""
+
+    def __init__(self, current: Sonogram, reference: Sonogram) -> None:
+        first = next(iter(current.rows.values()))
+        other = next(iter(reference.rows.values()))
+        if first.reference != other.reference:
+            raise ValueError("Incompatible level references")
+        planes = {
+            r.direction.key[0]
+            for field in (current, reference)
+            for r in field.rows.values()
+        } - {"axis"}
+        if len(planes) > 1:
+            raise ValueError("Different measurement planes")
+        self.current = current
+        self.reference = reference
+        self.absolute = False
+        self.rows = MappingProxyType(
+            {a: r for a, r in current.rows.items() if a in reference.rows}
+        )
+        self.angles = tuple(sorted(set(current.angles) | set(reference.angles)))
+        self.max_gap = min(current.max_gap, reference.max_gap)
+        self.band = (
+            max(current.band[0], reference.band[0]),
+            min(current.band[1], reference.band[1]),
+        )
+        if self.band[0] >= self.band[1]:
+            raise ValueError("No common frequency span")
+
+    def support(self, angle: float, interpolate: bool) -> Support | None:
+        a = self.current.support(angle, interpolate)
+        b = self.reference.support(angle, interpolate)
+        if not a or not b or (not interpolate and a.lower != b.lower):
+            return None
+        return Support(
+            min(a.lower, b.lower), max(a.upper, b.upper), a.mirrored or b.mirrored
+        )
+
+    def levels(
+        self, hz: Real, angles: Real, *, normalized: bool, interpolate: bool
+    ) -> Real:
+        a = self.current.levels(
+            hz, angles, normalized=normalized, interpolate=interpolate
+        )
+        b = self.reference.levels(
+            hz, angles, normalized=normalized, interpolate=interpolate
+        )
+        valid = np.isfinite(a) & np.isfinite(b)
+        if not interpolate:
+            for i, angle in enumerate(angles):
+                if not self.support(float(angle), False):
+                    valid[i] = False
+        with np.errstate(over="ignore"):
+            result = np.subtract(a, b, out=np.full_like(a, np.nan), where=valid)
+        result[~np.isfinite(result)] = np.nan
+        return result

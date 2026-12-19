@@ -35,6 +35,7 @@ from loudspeakerstudio.simulation.quality import Reason
 from loudspeakerstudio.simulation.spatial import Direction as Polar
 
 from .appearance import Theme
+from .comparison import Overlays
 from .crossover import CrossoverWorkspace
 from .curve_styles import IMPEDANCE_RANK, driver_ranks
 from .delay_diagram import DelayDiagram
@@ -422,6 +423,7 @@ class TraceMenu[K, P: SolvedDiagram]:
             self._display()
 
     def _display(self) -> None:
+        self.panel.hidden_roles = frozenset(self.hidden)
         shown = [c for k, c in self.available.items() if k not in self.hidden]
         assert isinstance(self.panel, (ResultDiagram, TraceDiagram))
         if self.panel.axes and self.panel.link_level:
@@ -459,14 +461,14 @@ class ResultsController:
         self,
         session: ProjectSession,
         diagrams: DiagramWorkspace,
-        crossover: CrossoverWorkspace,
-        measurements: DriverMeasurements,
+        crossover: CrossoverWorkspace | None,
+        measurements: DriverMeasurements | None,
         settings: QSettings,
     ) -> None:
         self.session = session
         self.model = session.simulation
         self.workspace = diagrams
-        self.canvas = crossover.canvas
+        self.canvas = crossover.canvas if crossover else None
         self.angular: dict[Direction, Results] = {}
         self.live = LiveAnalysis()
         self.maps = SonogramJobs(diagrams)
@@ -498,13 +500,15 @@ class ResultsController:
         self.unit = "dB"
         self._bound: dict[SolvedDiagram, _Binding] = {}
         self._active: dict[Position, _Binding] = {}
-        key = "diagrams/measuredImpedanceExtrema"
-        measured = measurements.impedance.inspection.extrema
-        legacy = settings.value("diagrams/impedanceExtrema")
-        measured.setChecked(settings.value(key, legacy) in (True, "true"))
-        measured.toggled.connect(lambda checked: settings.setValue(key, checked))
+        if measurements is not None:
+            key = "diagrams/measuredImpedanceExtrema"
+            measured = measurements.impedance.inspection.extrema
+            legacy = settings.value("diagrams/impedanceExtrema")
+            measured.setChecked(settings.value(key, legacy) in (True, "true"))
+            measured.toggled.connect(lambda checked: settings.setValue(key, checked))
         for pos in diagrams.plots:
             self._bind(pos)
+        self.overlays = Overlays(self)
         diagrams.replaced = self._replace
 
     def _bind(self, pos: Position) -> None:
@@ -529,6 +533,7 @@ class ResultsController:
             panel.bind(_button("Choose visible delay curves"), self.delays.request)
             return
         if isinstance(panel, SonogramDiagram):
+            panel.switch = partial(self.maps.switch, panel)
             panel.changed = partial(self.maps.request, panel)
             panel.geometry_changed.connect(self.maps.resized)
             panel.spatial_action.triggered.connect(
@@ -637,6 +642,7 @@ class ResultsController:
                 self._directional(pos)
             else:
                 self._ordinary(pos)
+        self.overlays.refresh()
 
     def _ordinary(self, pos: Position) -> None:
         result = self.model.current
@@ -792,6 +798,7 @@ class ResultsController:
             Presentation(self.preferences.store, pos, kind).save_side(side)
             self._filter(pos, side)
             self._directional(pos)
+            self.overlays.display()
 
     def _mode(self, plane: MeasurementPlane) -> None:
         for pos in self.direction_menus:
@@ -801,6 +808,7 @@ class ResultsController:
             ):
                 self._filter(pos, self.preferences.sides[plane])
                 self._directional(pos)
+        self.overlays.display()
 
     def _filter(self, pos: Position, side: Side) -> None:
         choices = self.direction_menus[pos]
@@ -1028,6 +1036,7 @@ class ResultsController:
         if self.live.closed:
             return
         p = self.session.project
+        self.overlays.refresh()
         active = effective_project(p)
         key = self.model.spatial_identity(active)
         changed = key != self._inputs
@@ -1208,6 +1217,7 @@ class ResultsController:
 
     def shutdown(self) -> None:
         self.timer.stop()
+        self.overlays.shutdown()
         self.live.shutdown()
         self.maps.suspend(False, "No data")
         self.maps.shutdown()
@@ -1274,10 +1284,11 @@ class ResultsController:
         )
         version = p.active_version
         diagnostic = _diagnostic(result, version)
-        hint = self.canvas.hint
-        if hint.text() != diagnostic:
-            hint.setText(diagnostic)
-            hint.setVisible(bool(diagnostic))
+        if self.canvas is not None:
+            hint = self.canvas.hint
+            if hint.text() != diagnostic:
+                hint.setText(diagnostic)
+                hint.setVisible(bool(diagnostic))
         if self._shown == key:
             return
         message = [diagnostic or feedback(result)]
@@ -1289,7 +1300,8 @@ class ResultsController:
                 message.append(f"{hz[0]:g} – {hz[-1]:g} Hz")
         self._shown = key
         self._message = " · ".join(filter(None, message))
-        self.canvas.view.setAccessibleDescription(self._message)
+        if self.canvas is not None:
+            self.canvas.view.setAccessibleDescription(self._message)
         self.curves = {}
         self.ranks = driver_ranks(elements(p), self.ranks)
         self.unit = "dB"
@@ -1316,6 +1328,7 @@ class ResultsController:
                         r.level_db,
                         r.phase_deg,
                         self.ranks[c.component_id],
+                        path=c.component_id,
                     )
             if summed := _sum(result):
                 self.curves[None] = summed

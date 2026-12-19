@@ -450,7 +450,7 @@ class DriverMeasurements(QWidget):
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(f"{label}?\n{target.label}\nMeasurements to remove: {len(slots)}")
         box.setInformativeText(
-            "Original files will be kept. This change cannot be undone."
+            "Original files will be kept. You can undo removal in this session."
         )
         details = []
         for i in sorted(slots):

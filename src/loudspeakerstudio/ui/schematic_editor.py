@@ -1,11 +1,13 @@
 """Route pin clicks, group gestures and one-shot placement on the canvas."""
 
+from functools import partial
 from math import ceil
 from typing import TYPE_CHECKING
 from uuid import UUID
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import (
+    QActionGroup,
     QColor,
     QContextMenuEvent,
     QCursor,
@@ -337,6 +339,7 @@ class EditorView(SchematicView):
         self.offset = QPointF()
         self.dragging = False
         self.menu = QMenu(self)
+        self.state_group = QActionGroup(self.menu)
         self.wires: set[UUID] = set()
         self.completed_click: QPoint | None = None
         self.before_waypoint: tuple[QPoint, tuple[Point, ...]] | None = None
@@ -420,7 +423,10 @@ class EditorView(SchematicView):
     def reset_zoom(self) -> None:
         if self._navigation_ready():
             self._set_hover(None)
-            self.zoom_center(DEFAULT_SCALE)
+            if self.transform().m11() != DEFAULT_SCALE:
+                anchor = self.viewportTransform().inverted()[0].map(QPointF())
+                self._set_scale(DEFAULT_SCALE)
+                self._anchor(anchor, allow_margin=True)
 
     def zoom_to_fit(self) -> None:
         if self._navigation_ready():
@@ -718,6 +724,19 @@ class EditorView(SchematicView):
                 self.menu.addAction("Rotate", lambda: self._rotate(uid))
                 if self.session:
                     v = self.session.project.active_version
+                    part = next(
+                        (p for p in v.circuit.components if p.component_id == uid), None
+                    )
+                    if isinstance(part, (m.Resistor, m.Inductor, m.Capacitor)):
+                        self.menu.addSeparator()
+                        for state in m.ComponentState:
+                            entry = self.menu.addAction(state.value)
+                            self.state_group.addAction(entry)
+                            entry.setCheckable(True)
+                            entry.setChecked(part.state is state)
+                            entry.triggered.connect(
+                                partial(self.session.set_component_state, uid, state)
+                            )
                     driver = next(
                         (
                             c

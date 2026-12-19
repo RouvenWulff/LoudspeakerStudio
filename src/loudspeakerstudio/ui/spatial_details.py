@@ -2,7 +2,7 @@
 
 import numpy as np
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QComboBox, QDialog, QTextBrowser, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QDialog, QTextBrowser, QVBoxLayout, QWidget
 
 from loudspeakerstudio.application.spatial import SpatialSnapshot
 from loudspeakerstudio.simulation.energy import FRONT
@@ -16,6 +16,8 @@ from loudspeakerstudio.simulation.partial import (
 )
 from loudspeakerstudio.simulation.quality import Origin, Reason, ResultQuality
 from loudspeakerstudio.simulation.spatial import PhysicalKey
+
+from .dropdown import Dropdown
 
 AAEA = "Available-Angle Energy Average"
 INDEX = {"SPDI", "ERDI", "Estimated SPDI", AVAILABLE_DI, HORIZONTAL_DI, REAR_DI}
@@ -283,7 +285,7 @@ def result_dialog(
     dialog.setWindowTitle(title)
     dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
     layout = QVBoxLayout(dialog)
-    picker = QComboBox()
+    picker = Dropdown()
     picker.setAccessibleName("Scientific result")
     layout.addWidget(picker)
     text = QTextBrowser()

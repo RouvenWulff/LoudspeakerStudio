@@ -25,6 +25,14 @@ if TYPE_CHECKING:
     from .interactive_diagram import InteractiveDiagram
 
 
+def extrema_indices(
+    values: NDArray[np.float64], valid: NDArray[np.intp]
+) -> tuple[int, int]:
+    """First measured or calculated sample attaining each supported extreme."""
+    subset = values[valid]
+    return int(valid[np.argmin(subset)]), int(valid[np.argmax(subset)])
+
+
 def _regional(locale: QLocale | None = None) -> QLocale:
     """Use regional punctuation without changing application or input defaults."""
     regional = QLocale.system() if locale is None else QLocale(locale)

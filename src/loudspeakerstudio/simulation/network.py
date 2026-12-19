@@ -19,6 +19,7 @@ from .impedance import (
     _ReactanceError,
     component_impedance,
 )
+from .topology import driven_circuit, electrical_circuit
 
 _MAX_UNKNOWNS = 128
 _MAX_BRANCHES = 512
@@ -279,6 +280,10 @@ def solve_network(
     """
     if not isinstance(circuit, Circuit):
         raise TypeError("Expected Circuit")
+    original = circuit
+    projected = electrical_circuit(circuit)
+    if projected is not circuit:
+        circuit = driven_circuit(projected)
     nodes = _topology(circuit)
     grid = _grid(frequency_hz)
     sources = [c for c in circuit.components if isinstance(c, ACVoltageSource)]
@@ -294,6 +299,11 @@ def solve_network(
         raise TypeError("Expected resolved impedances by component UUID")
     driver_ids = {p.component_id for p in loads if isinstance(p, DriverElement)}
     extra = drivers.keys() - driver_ids
+    if extra and circuit is not original:
+        # A supplied recording for a deliberately inactive path is unused.
+        extra = extra - {
+            p.component_id for p in original.components if isinstance(p, DriverElement)
+        }
     if extra:
         raise NetworkError("unexpected_impedance", components=tuple(extra))
     index = {node: i for i, node in enumerate(nodes)}

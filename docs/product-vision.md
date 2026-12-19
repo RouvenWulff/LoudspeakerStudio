@@ -1,5 +1,9 @@
 # Product vision
 
+This is the authoritative roadmap and backlog. The [requirements](product-requirements.md)
+and linked technical guides define behavior and evidence. The [handover](development-status.md)
+records progress. Planning a phase does not start implementation.
+
 LoudspeakerStudio aims to make loudspeaker development scientifically
 transparent and interactive on macOS, Windows and Linux. A designer
 should be able to trace a curve to measured inputs, the electrical
@@ -16,8 +20,9 @@ complex driver responses, coherent summation and directional analysis.
 Multiple versions support alternative designs. Six independently selectable
 diagrams can inspect shared simulation results. Available-domain, partial
 and estimated spatial results have different meanings and coverage limits.
+Use [graphics and purchasing exports](export.md) to share a view or plan a build.
 
-Portable projects contain their own measurement data. A measured-data
+Projects embed measurement data. Cross-machine verification remains open. A measured-data
 crossover must always work without a cabinet model, driver coordinates
 or geometric simulation. Keep the desktop workflow offline, with no
 mandatory manufacturer database, online service or cloud account.
@@ -41,69 +46,187 @@ mandatory manufacturer database, online service or cloud account.
 | 7.4-E | [Adaptive sonograms, processing by demand and resource validation](adaptive-sonograms.md) completed and accepted on Apple Silicon macOS |
 | 7.4-F | [Interactive Numeric Input Fields](product-requirements.md#interactive-numeric-input-fields) in Component Properties, completed and accepted on Apple Silicon macOS |
 | 7.4-G | [Schematic zoom and navigation](schematic-editor.md#zoom-and-navigation) completed after native acceptance on Apple Silicon macOS and automated validation of the final approved zoom levels |
-| 7.5 | [Snapshots, overlays and comparative analysis](product-requirements.md#snapshots-and-comparisons) in Crossover |
+| 7.5-A | [Editing, comparison, temporary references and recovery](crossover-comparison.md) complete and accepted on Apple Silicon macOS |
+| 7.5-B | [Integrated legends, graphics and bill of materials](export.md) complete and accepted on Apple Silicon macOS |
 
-The [memory and performance review and movement preference](pre-sonogram-review.md)
-passed automated validation and a native smoke test on Apple Silicon.
-The extended native review and cross-platform checks remain open.
-The [two stepping modes](product-requirements.md#interactive-numeric-input-fields)
-also apply to future Enclosure inputs. Clickable titles provide type
-selection in each position. Reconsider diagram drag and drop only in response to external
-Alpha feedback. It is outside Phase 7.4 and the initial Alpha requirements.
-The [per-instance Phase Source](product-requirements.md#future-driver-phase-source)
-is approved future work without a scheduled phase. It will require
-a timing and alignment study before changing coherent sums.
-The owner explicitly approved [scientific curve Palette A](product-requirements.md#scientific-curve-palette-a).
-[Minimum-phase and excess analysis](group-delay.md#boundary-experiments)
-remain separate research work without an initial external Alpha dependency.
-[Temporary Bypass and Open Circuit](product-requirements.md#component-electrical-states)
-and [inductor DCR labels](product-requirements.md#future-inductor-labels-and-component-specifications)
-remain future work.
-
-The [standalone external Alpha](#standalone-external-alpha) precedes
-major Enclosure implementation.
-
-The optional [Enclosure workspace](enclosure.md) is a major approved
-future package with its own [proposed dependencies](enclosure.md#proposed-dependencies).
-It has no phase number or implementation authorization. Keep one project
-and one main Crossover workspace.
-
-Other approved work includes the optional local [User Driver Library](product-requirements.md#user-driver-library).
-Users manage their own entries. Projects retain independent copies.
-Optional [component specifications](product-requirements.md#future-inductor-labels-and-component-specifications)
-will support [schematic export and consolidated bills of materials](product-requirements.md#schematic-export--bill-of-materials-bom).
-Purchasing information must never silently change electrical parameters.
+The [owner's 7.5 review](phase-75-acceptance.md) closed with 51 passes and
+four deferred recovery cases. The final live legend tooltip cleanup has
+automated coverage only. The earlier [memory review and movement preference](pre-sonogram-review.md)
+passed a native smoke test. Extended native resource observation and
+validation on other platforms remain open.
 
 ## Standalone external Alpha
 
-Plan standalone application packages for supported macOS architectures
-(Intel and Apple Silicon), Windows and Linux. Verify installation and
-operation on each platform before claiming support. External testers
-should be able to run the application without a development environment.
-Use real crossover projects for usability feedback and the independently
-tracked [Phase 4.4 comparisons](simulation-workspace.md#phase-44--deferred-validation).
-Keep external testing distinct from scientific acceptance.
+The intended crossover feature set is complete. **Ordinary new features
+are frozen until publication.** Prioritize scientific correctness,
+reliability, data safety, usability defects, distribution and release work.
 
-Diagnostic reports must be voluntary and user-controlled. Let users
-inspect the content and decide whether to share a report. Preserve
-offline operation, avoid automatic uploads and exclude private project
-or measurement content without explicit consent. Packaging, distribution
-and report generation remain future work.
+### 7.6-A — Independent scientific validation
+
+Reconcile the outstanding [Phase 4.4 comparisons](simulation-workspace.md#phase-44--deferred-validation)
+with VituixCAD and other suitable independent references. Use identical
+measurements and equivalent networks, driver properties, voltage, level
+references, distance, delay and polarity. Keep measured phase authoritative.
+Compare electrical transfers and complex input impedance, filtered driver
+responses, coherent sums, acoustic phase, conventional group delay and
+directional responses. Compare Directivity and Spinorama only under
+equivalent definitions. Test AAEA with angular resolution and coverage
+reduced independently and together.
+
+Reproduce the observed phase discrepancy numerically, checking time
+references and phase wrapping. Record inputs, conventions and reproducible
+differences. Resolve discrepancies against analytical evidence as well
+as independent tools. VituixCAD can also be wrong. Preserve justified
+numerical tolerances regardless of agreement.
+
+### 7.6-B — Reliability and data safety
+
+- Complete [P-46 through P-49 and mandatory isolated portability tests](product-requirements.md#phase-76-b-verification)
+  for schema 3 and 4, including fallback to the second recovery generation.
+  Demonstrate independence from source directories and local libraries
+  before promising portability.
+- Check corrupt and incomplete projects, failed writes and interrupted
+  operations. Verify integrity across Save, Save As, reopening, version
+  and project switches, Undo and Redo.
+- Exercise worker cancellation, stale results and shutdown under load.
+  Observe native memory over long sessions, especially previously observed
+  resident memory growth during diagram changes and the additional cost
+  of [high-resolution sonograms](adaptive-sonograms.md). The cause and
+  long-term behavior remain open.
+
+### 7.6-C — Version information and diagnostics
+
+Identify version, build and appropriate Git revision clearly in About.
+Generate minimal privacy-conscious diagnostics locally at the user's
+request. Allow review before sharing. Never automatically transmit
+projects, measurements, reports or telemetry.
+
+### 7.7 — Preparation and publication
+
+- **7.7-A Distribution.** Package standalone builds. Verify installation
+  and startup without developer tools on Apple Silicon macOS, Intel macOS
+  where supported, Windows and Linux. Check platform distribution rules,
+  dependencies, licensing, application identity, icons and version details.
+  Claim support only where verified.
+- **7.7-B Tester preparation.** Provide concise installation and first-use
+  guides, limitations, feedback and issue instructions, release notes,
+  licenses and attribution. Include an example project with measurement
+  data explicitly authorized for distribution.
+- **7.7-C Publication.** Target **January 2027**, conditional on successful
+  validation and packaging. Invite experienced designers to develop a
+  real crossover with their projects and measurements, reproduce existing
+  designs where useful and compare with familiar tools. Ask for unexpected
+  scientific results, usability issues and missing capabilities. The full
+  internal acceptance checklist is optional for testers.
+
+### 7.8 — Alpha maintenance and feedback
+
+At publication, tag the tested revision as the stable Alpha reference.
+Keep feature work isolated where appropriate. Base maintenance fixes on
+the released code, verify regressions, tag each published fix and carry
+relevant fixes forward. Triage in this order.
+
+1. Data loss and incorrect scientific results.
+2. Crashes, project corruption and major reliability defects.
+3. Reproducible usability and presentation defects.
+4. Convenience improvements.
+5. New features subject to product review.
+
+## Enclosure after publication
+
+Begin immediately after Alpha publication, in parallel with 7.8, without
+a minimum feedback count or waiting period. Keep one application and
+project with **Drivers | Enclosure | Crossover**. Reserve navigation and
+toolbar space for future workspaces. [Enclosure](enclosure.md) is optional.
+Measured crossover design stays independent of it.
+
+| Phase | Approved scope and boundaries |
+| --- | --- |
+| 8.1 Driver preparation | Manual [Thiele-Small fields](architecture.md#manual-thiele-small-data), input validation, saved project drivers and embedded measurements exist. Review parameter completeness, units, consistency and provenance. Complete the [personal offline driver library](product-requirements.md#user-driver-library), including user import and export. The reusable library is still future work. Copy drivers and measurements into projects so library edits or deletion cannot affect them. |
+| 8.2 Design | Build the integrated [geometry and volume editor](enclosure.md#cabinet-design-and-volume-balance) for sealed and bass-reflex designs. Cover internal and external dimensions, thickness, gross and net volume, driver, port and bracing displacement, port length and diameter. Apply the [approved regular and Shift increments](enclosure.md#interactive-numeric-input-fields) with NumericEdit and immediate dependent updates. |
+| 8.3 Simulation | Validate [response and limits](enclosure.md#simulation), including f3, f6, f10, impedance, group delay, excursion, port contribution and air velocity, warnings, maximum SPL, voltage and power modes. Document and independently validate parameter conventions, physical assumptions and limits. |
+| 8.4 Standing waves and IHA | Relate [internal modes](enclosure.md#internal-modes) to dimensions and design and tune the [absorber](enclosure.md#internal-helmholtz-absorber). Investigate and independently verify the Timmermanns-related formula and assumptions. Keep experimental coupling and effectiveness predictions separate from verified results. |
+| 8.5 Crossover integration | Investigate [low-frequency extension](enclosure.md#low-frequency-extension) without changing imported data. Justify overlap, amplitude, phase and reference alignment before merging. Prevent double counting measured enclosure effects. The merge method is unresolved. |
 
 ## Deferred areas and research
 
-Baffle diffraction, geometric propagation and their eventual organization
-remain open. Cabinet placement alone does not establish acoustic delays.
-Keep [Phase 4.4](simulation-workspace.md#phase-44--deferred-validation)
-independent of interface development. It includes numerical comparison
-of AAEA with VituixCAD under separate reductions in angular resolution
-and coverage. Preserve the [scientific evidence and limits](spinorama.md#evidence-and-limits)
-and [rear-energy research](rear-energy.md#limits-and-further-validation).
+### Approved future work
+
+- **Copy to Clipboard** in [Export Graphics](export.md) can ship independently
+  during Alpha after publication. Copy a lossless raster of the schematic,
+  one diagram or the complete layout to the system clipboard using the
+  chosen rendering, dimensions, aspect ratio, appearance, legends, branding
+  and applicable transparency. Require no file selection, confirm briefly
+  and retain ordinary file export.
+- Review [overlap and label spacing](product-requirements.md#future-schematic-label-spacing)
+  for compact optional [DCR and ESR annotations and purchasing specifications](product-requirements.md#future-inductor-labels-and-component-specifications).
+  Preserve explicit zero and leave no gap for absent values. Purchasing
+  metadata must never change electrical parameters.
+- Retain [rotation during movement](product-requirements.md#future-rotation-during-movement)
+  and optional [editable circuit templates](product-requirements.md#circuit-templates)
+  to support less experienced designers. Keep freeform editing available.
+  The initial templates and further guided workflows remain open.
+  Retain [schematic copy, cut, paste and duplication](product-requirements.md#passive-crossover-editor)
+  separately from copying rendered graphics.
+- Preserve [tolerance overlays](product-requirements.md#component-tolerances)
+  for nominal and varied values. Scientifically justified envelopes,
+  multi-component worst-case and Monte Carlo analysis remain deferred.
+- Future [Phase Source](product-requirements.md#future-driver-phase-source)
+  selection is per driver instance and version. Keep measured phase preferred
+  and default. Require explicit selection for minimum-phase reconstruction
+  and resolve timing and alignment first.
+
+### Deferred or conditional decisions
+
+- Review persistent driver colors under renaming and schematic changes
+  when another requirement warrants a schema extension. Keep Palette A.
+- Defer direct two-finger schematic component adjustment pending Alpha
+  feedback. Preserve two-finger canvas panning and Component Properties
+  NumericEdit gestures. Consider diagram swapping by drag and drop only
+  if tester feedback justifies it. Keep clickable diagram titles.
+- Retain [legacy schematic compatibility](schematic-editor.md) without
+  automatic rewiring. A possible repair tool must preview affected nodes
+  and branches and require confirmation. Maintain keyboard accessibility,
+  [curve identification](visual-refinements.md), scaling and cross-platform
+  usability checks.
+- [Performance Optimization B](performance-a.md#continuous-input) remains
+  deferred pending evidence. Retain [display smoothing](product-requirements.md#display-smoothing)
+  and optional numerical result exports (FRD, ZMA, CSV, TXT) as future
+  work separate from purchasing CSV. Keep future [project-specific
+  diagram settings](product-requirements.md#projects-and-external-data)
+  distinct from global preferences.
+
+### Research and longer-term topics
+
+- Preserve [minimum-phase and excess delay experiments](group-delay.md#boundary-experiments),
+  regression cases and measurement bandwidth and frequency-boundary limits.
+  Reconstruction remains outside conventional Group Delay.
+- Investigate acoustic centers, spatial offsets, measurement distance,
+  microphone height, reference axes, near/far-field merging, baffle
+  diffraction and geometric propagation. Placement alone cannot establish
+  delay. Keep [spatial evidence](spinorama.md#evidence-and-limits),
+  [rear energy](rear-energy.md#limits-and-further-validation), estimated
+  PIR and H_decay separate from verified measured results.
+- Retain [later enclosure models](enclosure.md#drivers-and-model-scope),
+  [interoperability feasibility](product-requirements.md#future-import-export-and-interoperability)
+  and [other deferred topics](product-requirements.md#deferred-features)
+  including SPL tracing, active crossovers and DSP.
 
 ## Decisions requiring further approval
 
-Possible additional estimation methods, automatic component models and
-additional workspaces need separate evidence and product approval. A dedicated
-Analysis workspace is unnecessary for the approved comparison workflow.
-The [product requirements](product-requirements.md) retain detailed
-acceptance criteria and other approved and deferred work.
+Automatic optimization, additional estimation methods, automatic component
+models, classification-specific icons, a repair assistant and additional
+workspaces beyond the approved scope require review. Driver open states,
+external measurement overlays and customized line styles are possibilities
+for review. No separate Analysis
+workspace is required for comparison.
+
+### Current exclusions
+
+- No parallel persistent snapshot system. [Set Reference, Restore and Clear](crossover-comparison.md#one-temporary-reference)
+  remain temporary. A reference can coexist with up to three compared
+  crossover versions including the active version.
+- No fine step mode, automatic recentering on Reset or Zoom to Fit, diagram
+  docking, floating diagram windows or 2 × 1 layout.
+- No mandatory online driver database or cloud dependency. Graphic file
+  export remains PNG and PDF only unless further formats receive approval.

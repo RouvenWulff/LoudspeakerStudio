@@ -192,8 +192,9 @@ On selection the workspace links the visible inspections, transfers
 cursor mode and applies the current theme. Only the changed cell needs
 its data bound again.
 
-[ResultsController](../src/loudspeakerstudio/ui/results.py) owns one
-spatial scheduler and one bounded raster queue per window. It binds
+[ResultsController](../src/loudspeakerstudio/ui/results.py) owns the active
+spatial scheduler, a separate [comparison worker](#session-state-and-comparisons)
+and one bounded raster queue per window. It binds
 controls by position and presents conventional curves, a directional sweep or a spatial
 snapshot. A pending result keeps its updating state. Publication looks up
 the mounted recipients at delivery time. A job never captures a widget.
@@ -216,7 +217,7 @@ value supplies the initial measured and original simulated choices.
 Save manual ranges together and validate through DiagramView on restore.
 Discard malformed ranges as a unit. Refit automatic ranges from live data.
 Store hidden driver UUIDs, sum, angles and result names independently.
-No QSettings value changes project serialization or schema 3.
+No QSettings value changes project serialization.
 
 **Reset Diagram Layout** removes the proportions group of the selected
 arrangement only. After temporary maximization the usual restore path
@@ -300,7 +301,8 @@ Follow the [Enclosure requirements](enclosure.md). Keep driver parameters
 on project definitions, cabinet variants in the same project and optional
 extension settings on the associated driver and crossover version. Future
 persistence must reproduce these choices without relying on local plot
-preferences. Schema 3 is unchanged at this checkpoint.
+preferences. Current [project schemas](project-format.md#schema-4) store
+no cabinet model.
 
 Keep cabinet physics and [complex merging](enclosure.md#signal-path-and-validation)
 Qt-free. The application must resolve references and invalidate dependent
@@ -565,7 +567,7 @@ invalidate the analysis.
 [preferences](../src/loudspeakerstudio/ui/preferences.py). A typed
 SpatialSettings value applies across all projects, versions and restarts.
 It stays outside the saved project graph. Separate display filters
-select signs without affecting the worker. Schema 3 remains unchanged.
+select signs without affecting the worker or project schema.
 
 Driver phase policies are explicit
 caller evidence. They cannot be inferred from system symmetry or the
@@ -956,8 +958,8 @@ still support empty circuits. Loading and duplication bypass initialization.
 `ProjectSession.set_layout` adopts a validated replacement as one edit.
 The Qt-independent `application.schematic` operations construct an immutable
 replacement version from the current one. `ProjectSession` applies it once
-after circuit, layout and project validation. This gives future undo/redo a
-before and after snapshot without introducing a history stack. The simulation
+after circuit, layout and project validation. This gives [project history](crossover-comparison.md#edit-history)
+one complete transaction. The simulation
 key excludes positions and paths. It omits node declarations used solely
 by floating wire anchors. Component terminals, ground, other declarations
 and the existing measurement and drive inputs remain in the key. Adding
@@ -1022,16 +1024,27 @@ and modified mouse wheel look up the next level strictly above or below
 the rounded readout, avoiding a repeated label after a continuous gesture.
 Derive each target directly from the reference scale. Pinch and explicit
 fit retain full precision. Zoom preserves the scene point at
-the pointer or viewport center subject to integer scrollbars and limits.
+the pointer or viewport center within the navigation limits.
+Reset anchors the upper-left viewport point at scale 0.90. Given a
+scene point S, its desired viewport position P and scale k, the desired
+scroll displacement is k × (S − P/k). After applying the scroll limits,
+store its nearest integer in the scrollbars and the difference between
+that integer and the desired displacement in the transform translation.
+The effective displacement retains fractional pixels. Read back the
+upper-left point from the full viewport transform for persistence.
+See the [offscreen measurements](phase-75-acceptance.md#zoom-measurements).
 The toolbar follows scale changes, including layout startup and restore.
 
 For an explicit fit, the canvas combines symbols, their visible caption
 rectangles, normal wire strokes and persistent contact markers. The grid,
-hover styling and foreground previews are excluded. Use the smaller of
-the default scale and the two viewport-to-content ratios multiplied by
-0.90, subject to the same minimum. Only fitting or restoring a local view
-can extend the navigation margin for centering. The editable origin and
-model geometry stay fixed. No edit, resize or panel change invokes fitting.
+hover styling and foreground previews are excluded. From the current
+upper-left point, divide 95% of the viewport width and height by the
+respective positive distances to the right and bottom bounds. Cap the
+smaller candidate at 0.90 and clamp to the normal minimum. Fit retains
+the corner and leaves the scene rectangle unchanged. Remembering the
+resulting transform, viewport and bounds avoids redundant fit operations. Reset and view restoration
+can extend the navigation margin. The editable origin and model geometry
+stay fixed. No edit, resize or panel change invokes fitting.
 The driver path draws upright polarity marks after rotating the leads.
 Both Invert and the form use the existing per-symbol session edit.
 
@@ -1046,7 +1059,7 @@ uses layout anchors and shared application geometry. A preview never calls
 the session to adopt a project. Selection, navigation and cancelled work
 cannot invalidate the simulation. The session adopts one complete replacement
 through the existing project validation path. This preserves a single
-before/after boundary for future undo. There is no history stack.
+before/after boundary for Undo and Redo.
 
 `application.wiring` joins explicitly identified targets. A tap consumes
 one unambiguous segment or bend, retaining the first route identity and
@@ -1525,7 +1538,7 @@ Represent these distinctions in `models` independently of the storage schema.
 | Project | Stable project UUID, name, optional notes, driver instances, shared definitions, original measurements, metadata and Thiele-Small parameters, ordered crossover versions, active UUID and next number |
 | Crossover version | Stable UUID, assigned number, name, circuit including connectivity, values, tolerances, adjustment modes and driver assignments, symbol polarities and legacy driver defaults |
 | Project driver instance | Level adjustment and manual time offset shared across versions, provisionally also target distance |
-| Diagram instance | Local axes, visible curves and display options. Smoothing and project comparison versions remain future work |
+| Diagram instance | Local axes, visible curves, legend and display options. Smoothing remains future work |
 
 The [diagram layout packages](product-requirements.md#diagram-configuration)
 leave numerical results independent of workspace geometry. Retain the
@@ -1583,7 +1596,12 @@ and coarse. The owner supplies the field policy and publication callback.
   adds the physical increment in decimal display units. The usual field
   parser converts to SI and the model validates the full replacement.
   A changed project triggers one session notification per accepted event.
-  Text editing retains Qt's local undo and redo.
+  NumericDraft groups the native QLineEdit undo records within one
+  unconfirmed value. It also covers custom tolerance without adding
+  stepping there. Confirmation, cancellation and rebinding clear the
+  draft records. Only a confirmed change hands focused shortcuts to
+  the main window's project history. New input returns them to the
+  field. Ordinary text editors retain native shortcut handling.
 - Keep simulation independent of Qt and input devices. Reuse bounded
   live work scheduling, safe coalescing, rejection of stale publications
   and error recovery. Complete the last accepted state even when earlier
@@ -1766,7 +1784,89 @@ paths and isolate platform-specific directory selection from the models and
 calculations. Keep display scaling and theme handling in `ui`. Verify each
 target separately before claiming support.
 
+## Session state and comparisons
+
+`application.editing.State` pairs the immutable project with tuples of
+measurement declarations and scoped decisions. History, temporary reference
+and recovery share this value representation. Each recipient reconstructs
+its own mutable simulation context. The 100-operation history records
+version IDs on both sides of each transaction and a unique revision for
+save tracking. Presentation changes stay in the window or local settings.
+
+`simulation.topology.electrical_circuit` contracts ideal bypasses and
+removes open branches before driven-path filtering. The model retains
+the original drawing and component IDs. The network solver still checks
+shorted sources and numerical acceptance on the projected circuit.
+
+`ui.comparison` schedules at most three desired publications and one
+running worker. It compares version content, assigned drivers, declarations,
+decisions and visible demand before reuse. Only a job still owned by a
+current slot can publish. The worker receives immutable inputs and returns
+array descriptions without accessing widgets. Plot layers and inspection
+share the same curve objects. `simulation.sonogram.Difference` evaluates
+both fields on the requested grid. The existing bounded raster pipeline
+normalizes the difference by its zero-angle row, algebraically equivalent
+to subtracting the separately normalized fields on finite support.
+
+Recovery uses a separate worker, a per-session file lock and a short
+publication lock shared with retirement. Only the submitted revision is
+acknowledged. The [lifecycle](crossover-comparison.md#automatic-local-recovery)
+uses the same project codec as manual saves.
+
+## Diagram legends and output
+
+Each line shell owns a legend widget and one Legend submenu.
+PlotCache stores the plot and its entire widget subtree. A legend
+inside that viewport could move without changing the displayed pixels.
+The live key now sits beside the cached plot, like the inspection
+overlay. Map viewport bounds into panel coordinates on moves and
+resizes. During drag, move the measured widget and let Qt repaint
+the new and exposed regions over the cached data. A signature of
+text, style and visibility avoids rebuilding samples when
+only numerical data changes. The same stroke descriptions drive screen
+and output. The live plot uses cosmetic strokes for its data transform.
+Output scales strokes with the document. The interactive Automatic key
+groups visible layers by source and channel. Always Show and the scrollable
+detail list use individual entries. Neither grouping nor the overlay's
+relative anchor is an input to export.
+
+[Graphics export](export.md) uses live publications for mounted active
+plots. For other sources, `ui.export_results` runs the conventional solve
+on a detached simulation and creates a private diagram workspace with
+temporary presentation settings. Its ResultsController needs neither
+a schematic nor measurement controls. Only requested types subscribe
+to ordinary, delay, spatial, comparison and sonogram results. One
+version solve and one private presentation are retained per dialog.
+Selection changes invalidate the preview. Closing stops publication.
+
+The exporter captures the visible layers, projected
+ordinate samples, units, ranges and geometry in `ui.export_chart`.
+`ui.graphics_export` composes that data or a private, settings-free
+schematic scene. A single worker renders diagram previews into bounded
+images. A revision check discards obsolete previews. The preview and
+file use one final-size chart plan per diagram. The export-only
+`ui.export_legend` checks projected segments and isolated markers against
+padded text and sample bounds. `ui.export_extrema` shares sample
+selection with interactive inspection, filters the primary magnitude by
+frequency and reserves marker and label geometry. Only Automatic PNG
+can grow a row for an outside legend. Other shapes share a fixed frame.
+A uniform transform centers that frame in the PDF printable area.
+Geometry changes reuse the existing scientific publications. Widget access and
+final file output stay on the GUI thread. Sonograms reuse the existing
+adaptive grid, masks, palette and contours. The Qt-free `application.bom`
+uses stored SI specifications and structural source paths before ideal
+overrides. The PDF presentation in `ui.bom_pdf` shares schematic SI
+prefixes, paints the whole paper and reflows within its margins. The
+preview renders these same PDF bytes. Both exporters use `ui.export_output` for checked encoding
+and atomic replacement. Neither needs a project schema revision.
+Stable IDs in `export/graphics` and `export/bill` are independent of
+translated captions and item order. Compatible earlier caption keys
+remain a read fallback until an explicit change or reset.
+
 ## Native project persistence
+
+[Schema 4](project-format.md#schema-4) adds passive state overrides.
+All-active projects keep schema 3.
 
 [Schema 3](project-format.md) adds independent driver symbol polarity to
 portable `.lss` snapshots. The reader retains schema 2 drawings and accepts

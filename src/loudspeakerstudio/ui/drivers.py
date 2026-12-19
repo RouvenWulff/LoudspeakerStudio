@@ -278,7 +278,7 @@ class DriversWorkspace(QSplitter):
         dialog.setText(
             f"Remove “{project.get_driver(driver_id).name}” from this project?"
         )
-        dialog.setInformativeText("This action cannot be undone.")
+        dialog.setInformativeText("You can undo this deletion during this session.")
         dialog.setStandardButtons(
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
         )

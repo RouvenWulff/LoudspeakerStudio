@@ -38,7 +38,7 @@ library entries do not count. **Components** counts each resistor, capacitor
 and inductor once, regardless of value, electrical participation or wiring.
 Exclude sources, drivers, Ground, junctions and connections. Four resistors,
 four capacitors, four inductors and two drivers give **Drivers 2 · Components 12**.
-The [future shopping list](product-requirements.md#schematic-export--bill-of-materials-bom)
+The [shopping list](export.md#export-bill-of-materials)
 can consolidate purchases separately.
 
 ## Draw and correct a wire
@@ -389,12 +389,29 @@ their shared reference and unselected leads remain in place. Removing
 a driver symbol preserves the project driver and recordings. **Rotate**
 toggles the two orientations of one symbol.
 
+## Component State
+
+Use **Component State** in Component Properties or right-click a single
+resistor, inductor or capacitor. The three actions appear directly between
+Rotate and Delete. The checkmark follows the current state. Selecting
+it again leaves history unchanged. **Active** uses its specified
+values. **Bypassed** draws a solid ideal connection through the subdued
+symbol. **Open Circuit** shows an open switch and removes the branch
+electrically. Terminal warnings still describe physical connections.
+All three states keep the placement, value, label, losses, tolerance
+and count. Use [Undo or a reference](crossover-comparison.md) to compare edits.
+
 ## Zoom and navigation
 
 The controls immediately before the movement modes act on the drawing only.
 Use **−** and **+** to move one level down or up. Click the percentage
-to reset to **100%**. These controls keep the viewport center within
-scroll limits. The new 100% is 10% smaller than the former default.
+to reset to **100%**. Plus and minus keep the viewport center within
+scroll limits. Reset keeps the scene point at the upper-left corner
+immediately before resetting and does nothing at exactly 100%. Toolbar
+zoom first anchors the center. Pinch and modified wheel anchor the
+pointer. These operations can change the corner before Reset, so the
+drawing can end in a different position than before the initial zoom.
+The 100% scale is 0.90.
 Existing local views retain their size within the 25%–500% limits,
 so the former default reads 111%.
 
@@ -412,13 +429,17 @@ percentages without changing the underlying scale. The next discrete
 step uses the displayed percentage. From 73%, step down to 70% or up to
 80%. From 163%, step down to 150% or up to 175%.
 
-Choose **Zoom to Fit** from the toolbar or the schematic context menu to
-center the drawing once. This includes disconnected parts, visible captions,
-pins, wires and bends. The grid and temporary previews do not affect the fit.
-Allow about 5% on each side along the limiting dimension. Small drawings
-stop at 100%. Very large drawings stay centered at the minimum (25%)
-and may require panning. An empty view stays unchanged. After editing,
-resizing or toggling Component Properties, fit again when needed.
+Choose **Zoom to Fit** from the toolbar or schematic context menu, or
+press **F**. Fit preserves the scene point at the upper-left corner and
+scales once to the available viewport. It considers disconnected symbols,
+visible captions, pins, wires and bends. The grid and temporary previews
+are excluded. Fit leaves about 5% clearance at the limiting right or
+bottom edge when possible and stays between 25% and 100%.
+
+Scaling cannot reveal anything above or left of the fixed corner. Pan
+manually to include those parts. A very large drawing can still extend
+past the viewport at 25%. Empty views and repeated fits stay unchanged.
+Fit again after editing, resizing or toggling Component Properties.
 
 With the idle schematic focused, press **F** to fit or **Cmd+0** on macOS
 (**Ctrl+0** on Windows/Linux) to reset the scale. Finish or cancel an
@@ -442,8 +463,10 @@ See the [transaction rules](architecture.md#interactive-wiring-and-editing-trans
 The logical top-left position and zoom follow each project and version
 on this computer. Saving and reopening preserve the drawing independently
 of these local preferences. A different window size retains the viewing
-anchor within scroll limits. Without a local view, expect normal zoom near
-the origin with room for older drawings extending above or to the left.
+anchor within scroll limits. Without a valid local view, existing drawings
+start at normal zoom on the first whole pixel inside their upper-left
+limits, allowing for older layouts with negative coordinates. Subsequent
+zoom operations retain fractional positions.
 
 ## Future refinement
 
@@ -452,13 +475,14 @@ planned. Toggle between the same two orientations as toolbar placement,
 update movement and connection previews and respect **Keep connections**
 and **Disconnect on move**. Preserve polarity and required connections.
 Escape must restore position, orientation and connectivity. Movement and
-rotation should form one atomic edit for future Undo/Redo.
+rotation should form one atomic edit for Undo/Redo.
 
 ## Limits and review
 
-No obstacle avoidance, automatic label layout, wire reshaping handles,
-group rotation, history or clipboard support is
-provided here. Leave room for annotations. Older projects can contain valid
+[Undo and Redo](crossover-comparison.md#edit-history) cover confirmed edits.
+Obstacle avoidance, automatic label layout, wire reshaping handles,
+group rotation and schematic clipboard editing remain unavailable.
+Leave room for annotations. Older projects can contain valid
 electrical nodes with incomplete drawings. Explicitly route missing connections
 before attempting an ambiguous cut. Back up important versions before editing.
 

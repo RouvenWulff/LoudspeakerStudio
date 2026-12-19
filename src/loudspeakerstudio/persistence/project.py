@@ -7,7 +7,12 @@ from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
 
-from loudspeakerstudio.models import AcousticMeasurement, MeasurementPlane, Project
+from loudspeakerstudio.models import (
+    AcousticMeasurement,
+    ComponentState,
+    MeasurementPlane,
+    Project,
+)
 
 from . import _measurements
 from ._archive import (
@@ -27,7 +32,7 @@ from ._archive import (
 )
 from ._project import Measurement, lookup, project_data, read_project
 
-SCHEMA = 3
+SCHEMA = 4
 
 
 @dataclass(frozen=True)
@@ -91,7 +96,14 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
         encode(
             {
                 "format": "LoudspeakerStudio",
-                "schema": SCHEMA,
+                "schema": SCHEMA
+                if any(
+                    getattr(c, "state", ComponentState.ACTIVE)
+                    is not ComponentState.ACTIVE
+                    for v in snapshot.project.crossover_versions.versions
+                    for c in v.circuit.components
+                )
+                else 3,
                 "project_sha256": digest,
                 "references_sha256": refs_digest,
             }
@@ -163,8 +175,8 @@ def load(path: Path) -> Snapshot:
         )
         version = manifest.get("schema")
         check(
-            type(version) is int and version in (1, 2, SCHEMA),
-            f"Unsupported project schema {version!r} (expected 1, 2 or {SCHEMA})",
+            type(version) is int and version in (1, 2, 3, SCHEMA),
+            f"Unsupported project schema {version!r} (expected 1, 2, 3 or {SCHEMA})",
             "schema",
         )
         assert isinstance(version, int)

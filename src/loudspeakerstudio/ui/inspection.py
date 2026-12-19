@@ -22,7 +22,7 @@ from PySide6.QtWidgets import QApplication, QWidget
 
 from .appearance import APP_NAME, Theme
 from .diagram_view import Samples
-from .inspection_overlay import Overlay, frequency, number
+from .inspection_overlay import Overlay, extrema_indices, frequency, number
 from .plot_cache import PlotCache
 
 if TYPE_CHECKING:
@@ -243,12 +243,8 @@ class Inspection(QObject):
             s = self.series[0]
             valid = np.flatnonzero(~np.isnan(s.values))
             if valid.size:
-                values = s.values[valid]
-                for label, i in (
-                    ("Min", np.argmin(values)),
-                    ("Max", np.argmax(values)),
-                ):
-                    index = valid[i]
+                lo, hi = extrema_indices(s.values, valid)
+                for label, index in (("Min", lo), ("Max", hi)):
                     overlay.extrema.append(
                         (label, float(s.hz[index]), float(s.values[index]), s.color)
                     )
@@ -528,7 +524,7 @@ class Inspection(QObject):
         d = self.diagram
         value = reading.magnitude
         if d.state.impedance:
-            lines.append("System" if self.simulated else "Driver")
+            lines.append(reading.name if self.simulated else "Driver")
             magnitude = (
                 number(value, significant=4) if 0 < value < 0.01 else number(value)
             )
@@ -546,7 +542,46 @@ class Inspection(QObject):
                 lines.append(f"{shown} {unit}")
         if reading.phase is not None:
             lines.append(number(reading.phase) + "°")
+        lines.extend(self._difference(f, reading))
         return "\n".join(lines)
+
+    def _difference(self, f: float, reading: Reading) -> list[str]:
+        from .result_plots import SolvedDiagram
+
+        d = self.diagram
+        if not isinstance(d, SolvedDiagram) or not d.extra:
+            return []
+        selected = d.curves[reading.index]
+        if selected.slot not in (0, 3):
+            return []
+        pair = {}
+        for i, c in enumerate(d.curves):
+            if c.slot in (0, 3) and c.role == selected.role and c.comparable:
+                item = self.series[i].read(f, True)
+                if item and isfinite(item.magnitude):
+                    pair[c.slot] = item
+        if 0 not in pair or 3 not in pair:
+            return []
+        active, ref = pair[0], pair[3]
+        if d.primary_phase:
+            diff = (active.magnitude - ref.magnitude + 180) % 360 - 180
+            return ["Δ Reference " + number(diff) + "°"]
+        a, unit = d.tip_value(active.index, active.magnitude, f)
+        b, other = d.tip_value(ref.index, ref.magnitude, f)
+        if unit != other or not isfinite(a - b):
+            return []
+        lines = [f"Δ Reference {number(a - b)} {unit}"]
+        if (
+            active.phase is not None
+            and ref.phase is not None
+            and reading.phase is not None
+        ):
+            lines.append(
+                "Δ Reference "
+                + number((active.phase - ref.phase + 180) % 360 - 180)
+                + "°"
+            )
+        return lines
 
 
 def link_extrema(

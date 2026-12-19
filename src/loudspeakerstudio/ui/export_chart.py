@@ -1,0 +1,379 @@
+"""Vector chart presentation from already published samples and display ranges."""
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
+import numpy as np
+import pyqtgraph as pg  # type: ignore[import-untyped]
+from PySide6.QtCore import QLineF, QLocale, QPointF, QRectF, Qt
+from PySide6.QtGui import (
+    QColor,
+    QFont,
+    QFontMetricsF,
+    QImage,
+    QLinearGradient,
+    QPainter,
+    QPdfWriter,
+    QPen,
+)
+
+from loudspeakerstudio.simulation.sonogram import Sonogram
+
+from .appearance import Theme
+from .diagram_axes import frequency_grid, frequency_labels, linear_grid, ticks
+from .diagram_legend import Entry, entry
+from .diagram_view import DiagramView, Limits, Samples
+from .export_extrema import Annotation, annotate, extrema
+from .export_legend import AUTO, Legend, Stroke, placement
+from .result_plots import SolvedDiagram, SpinoramaDiagram, _samples
+from .sonogram import SonogramDiagram, palette
+from .sonogram_raster import Key, Options, Raster, resolution
+
+
+@dataclass(frozen=True)
+class Trace:
+    key: Entry
+    hz: Samples
+    values: Samples
+    phase: bool
+    secondary: bool
+    redundant: bool = False
+    primary_impedance: bool = False
+
+
+@dataclass(frozen=True)
+class Chart:
+    title: str
+    rect: QRectF
+    state: DiagramView
+    traces: tuple[Trace, ...]
+    di: float | None = None
+    raster: tuple[Sonogram, Options, bool] | None = None
+    message: str = ""
+
+
+def capture(panel: SolvedDiagram, title: str, theme: Theme, slots: set[int]) -> Chart:
+    if panel.inspection.paused:
+        raise ValueError(f"{title} is updating or unavailable")
+    simple = title in ("Impedance", "SPL")
+    title += "  ·  " + panel.unit.text()
+    rect = QRectF(panel.geometry())
+    state = panel.state
+    if isinstance(panel, SonogramDiagram):
+        if panel.mode != "Current" and 3 not in slots:
+            raise ValueError(f"{panel.mode} requires Include Reference")
+        return Chart(
+            title + "  ·  " + panel.mode,
+            rect,
+            state,
+            (),
+            raster=(panel.field, panel.render_options, panel.mode == "Difference")
+            if panel.field is not None and panel.resolution and not panel.message
+            else None,
+            message=panel.message or "No data",
+        )
+    lines = []
+    di = None
+    for i, (c, (left, right)) in enumerate(
+        zip(panel.curves, panel.layers, strict=True)
+    ):
+        if c.slot not in slots:
+            continue
+        name = panel.legend_name(i)
+        if left.isVisible():
+            lines.append(
+                Trace(
+                    entry(c, name, theme),
+                    c.hz,
+                    panel.ordinate_values(c),
+                    panel.primary_phase,
+                    False,
+                    simple
+                    and not c.slot
+                    and c.path is None
+                    and not c.metric
+                    and c.angle is None
+                    and c.name in ("Sum", "System"),
+                    primary_impedance=state.impedance and c.slot == 0,
+                )
+            )
+            if isinstance(panel, SpinoramaDiagram) and c.index and not state.di_only:
+                di = panel._index_zero()
+        if right is not None and state.show_phase and right.isVisible():
+            lines.append(Trace(entry(c, name, theme, True), c.hz, c.phase, True, True))
+    if di is not None:
+        title += "  ·  DI (dB)"
+    if state.show_phase:
+        title += "  ·  Phase (°)"
+    return Chart(
+        title,
+        rect,
+        state,
+        tuple(lines),
+        di,
+        message=panel.empty.text() or "No visible samples",
+    )
+
+
+def label(
+    p: QPainter,
+    rect: QRectF,
+    text: str,
+    align: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignCenter,
+) -> None:
+    font = p.font()
+    length = QFontMetricsF(font).horizontalAdvance(text)
+    if length > rect.width():
+        p.save()
+        p.translate(rect.left(), rect.top())
+        p.scale(rect.width() / length, 1)
+        p.drawText(QRectF(0, 0, length + 1, rect.height()), align, text)
+        p.restore()
+    else:
+        p.drawText(rect, align, text)
+
+
+@dataclass(frozen=True)
+class Plan:
+    chart: Chart
+    target: QRectF
+    scale: float
+    box: QRectF
+    strokes: tuple[Stroke, ...]
+    legend: Legend | None
+    font: QFont
+    annotations: tuple[Annotation, ...]
+
+
+def project(trace: Trace, state: DiagramView, box: QRectF) -> Stroke:
+    """Share coordinates, gaps and isolated markers with collision checks."""
+    xl, xh = state.log_frequency
+    bottom, top = state.phase if trace.secondary else state.ordinate
+    samples = _samples(trace.values, trace.phase)
+    edges = np.asarray(samples["connect"], dtype=bool)
+    x = box.left() + (np.log10(trace.hz) - xl) * (box.width() / (xh - xl))
+    y = box.bottom() - (np.asarray(samples["y"]) - bottom) * (
+        box.height() / (top - bottom)
+    )
+    dots = np.flatnonzero(np.isfinite(y) & ~edges & ~np.roll(edges, 1))
+    return Stroke(trace.key, x, y, edges, dots)
+
+
+def plan_chart(
+    chart: Chart,
+    target: QRectF,
+    position: str | None,
+    always: bool,
+    fixed: bool,
+    minimum: bool = True,
+    maximum: bool = False,
+) -> Plan:
+    """Lay out the final document once. Only automatic PNG can grow."""
+    font = QFont()
+    font.setPixelSize(12)
+    font.setBold(False)
+    fm = QFontMetricsF(font)
+    scale = min(target.width() / 400, target.height() / 165, 1.35)
+    secondary = (
+        chart.state.show_phase or chart.di is not None or chart.raster is not None
+    )
+    width = target.width() / scale
+    box = QRectF(
+        49, 31, width - (105 if secondary else 68), target.height() / scale - 58
+    )
+    strokes = tuple(project(t, chart.state, box) for t in chart.traces)
+    primary = next((i for i, t in enumerate(chart.traces) if t.primary_impedance), None)
+
+    def marks(obstacle: QRectF | None = None) -> tuple[Annotation, ...]:
+        if primary is None:
+            return ()
+        trace = chart.traces[primary]
+        peaks = extrema(trace.hz, trace.values, chart.state, minimum, maximum)
+        return annotate(peaks, strokes[primary], strokes, box, fm, obstacle)
+
+    annotations = marks()
+    key = None
+    trivial = len(strokes) == 1 and chart.traces[0].redundant
+    if strokes and position and (position != AUTO or always or not trivial):
+        key = placement(
+            strokes,
+            box,
+            fm,
+            position,
+            width,
+            target if fixed else None,
+            tuple(area for annotation in annotations for area in annotation.reserved()),
+        )
+        if not key.outside and position != AUTO:
+            annotations = marks(key.rect)
+        if key.outside:
+            if fixed:
+                scale = min(scale, key.page_scale(target))
+                width = target.width() / scale
+                box.setWidth(width - (105 if secondary else 68))
+                key.rect.moveLeft((width - key.rect.width()) / 2)
+                box.setHeight(target.height() / scale - 62 - key.rect.height())
+                key.rect.moveTop(box.bottom() + 27)
+                strokes = tuple(project(t, chart.state, box) for t in chart.traces)
+                annotations = marks()
+            else:
+                target = target.adjusted(0, 0, 0, (key.rect.height() + 4) * scale)
+    return Plan(chart, target, scale, box, strokes, key, font, annotations)
+
+
+def _sonogram(
+    p: QPainter,
+    chart: Chart,
+    box: QRectF,
+    theme: Theme,
+    scale: float,
+    resolve: Callable[[Key, bool], Raster],
+) -> None:
+    assert chart.raster
+    field, opts, diff = chart.raster
+    state = chart.state
+    xl, xh = state.log_frequency
+    yl, yh = state.ordinate
+    size = resolution(
+        field, box.width(), box.height(), scale, state.log_frequency, state.ordinate
+    )
+    raster = resolve((field, opts, size), diff)
+    h, w, _ = raster.rgba.shape
+    image = QImage(raster.rgba.tobytes(), w, h, 4 * w, QImage.Format.Format_RGBA8888)
+    dx = box.width() / (xh - xl)
+    dy = box.height() / (yh - yl)
+    x = box.left() + (raster.left - xl) * dx
+    y = box.bottom() + (yl + 180) * dy
+    sx = (raster.right - raster.left) * dx / (w - 1)
+    sy = 360 * dy / (h - 1)
+    p.save()
+    p.setClipRect(box)
+    p.translate(x, y)
+    p.scale(1, -1)
+    p.drawImage(QRectF(-sx / 2, -sy / 2, sx * w, sy * h), image)
+    segments = raster.segments
+    if segments.size:
+        p.setPen(QPen(QColor(255, 255, 255, 165), 0.85))
+        p.drawPath(
+            pg.arrayToQPath(segments[:, 0] * sx, segments[:, 1] * sy, connect="pairs")
+        )
+    p.restore()
+    grad = QLinearGradient(0, box.bottom(), 0, box.top())
+    for i, (r, g, b, _) in enumerate(palette(opts.classic, diff)):
+        grad.setColorAt(i / 255, QColor(int(r), int(g), int(b)))
+    p.fillRect(QRectF(box.right() + 6, box.top(), 10, box.height()), grad)
+    p.setPen(QColor(theme.text))
+    step = next(
+        i
+        for i in (3, 5, 10, 15, 20, 25, 30, 40, 50, 60)
+        if opts.span % i == 0 and opts.span // i <= max(1, int(box.height() / 20))
+    )
+    for delta in range(0, opts.span + 1, step):
+        label(
+            p,
+            QRectF(
+                box.right() + 17,
+                box.top() + box.height() * delta / opts.span - 10,
+                36,
+                20,
+            ),
+            str(opts.top - delta),
+        )
+
+
+def paint_chart(
+    p: QPainter,
+    plan: Plan,
+    theme: Theme,
+    resolve: Callable[[Key, bool], Raster],
+) -> None:
+    chart, target, box, scale = plan.chart, plan.target, plan.box, plan.scale
+    p.save()
+    try:
+        p.setClipRect(target)
+        p.translate(target.topLeft())
+        p.scale(scale, scale)
+        width = target.width() / scale
+        font = QFont(plan.font)
+        font.setPixelSize(14)
+        font.setBold(True)
+        p.setFont(font)
+        p.setPen(QColor(theme.text))
+        label(p, QRectF(4, 0, width - 8, 22), chart.title)
+        font.setPixelSize(12)
+        font.setBold(False)
+        p.setFont(font)
+        state = chart.state
+        if chart.raster:
+            density = 300 / 96 if isinstance(p.device(), QPdfWriter) else 1.0
+            _sonogram(p, chart, box, theme, p.transform().m11() * density, resolve)
+        xl, xh = state.log_frequency
+        yl, yh = state.ordinate
+        dx = box.width() / (xh - xl)
+        dy = box.height() / (yh - yl)
+        major, minor = frequency_grid(state.log_frequency)
+        levels, half = linear_grid(state.ordinate, state.step)
+        if state.angular and state.ordinate == (-180, 180):
+            levels = list(range(-180, 181, 15))
+        for xs, ys, color in ((minor, half, theme.minor), (major, levels, theme.major)):
+            if chart.raster and xs is minor:
+                continue
+            p.setPen(
+                QPen(QColor(148, 159, 172, 78) if chart.raster else QColor(color), 0.75)
+            )
+            for hz in xs:
+                x = box.left() + (hz - xl) * dx
+                p.drawLine(QLineF(x, box.top(), x, box.bottom()))
+            for v in ys:
+                y = box.bottom() - (v - yl) * dy
+                p.drawLine(QLineF(box.left(), y, box.right(), y))
+        p.setPen(QColor(theme.muted))
+        p.drawRect(box)
+        for pos, text in frequency_labels(state.frequency, major, box.width(), [font]):
+            x = box.left() + dx * (pos - xl)
+            size = min(box.width() / 2, QFontMetricsF(font).horizontalAdvance(text) + 4)
+            label(
+                p,
+                QRectF(
+                    min(width - size, max(0.0, x - size / 2)),
+                    box.bottom() + 3,
+                    size,
+                    22,
+                ),
+                text,
+            )
+
+        def vertical(
+            bounds: Limits, grid: list[float], right: bool, degree: bool
+        ) -> None:
+            for v, text in ticks(bounds, grid, max(1, int(box.height() / 20))):
+                y = box.bottom() - (v - bounds[0]) * box.height() / (
+                    bounds[1] - bounds[0]
+                )
+                text = text.replace(".", QLocale.system().decimalPoint()) + (
+                    "°" if degree else ""
+                )
+                label(p, QRectF(box.right() + 4 if right else 0, y - 10, 45, 20), text)
+
+        vertical(state.ordinate, levels, False, state.angular)
+        if state.show_phase:
+            vertical(state.phase, [0.0], True, True)
+        elif chart.di is not None:
+            bounds = (yl - chart.di, yh - chart.di)
+            vertical(bounds, linear_grid(bounds, state.step)[0], True, False)
+        p.save()
+        p.setClipRect(box)
+        for stroke in plan.strokes:
+            p.setPen(stroke.key.pen())
+            p.drawPath(pg.arrayToQPath(stroke.x, stroke.y, connect=stroke.edges))
+            for i in stroke.dots:
+                p.drawEllipse(QPointF(stroke.x[i], stroke.y[i]), 1.8, 1.8)
+        p.restore()
+        for annotation in plan.annotations:
+            annotation.draw(p, theme)
+        if plan.legend:
+            plan.legend.draw(p, theme, plan.strokes)
+        elif not chart.traces and not chart.raster:
+            label(p, box, chart.message)
+    finally:
+        p.restore()

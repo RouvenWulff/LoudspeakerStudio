@@ -7,7 +7,6 @@ from dataclasses import asdict, replace
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QCheckBox,
-    QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
@@ -17,6 +16,7 @@ from PySide6.QtWidgets import (
 
 from .diagram_layout import Presentation
 from .diagram_view import Limits
+from .dropdown import Dropdown
 from .sonogram_raster import INTERVALS, SPANS, Options
 
 RANGES = ((-180, 180), (-90, 90), (-60, 60), (-45, 45), (0, 90), (-90, 0))
@@ -50,16 +50,16 @@ class SonogramSettings(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setWindowTitle("Sonogram Settings")
         form = QFormLayout(self)
-        self.reference = QComboBox()
+        self.reference = Dropdown()
         self.reference.addItems(["Normalized to 0°", "Unnormalized"])
         self.reference.setCurrentIndex(int(not options.normalized))
         self.reference.setToolTip("A missing or silent 0° reference leaves a gap.")
         form.addRow("&Reference", self.reference)
-        self.palette_choice = QComboBox()
+        self.palette_choice = Dropdown()
         self.palette_choice.addItems(["Turbo", "Classic"])
         self.palette_choice.setCurrentIndex(int(options.classic))
         form.addRow("&Palette", self.palette_choice)
-        self.span = QComboBox()
+        self.span = Dropdown()
         for span in SPANS:
             self.span.addItem(f"{span} dB", span)
         self.span.setCurrentIndex(SPANS.index(options.span))
@@ -79,7 +79,7 @@ class SonogramSettings(QDialog):
             self.upper.setValue(tops[index])
 
         self.reference.currentIndexChanged.connect(switch)
-        self.range_choice = QComboBox()
+        self.range_choice = Dropdown()
         ranges: list[Limits] = list(RANGES)
         if limits not in ranges:
             ranges.append(limits)
@@ -99,7 +99,7 @@ class SonogramSettings(QDialog):
         self.contours = QCheckBox("Show isobars")
         self.contours.setChecked(options.contours)
         form.addRow(self.contours)
-        self.interval = QComboBox()
+        self.interval = Dropdown()
         for interval in INTERVALS:
             self.interval.addItem(f"{interval} dB", interval)
         self.interval.setCurrentIndex(INTERVALS.index(options.interval))

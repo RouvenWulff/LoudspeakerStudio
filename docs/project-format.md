@@ -9,7 +9,7 @@ File association, recent paths, current workspace, global preferences and
 calculation caches remain outside the project file.
 This separation also applies to the [Phase 7 diagram layout and type
 preferences](product-requirements.md#diagram-configuration). They are
-planned user preferences and add no fields to schema 3. The global E-series
+local preferences and add no fields to the project. The global E-series
 preference, Component Properties height and all splitter proportions likewise
 stay outside the archive. They apply across projects and versions. Angular
 and phase curve visibility is local to the current workspace session.
@@ -21,7 +21,7 @@ top-left scene coordinates and zoom. Copies with the same identifiers
 share a view on that computer. Moving the file to another computer need
 not carry this preference. In its absence, including for older projects,
 use normal zoom and the initial top-left bounds with clearance for legacy
-geometry. No layout is translated. Schema 3 is unchanged.
+geometry. No layout is translated.
 
 ## Application interface
 
@@ -54,11 +54,24 @@ Its `code` distinguishes filesystem errors (`io`, `cleanup`), invalid containers
 identifies an archive member where available. Keep the existing session
 until the entire load succeeds.
 
+## Schema 4
+
+A passive component may carry a `state` string. **Active** is the
+default when omitted. The writer emits **Bypassed** or **Open Circuit**
+only for those states, and selects schema 4 when any version needs one.
+The reader rejects unknown states and state fields on sources or drivers.
+Schemas 1–3 have no state field. They migrate to Active in memory without
+editing the original file. The writer uses schema 3 when every passive
+is Active. Older readers reject schema 4, preventing silent loss of
+electrical changes. All existing graph, measurement, polarity and
+reference records keep their encoding. History, comparisons and temporary
+references never enter the archive or [local recovery](crossover-comparison.md#automatic-local-recovery).
+
 ## Schema 3
 
 The format version is independent of the application release. A file is
 a single uncompressed ZIP with ASCII member names, no archive comment,
-encryption, ZIP64 or extra fields. JSON is UTF-8. All schema fields are
+encryption, ZIP64 or extra fields. JSON is UTF-8. Apart from the schema 4 extension, all fields are
 required, including nullable fields. Use JSON null for missing values.
 Use ordinary UUID strings and the documented enum values. Unknown fields,
 duplicate JSON keys, invalid references, non-finite numbers and unsupported
@@ -66,7 +79,7 @@ versions are errors.
 
 | Member | Contents |
 | --- | --- |
-| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 3, `project_sha256` and `references_sha256` |
+| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 3 or 4, `project_sha256` and `references_sha256` |
 | `project.json` | Project graph and ordered measurement descriptors |
 | `references.json` | Project digest, recording declarations and confirmed assumptions |
 | `samples/N.f64` | One planar numerical payload for measurement index N |
@@ -81,7 +94,7 @@ They do not authenticate authors or prevent deliberate rewriting.
 
 ### Version-local drawings and backward compatibility
 
-The writer emits schema 3. The reader accepts schema 1 with its original
+The reader also accepts schema 1 with its original
 fields and schema 2 with a required `layout` field on each version.
 Schema 3 keeps that layout and requires one additional field on every
 driver element. Its `polarity` is `normal`, `inverted` or null. A null
@@ -99,7 +112,7 @@ meaning. Explicit zero persists independently in each field.
 
 A schema 1 version has no layout. Treat it as null without inserting
 components, Ground, junctions or wires. The same rule applies to explicit
-null in schemas 2 and 3. Show an unrouted inventory in stored order, with component
+null in schemas 2–4. Show an unrouted inventory in stored order, with component
 index i at grid position (9 × ((i mod 3) − 1), 7 × floor(i / 3)) and
 rotation zero. This fallback never changes the circuit or dirty flag.
 Saving preserves null until a real layout is supplied. Older releases
@@ -219,9 +232,8 @@ across engine changes.
 
 ## Spatial preferences
 
-Spatial Calculation Settings are local application preferences. Schema 3
-has no spatial settings field, version extension or associated migration.
-The existing readers for schemas 1–3 are unchanged. Opening, duplicating
+Spatial Calculation Settings are local application preferences. No
+supported schema stores spatial calculation settings. Opening, duplicating
 or switching a version leaves this computer's options in effect. Changing
 them leaves all project archive members and the modified flag untouched.
 For reproducibility, communicate the three selected options separately
