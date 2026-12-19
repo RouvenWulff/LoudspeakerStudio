@@ -70,7 +70,7 @@ def identity() -> tuple[str, str]:
     base, alpha = VERSION.split("a")
     display = f"{base} Alpha {alpha}"
     resource = f"""VSVersionInfo(
- fi=FixedFileInfo(filevers={numbers}, prodvers={numbers}, mask=63,
+ ffi=FixedFileInfo(filevers={numbers}, prodvers={numbers}, mask=63,
  flags=2, OS=0x40004, fileType=1, subtype=0, date=(0,0)),
  kids=[StringFileInfo([StringTable('040904B0', [
  StringStruct('ProductName','{APP}'),

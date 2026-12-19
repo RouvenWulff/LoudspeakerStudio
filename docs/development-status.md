@@ -8,6 +8,10 @@ passed 443 checks and failed nine PDF text checks and two layout checks
 before packaging. The Windows offscreen plugin uses FreeType. Point its
 test process at the runner's installed Fonts directory and verify font
 availability. Keep the native frozen test independent of this setting.
+The [second run](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/50554647835)
+found 56 font families and passed all 454 tests. PyInstaller then rejected
+the version resource. Use the fixed file information parameter `ffi` and
+check the constructor keywords in the portable resource test.
 Require a passing build, artifact inspection, desktop validation and
 redistribution review before external testing.
 

@@ -116,6 +116,7 @@ ProjectSession().save()
 
 
 def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
+    import ast
     import runpy
     import struct
     from zipfile import ZipFile
@@ -128,6 +129,10 @@ def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
     name, resource = build["identity"]()
     assert name == "LoudspeakerStudio-0.1.0-alpha.1-Windows-x64"
     assert "filevers=(0, 1, 0, 1)" in resource and diag.DISPLAY_VERSION in resource
+    # Check the constructor contract even where PyInstaller cannot run.
+    call = ast.parse(resource, mode="eval").body
+    assert isinstance(call, ast.Call)
+    assert {arg.arg for arg in call.keywords} == {"ffi", "kids"}
     ico = build["icon"](root / "assets/logo.png")
     assert struct.unpack_from("<HHH", ico) == (0, 1, 7)
     for i, size in enumerate((16, 24, 32, 48, 64, 128, 256)):
