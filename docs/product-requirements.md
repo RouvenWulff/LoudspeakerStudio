@@ -898,8 +898,8 @@ scientifically calculated tolerance envelopes.
 **Required before release validation is closed.** The independent owner
 checklist left P-46 (intentional recovery discard), P-47 (named recovery),
 P-48 (unnamed recovery) and P-49 (fallback to the second generation)
-untested. Run them in isolation with disposable data and verify the
-originals remain unchanged. See the [owner results](phase-75-acceptance.md#owner-results-and-focused-retest).
+untested during native review. [Isolated automated checks](windows-alpha.md#recovery-and-file-safety)
+now exercise all four with disposable data and verify unchanged originals. See the [owner results](phase-75-acceptance.md#owner-results-and-focused-retest).
 
 Also verify project portability for both [schema 3](project-format.md#schema-3)
 and [schema 4](project-format.md#schema-4). Use an all-active version set
@@ -918,8 +918,8 @@ and one with a passive state override respectively.
    independence from absolute paths and external files, and avoid
    disclosing private paths. Record results for each schema and machine.
 
-These checks remain open. Limit portability claims to configurations
-actually demonstrated on another computer.
+[Automated transfers](windows-alpha.md#single-file-transfer) cover both schemas
+in fresh processes. Cross-machine and Windows desktop verification remain open.
 
 ### Spatial settings and Directivity in Phase 7.1.4
 

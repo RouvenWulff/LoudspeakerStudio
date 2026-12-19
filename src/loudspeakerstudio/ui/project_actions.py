@@ -45,12 +45,15 @@ class ProjectActions:
         session: ProjectSession,
         menu: QMenu,
         finish: Callable[[], None],
+        settings: QSettings | None = None,
     ) -> None:
         self.finish = finish
         self.parent = parent
         self.session = session
         self.menu = menu
-        self.settings = QSettings(APP_NAME, APP_NAME)
+        self.settings = (
+            settings if settings is not None else QSettings(APP_NAME, APP_NAME)
+        )
         self._prompting = False
         self._rebuild()
 

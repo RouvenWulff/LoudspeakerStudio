@@ -1,0 +1,55 @@
+name: Windows Alpha (portable x64)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  portable:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13.17"
+          architecture: x64
+      - name: Create isolated build environment
+        run: |
+          python -m venv .venv
+          "$env:GITHUB_WORKSPACE\.venv\Scripts" >> $env:GITHUB_PATH
+      - name: Install pinned tools
+        run: >-
+          python -m pip install pip==26.3.1 &&
+          python -m pip install --only-binary=:all: --group windows-build
+      - name: Install application and test dependencies
+        run: >-
+          python -m pip install --only-binary=:all: --group dev &&
+          python -m pip install --no-build-isolation --no-deps --editable . &&
+          python -m pip check &&
+          python -m pip list
+      - name: Exercise Windows data paths, simulation, recovery and UI
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: >-
+          python -m pytest -q -rs -W error
+          tests/test_alpha.py tests/test_portable_alpha.py tests/test_project_files.py
+          tests/test_recovery.py tests/test_file_management.py tests/test_editing.py
+          tests/test_network.py tests/test_acoustic.py tests/test_summation.py
+          tests/test_group_delay.py tests/test_spinorama.py tests/test_sonogram.py
+          tests/test_bom.py tests/test_export.py tests/test_packages.py
+      - name: Freeze, extract, run the packaged GUI and hash the tested ZIP
+        run: python tools/windows/windows_bundle.py
+      - name: Upload build outputs for review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-alpha-build-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist/alpha/
+          if-no-files-found: error
+          compression-level: 0

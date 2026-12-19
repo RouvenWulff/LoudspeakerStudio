@@ -63,7 +63,11 @@ reliability, data safety, usability defects, distribution and release work.
 
 ### 7.6-A — Independent scientific validation
 
-Reconcile the outstanding [Phase 4.4 comparisons](simulation-workspace.md#phase-44--deferred-validation)
+Before publication, use the [independent analytical checks](windows-alpha.md#scientific-evidence)
+for physical consistency and investigate discrepancies. No new science,
+phase reconstruction or numerical threshold changes are part of this work.
+
+**After publication**, reconcile the outstanding [Phase 4.4 comparisons](simulation-workspace.md#phase-44--deferred-validation)
 with VituixCAD and other suitable independent references. Use identical
 measurements and equivalent networks, driver properties, voltage, level
 references, distance, delay and polarity. Keep measured phase authoritative.
@@ -89,7 +93,7 @@ numerical tolerances regardless of agreement.
   operations. Verify integrity across Save, Save As, reopening, version
   and project switches, Undo and Redo.
 - Exercise worker cancellation, stale results and shutdown under load.
-  Observe native memory over long sessions, especially previously observed
+  Continue native memory observation during Alpha, especially previously observed
   resident memory growth during diagram changes and the additional cost
   of [high-resolution sonograms](adaptive-sonograms.md). The cause and
   long-term behavior remain open.
@@ -97,23 +101,27 @@ numerical tolerances regardless of agreement.
 ### 7.6-C — Version information and diagnostics
 
 Identify version, build and appropriate Git revision clearly in About.
-Generate minimal privacy-conscious diagnostics locally at the user's
-request. Allow review before sharing. Never automatically transmit
+Keep bounded local exception logs. Let users copy system information
+on request and review both before sharing. Never automatically transmit
 projects, measurements, reports or telemetry.
 
 ### 7.7 — Preparation and publication
 
-- **7.7-A Distribution.** Package standalone builds. Verify installation
-  and startup without developer tools on Apple Silicon macOS, Intel macOS
-  where supported, Windows and Linux. Check platform distribution rules,
-  dependencies, licensing, application identity, icons and version details.
-  Claim support only where verified.
+- **7.7-A Distribution.** The [first external Alpha](windows-alpha.md)
+  targets **portable Windows x64 only**, for Windows 10 (1809 or later
+  subject to bundled dependency checks) and Windows 11. Verify standalone
+  startup without developer tools, platform rules, dependencies, licenses,
+  branding and version identity. Defer macOS and Linux packages while
+  retaining cross-platform source and CI coverage. Claim support only
+  where verified.
 - **7.7-B Tester preparation.** Provide concise installation and first-use
   guides, limitations, feedback and issue instructions, release notes,
-  licenses and attribution. Include an example project with measurement
-  data explicitly authorized for distribution.
-- **7.7-C Publication.** Target **January 2027**, conditional on successful
-  validation and packaging. Invite experienced designers to develop a
+  licenses and attribution. Use the [German guide](windows-alpha-de.md).
+  Include an example only when suitable authorized data is available.
+  A new demonstration project is optional for Alpha 1.
+- **7.7-C Publication.** Target **20 December 2026** for 0.1.0 Alpha 1,
+  conditional on validation, packaging and distribution clearance.
+  The intended tag is `v0.1.0-alpha.1`. Invite experienced designers to develop a
   real crossover with their projects and measurements, reproduce existing
   designs where useful and compare with familiar tools. Ask for unexpected
   scientific results, usability issues and missing capabilities. The full

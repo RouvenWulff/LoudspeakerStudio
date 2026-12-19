@@ -30,7 +30,9 @@ The remaining four skips are **P-46** intentional recovery discard,
 **P-47** named project recovery, **P-48** unnamed project recovery and
 **P-49** fallback to the second recovery generation. Carry all four into
 [Phase 7.6-B](product-requirements.md#phase-76-b-verification) with isolated
-scratch data. No recovery pass is inferred from this review.
+scratch data. No recovery pass is inferred from this review. [Later
+automated coverage](windows-alpha.md#recovery-and-file-safety) is separate
+from the original native checklist.
 
 ## Zoom measurements
 

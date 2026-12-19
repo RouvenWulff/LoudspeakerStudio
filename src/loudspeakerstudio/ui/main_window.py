@@ -4,7 +4,7 @@ import sys
 from collections.abc import Callable
 from html import escape
 
-from PySide6.QtCore import QMetaObject, QObject, QSize, Qt, QTimer, Slot
+from PySide6.QtCore import QMetaObject, QObject, QSettings, QSize, Qt, QTimer, Slot
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import Capacitor, DriverElement, Inductor, Resistor
 
+from . import support
 from .about import AboutDialog
 from .appearance import (
     APP_NAME,
@@ -106,7 +107,12 @@ class _ProjectName(QLabel):
 class MainWindow(QMainWindow):
     """Project commands, presentation state and confirmation of destructive edits."""
 
-    def __init__(self, session: ProjectSession | None = None) -> None:
+    def __init__(
+        self,
+        session: ProjectSession | None = None,
+        *,
+        settings: QSettings | None = None,
+    ) -> None:
         super().__init__()
         self.session = session or ProjectSession()
         self.recovery: Recovery | None = None
@@ -116,7 +122,7 @@ class MainWindow(QMainWindow):
         if self.logo.isNull():
             raise RuntimeError(f"Unable to load {APP_NAME} logo from {LOGO}")
         self.setWindowIcon(QIcon(self.logo))
-        self._menus()
+        self._menus(settings)
         self._header()
         self.splitter = QSplitter(Qt.Orientation.Horizontal)
         self.splitter.setChildrenCollapsible(False)
@@ -208,7 +214,7 @@ class MainWindow(QMainWindow):
         action.triggered.connect(callback)
         return action
 
-    def _menus(self) -> None:
+    def _menus(self, settings: QSettings | None) -> None:
         file = self.menuBar().addMenu("&File")
         self.new_action = self._action("New Project", self._new_project)
         self.new_action.setShortcut(QKeySequence.StandardKey.New)
@@ -219,7 +225,7 @@ class MainWindow(QMainWindow):
         file.addAction(self.open_action)
         self.recent_menu = file.addMenu("Open Recent")
         self.files = ProjectActions(
-            self, self.session, self.recent_menu, self._finish_edits
+            self, self.session, self.recent_menu, self._finish_edits, settings
         )
         file.addSeparator()
         self.save_action = self._action("Save Project", self.files.save)
@@ -300,7 +306,14 @@ class MainWindow(QMainWindow):
         versions.addActions(self.version_actions)
         about = self._action(f"About {APP_NAME}", self._about)
         about.setMenuRole(QAction.MenuRole.AboutRole)
-        self.menuBar().addMenu("&Help").addAction(about)
+        help_menu = self.menuBar().addMenu("&Help")
+        help_menu.addAction(about)
+        help_menu.addAction(
+            self._action("Copy System Information", support.copy_system_info)
+        )
+        help_menu.addAction(
+            self._action("Open Diagnostics Folder", lambda: support.show_folder(self))
+        )
 
     def _header(self) -> None:
         self.toolbar = QToolBar("Workspace", self)

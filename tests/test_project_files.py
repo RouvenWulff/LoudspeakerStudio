@@ -733,3 +733,34 @@ def test_symbol_polarity_schema(tmp_path: Path, case: str) -> None:
     _write(path, files)
     with pytest.raises(PersistenceError):
         load_project(path)
+
+
+def test_disk_full_and_unexpected_read_failure(tmp_path: Path) -> None:
+    import errno
+    from unittest.mock import patch
+
+    s = ProjectSession(validation_project([]))
+    target = tmp_path / "Sicherung #1.lss"
+    s.save(target)
+    original = target.read_bytes()
+    s.rename_project("Keep unsaved work")
+    before = s.state()
+    with (
+        patch.object(os, "fsync", side_effect=OSError(errno.ENOSPC, "full")),
+        pytest.raises(PersistenceError),
+    ):
+        s.save()
+    assert target.read_bytes() == original and list(tmp_path.iterdir()) == [target]
+    with (
+        patch(
+            "loudspeakerstudio.application.session.load_project",
+            side_effect=RuntimeError("unexpected"),
+        ),
+        pytest.raises(RuntimeError, match="unexpected"),
+    ):
+        s.open_project(target, lambda: pytest.fail("Unexpected save prompt"))
+    assert s.state() == before and s.modified and s.path == target
+    s.undo()
+    assert not s.modified
+    s.redo()
+    assert s.modified and s.state() == before

@@ -1,0 +1,185 @@
+# Windows x64 Alpha 1 preparation
+
+The [roadmap](product-vision.md#standalone-external-alpha) limits the first
+package to Windows x64. Publication, a release tag, signing and changes to
+the existing CI matrix are outside this preparation. No measured example
+project is tracked for redistribution. The [German tester guide](windows-alpha-de.md)
+uses designers' own data. Keep the synthetic smoke fixture internal.
+
+## Scientific evidence
+
+- The [network regressions](../tests/test_network.py) use circuit laws,
+  independent branch and mesh solutions, resistive dividers, first-order
+  RC and RL filters, series resonance, LC crossovers, complex measured
+  loads, notches and Zobel compensation. Keep the [solver limits](network-solver.md)
+  and all extreme cases. [State tests](../tests/test_editing.py) cover
+  exact node contraction, branch removal and invalid source shorts.
+- The [acoustic](../tests/test_acoustic.py) and [summation](../tests/test_summation.py)
+  tests cover calibrated and relative voltage, individual complex transfers,
+  gain, timing, polarity, constructive addition, cancellation, unavailable
+  measurements and undefined phase. Twice the coherent pressure gives
+  20 log10(2) dB, approximately 6.0206 dB, provided the reference is unchanged.
+- The additional [two-way check](../tests/test_portable_alpha.py) combines
+  real importer paths, lossy second-order filters, reactive driver loads,
+  gain, measured phase and simultaneous state overrides. With s = j2πf,
+  a branch uses an inductor DCR + sL and a capacitor ESR + 1/(sC).
+  Reduce the shunt and driver by adding their admittances. Divide that
+  parallel impedance by the full branch impedance to obtain the complex
+  voltage ratio. Sum branch admittances for input impedance. Add both
+  filtered pressures coherently at 2.83 V RMS, using 20 µPa as the SPL
+  reference. Bypassing the series coil and opening the shunt capacitor
+  leave exactly the woofer load. Compare complex arrays using the existing
+  network relative bound of 2 × 10⁻¹² and zero absolute floor.
+- [Conventional delay](../tests/test_group_delay.py) includes pure delays,
+  irregular grids, wraps, gaps and unresolved notches. [Spatial tests](../tests/test_spinorama.py)
+  include independently weighted isotropic and dipole cases. [Sonograms](../tests/test_sonogram.py)
+  preserve angular support, normalization, nulls and missing data.
+  Measured phase remains preferred. Preserve the [reconstruction research](group-delay.md#boundary-experiments)
+  outside production delay.
+- A coverage gap motivated the combined test. No numerical changes are
+  justified by this review. The Apple Silicon extended-precision skips are
+  platform limitations. Insufficient angular support is a model limitation.
+  The earlier [phase observation](simulation-workspace.md#phase-44--deferred-validation)
+  remains unresolved. Investigate conventions and numerical evidence during
+  the post-publication VituixCAD comparison.
+
+## Single-file transfer
+
+[Project storage](project-format.md) embeds the graph, driver settings,
+versions and assignments, source bytes, base filenames, import interpretation,
+measured frequency, levels or impedance magnitudes and optional phases,
+angles, planes and recording declarations. Samples use little-endian
+binary64. ZIP member names use forward slashes and internal indices.
+The file reader uses neither source directories nor a driver library.
+Recovery metadata may contain a local absolute path in a separate journal.
+
+[Transfer tests](../tests/test_portable_alpha.py) import eight synthetic
+files for two drivers in a temporary directory, including non-ASCII names
+and spaces. Two versions share the woofer and use independent tweeter
+definitions. The tests include DCR, ESR, tolerance, gain and driver data.
+They copy only the schema 3 or 4 project, remove the synthetic sources,
+check for leaked directory names and open the copy in an isolated Python
+process with empty user directories. No GUI preferences or warm caches
+participate. The comparison covers original bytes, metadata, samples,
+versions, complex input impedance, both transfers, individual responses
+and coherent sums at H0°, H30° and V30°. After editing a capacitor the
+response must change, then reproduce from another fresh process.
+
+This demonstrates single-file continuation under the tested runtime.
+Settings such as symmetry, rear estimation, local presentation and transient
+references are separate. Match analysis settings when comparing results.
+Original file headers, names, notes and user-entered text can disclose
+private information even without a path dependency. Check before sharing.
+Transfer a real authorized copy in both directions between machines before
+claiming cross-OS equivalence. Windows runner tests repeat the local round
+trip using Windows paths. They cannot establish this cross-machine result.
+
+## Recovery and file safety
+
+[Recovery tests](../tests/test_recovery.py) isolate all journals. P-46
+closes with explicit discard, then checks the next startup. P-47 and P-48
+exercise named and unnamed recovery with Save As, cancellation, driver
+and version identity and preservation of the saved file. P-49 abandons
+a child process lock after three writes and checks the older generation
+when the newest project is absent, truncated or has malformed metadata.
+Invalid non-null paths, including empty containers, must not become unnamed
+projects. Validate the timestamp before displaying an offer. This automated
+evidence does not change the [original native counts](phase-75-acceptance.md).
+
+[Archive tests](../tests/test_project_files.py) and [desktop workflows](../tests/test_file_management.py)
+exercise strict schemas, invalid numbers and references, incomplete data,
+denied flush or replacement, storage exhaustion, cancellation and nested
+saves. The writer flushes, closes and validates a sibling temporary file
+before replacement. The session validates before replacement of live state.
+An unexpected loader exception preserves that state. Recovery locks are
+per session. No software guarantee covers physical disk loss.
+
+Reused regression coverage includes [stale results and shutdown](../tests/test_spatial_workspace.py),
+[active sonogram refinement](../tests/test_adaptive_sonogram.py),
+[version comparisons and replacement](../tests/test_comparison.py) and
+[history](../tests/test_editing.py). Previous [native memory findings](adaptive-sonograms.md#memory)
+show higher storage demand at high resolution and unexplained resident
+growth during diagram changes. No long-term ceiling has been established.
+Continue observation during Alpha without treating short tests as proof.
+
+## Identity and local diagnostics
+
+The installed version derives from [project metadata](../pyproject.toml).
+Refresh an editable installation after changing that version. Source runs
+show Development. Packaged runs use bundled build metadata with the job
+number, attempt and revision. No Git client is consulted at runtime.
+About shows the existing wordmark, release identity and runtime details.
+Help provides **Copy System Information** and **Open Diagnostics Folder**.
+
+Errors from application logging and uncaught Python exceptions go to
+errors.log under Qt's per-user AppLocalDataLocation/Diagnostics. Two
+rotated generations of approximately 256 KiB each supplement the current
+file. Use exception classes and application module, function and line
+numbers. Omit messages, locals, source text, personal paths and project
+contents. Review locally before sharing. There are no automatic uploads.
+Ordinary edits do not write log records. Locked or unwritable storage may
+prevent logging. Native faults and failures before Python initialization
+may leave no diagnostic record.
+
+## Manual Windows build
+
+1. After separate approval, commit the reviewed files and publish the
+   workflow on the default branch. [Manual dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+   requires it there. Choose **Actions → Windows Alpha (portable x64) →
+   Run workflow** on the approved revision of main.
+2. The [workflow](../.github/workflows/windows-alpha.yml) uses a clean
+   [Windows Server 2025 x64 runner](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md)
+   with read-only repository permission. The selected CPython 3.13.17
+   was available in the [Windows tool manifest](https://github.com/actions/python-versions/blob/main/versions-manifest.json)
+   at review. The local Apple Silicon run uses 3.13.18. Keep the pinned
+   windows-build group separate from normal desktop dependencies.
+3. [PyInstaller](https://pypi.org/project/pyinstaller/6.22.3/) runs on
+   Windows only, in windowed one-directory mode. The [builder](../tools/windows/windows_bundle.py)
+   derives the icon sizes from the approved wordmark and embeds product
+   and file versions. It collects the Qt platform plugin, shared libraries,
+   application metadata and assets. The workflow never publishes a release.
+4. A fresh extraction in an unrelated Unicode directory runs the actual
+   executable with only system search paths, no Python or developer
+   environment and a 120-second timeout. The [smoke test](../tools/windows/smoke.py)
+   starts native Qt with a hidden window, synthetic project and private
+   INI file, checks SciPy and NumPy, saves and reloads, waits for diagrams,
+   checks electrical and acoustic results, renders PNG, PDF and BOM, then
+   closes. Require exit zero and the expected frozen identity and platform.
+5. Download the outer windows-alpha-build artifact. Extract its inner
+   `LoudspeakerStudio-0.1.0-alpha.1-Windows-x64.zip`, adjacent .sha256
+   and build.json. Match the revision to the approved commit and compare
+   the checksum before desktop tests. A checksum alone cannot authenticate
+   an unsigned build.
+
+## Distribution gates
+
+- **Build gate.** Resolve any runner, plugin, DLL, calculation, storage or
+  executable test failure. A source smoke test cannot qualify a binary.
+- **Compatibility.** [Qt 6.12](https://doc.qt.io/qt-6.12/windows.html)
+  lists Windows 10 1809+ and Windows 11 on x64. [Python 3.13](https://docs.python.org/3.13/using/windows.html)
+  and [PyInstaller](https://pyinstaller.org/en/latest/requirements.html)
+  have lower documented floors. Package availability for win_amd64 was
+  checked via PyPI and pip resolution. Wheel tags cannot prove the OS
+  floor of every transitive DLL. Test the actual package on clean Windows
+  10 and 11 x64 desktops with standard user permissions, no Python,
+  offline operation and a read-only application folder. Exercise scaling,
+  themes, icons, Ctrl shortcuts, native file dialogs, Unicode paths,
+  locked destinations, restart and recovery, scientific plots, high
+  resolution sonograms and exported files. Check runtime DLL availability
+  without development tools. Server tests do not establish desktop support.
+- **Before sharing.** Inspect the final file inventory and [notices](../tools/windows/THIRD-PARTY.md).
+  Include the project license, Python terms, wheel notices, LGPL text and
+  [PyInstaller exception](https://www.pyinstaller.org/en/stable/license.html).
+  Keep Qt DLLs replaceable. Reconcile actual Qt modules, plugins and
+  embedded third-party notices against the [Qt inventory](https://doc.qt.io/qt-6.12/licensing.html).
+  Check [Qt for Python terms](https://doc.qt.io/qtforpython-6/),
+  [source and relinking obligations](https://www.qt.io/development/open-source-lgpl-obligations),
+  [GPL section 6](../LICENSE) and
+  [Microsoft runtime redistribution rights](https://learn.microsoft.com/en-us/cpp/windows/choosing-a-deployment-method).
+  Provide access to exact corresponding sources and build scripts alongside
+  binary distribution. Do not rely on an upstream homepage or a private
+  repository inaccessible to recipients. Include any missing copyright
+  notices and runtime terms before providing the package to testers.
+- **Known limitations.** No signing configuration was found in the repository.
+  The planned Alpha is unsigned. Keep Windows security protections enabled.
+  Signing and other platform packages are separate future decisions.

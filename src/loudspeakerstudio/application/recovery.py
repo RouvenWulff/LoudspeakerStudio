@@ -46,12 +46,27 @@ class Journal:
         for folder in entries:
             try:
                 meta = json.loads((folder / "info.json").read_text(encoding="utf-8"))
-                original = Path(meta["path"]) if meta["path"] else None
-                if original and not original.is_absolute():
+                name = meta["path"]
+                if name is not None and (
+                    not isinstance(name, str)
+                    or "\x00" in name
+                    or not Path(name).is_absolute()
+                ):
                     continue
+                original = Path(name) if name is not None else None
                 stamp = datetime.fromisoformat(meta["time"])
+                # Validate the local time before offering this generation.
+                stamp = stamp.astimezone()
                 project, owner = load_project(folder / "project.lss")
-            except (OSError, ValueError, TypeError, KeyError, PersistenceError):
+            except (
+                OSError,
+                ValueError,
+                TypeError,
+                KeyError,
+                OverflowError,
+                RecursionError,
+                PersistenceError,
+            ):
                 continue
             if latest is None:
                 latest = Point(State.read(project, owner), original, stamp)

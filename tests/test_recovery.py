@@ -145,3 +145,109 @@ def test_pending(qtbot: QtBot, tmp_path: Path, close: bool) -> None:
     assert latest and latest.state.project.name == "Second"
     s.new_project()
     assert not folder.exists()
+
+
+def test_discard_on_close_cannot_resurrect(qtbot: QtBot, tmp_path: Path) -> None:
+    """P-46. Use the actual window close and subsequent startup paths."""
+    from PySide6.QtWidgets import QMessageBox
+
+    s = ProjectSession(fixture(1, [AX]))
+    original = tmp_path / "saved.lss"
+    s.save(original)
+    data = original.read_bytes()
+    w = show(qtbot, s)
+    r = Recovery(w, tmp_path)
+    w.recovery = r
+    s.rename_project("Discarded")
+    r.tick()
+    qtbot.waitUntil(lambda: r.job is None)
+    assert r.journal and r.journal.latest()
+    with patch.object(
+        QMessageBox, "exec", return_value=QMessageBox.StandardButton.Discard
+    ):
+        assert w.close()
+    assert original.read_bytes() == data
+    fresh = show(qtbot, ProjectSession())
+    manager = Recovery(fresh, tmp_path)
+    fresh.recovery = manager
+    with patch.object(manager, "_offer") as offer:
+        manager.startup()
+        offer.assert_not_called()
+    assert not list(tmp_path.glob("session-*"))
+    assert fresh.close()
+
+
+@pytest.mark.parametrize("damage", ["missing", "truncated", "metadata", "invalid_path"])
+def test_restart_after_interruption(qtbot: QtBot, tmp_path: Path, damage: str) -> None:
+    """P-47 to P-49. Abandon a real lock and fall back after rotation."""
+    import subprocess
+    import sys
+
+    state = ProjectSession(fixture(2, [AX]))
+    state.duplicate_version()
+    project = tmp_path / "Quelle ä.lss"
+    state.save(project)
+    initial = project.read_bytes()
+    named = damage in ("missing", "metadata")
+    subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            """
+import os,sys
+from pathlib import Path
+from PySide6.QtCore import QCoreApplication, QLockFile
+from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.application.recovery import Journal
+app=QCoreApplication([])
+claim=QLockFile("session-interrupted.lock")
+assert claim.tryLock(0)
+s=ProjectSession()
+s.open_project(Path(sys.argv[1]))
+journal=Journal(Path("session-interrupted"))
+for i in range(3):
+    s.rename_project(str(i))
+    journal.write(s.state(),s.path if sys.argv[2]=="named" else None)
+os._exit(0)
+""",
+            str(project),
+            "named" if named else "unnamed",
+        ],
+        cwd=tmp_path,
+        check=True,
+        timeout=30,
+    )
+    path = tmp_path / "session-interrupted"
+    newest, older = Journal(path).generations()
+    if damage == "missing":
+        (newest / "project.lss").unlink()
+    elif damage == "truncated":
+        (newest / "project.lss").write_bytes(b"PK")
+    elif damage == "metadata":
+        (newest / "info.json").write_text("{")
+    else:
+        (newest / "info.json").write_text(
+            '{"path":[],"time":"2026-01-01T00:00:00+00:00"}'
+        )
+    assert older.is_dir()
+    s = ProjectSession()
+    w = show(qtbot, s)
+    manager = Recovery(w, tmp_path)
+    with patch.object(manager, "_offer", return_value="recover") as prompt:
+        manager.startup()
+        assert prompt.call_args.args[0].original == (project if named else None)
+    w.recovery = manager
+    assert s.modified and s.path is None and s.project.name == "1"
+    assert s.project.project_id == state.project.project_id
+    assert s.project.crossover_versions == state.project.crossover_versions
+    assert [d.driver_id for d in s.project.drivers] == [
+        d.driver_id for d in state.project.drivers
+    ]
+    assert s.simulation.current.acoustic and s.simulation.current.acoustic.total
+    with patch.object(w.files, "choose_save", return_value=None):
+        assert not w.files.save() and s.modified and path.exists()
+    with patch.object(w.files, "choose_save", return_value=tmp_path / "copy.lss"):
+        assert w.files.save()
+    assert project.read_bytes() == initial and not path.exists()
+    assert w.close()

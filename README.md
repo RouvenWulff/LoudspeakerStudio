@@ -62,7 +62,9 @@ inside the activated environment before installing the group.
 The `dev` group includes `runtime`. Use `--group runtime` alone to omit
 development tools. The editable install links the `loudspeakerstudio` distribution to
 [`src/loudspeakerstudio/`](src/loudspeakerstudio/) so Python source changes take effect
-without reinstalling. Install the dependency group separately as shown above.
+without reinstalling. Refresh the editable installation when project
+metadata such as the version changes. Install the dependency group separately
+as shown above.
 Git ignores `.venv/`.
 
 See the [architecture guide](docs/architecture.md) for package responsibilities,
@@ -414,8 +416,10 @@ LoudspeakerStudio is currently in early development.
 
 The owner [accepted 7.5-A and B](docs/phase-75-acceptance.md) on Apple
 Silicon macOS. Ordinary feature development is frozen for the external
-Alpha. See the [roadmap and backlog](docs/product-vision.md) for validation,
-distribution and the conditional January 2027 publication target.
+Alpha. [Windows x64 preparation](docs/windows-alpha.md) targets a portable
+0.1.0 Alpha 1. See the [German tester guide](docs/windows-alpha-de.md)
+and [roadmap and backlog](docs/product-vision.md). The distribution
+target does not establish desktop compatibility or release availability.
 
 With Measurement Cursor off, rest on a highlighted
 curve for about 550 ms for [curve identification](docs/ui-design-guidelines.md#delayed-curve-identification).

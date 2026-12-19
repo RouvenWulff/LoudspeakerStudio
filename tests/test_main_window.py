@@ -94,6 +94,8 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication
 from pathlib import Path
 from loudspeakerstudio.ui import project_actions, recovery
+from loudspeakerstudio.ui import support
+support.directory = lambda: Path.cwd() / 'Diagnostics'
 recovery.directory = lambda: Path.cwd() / "Recovery"
 project_actions.QSettings = lambda *_: QSettings("ui.ini", QSettings.Format.IniFormat)
 app = QApplication([])

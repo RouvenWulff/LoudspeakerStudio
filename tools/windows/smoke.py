@@ -1,0 +1,150 @@
+"""Drive real desktop code with isolated storage and synthetic inputs only."""
+
+import json
+import logging
+import sys
+from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from time import monotonic
+
+import numpy as np
+from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
+from PySide6.QtGui import QImage
+from scipy.special import expit  # type: ignore[import-untyped]
+
+from loudspeakerstudio import diagnostics
+from loudspeakerstudio.__main__ import application
+from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.application.simulation import Confirmation
+from loudspeakerstudio.dev_crossover import validation_project
+from loudspeakerstudio.models import (
+    AcousticMeasurement,
+    ImpedanceMeasurement,
+    MeasurementPlane,
+)
+from loudspeakerstudio.ui.bom_dialog import BillDialog
+from loudspeakerstudio.ui.graphics_dialog import GraphicsDialog
+from loudspeakerstudio.ui.main_window import MainWindow
+from loudspeakerstudio.ui.recovery import Recovery
+
+
+def exercise(root: Path) -> None:
+    if expit(0.0) != 0.5:
+        raise RuntimeError("SciPy native extension")
+    project = validation_project([])
+    for driver in project.drivers:
+        definition = replace(
+            driver.definition,
+            acoustic_measurements=[
+                AcousticMeasurement(
+                    [20, 20000],
+                    [82, 82],
+                    [0, 0],
+                    plane=MeasurementPlane.HORIZONTAL,
+                    angle_deg=0,
+                )
+            ],
+            impedance_measurement=ImpedanceMeasurement([20, 20000], [8, 8], [0, 0]),
+        )
+        project = project.update_driver(replace(driver, definition=definition))
+    session = ProjectSession(project)
+    session.simulation.refresh(project)
+    session.simulation.confirm(project, Confirmation(compatible=True))
+    file = root / "Übertragung 1.lss"
+    session.save(file)
+    session.new_project()
+    if (
+        not session.open_project(file)
+        or session.project.project_id != project.project_id
+    ):
+        raise RuntimeError("Project round trip")
+    window = MainWindow(
+        session, settings=QSettings(str(root / "test.ini"), QSettings.Format.IniFormat)
+    )
+    window.recovery = Recovery(window, root / "Recovery")
+    window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    window.show()
+    try:
+        limit = monotonic() + 30
+        c = window.results
+        while c.busy or c.maps.busy or c.overlays.running:
+            if monotonic() > limit:
+                raise TimeoutError("Diagram publication")
+            loop = QEventLoop()
+            QTimer.singleShot(20, loop.quit)
+            loop.exec()
+        current = session.simulation.current
+        if not (
+            window.diagrams.plots
+            and window.results.spl.curves
+            and current.electrical
+            and current.acoustic
+            and current.acoustic.total
+        ):
+            raise RuntimeError("Missing simulation or diagram")
+        if not (
+            np.all(np.isfinite(current.electrical.input_impedance_ohm))
+            and np.all(np.isfinite(current.acoustic.total.values))
+        ):
+            raise RuntimeError("Invalid simulation")
+        graphic = GraphicsDialog(window)
+        try:
+            graphic.content.setCurrentIndex(1)
+            graphic.diagram.setCurrentText("SPL")
+            art = graphic.composition()
+            if QImage.fromData(art.encode(False)).isNull():
+                raise RuntimeError("PNG export")
+            if not art.encode(True).rstrip().endswith(b"%%EOF"):
+                raise RuntimeError("PDF export")
+        finally:
+            graphic.reject()
+        bill = BillDialog(window)
+        try:
+            bill.format.setCurrentText("PDF")
+            if not bill.encode().startswith(b"%PDF"):
+                raise RuntimeError("BOM export")
+        finally:
+            bill.reject()
+    finally:
+        if not window.close():
+            raise RuntimeError("Window shutdown")
+
+
+def run() -> int:
+    app = application()
+    app.setQuitOnLastWindowClosed(False)
+    with TemporaryDirectory() as temp:
+        root = Path(temp)
+        handler = diagnostics.install(root / "Diagnostics")
+
+        def verify() -> None:
+            try:
+                exercise(root)
+            except Exception:
+                logging.exception("Smoke failed")
+                app.exit(1)
+            else:
+                app.exit(0)
+
+        QTimer.singleShot(0, verify)
+        result = app.exec()
+        errors = root / "Diagnostics" / diagnostics.LOG_NAME
+        handler.close()
+        if errors.exists() or handler.failed:
+            if sys.stderr and errors.exists():
+                print(errors.read_text(encoding="utf-8"), file=sys.stderr)
+            return 1
+        if result:
+            return result
+        with Path("smoke.json").open("x", encoding="utf-8") as file:
+            json.dump(
+                {
+                    "version": app.applicationVersion(),
+                    "platform": app.platformName(),
+                    "frozen": bool(diagnostics.bundle()),
+                    "build": diagnostics.build_id(),
+                },
+                file,
+            )
+    return 0

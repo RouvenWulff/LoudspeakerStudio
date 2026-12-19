@@ -1,0 +1,166 @@
+"""Alpha identity, privacy boundary and release entry point contracts."""
+
+import json
+import logging
+import os
+import subprocess
+import sys
+from pathlib import Path
+from unittest.mock import patch
+
+from PySide6.QtGui import QAction, QDesktopServices
+from pytestqt.qtbot import QtBot
+from test_component_properties import show
+
+from loudspeakerstudio import diagnostics as diag
+from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.ui import support
+from loudspeakerstudio.ui.about import AboutDialog
+
+
+def test_build_identity(tmp_path: Path, qtbot: QtBot) -> None:
+    assert diag.VERSION == "0.1.0a1" and diag.DISPLAY_VERSION == "0.1.0 Alpha 1"
+    assert diag.build_id() == "Development"
+    w = show(qtbot, ProjectSession())
+    with patch.object(sys, "_MEIPASS", str(tmp_path), create=True):
+        assert diag.build_id() == "Unknown package"
+        data = {"version": diag.VERSION, "revision": "a" * 40, "run": "1337.1"}
+        metadata = tmp_path / "build.json"
+        metadata.write_text(json.dumps(data))
+        about = AboutDialog(w, w.logo, w._theme)
+        assert diag.DISPLAY_VERSION in about.version.text()
+        assert "Windows x64 #1337.1 · aaaaaaaaaaaa" in about.technical.text()
+        assert "PySide6" in about.technical.text()
+        with (
+            patch.object(support, "directory", return_value=tmp_path),
+            patch.object(QDesktopServices, "openUrl", return_value=True) as open_url,
+        ):
+            action = next(
+                a
+                for a in w.findChildren(QAction)
+                if a.text() == "Open Diagnostics Folder"
+            )
+            action.trigger()
+            assert Path(open_url.call_args.args[0].toLocalFile()) == tmp_path
+        metadata.write_text('{"run": "secret"}')
+        assert diag.build_id() == "Unknown package"
+
+
+def test_privacy_rotation_and_write_failure(tmp_path: Path) -> None:
+    target = tmp_path / diag.LOG_NAME
+    log = diag.ErrorLog(target)
+    log.maxBytes = 750
+    logger = logging.Logger("isolated")
+    logger.addHandler(log)
+    logger.warning("no disk activity")
+    assert not target.exists()
+    for _ in range(12):
+        try:
+            ProjectSession().save()
+        except ValueError:
+            logger.exception("secret %s", tmp_path)
+    log.close()
+    assert not log.failed and len(list(tmp_path.iterdir())) == 3
+    for path in tmp_path.iterdir():
+        data = path.read_text(encoding="utf-8")
+        assert "secret" not in data and str(tmp_path) not in data
+        assert "Choose a project" not in data
+        assert "ValueError" in data and "session.save:" in data and diag.VERSION in data
+    blocked = diag.ErrorLog(target / "invalid")
+    logger.handlers = [blocked]
+    logger.error("private")
+    assert blocked.failed
+    blocked.close()
+
+
+def test_source_smoke(tmp_path: Path) -> None:
+    entry = Path(__file__).resolve().parents[1] / "tools/windows/launcher.py"
+    subprocess.run(
+        [sys.executable, str(entry), "--internal-smoke-test"],
+        env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
+        cwd=tmp_path,
+        check=True,
+        timeout=75,
+    )
+    data = json.loads((tmp_path / "smoke.json").read_text())
+    assert data == {
+        "version": diag.VERSION,
+        "build": "Development",
+        "platform": "offscreen",
+        "frozen": False,
+    }
+
+
+def test_uncaught_error_without_console(tmp_path: Path) -> None:
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            """
+from loudspeakerstudio.diagnostics import install
+from loudspeakerstudio.application.session import ProjectSession
+from pathlib import Path
+install(Path.cwd())
+ProjectSession().save()
+""",
+        ],
+        cwd=tmp_path,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=20,
+    )
+    assert result.returncode != 0
+    data = (tmp_path / diag.LOG_NAME).read_text(encoding="utf-8")
+    assert "session.save:" in data and "ValueError" in data
+
+
+def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
+    import runpy
+    import struct
+    from zipfile import ZipFile
+
+    import pytest
+    from PySide6.QtGui import QImage
+
+    root = Path(__file__).resolve().parents[1]
+    build = runpy.run_path(str(root / "tools/windows/windows_bundle.py"))
+    name, resource = build["identity"]()
+    assert name == "LoudspeakerStudio-0.1.0-alpha.1-Windows-x64"
+    assert "filevers=(0, 1, 0, 1)" in resource and diag.DISPLAY_VERSION in resource
+    ico = build["icon"](root / "assets/logo.png")
+    assert struct.unpack_from("<HHH", ico) == (0, 1, 7)
+    for i, size in enumerate((16, 24, 32, 48, 64, 128, 256)):
+        length, offset = struct.unpack_from("<II", ico, 6 + i * 16 + 8)
+        image = QImage.fromData(ico[offset : offset + length])
+        assert image.width() == image.height() == size
+    folder = tmp_path / "LoudspeakerStudio"
+    folder.mkdir()
+    (folder / "README-DE.md").write_text("Alpha")
+    target = tmp_path / "test.zip"
+    build["archive"](folder, target)
+    with ZipFile(target) as z:
+        assert z.namelist() == ["LoudspeakerStudio/README-DE.md"]
+    (folder / "private.LSS").touch()
+    with pytest.raises(ValueError, match="Unintended file"):
+        build["archive"](folder, tmp_path / "rejected.zip")
+
+
+def test_frozen_logo_resolution(tmp_path: Path) -> None:
+    subprocess.run(
+        [
+            sys.executable,
+            "-I",
+            "-c",
+            """
+import sys
+from pathlib import Path
+sys._MEIPASS=str(Path.cwd())
+from loudspeakerstudio.ui.appearance import LOGO
+assert LOGO==Path.cwd()/"assets"/"logo.png"
+""",
+        ],
+        cwd=tmp_path,
+        check=True,
+        timeout=20,
+    )

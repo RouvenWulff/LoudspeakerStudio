@@ -1,5 +1,63 @@
 # Development status
 
+## 7.6 and Windows x64 Alpha preparation — 2026-12-20
+
+Local preparation on main at `cbbbd6d125f6756bd4e524ebb637895b023bd5a5`.
+No staging, commit, tag, remote build or publication. Follow the revised
+[roadmap](product-vision.md#standalone-external-alpha). The first external
+Alpha targets Windows x64 only. Keep the feature freeze and defer the
+VituixCAD comparison until after publication. Continue long-session native
+memory observation during Alpha alongside subsequent development.
+
+- The [validation and build record](windows-alpha.md) distinguishes
+  analytical checks from the outstanding external comparison. A new
+  independent lossy filter reference covers both passive state variants.
+  No simulation implementation or existing thresholds changed.
+- Isolated fresh processes reproduced both schema 3 and 4 projects after
+  source removal, editing and another save. No schema change. Recovery
+  P-46 through P-49 now have automated coverage. Reject malformed recovery
+  paths instead of treating them as unnamed projects. Native 7.5 counts
+  below remain historical. Cross-machine transfer is still unverified.
+- Refresh the editable installation for 0.1.0a1. About and Help provide
+  release and build identity, system information and local error logs.
+  The first [Windows workflow](../.github/workflows/windows-alpha.yml)
+  builds an unsigned folder, tests its extracted executable, then supplies
+  a ZIP, checksum and build record. Review the [German guide](windows-alpha-de.md).
+- Next, after explicit authorization, publish the reviewed workflow on
+  main and dispatch it manually. Require successful Windows tests, clean
+  desktop checks and redistribution clearance before sending anything to
+  testers. Long-term memory and packaging for other OSes remain open.
+
+### Validation fingerprint
+
+The checks ran on Apple Silicon macOS with CPython 3.13.18, PySide6
+6.12.1, NumPy 2.5.5 and SciPy 1.18.1. The Windows job selects 3.13.17.
+The local environment is independent of the Windows build tool group.
+
+One complete Qt Offscreen run with isolated preferences and warnings as
+errors passed **2,838 tests in 274.42 s** with eight known longdouble
+precision or range skips, zero failures. Focused runs included 154
+adjacent tests, six Alpha checks and 13 targeted 2× cases. These counts
+overlap. The hidden source smoke test passed after waiting for diagram
+publication. Ruff lint and formatting, strict mypy including build tools,
+pip check, 56 Qt-free imports, actionlint 1.7.12, local document links,
+Git integrity and whitespace passed. The Windows dependency dry run
+checked wheel resolution only. No native Windows or packaged run yet.
+
+Reproduce the two SHA-256 fingerprints from the repository root in the
+same environment. The first includes the final actionlint-checked shell
+failure handling. That workflow-only adjustment did not alter tested code.
+
+```sh
+git ls-files -co --exclude-standard -- src tests tools/windows/*.py assets pyproject.toml .github/workflows | LC_ALL=C sort | xargs shasum -a 256 | shasum -a 256
+python -m pip --disable-pip-version --no-cache-dir freeze --all | shasum -a 256
+```
+
+| Scope | SHA-256 |
+| --- | --- |
+| 236 source, test, build, asset and configuration files | `1d929edbc85d619a4a81a3efd3ec8f37cf0e4c99f6488f646f6b8d0276e49153` |
+| Local dependency listing including editable path | `163a84517a5c4338ae1455748f3d16354b11b68e4a503889928312269a92a4db` |
+
 ## Phase 7.5-A and 7.5-B complete — 2026-12-19
 
 The owner accepted [editing, comparison and recovery](crossover-comparison.md)

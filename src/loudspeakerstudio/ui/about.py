@@ -3,7 +3,6 @@
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices, QFocusEvent, QMouseEvent, QPixmap
 from PySide6.QtWidgets import (
-    QApplication,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -13,6 +12,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+
+from loudspeakerstudio import diagnostics
 
 from .appearance import APP_NAME, DARK, PRODUCT, Theme, title_font
 
@@ -87,17 +88,17 @@ class AboutDialog(QDialog):
         body.setContentsMargins(20, 16, 20, 16)
         body.setSpacing(8)
         layout.addLayout(body)
-        version = QApplication.applicationVersion()
-        build = f"Version {version}"
-        if ".dev" in version:
-            build += "   ·   Development Build"
-        self.version = QLabel(build)
+        self.version = QLabel(
+            f"Version {diagnostics.DISPLAY_VERSION} ({diagnostics.VERSION})"
+        )
+        self.technical = QLabel(diagnostics.system_info())
+        self.technical.setTextFormat(Qt.TextFormat.PlainText)
         self.version.setFont(title_font())
         description = QLabel(
             "An open-source loudspeaker engineering and simulation environment."
         )
         license_label = QLabel("GNU General Public License v3.0")
-        for label in (self.version, description, license_label):
+        for label in (self.version, self.technical, description, license_label):
             label.setWordWrap(True)
             label.setMaximumWidth(width - 2 * body.contentsMargins().left())
             body.addWidget(label)

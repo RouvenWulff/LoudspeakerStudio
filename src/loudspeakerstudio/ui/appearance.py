@@ -17,7 +17,9 @@ from PySide6.QtGui import (
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import QApplication
 
-LOGO = Path(__file__).resolve().parents[3] / "assets" / "logo.png"
+from loudspeakerstudio.diagnostics import bundle
+
+LOGO = (bundle() or Path(__file__).resolve().parents[3]) / "assets" / "logo.png"
 APP_NAME = "LoudspeakerStudio"
 PRODUCT = f"{APP_NAME} – Loudspeaker Engineering Software"
 BRAND_COLOR: Final = "#B30505"
