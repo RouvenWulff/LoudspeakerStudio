@@ -319,8 +319,10 @@ In a longer run those object counts stayed fixed from change 360 to
 3,600. Allocator space reserved stayed at 105.9 MB while reported
 bytes in use rose from 77.7 to 82.1 MB. Allocation counts also rose
 on repeated redraws of the original fixed SPL plot. No accumulation
-of plot widgets or cached images was observed. The smaller remaining
-allocator trend needs longer native observation.
+of plot widgets or cached images was observed. The
+[extended review](pre-sonogram-review.md) compares these counters with
+live native allocations, Cocoa at 2× and project retirement. Keep the
+bounded widget reuse and release inactive layers and raster images.
 
 ### Inspection and rendering
 
@@ -929,8 +931,10 @@ changes a circuit. Selection, viewport and hit testing bypass the solver.
 
 Local QSettings associate logical scene coordinates of the upper-left
 viewport corner and scale with the project and version UUIDs. Unsaved
-projects keep their views in memory. Capture visits on version changes,
-successful saves and close. Restore after establishing scene bounds and
+projects and new versions of saved projects keep their views in memory
+until saved. Drop deleted drafts from the visit map. Previously saved
+IDs can still belong to another copy of a project. Capture visits on
+version changes, successful saves and close. Restore after establishing scene bounds and
 preserve the corner across subsequent Qt layout and resize passes. Without
 a valid preference, start at 100% near the origin with room for negative
 legacy bounds. No fitting, centering or translation of model data occurs.
@@ -940,7 +944,10 @@ Both Invert and the form use the existing per-symbol session edit.
 #### Interactive wiring and editing transactions
 
 The [editor](schematic-editor.md) keeps tool, start target, waypoints,
-wire selection, movement mode, marquee and drag state in the view. Foreground painting
+wire selection, marquee and drag state in the view. The canvas reads
+`schematic/movementMode` from the window's QSettings before creating
+the toolbar. Only toolbar changes write `keep` or `disconnect`. Option
+or Alt changes the effective drag mode separately. Foreground painting
 uses layout anchors and shared application geometry. A preview never calls
 the session to adopt a project. Selection, navigation and cancelled work
 cannot invalidate the simulation. The session adopts one complete replacement

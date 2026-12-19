@@ -143,7 +143,7 @@ class _PlacementButton(QToolButton):
 
 
 class ComponentBar(QWidget):
-    """Insertion tools and a persistent, editor-local movement choice."""
+    """Insertion tools and the user's default movement mode."""
 
     def __init__(self, view: "EditorView") -> None:
         super().__init__()
@@ -180,7 +180,7 @@ class ComponentBar(QWidget):
             group.addButton(mode)
             self.modes[detach] = mode
             row.addWidget(mode)
-        self.modes[False].setChecked(True)
+        self.modes[view.disconnect_mode].setChecked(True)
         self.modes[True].toggled.connect(view.set_mode)
         view.active.connect(self._check)
 

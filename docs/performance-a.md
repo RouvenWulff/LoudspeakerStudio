@@ -231,5 +231,8 @@ from 71.24 to 74.01 MB. These overlapping process measures use decimal
 MB. They cannot isolate Qt or establish a leak. Ten bursts of 15 edits
 retained one earlier plotted generation per burst. Sampled obsolete SPL
 and Spinorama views were gone after settling. The last spatial snapshot
-was released on creating a blank project. The dedicated native memory
-investigation remains mandatory before sonograms.
+was released on creating a blank project. The subsequent
+[extended review](pre-sonogram-review.md) covers 10,008 changes, native
+heap counts, hidden Cocoa rendering and corrections to resource lifetimes.
+The native smoke test passed on the Apple Silicon MacBook Air. The
+extended native review remains open.

@@ -37,8 +37,10 @@ mandatory manufacturer database, online service or cloud account.
 | 7.4 | One, two, four or six diagrams, maximization, coordinated layouts and further header simplification |
 | 7.5 | [Snapshots, overlays and comparative analysis](product-requirements.md#snapshots-and-comparisons) in Crossover |
 
-Next, complete the [extended native memory and performance investigation](performance-a.md#resource-observations)
-before sonograms. Outstanding cross-platform checks remain open.
+The [memory and performance review and movement preference](pre-sonogram-review.md)
+passed automated validation and a native smoke test on Apple Silicon.
+The extended native review remains planned before 7.3-B. Outstanding
+cross-platform checks remain open.
 [Temporary Bypass and Open Circuit](product-requirements.md#component-electrical-states)
 and [inductor DCR labels](product-requirements.md#future-inductor-labels-and-component-specifications)
 remain future work.

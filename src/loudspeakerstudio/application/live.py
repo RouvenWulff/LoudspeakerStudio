@@ -101,3 +101,6 @@ class LiveAnalysis:
         self.release_cache()
         self.invalidate()
         self.executor.shutdown(wait=False, cancel_futures=True)
+        # No timer will poll again. Let the executor finish an in-flight job
+        # without retaining its publication for the life of the closed window.
+        self.future = None

@@ -20,6 +20,18 @@ from .schematic_editor import ComponentBar, EditorView
 from .schematic_preview import scene_point as scene_point
 from .schematic_symbols import GRID, SymbolItem
 
+_MOVEMENT_MODE = "schematic/movementMode"
+
+
+def _view_key(project: Project, version_id: UUID) -> str:
+    return f"schematic/views/{project.project_id}/{version_id}"
+
+
+def _view_keys(project: Project) -> set[str]:
+    return {
+        _view_key(project, v.version_id) for v in project.crossover_versions.versions
+    }
+
 
 class SchematicCanvas(QWidget):
     """Keep simulation feedback accessible outside the moving scene."""
@@ -31,10 +43,14 @@ class SchematicCanvas(QWidget):
         self.settings = settings
         self._views: dict[str, str] = {}
         self._view_key = ""
-        self._saved = False
+        self._saved_views: set[str] = set()
         self.theme = DARK
         self.view = EditorView(self)
+        if settings is not None:
+            mode = settings.value(_MOVEMENT_MODE)
+            self.view.disconnect_mode = isinstance(mode, str) and mode == "disconnect"
         self.tools = ComponentBar(self.view)
+        self.tools.modes[True].toggled.connect(self._remember_mode)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -55,6 +71,13 @@ class SchematicCanvas(QWidget):
         self._project: Project | None = None
         self._key: tuple[object, ...] = ()
         self.view.scene().selectionChanged.connect(self._selection)
+
+    def _remember_mode(self, disconnect: bool) -> None:
+        # A modifier only changes the current drag, never this toolbar choice.
+        if self.settings is not None:
+            self.settings.setValue(
+                _MOVEMENT_MODE, "disconnect" if disconnect else "keep"
+            )
 
     def style_wire(self, uid: UUID) -> None:
         """Update only this route, keeping its markers above the stroke."""
@@ -104,12 +127,13 @@ class SchematicCanvas(QWidget):
         if self._view_key:
             state = self.view.view_state()
             self._views[self._view_key] = state
-            if self._saved and self.settings is not None:
+            if self._view_key in self._saved_views and self.settings is not None:
                 self.settings.setValue(self._view_key, state)
 
     def capture_saved_views(self) -> None:
         """A successful first save associates all visited versions at once."""
-        self._saved = True
+        assert self._project is not None
+        self._saved_views = _view_keys(self._project)
         self.remember_view()
         if self.settings is not None:
             for name, state in self._views.items():
@@ -126,7 +150,7 @@ class SchematicCanvas(QWidget):
             tuple((d.driver_id, d.name) for d in project.drivers),
             self.theme,
         )
-        name = f"schematic/views/{project.project_id}/{v.version_id}"
+        name = _view_key(project, v.version_id)
         if self._project and self._project.project_id != project.project_id:
             reset = True
         if reset or self._view_key != name:
@@ -137,7 +161,11 @@ class SchematicCanvas(QWidget):
                 or self._project.project_id != project.project_id
             ):
                 self._views.clear()
-                self._saved = False
+                self._saved_views.clear()
+            else:
+                # Deleted drafts must not accumulate or reach the next save.
+                for obsolete in self._views.keys() - _view_keys(project):
+                    del self._views[obsolete]
             self._view_key = name
         self._project = project
         if key == self._key and not reset:

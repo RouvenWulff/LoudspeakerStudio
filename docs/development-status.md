@@ -1,5 +1,31 @@
 # Development status
 
+## Pre-sonogram review – automated validation and native smoke test passed
+
+The [extended review](pre-sonogram-review.md) starts at
+`420156362673293d99ac80534178ace807a0580b` on Apple Silicon. Keep bounded
+diagram reuse. The changes release deleted draft views, disconnect the
+closed window from a reusable session and drop the final worker handle.
+The [movement choice](schematic-editor.md) now survives restarts locally.
+Scientific methods, tolerances, schema 3, dependencies and diagram types
+remain unchanged.
+
+Both Qt Offscreen runs with warnings as errors collected 2,399 tests.
+Each passed 2,391, including 13 new cases, and skipped eight longdouble
+checks on Apple Silicon. The development run took 160.25 s and the
+checkpoint run took 159.88 s. The targeted checks expanded from 233 to
+306 passing cases. All 333 additional 2× UI cases and 93 private C5
+checks passed. Hidden Cocoa at 2× covered 3,600 diagram changes.
+
+The owner completed a native smoke test on the Apple Silicon MacBook Air
+and reported no issues. The [extended native review](pre-sonogram-review.md#native-acceptance)
+remains pending, including the stationary Option gesture. The next planned
+phase is 7.3-B, Horizontal and Vertical Sonograms. Performance Optimization B
+stays deferred.
+Intel macOS, Windows and Linux solver validation and the
+[Phase 4.4 external comparisons](simulation-workspace.md#phase-44--deferred-validation)
+remain open. See the [roadmap](product-vision.md#approved-sequence).
+
 ## Consolidated checkpoint – Phases 7.3-A.1 through 7.3-A.3
 
 **Completed and natively accepted by the owner on the Apple Silicon
@@ -21,11 +47,8 @@ validated snapshot before the final documentation review.
 - The [current balance correction](current-balance.md) preserves small
   branch currents while retaining the original validation safeguards.
 
-**Next step** is the extended [native memory and performance investigation](performance-a.md#resource-observations)
-before the independent horizontal and vertical sonograms in 7.3-B.
-Keep Performance Optimization B deferred. Intel macOS, Windows and Linux
-solver validation and the [Phase 4.4 external comparisons](simulation-workspace.md#phase-44--deferred-validation)
-remain open. See the [roadmap](product-vision.md#approved-sequence).
+The [resource observations](performance-a.md#resource-observations)
+led to the extended investigation above.
 
 The following entries record the individual stages, local evidence and
 reusable review checklists. File counts and timings refer to each stage.

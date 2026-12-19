@@ -494,6 +494,8 @@ class MainWindow(QMainWindow):
             self.crossover.canvas.remember_view()
             save_window(self, self.files.settings)
             self.results.shutdown()
+            if self.session.on_change == self._refresh:
+                self.session.on_change = None
             event.accept()
         else:
             event.ignore()

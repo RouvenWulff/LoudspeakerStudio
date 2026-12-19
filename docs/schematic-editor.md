@@ -252,8 +252,12 @@ Escape while idle to clear.
 The two link buttons on the right of the toolbar set the movement mode.
 Drag a selected body or wire. The original drawing stays visible under the
 preview until release. **Alt** (**Option** on macOS) temporarily reverses
-the selected mode. The preview names the effective action. The button
-choice persists between gestures and stays outside the saved project.
+the selected mode. The preview names the effective action. Release the
+modifier to return to the selected mode. The toolbar remembers either
+choice on this computer across restarts, projects, versions, workspace
+and theme changes and Reset Diagram Layout. Missing or unknown settings
+use **Keep connections**. Changing the mode leaves the project, wiring
+and simulation untouched.
 
 - **Keep connections** is the default. Internal routes travel with the group.
   External wires adjust locally. Separating directly attached pins can
