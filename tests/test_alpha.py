@@ -151,6 +151,33 @@ def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
         build["archive"](folder, tmp_path / "rejected.zip")
 
 
+def test_frozen_installation_records(tmp_path: Path) -> None:
+    import runpy
+    from importlib.metadata import distribution
+
+    import pytest
+
+    root = Path(__file__).resolve().parents[1]
+    build = runpy.run_path(str(root / "tools/windows/windows_bundle.py"))
+    folder = tmp_path / "LoudspeakerStudio"
+    internal = folder / "_internal"
+    dist = distribution(build["APP"])
+    metadata = next(
+        f for f in dist.files or [] if str(f).endswith(".dist-info/METADATA")
+    )
+    target = internal / metadata
+    target.parent.mkdir(parents=True)
+    records = [target.parent / name for name in ("direct_url.json", "RECORD")]
+    for record in records:
+        record.write_text("build-only", encoding="utf-8")
+    with pytest.raises(ValueError, match="direct_url.json"):
+        build["archive"](folder, tmp_path / "unsafe.zip")
+    build["runtime_metadata"](internal)
+    assert not any(record.exists() for record in records)
+    assert target.read_bytes() == Path(str(dist.locate_file(metadata))).read_bytes()
+    build["archive"](folder, tmp_path / "safe.zip")
+
+
 def test_frozen_logo_resolution(tmp_path: Path) -> None:
     subprocess.run(
         [

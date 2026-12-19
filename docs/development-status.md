@@ -12,6 +12,10 @@ The [second run](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/5
 found 56 font families and passed all 454 tests. PyInstaller then rejected
 the version resource. Use the fixed file information parameter `ffi` and
 check the constructor keywords in the portable resource test.
+The [third run](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/50555084452)
+created the executable. Archive validation rejected the editable installation
+URL collected by PyInstaller. Drop that URL and the installation file list
+from the temporary application metadata copy. Keep the archive guard intact.
 Require a passing build, artifact inspection, desktop validation and
 redistribution review before external testing.
 

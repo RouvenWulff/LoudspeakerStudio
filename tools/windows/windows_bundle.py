@@ -107,6 +107,23 @@ def notices(folder: Path) -> None:
             raise RuntimeError(f"No license for {package}")
 
 
+def runtime_metadata(internal: Path) -> None:
+    """Replace installation records only inside the temporary frozen copy."""
+    for name in RUNTIME:
+        dist = distribution(name)
+        metadata = next(
+            f for f in dist.files or [] if str(f).endswith(".dist-info/METADATA")
+        )
+        target = internal / str(metadata)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if name == APP:
+            # PyInstaller can collect the entire editable distribution through
+            # importlib.metadata. Its URL and RECORD describe the build machine.
+            for record in ("direct_url.json", "RECORD"):
+                (target.parent / record).unlink(missing_ok=True)
+        shutil.copyfile(str(dist.locate_file(metadata)), target)
+
+
 def freeze(work: Path, info: Path) -> Path:
     logo = ROOT / "assets/logo.png"
     ico = work / "logo.ico"
@@ -157,15 +174,7 @@ def freeze(work: Path, info: Path) -> Path:
     subprocess.run([*args, str(HERE / "launcher.py")], cwd=ROOT, check=True)
     folder = work / "dist" / APP
     internal = folder / "_internal"
-    # Include metadata without recording the editable installation URL.
-    for name in RUNTIME:
-        dist = distribution(name)
-        metadata = next(
-            f for f in dist.files or [] if str(f).endswith(".dist-info/METADATA")
-        )
-        target = internal / str(metadata)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(str(dist.locate_file(metadata)), target)
+    runtime_metadata(internal)
     if not list(internal.rglob("qwindows.dll")) or not list(
         internal.rglob("Qt6Core.dll")
     ):
