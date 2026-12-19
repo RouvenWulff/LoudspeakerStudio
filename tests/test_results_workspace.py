@@ -489,7 +489,7 @@ def test_no_dialog_or_per_record_configuration(
     assert not w.session.modified and not w.results.model.confirmed
     menu = w.results.angle_menus[H].button.menu()
     menu.aboutToShow.emit()
-    next(a for a in menu.actions() if a.isCheckable()).trigger()
+    next(a for a in menu.actions() if a.text() == "0°").trigger()
     w.session.duplicate_version()
     assert w.diagrams.response.curves[-1].total and not w.results.model.metadata
 

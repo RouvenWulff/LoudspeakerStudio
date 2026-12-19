@@ -202,6 +202,28 @@ def test_about_uses_approved_logo(window: MainWindow) -> None:
     dialog.close()
 
 
+def test_diagram_axes_menu(window: MainWindow) -> None:
+    (view,) = [a.menu() for a in window.menuBar().actions() if a.text() == "&View"]
+    assert isinstance(view, QMenu)
+    menu = window.axis_menu
+    assert menu.menuAction() in view.actions()
+    assert menu.menuAction().text() == "Diagram Axes"
+    axes = window.diagrams.axes
+    assert menu.actions() == [axes.level_enabled, axes.frequency_enabled]
+    assert [a.text() for a in menu.actions()] == [
+        "Synchronize SPL Axes",
+        "Synchronize Frequency Axes",
+    ]
+    assert all(a.isCheckable() and a.isChecked() for a in menu.actions())
+    menu.popup(window.pos())
+    menu.setActiveAction(axes.level_enabled)
+    QTest.keyClick(menu, Qt.Key.Key_Down)
+    assert menu.activeAction() == axes.frequency_enabled
+    QTest.keyClick(menu, Qt.Key.Key_Return)
+    assert not axes.frequency_enabled.isChecked()
+    assert axes.level_enabled.isChecked()
+
+
 def test_about_menu_role_and_content(window: MainWindow) -> None:
     # Check Qt's menu model. Native macOS menu titles depend on the host bundle.
     action = _action(window, "About LoudspeakerStudio")

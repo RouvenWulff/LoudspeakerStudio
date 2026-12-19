@@ -72,7 +72,11 @@ def test_local_choices_and_unchanged_project(qtbot: QtBot, tmp_path: Path) -> No
     assert pref.spatial == initial.settings == SpatialSettings()
     assert pref.sides == {H: Side.POSITIVE, V: Side.POSITIVE}
     for plane in (H, V):
-        assert c.modes[plane].text() == "Positive"
+        menu = c.angle_menus[plane].button.menu()
+        menu.aboutToShow.emit()
+        assert [
+            a.text() for a in menu.actions() if a.isChecked() and a.actionGroup()
+        ] == ["Positive"]
         pref.set_side(plane, Side.BOTH)
     original = c.model.current
     path = tmp_path / "test.lss"
@@ -203,18 +207,17 @@ def test_spatial_diagram_and_filters(qtbot: QtBot, full: bool) -> None:
                     != full
                 )
                 m._toggle(0, False)
-                width = c.modes[plane].width()
+                width = m.button.width()
                 for side in (Side.NEGATIVE, Side.POSITIVE, Side.BOTH):
-                    action = next(
-                        x
-                        for x in c.modes[plane].menu().actions()
-                        if x.text() == side.value
-                    )
+                    menu = m.button.menu()
+                    menu.aboutToShow.emit()
+                    action = next(x for x in menu.actions() if x.text() == side.value)
                     action.trigger()
                     assert c.preferences.sides[plane] == side
                     assert (
-                        c.modes[plane].text() == side.value
-                        and c.modes[plane].width() == width
+                        action.isChecked()
+                        and m.button.text() == "Curves"
+                        and m.button.width() == width
                     )
                     assert not any(curve.total for curve in m.panel.curves)
                     if side != Side.BOTH:
@@ -488,7 +491,7 @@ def test_minimum_headers_and_large_font(qtbot: QtBot) -> None:
                 for button in (
                     w.diagrams.power.selector.title,
                     c.spin_menu.button,
-                    *c.modes.values(),
+                    *(m.button for m in c.angle_menus.values()),
                 ):
                     parent = button.parentWidget()
                     assert (
@@ -496,15 +499,19 @@ def test_minimum_headers_and_large_font(qtbot: QtBot) -> None:
                         and button.isVisible()
                         and parent.rect().contains(button.geometry())
                     )
-                for plane, button in c.modes.items():
-                    menu = c.angle_menus[plane]
+                for plane, menu in c.angle_menus.items():
+                    button = menu.button
                     rect = button.geometry()
                     for side in Side:
                         c.preferences.set_side(plane, side)
                         settle()
-                        assert button.geometry() == rect and button.text() == side.value
+                        assert button.geometry() == rect and button.text() == "Curves"
+                        assert (
+                            menu.directions
+                            and menu.directions.checkedAction().text() == side.value
+                        )
                         assert button.sizeHint().width() <= button.width()
-                        assert not rect.intersects(menu.button.geometry())
+                        assert not rect.intersects(menu.panel.unit.geometry())
                         assert not rect.intersects(menu.panel.title.geometry())
                         label = menu.panel.title
                         assert label.width() >= label.fontMetrics().horizontalAdvance(

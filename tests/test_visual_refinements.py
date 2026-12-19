@@ -6,7 +6,7 @@ from unittest.mock import patch
 import pytest
 from PySide6.QtCore import QEvent, QPointF, Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QApplication, QDialog
+from PySide6.QtWidgets import QApplication, QDialog, QToolButton
 from pytestqt.qtbot import QtBot
 from test_component_properties import show
 from test_curve_highlight import flat, move, point
@@ -300,7 +300,12 @@ def test_real_angular_and_spatial_labels(qtbot: QtBot) -> None:
 def test_header_menus_and_theme(workspace: MainWindow) -> None:
     w = workspace
     panel = w.diagrams.power
-    assert panel.selector.option is None
+    assert set(panel.selector.findChildren(QToolButton)) == {
+        panel.title,
+        panel.selector.curves,
+        panel.controls.minus,
+        panel.controls.plus,
+    }
     for theme in (DARK, LIGHT):
         w.apply_theme(theme)
         assert panel.settings_action.text() == "Spatial Calculation Settings…"

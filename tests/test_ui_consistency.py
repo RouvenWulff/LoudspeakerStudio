@@ -381,7 +381,12 @@ def test_restore_each_menu_and_keep_sum(qtbot: QtBot) -> None:
             menu = button.menu()
             menu.aboutToShow.emit()
             assert not any(a.text() == "Hide All" for a in menu.actions())
-            actions = [a for a in menu.actions() if a.isCheckable()]
+            modes = [a for a in menu.actions() if a.actionGroup()]
+            if panel in ctrl.angular_panels.values():
+                assert [a.text() for a in modes if a.isChecked()] == ["Positive"]
+            else:
+                assert not modes
+            actions = [a for a in menu.actions() if a.isCheckable() and a not in modes]
             assert len(actions) == len(panel.curves) > 1
             panel.inspection.inspect(3, sum(panel.state.magnitude) / 2)
             for action in actions:

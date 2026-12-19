@@ -35,7 +35,7 @@ mandatory manufacturer database, online service or cloud account.
 | 7.3-B | [Horizontal and Vertical Sonograms](sonograms.md) completed and accepted on Apple Silicon |
 | 7.3.1 | [Conventional Group Delay](group-delay.md) completed and accepted by the owner on Apple Silicon macOS |
 | 7.4-A | [Persistent appearance and scientific Palette A](appearance.md#native-acceptance) completed and natively accepted on Apple Silicon macOS |
-| 7.4-B | [Compact headers](ui-design-guidelines.md#diagram-headers-in-phase-74) with title dropdown, Curves, grouped − / + and units |
+| 7.4-B | [Compact headers](diagram-headers.md#native-acceptance) completed and accepted by the owner on Apple Silicon macOS |
 | 7.4-C | [Eight graphical layouts](product-requirements.md#diagram-configuration), temporary maximization with a usable editor and top-attached header |
 | 7.4-D | Adjustable splitters and local persistence of layouts, assignments, display preferences and hidden configurations |
 | 7.4-E | Adaptive high-DPI sonogram rasters, bounded resources and matched performance comparisons |
@@ -45,7 +45,7 @@ mandatory manufacturer database, online service or cloud account.
 The [memory and performance review and movement preference](pre-sonogram-review.md)
 passed automated validation and a native smoke test on Apple Silicon.
 The extended native review and cross-platform checks remain open.
-The designs for 7.4-B through F are approved. Implementation requires
+The designs for 7.4-C through F are approved. Implementation requires
 separate authorization. Clickable titles provide type selection in each
 position. Reconsider diagram drag and drop only in response to external
 Alpha feedback. It is outside Phase 7.4 and the initial Alpha requirements.

@@ -4,13 +4,20 @@ from collections.abc import Iterable
 from dataclasses import replace
 
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import QLocale, Qt
+from PySide6.QtCore import QEvent, QLocale, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QLabel
 
-from .appearance import Theme, header_height
+from .appearance import Theme
 from .curve_highlight import Layer
-from .diagram_axes import frequency_grid, grid_path, linear_grid, tick_font, ticks
+from .diagram_axes import (
+    frequency_grid,
+    frequency_labels,
+    grid_path,
+    linear_grid,
+    tick_font,
+    ticks,
+)
 from .diagram_controls import AxisDialog, DiagramControls
 from .diagram_view import DiagramView, Samples, phase_limits
 from .diagrams import Diagram
@@ -68,11 +75,18 @@ class InteractiveDiagram(Diagram):
             unit,
             self.defaults.step,
         )
-        header = self.header.layout()
-        assert isinstance(header, QHBoxLayout)
-        margin = 3 if selectable else 6
-        header.setContentsMargins(margin, 0, margin, 0)
-        header.setSpacing(2 if selectable else 3)
+        self.header.install_scale(self.controls.minus, self.controls.plus)
+        if not selectable:
+            header = self.header.layout()
+            assert isinstance(header, QHBoxLayout)
+            header.setContentsMargins(6, 0, 6, 0)
+            header.setSpacing(3)
+            pair = QHBoxLayout()
+            pair.setSpacing(0)
+            for button in self.header.scale:
+                pair.addWidget(button)
+            header.addSpacing(3)
+            header.addLayout(pair)
         self.feedback = QLabel()
         self.feedback.setWordWrap(True)
         self.feedback.setTextFormat(Qt.TextFormat.PlainText)
@@ -80,12 +94,26 @@ class InteractiveDiagram(Diagram):
         layout = self.layout()
         assert layout is not None
         layout.addWidget(self.feedback)
-        for button in (self.controls.minus, self.controls.plus):
-            button.setFixedSize(header_height() - 4, header_height() - 4)
-            header.addWidget(button)
         self.controls.sync(self.state)
         self._axes()
         self.inspection = Inspection(self)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange and hasattr(self, "inspection"):
+            self.update_axis_metrics()
+
+    def update_axis_metrics(self) -> None:
+        """Fit both measurement and crossover plots to the current display font."""
+        self.metrics = self.fontMetrics()
+        self.overhang = self.metrics.horizontalAdvance("20k") // 2 + 5
+        self.axis_text_width = self._reserve_ordinate("left")
+        if self.phase_overlay:
+            self.phase_text_width = self._reserve_ordinate("right", "°")
+        self._plot_margins(secondary=self.state.show_phase)
+        self.frequency.configure(self.font(), self.overhang)
+        self._label_ticks()
+        self.inspection.cache.invalidate()
 
     def _sync_geometry(self) -> None:
         # sceneBoundingRect includes half a pixel of pen padding. The two
@@ -204,12 +232,10 @@ class InteractiveDiagram(Diagram):
         state = self.state
         vertical = max(1, int(self.view.height() / (self.metrics.height() + 3)))
         if not self.coordinated_ticks:
-            horizontal = max(
-                1,
-                int(self.view.width() / (self.metrics.horizontalAdvance("20000") + 10)),
-            )
-            self.frequency.setTicks(
-                [ticks(state.log_frequency, self.x_grid, horizontal, True)]
+            self.frequency.set_labels(
+                frequency_labels(
+                    state.frequency, self.x_grid, self.view.width(), [self.font()]
+                )
             )
         axes = [(self.ordinate, state.ordinate, self.y_grid, self.axis_text_width)]
         if self.phase_overlay:

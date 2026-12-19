@@ -8,7 +8,13 @@ import pytest
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt
 from PySide6.QtGui import QColor, QPainter, QPixmap
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QCheckBox, QDialog, QStyle, QStyleOptionGraphicsItem
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QDialog,
+    QStyle,
+    QStyleOptionGraphicsItem,
+    QToolButton,
+)
 from pytestqt.qtbot import QtBot
 from test_component_properties import show
 from test_live_presentation import delayed
@@ -316,7 +322,12 @@ def test_pending_edits_leave_schematic_stable(seven: MainWindow, qtbot: QtBot) -
 
 
 def settings(panel: SpinoramaDiagram) -> None:
-    assert panel.selector.option is None and panel.selector.curves
+    assert set(panel.selector.findChildren(QToolButton)) == {
+        panel.title,
+        panel.selector.curves,
+        panel.controls.minus,
+        panel.controls.plus,
+    }
     action = panel.settings_action
     assert action.isEnabled() and action.isVisible()
     entries = panel.controls.menu.actions()

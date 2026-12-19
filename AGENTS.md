@@ -114,6 +114,16 @@ Use pytest for automated testing.
 
 Run relevant tests before reporting a task as completed.
 
+The product owner performs visual acceptance in the native application.
+Record the reported scope and platform separately from automated results.
+Continue functional, scientific and UI regression tests, relevant HiDPI
+checks, geometry and layout assertions, targeted rendering and pixel
+comparisons, and appropriate performance and resource measurements.
+Avoid routine before-and-after galleries, large screenshot archives and
+bulk manual inspection. Generate HTML review galleries only on explicit
+request. Use targeted temporary screenshots for specific rendering defects
+or visual behavior that cannot otherwise be verified.
+
 ## 8. Code Quality
 
 - Follow PEP 8 conventions.

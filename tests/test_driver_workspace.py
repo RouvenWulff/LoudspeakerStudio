@@ -129,7 +129,9 @@ def test_empty_project_add_and_empty_measurements(window: MainWindow) -> None:
     for plot, unit in ((area.response, "dB SPL"), (area.impedance, "Ω")):
         assert plot.isVisible() and plot.unit.text() == unit
         assert plot.empty.text() == "No data"
-        assert plot.frequency.logMode and plot.frequency.labelText == "Frequency (Hz)"
+        assert plot.frequency.logMode and not plot.frequency.labelText
+        assert not plot.frequency.label.isVisible()
+        assert plot.frequency.labels[0] == (log10(20), "20 Hz")
         assert plot.view.viewRange()[0] == pytest.approx([log10(20), log10(20000)])
         assert plot.plot.listDataItems() == []
     for index, name in enumerate(("Horizontal", "Vertical", "Impedance")):

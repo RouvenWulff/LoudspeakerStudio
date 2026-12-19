@@ -97,17 +97,6 @@ class SolvedDiagram(InteractiveDiagram):
         super().__init__(title, unit, scale, phase_overlay=unit == "Ω", selectable=True)
         self.setToolTip("")
         self.inspection.simulated = True
-        if unit.startswith("dB"):
-            # Keep the header controls stationary across reference changes.
-            self.unit.setAlignment(
-                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-            )
-            self.unit.setMinimumWidth(
-                max(
-                    self.unit.fontMetrics().horizontalAdvance(label)
-                    for label in ("dB SPL", "dB rel.", "DI (dB)")
-                )
-            )
         self.selector.title.choices.aboutToShow.connect(self.inspection.clear)
         self.message = "No data"
         self.curves: list[Curve] = []

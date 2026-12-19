@@ -1,5 +1,60 @@
 # Development status
 
+## Phase 7.4-B – completed and accepted on Apple Silicon
+
+Work started on `main` at `a408e2dbfbce25f4cf24b16c681f047ddfffd858`.
+The product owner completed [native acceptance](diagram-headers.md#native-acceptance)
+of the corrected implementation on Apple Silicon macOS and authorized
+the Git checkpoint. The compact headers center Curves where it fits.
+Drivers and Crossover share regular-weight actions and joined range
+buttons. The approved direction filters remain in Curves per instance.
+The lower limit now carries Hz or kHz. At 1440 × 900 the single frequency
+row and 28-pixel header recover 9.6% of the initial 7.4-B SPL view area
+and 8.3% in Drivers Frequency Response. See the [geometry comparison](diagram-headers.md#geometry)
+and [interaction measurements](diagram-headers.md#interaction-measurements).
+Scientific calculations, display limits, Palette A, appearance preferences
+and schema 3 remain unchanged. The recoverable initial worktree backup,
+56-pair comparison gallery and raw measurements stay outside the repository.
+
+After acceptance the View submenu became **Diagram Axes**. The two
+synchronization actions, compatibility groups, per-diagram links and
+local keys are unchanged. Follow the [validation workflow](../AGENTS.md#7-testing-and-validation)
+for native owner review and targeted automated checks.
+
+The checkpoint adds a regression test for the menu path, action order,
+default checkmarks and keyboard selection. With Qt Offscreen and warnings
+as errors, the separate full run passed 2,513 of 2,521 tests in 183.86 s.
+The eight skips reflect known Apple Silicon longdouble precision and
+exponent limits. All 474 targeted UI tests and 93 private C5 cases passed.
+Ruff lint and format, strict mypy, pip check, 21 Qt-free scientific imports,
+documentation links and Git integrity checks passed.
+
+During concurrent runs, the pending-edit schematic test twice reached
+its ten-second wait for background results. All six isolated repetitions
+passed across 1× and 2× with the original timeout. After the full suite,
+the separate 2× run passed all 716 tests in 178.59 s. The cause of the
+concurrent timeouts remains unconfirmed.
+All 96 geometry records matched the accepted build. The interaction
+measurements above come from the earlier dedicated benchmark runs.
+
+An exact cached-versus-fresh image test exposed a one-row tick discrepancy
+in DI-only Spinorama after resizing. Stabilizing paint coordinates fixed
+the mismatch at 1× and 2× with the existing pixel assertion intact.
+The private comparison reproduced 15 arrays bit for bit. Ten theme
+switches preserved 221 result buffers. Ten passes through unchanged
+menus retained six plot images and a sonogram raster without new
+scientific work.
+
+Keep cross-platform and extended native performance checks open.
+The [approved sequence](product-vision.md#approved-sequence)
+continues with eight graphical layouts and temporary maximization in
+7.4-C, adjustable splitters and layout persistence in D, adaptive rendering
+and performance validation in E and [interactive numeric input fields](product-requirements.md#interactive-numeric-input-fields)
+in F before the external Alpha. Diagram drag and drop remains deferred
+pending external Alpha feedback. Major Enclosure implementation follows
+the Alpha. Measured Phase stays the default. Minimum-phase-dependent
+analysis and a future driver phase selector remain separate work.
+
 ## Phase 7.4-A – completed and accepted on Apple Silicon
 
 The product owner completed [native acceptance](appearance.md#native-acceptance)
@@ -39,16 +94,6 @@ the limits of reconstructing former slots after structural edits. The
 approved mapping is unchanged. Automated system notifications were
 simulated. Keep the extended memory review, Intel macOS, Windows, Linux
 and outstanding scientific validation open.
-
-The [approved sequence](product-vision.md#approved-sequence) continues
-with compact headers in 7.4-B, eight graphical layouts and temporary
-maximization in C, adjustable splitters and layout persistence in D,
-adaptive rendering in E and [interactive numeric input fields](product-requirements.md#interactive-numeric-input-fields)
-in F before the external Alpha. Clickable titles retain independent type
-selection. Diagram drag and drop is optional after Alpha feedback and
-outside Phase 7.4. Major Enclosure implementation follows the Alpha.
-The six-slot workspace and header geometry remain unchanged. Await
-separate implementation authorization.
 
 ## Phase 7.3.1 – completed and accepted on Apple Silicon
 
@@ -367,7 +412,7 @@ checks passed.
 
 ### Native acceptance checklist
 
-- Check global switches under **View → Crossover Axes** and the individual
+- Check global switches under **View → Diagram Axes** and the individual
   context-menu actions. Compare two SPL copies with the second detached
   at 300–3500 Hz. Pan, change span, relink, replace a plot and restart.
 - Try ordinary wheel and precise trackpad motion, Shift and Cmd modifiers,
@@ -566,7 +611,7 @@ compatibility, snapshot publication, rendering and cursor interaction.
 The visual approval does not establish quantitative native performance.
 Check rendering latency during overlapping calculations, rapid schematic
 edits, cursor motion, project changes and shutdown on the native display.
-Phase 7.4 will simplify [diagram headers](ui-design-guidelines.md#diagram-headers-in-phase-74).
+The [compact headers](diagram-headers.md) were completed in Phase 7.4-B.
 The subsequent 7.2.2-A investigation and 7.2.2-B implementation are
 covered above.
 

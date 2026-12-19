@@ -6,10 +6,10 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QEvent, QObject, QSettings, QTimer
-from PySide6.QtGui import QAction, QFontMetrics
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu
 
-from .diagram_axes import frequency_labels, tick_font
+from .diagram_axes import frequency_labels
 from .diagram_layout import Presentation, read_range, save_range
 from .diagram_view import DiagramView, Limits
 from .result_plots import Curve, SolvedDiagram, TraceDiagram, fitted_levels
@@ -274,20 +274,9 @@ class AxisLinks(QObject):
                 if kind == QEvent.Type.Show:
                     self._adopt(watched)
                 elif kind != QEvent.Type.Hide:
-                    watched.metrics = QFontMetrics(watched.font())
-                    watched.overhang = watched.metrics.horizontalAdvance("20k") // 2 + 5
-                    watched.axis_text_width = watched._reserve_ordinate("left")
-                    if watched.phase_overlay:
-                        watched.phase_text_width = watched._reserve_ordinate(
-                            "right", "°"
-                        )
-                    watched._plot_margins(secondary=watched.state.show_phase)
-                    watched.frequency.setStyle(
-                        tickFont=watched.font(), hideOverlappingLabels=watched.overhang
-                    )
+                    if kind != QEvent.Type.FontChange:
+                        watched.update_axis_metrics()
                     watched.frequency_ticks = None
-                    watched._label_ticks()
-                    watched.inspection.cache.invalidate()
                 self.schedule_labels()
         return False
 
@@ -304,20 +293,13 @@ class AxisLinks(QObject):
         for panels in groups.values():
             first = panels[0]
             labels = frequency_labels(
-                first.state.log_frequency,
+                first.state.frequency,
                 first.x_grid,
                 min(p.view.width() for p in panels),
                 {p.font().toString(): p.font() for p in panels}.values(),
             )
             for panel in panels:
                 if panel.frequency_ticks != labels:
-                    # Custom endpoints can require more digits than the outside
-                    # margin. Keep their precision without changing plot width.
-                    font = tick_font(
-                        panel.font(), [labels[0], labels[-1]], 2 * panel.overhang - 4
-                    )
-                    if panel.frequency.style["tickFont"] != font:
-                        panel.frequency.setStyle(tickFont=font)
                     panel.frequency_ticks = labels
-                    panel.frequency.setTicks([labels])
+                    panel.frequency.set_labels(labels)
                     panel.inspection.cache.invalidate()

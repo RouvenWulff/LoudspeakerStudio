@@ -213,13 +213,13 @@ def test_independent_curve_controls_without_recalculation(qtbot: QtBot) -> None:
                 assert len(w.diagrams.vertical.traces) == 4
             assert "Hide All" not in actions
             for action in actions.values():
-                if action.isChecked():
+                if action.isChecked() and action.text().endswith("°"):
                     action.trigger()
             assert not ctrl.angular_panels[plane].traces
             assert ctrl.angular_panels[plane].empty.text() == "Curves hidden"
             menu.aboutToShow.emit()
-            assert all(not a.isChecked() for a in menu.actions() if a.isCheckable())
-            menu.actions()[0].trigger()
+            assert [a.text() for a in menu.actions() if a.isChecked()] == ["Both"]
+            next(a for a in menu.actions() if a.text() == "Show All").trigger()
             check_sweep(w, 0.5)
         phase = ctrl.phase_menu.button.menu()
         phase.aboutToShow.emit()

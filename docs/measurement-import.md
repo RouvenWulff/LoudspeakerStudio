@@ -97,7 +97,11 @@ This display safeguard imposes no measurement-domain limit.
 
 ## Diagram controls
 
-Frequency Response and Impedance have independent session views. Selection,
+Frequency Response and Impedance have independent session views.
+Both use the [shared range controls and frequency labels](diagram-headers.md).
+The first value shows the configured lower limit in Hz or kHz. The unit
+in the header describes the vertical scale. **Show All** clears the
+measurement selection and leaves the view limits intact. Selection,
 driver changes, imports, replacements, removals, themes, window resizing and
 workspace changes preserve manually chosen limits. View changes do not mark
 the project as modified. The Drivers impedance extrema preference and

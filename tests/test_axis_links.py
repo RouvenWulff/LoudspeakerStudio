@@ -310,18 +310,19 @@ def test_shared_ticks_across_widths_and_fonts(
         for q in d.panels:
             assert q.frequency._tickLevels == [labels]
             metrics = QFontMetricsF(q.frequency.style["tickFont"])
-            low, high = q.state.log_frequency
-            end = -q.view.width()
-            for pos, text in labels:
-                x = q.view.width() * (pos - low) / (high - low)
-                half = metrics.horizontalAdvance(text) / 2
-                assert x - half >= end
-                end = x + half
+            spans = q.frequency.label_spans()
+            assert [text for _, _, text in spans] == [text for _, text in labels]
+            assert spans[0][0] == pytest.approx(-metrics.horizontalAdvance("20") / 2)
+            end = -float(q.overhang)
+            for x, span, text in spans:
+                assert x >= end
+                assert span == pytest.approx(metrics.horizontalAdvance(text))
+                end = x + span
             assert end <= q.view.width() + q.overhang
     assert sizes[1] == sizes[3] and sizes[4] < sizes[0]
     assert labels
     assert [t for _, t in labels] == [
-        "20",
+        "20 Hz",
         "50",
         "100",
         "200",

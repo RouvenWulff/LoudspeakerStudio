@@ -135,9 +135,8 @@ label density before reducing font size.
 | Secondary information | Regular, muted, with a clear background behind text |
 | Status bar | Single compact row, primary state and secondary counts |
 
-Use a common header and control height of at least 28 logical pixels. Give
-diagram titles and units 10 pixels of outside inset and at least 6 pixels
-between them. Separate panels with one-pixel rules. Keep the version row
+Use a common header height of at least 28 logical pixels. Follow the
+[scientific header spacing](#diagram-headers-in-phase-74) for diagrams. Separate panels with one-pixel rules. Keep the version row
 above the vertical splitter, with 5 pixels of vertical inset, 2 pixels
 between controls and 18-pixel line icons in equal square buttons.
 
@@ -513,14 +512,10 @@ space. Use two equal columns with these default assignments.
 | Impedance | Spinorama |
 | Horizontal Directivity | Vertical Directivity |
 
-In Phase 7.3-A each Crossover title is an interactive type selector.
-Retain the bold title, a small downward triangle, subtle hover background,
-keyboard focus outline and full accessible name. Mark the current type
-and offer only the six implemented choices. Keep **Curves** centered
-where possible and keep the sign filter beside the right-hand
-unit and axis controls. Reserve a stable filter width. At particularly
-small widths allow H or V and +, − or ± as compact forms with full menu
-labels. Preserve the existing header height and equal column widths.
+Each Crossover title is an interactive type selector. Retain the bold
+title, a small downward triangle, subtle hover background, keyboard focus
+outline and full accessible name. Mark the current type among the nine
+choices. Apply the [compact header](#diagram-headers-in-phase-74) to all six positions.
 Changing a type updates only that position. **View → Reset Diagram
 Layout** restores these assignments with individual presentation choices
 intact. Preserve the separate splitter reset command.
@@ -536,9 +531,7 @@ including keyboard shortcuts. Keep visibility local to the diagram.
 Use consistent hues for equal signed angles across planes and highlight 0°
 with a heavier neutral trace. Shorten Horizontal or Vertical to H or V and
 Acoustic Phase to Phase when necessary. Use H Dir. or V Dir. at minimum width. Keep both columns equally usable.
-Use the Spinorama context menu for spatial settings. Through 7.4-A,
-narrow Spinorama and Directivity headers can substitute a menu symbol.
-The [approved 7.4-B header](#diagram-headers-in-phase-74) keeps Curves visible.
+Use the Spinorama context menu for spatial settings.
 Keep **Curves** stationary and enabled through compatible recalculations.
 While waiting, offer only visibility preferences for the next result.
 Use the [Spinorama index display](simulation-workspace.md#spinorama-index-display)
@@ -672,7 +665,7 @@ diagram-specific Data Tips and dynamic highlighting.
 
 Use the [shared logarithmic axis](product-requirements.md#frequency-axes-in-phase-73-a1)
 in compatible measurement and simulation diagrams, including Spinorama,
-Group Delay and sonograms. Prefer `20, 50, 100, 200, 500, 1k, 2k, 5k, 10k, 20k`
+Group Delay and sonograms. Prefer `20 Hz, 50, 100, 200, 500, 1k, 2k, 5k, 10k, 20k`
 for 20 Hz to 20 kHz. Match major and minor ticks and grid styling,
 formatting, fonts and plot geometry. Compare actual plotting widths after
 vertical labels and margins, including secondary axes. Keep diagram
@@ -689,7 +682,7 @@ restoring or changing frequency ranges. Respect independent ranges
 and synchronized navigation. Cursor motion must preserve geometry.
 
 Provide **Synchronize SPL Axes** (initially enabled) and **Synchronize
-Frequency Axes** (initially enabled) in **View → Crossover Axes**.
+Frequency Axes** (initially enabled) in **View → Diagram Axes**.
 Keep **Link Frequency Axis** and the applicable **Link Level Axis** together
 after a separator in the plot menu. Hide the latter during DI-only display.
 Allow Shift + wheel to change the upper level in 5 dB steps alongside
@@ -700,22 +693,29 @@ Preserve optimized cursor and highlighting behavior across view changes.
 
 #### Diagram headers in Phase 7.4
 
-The approved **7.4-B** design keeps the clickable title and dropdown
-indicator on the left, **Curves** as visible text in the center where
-applicable, the unit on the right and a grouped **− / +** pair for range
-changes where available. Keep frequent actions directly accessible.
-This replaces earlier proposals to drop Curves or the range buttons.
-Keep positions stable across changing values, modes and title lengths.
+The [7.4-B header](diagram-headers.md) places the bold Crossover title
+and dropdown indicator on the left. Center **Curves** relative to the
+entire header and move it only as far as needed to clear the title or
+right-hand controls. Place the unit and joined **− / +** pair on the
+right. Impedance needs only the unit and range pair. Sonograms need only
+the reference. Drivers keeps measurement information and **Show All**.
+Use regular weight for actions and mathematical symbols in both workspaces.
+At standard size aim for a 28-pixel header, 22-pixel action height and
+24-pixel square range buttons. Allow 6 pixels at the sides and 3 in narrow
+Crossover columns. Adapt to the font and align vertical centers.
+Reduce margins and gaps before shortening the title. Keep its indicator,
+tooltip and accessible name. Preserve units, button text and control
+positions across compatible updates and error recovery.
 
 - Keep keyboard and pointer access, **Axis Settings** and **Reset View**.
   Retain specialized settings in their menus, including sonogram options.
   Avoid extra permanent icons, decoration and a maximize button.
   Exclude interactive controls from double-click maximization.
-- Use **Curves · Positive**, **Curves · Negative** or **Curves · Both**
-  for Directivity. Group mode choices separately from individual curves
-  and **Show All**. Retain each plane's saved mode, Positive on first use,
-  visibility across filters, provenance, colors and line styles. Omit
-  **Hide All**.
+- In Directivity, put **Direction** first in **Curves**. Mark exactly
+  one of **Positive**, **Negative** or **Both**. Separate these choices
+  from **Show All** and the individual angles. Retain each plot's saved
+  mode, visibility across filters, provenance, colors and line styles.
+  Start with Positive on first use. Omit **Hide All**.
 - Preserve the [7.3-A.2 Spinorama menu design](#spinorama-header-in-phase-73-a2)
   without adding nested menus or permanent controls.
 
@@ -724,7 +724,7 @@ Check keyboard focus, accessible names, long titles, both themes,
 minimum and normal sizes, enlarged fonts and high-DPI scaling across
 configurable layouts, maximized diagrams and both sonogram orientations.
 Use compact labels or accessible overflow where needed. Keep the active
-mode visible and every operation reachable.
+mode visible in the menu and every operation reachable.
 
 #### Simulation feedback in Phase 7.4
 
@@ -782,12 +782,12 @@ locally. Do not equate either with zero energy. Preserve cursor, Data Tips
 and dynamic highlighting without extra permanent paragraphs or repeated
 alerts. The Phase 7.2.1 layout has received native visual approval.
 
-In each Directivity header, display the active mode on a text button
-beside **Curves**. Reserve the width of the longest mode at the current
-font size. Default each plane independently to **Positive** unless a
+In each Directivity **Curves** menu, mark the active direction.
+Default each plane independently to **Positive** unless a
 saved selection exists. **Positive** includes 0° and positive angles,
 **Negative** includes 0° and negative angles and **Both** includes all
-signs. Keep 0° neutral, distinct and initially visible. Remember individual
+signs. Include the shared 180° in every mode when available. Keep 0°
+neutral, distinct and initially visible. Remember individual
 visibility choices even for 0° when switching modes. Start with original
 and available reflected angles. Allow supported interpolated curves
 without showing every 5° point by default. Omit unavailable traces.

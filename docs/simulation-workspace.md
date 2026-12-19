@@ -72,6 +72,14 @@ With the title focused, Space, Return or Down opens the menu. Use the
 arrow keys and Return to select, or Escape to cancel. A mark identifies
 the current choice. Selecting it again keeps the existing plot.
 
+The [compact header](diagram-headers.md) keeps the title on the left.
+Point to a shortened title to read its full name. **Curves** sits at
+the center where available and shifts only to clear the title and unit.
+Read the unit beside the **− / +** pair on the right.
+Tab moves between controls. Space opens Curves or operates a focused
+range button. Impedance options stay in its plot menu. Both sonograms
+show their reference and keep **Sonogram Settings…** in the plot menu.
+
 The six positions have equal column widths and these defaults.
 
 | Left | Right |
@@ -145,7 +153,7 @@ zoom and viewing position remain separate per project and version.
    supported. It averages available directions and can coincide with
    Sound Power on a full set. Estimated results are labeled in the menu
    and Data Tip. Undefined samples leave gaps. Each curve keeps its own
-   frequency band. Use **Curves** (menu icon at narrow widths) to select
+   frequency band. Use **Curves** to select
    results and **Result details** to inspect coverage and limitations.
 
 No voltage or calibration entry is needed for ordinary FRD and ZMA files.
@@ -254,7 +262,9 @@ acoustic levels, phase and ordinary impedance magnitude. Data Tips retain
 four significant digits for positive impedance below 0.01 Ω.
 Regional settings determine grouping and decimal separators.
 Only displayed text is rounded.
-Logarithmic axis tick labels keep their abbreviated format.
+The first logarithmic tick gives the actual lower frequency with Hz
+below 1000 Hz or kHz from 1000 Hz. Other ticks keep compact labels.
+A custom boundary can displace a nearby label while the grid stays fixed.
 
 The hovered plot snaps within about half a logical pixel to the nearest
 sample frequency. Each linked plot evaluates that frequency. Use original
@@ -333,11 +343,11 @@ A small **Previous result · Updating…** label appears on longer waits.
 Current SPL, impedance, phase and eligible shared 0° remain inspectable.
 Keep optional spatial coverage diagnostics in the curve menu and result details.
 
-Each Directivity header displays the active filter in a fixed-width
-text button beside **Curves**. At the narrowest widths +, − and ±
-stand for Positive, Negative and Both. Both planes start in **Positive**.
-Choose **Positive**, **Negative** or **Both**. Switching preserves selections,
-including the initially visible neutral 0° eligible in every mode.
+Open **Curves** in each Directivity plot. The **Direction** section marks
+the active filter. Choose **Positive** (initial), **Negative** or **Both**.
+The button tooltip also identifies the current choice. The 0° reference
+and the shared 180° direction remain eligible in every mode when available.
+Switching filters preserves individual selections, including a hidden 0°.
 Show originals and available reflected counterparts by default. Support
 measured negatives with symmetry off and interpolated directions without
 automatically showing the full 5° grid. Keep gaps. Match colors at ±θ
@@ -348,8 +358,7 @@ and preserve dynamic highlighting across styles.
 Restore each plane's mode from local settings across projects and restarts.
 Display filters, visibility, styling, cursor and hover leave the project
 and the full scientific dataset unchanged. Preserve provenance for
-Spinorama, sonograms and the configurable workspace. Phase 7.4 will
-accommodate these controls alongside **Curves** and retain the 7.3-A.2
+Spinorama, sonograms and the configurable workspace. Retain the 7.3-A.2
 [context menu groups](ui-design-guidelines.md#planned-context-menu-consistency).
 
 Phase 7 calls for optional electrical impedance phase on Impedance and
@@ -437,7 +446,7 @@ A compatible previous picture remains uninspectable until publication.
 
 ### Shared navigation in Phase 7.3-A.1
 
-**View → Crossover Axes** switches **Synchronize SPL Axes** and
+**View → Diagram Axes** switches **Synchronize SPL Axes** and
 **Synchronize Frequency Axes** independently. Both start on. In each
 plot's context menu check **Link Frequency Axis** or **Link Level Axis**
 to participate. These choices also start on. Turning off a global switch

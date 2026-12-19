@@ -8,7 +8,7 @@ from uuid import UUID
 
 import numpy as np
 from PySide6.QtCore import QSettings, Qt, QTimer
-from PySide6.QtGui import QActionGroup, QIcon, QPixmap
+from PySide6.QtGui import QAction, QActionGroup, QIcon, QPixmap
 from PySide6.QtWidgets import QDialog, QMenu, QToolButton
 
 from loudspeakerstudio.application.live import LiveAnalysis
@@ -189,7 +189,6 @@ def _button(label: str) -> QToolButton:
     button.setToolTip(label)
     button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
     button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-    button.setStyleSheet("QToolButton::menu-indicator {image: none;}")
     button.setMenu(QMenu(button))
     return button
 
@@ -253,6 +252,9 @@ class TraceMenu[K, P: SolvedDiagram]:
     def __init__(self, panel: P) -> None:
         self.panel = panel
         self.button = _button(f"Choose visible {panel.accessibleName()} curves")
+        self.directions: QActionGroup | None = None
+        self._menu_key: tuple[object, ...] | None = None
+        self._action_count = 0
         self.hidden: set[K] = set()
         self.save_selection: Callable[[set[K]], None] | None = None
         self.available: dict[K, Curve] = {}
@@ -287,7 +289,7 @@ class TraceMenu[K, P: SolvedDiagram]:
         if self._pending or not available:
             self.button.menu().close()
             if not available:
-                self.button.menu().clear()
+                self._clear_menu()
             self._pending.clear()
         if isinstance(self.panel, TraceDiagram) and not keep_limits:
             self.panel.fit_levels(list(available.values()))
@@ -321,14 +323,47 @@ class TraceMenu[K, P: SolvedDiagram]:
 
     def clear(self) -> None:
         self.button.menu().close()
-        self.button.menu().clear()
+        self._clear_menu()
         self.available.clear()
         self._pending.clear()
         self.problems.clear()
 
+    def _clear_menu(self) -> None:
+        self._menu_key = None
+        menu = self.button.menu()
+        if self.directions:
+            for action in self.directions.actions():
+                menu.removeAction(action)
+        # QMenu.clear removes actions but leaves child menus alive.
+        for action in menu.actions():
+            if child := action.menu():
+                child.deleteLater()
+        menu.clear()
+
     def _populate(self) -> None:
         menu = self.button.menu()
-        menu.clear()
+        # Keep only display metadata. Never retain samples via the menu.
+        key = (
+            self.panel.theme,
+            tuple((k, c.name, c.style, c.origin) for k, c in self.available.items()),
+            tuple(self._pending.items()),
+            tuple(self.problems),
+            frozenset(self.hidden),
+        )
+        # Exceptional permission actions are appended after this callback.
+        # Always rebuild those from the current circuit and measurement scope.
+        if self._menu_key == key and len(menu.actions()) == self._action_count:
+            return
+        self._clear_menu()
+        if self.directions:
+            menu.addSection("Direction")
+            menu.addActions(self.directions.actions())
+            menu.addSeparator()
+        self._entries(menu)
+        self._menu_key = key
+        self._action_count = len(menu.actions())
+
+    def _entries(self, menu: QMenu) -> None:
         if self._pending:
             menu.addSection("Updating… · Visibility for next result")
             _show_all(menu, tuple(self._pending), self.hidden, self._selection_changed)
@@ -380,6 +415,7 @@ class TraceMenu[K, P: SolvedDiagram]:
         self._selection_changed()
 
     def _selection_changed(self) -> None:
+        self._menu_key = None
         if self.save_selection:
             self.save_selection(self.hidden)
         if not self._pending:
@@ -408,7 +444,6 @@ class _Binding:
     phase: TraceMenu[UUID | None, TraceDiagram] | None = None
     spin: TraceMenu[str, TraceDiagram] | None = None
     angles: TraceMenu[float, TraceDiagram] | None = None
-    mode: QToolButton | None = None
     side: Side | None = None
 
     def clear(self) -> None:
@@ -540,20 +575,14 @@ class ResultsController:
             angles.button.menu().aboutToShow.connect(
                 partial(self._angular_permissions, plane, angles.button.menu())
             )
-            button = _button("Choose " + plane.value + " directions")
-            button.menu().aboutToShow.connect(panel.inspection.clear)
-            binding.mode = button
-            group = QActionGroup(button)
-            widths = []
-            for side in Side:
-                button.setText(side.value)
-                widths.append(button.sizeHint().width())
-                action = button.menu().addAction(side.value)
+            group = angles.directions = QActionGroup(angles.button)
+            for side in (Side.POSITIVE, Side.NEGATIVE, Side.BOTH):
+                # Own the three actions independently of the dynamic angle list.
+                action = QAction(side.value, group)
                 action.setCheckable(True)
                 group.addAction(action)
-                action.triggered.connect(partial(self._choose_side, pos, button, side))
-            button.setFixedWidth(max(widths))
-            panel.selector.install(angles.button, button)
+                action.triggered.connect(partial(self._choose_side, pos, angles, side))
+            panel.selector.install(angles.button)
             self._filter(
                 pos, self.preferences.sides[plane] if prefs.original else prefs.side()
             )
@@ -573,10 +602,6 @@ class ResultsController:
     @property
     def direction_menus(self) -> dict[Position, TraceMenu[float, TraceDiagram]]:
         return {p: b.angles for p, b in self._active.items() if b.angles}
-
-    @property
-    def filters(self) -> dict[Position, QToolButton]:
-        return {p: b.mode for p, b in self._active.items() if b.mode}
 
     @property
     def sides(self) -> dict[Position, Side]:
@@ -679,10 +704,6 @@ class ResultsController:
     def angular_panels(self) -> dict[MeasurementPlane, TraceDiagram]:
         return {plane: m.panel for plane, m in self.angle_menus.items()}
 
-    @property
-    def modes(self) -> dict[MeasurementPlane, QToolButton]:
-        return {PLANES[self.workspace.kinds[pos]]: b for pos, b in self.filters.items()}
-
     def _legend(self) -> None:
         self.legend.menu().aboutToShow.emit()
 
@@ -744,8 +765,10 @@ class ResultsController:
                 child = menu.addMenu(f"{_angle(direction[1])} options")
                 self._permissions(child, direction, result)
 
-    def _choose_side(self, pos: Position, button: QToolButton, side: Side) -> None:
-        if self.filters.get(pos) is not button:
+    def _choose_side(
+        self, pos: Position, choices: TraceMenu[float, TraceDiagram], side: Side
+    ) -> None:
+        if self.direction_menus.get(pos) is not choices or self.sides[pos] == side:
             return
         kind = self.workspace.kinds[pos]
         if DEFAULTS[pos] == kind:
@@ -756,7 +779,7 @@ class ResultsController:
             self._directional(pos)
 
     def _mode(self, plane: MeasurementPlane) -> None:
-        for pos in self.filters:
+        for pos in self.direction_menus:
             if (
                 self.workspace.kinds[pos] == DEFAULTS[pos]
                 and PLANES[DEFAULTS[pos]] == plane
@@ -765,18 +788,14 @@ class ResultsController:
                 self._directional(pos)
 
     def _filter(self, pos: Position, side: Side) -> None:
-        panel = self.direction_menus[pos].panel
-        if panel.retained_generation is not None:
-            panel.release_results()
+        choices = self.direction_menus[pos]
+        if choices.panel.retained_generation is not None:
+            choices.panel.release_results()
         self._active[pos].side = side
-        plane = PLANES[self.workspace.kinds[pos]]
-        button = self.filters[pos]
-        bar = self.direction_menus[pos].panel.selector
-        bar.side = side.value
-        bar.arrange()
-        button.setToolTip(f"{plane.value.capitalize()} directions · {side.value}")
-        for action in button.menu().actions():
+        assert choices.directions
+        for action in choices.directions.actions():
             action.setChecked(action.text() == side.value)
+        choices.button.setToolTip(f"Choose visible curves · {side.value} directions")
 
     def _directional(self, pos: Position) -> None:
         plane = PLANES[self.workspace.kinds[pos]]
@@ -915,7 +934,16 @@ class ResultsController:
             empty = "Shared axis unavailable"
         if angles and not available and not problems:
             empty = f"No {side.value.lower()} angles"
-        choices.update(available, unit, empty, problems, _level_group(scales, sources))
+        # A filter may exclude every measurement. Keep access to the other
+        # directions even when the current side has no selectable curves.
+        choices.update(
+            available,
+            unit,
+            empty,
+            problems,
+            _level_group(scales, sources),
+            actions=bool(angles),
+        )
         choices.panel.setToolTip(
             "\n".join(problems)
             if angles or available

@@ -229,9 +229,9 @@ def test_migration_malformed_and_duplicate_selections(
     assert c.sides[LEFT] == Side.POSITIVE
     original = Position.BOTTOM_LEFT
     assert c.sides[original] == Side.BOTH
-    next(
-        a for a in c.filters[LEFT].menu().actions() if a.text() == "Negative"
-    ).trigger()
+    menu = c.direction_menus[LEFT].button.menu()
+    menu.aboutToShow.emit()
+    next(a for a in menu.actions() if a.text() == "Negative").trigger()
     assert c.sides[LEFT] == Side.NEGATIVE and c.sides[original] == Side.BOTH
     assert set(c.direction_menus[LEFT].available) == {-30, 0}
     c.direction_menus[LEFT]._toggle(0, False)
@@ -451,7 +451,9 @@ def test_header_bounds_and_control_alignment(qtbot: QtBot, factor: float) -> Non
                             for c in controls[i + 1 :]
                         )
                     if bar.curves:
-                        centers.append(bar.x() + bar.curves.geometry().center().x())
+                        assert bar.curves.text() == "Curves"
+                        assert bar.curves.geometry().right() < p.unit.x()
+                        centers.append(p.controls.plus.geometry().center().x())
                 if large:
                     assert max(centers) - min(centers) <= 1
     finally:
@@ -474,7 +476,9 @@ d=w.diagrams
 pos=Position.TOP_LEFT
 if sys.argv[2]=="write":
     d.select(pos,Kind.HORIZONTAL)
-    w.results.filters[pos].menu().actions()[0].trigger()
+    menu=w.results.direction_menus[pos].button.menu()
+    menu.aboutToShow.emit()
+    next(a for a in menu.actions() if a.text()==Side.BOTH.value).trigger()
     d.plots[pos].adjust(1,False)
     d.select(Position.TOP_RIGHT,Kind.SPL)
     d.store.sync()

@@ -195,6 +195,17 @@ batches and releases inactive pictures. Phase 7.3.1
 adds [Group Delay](group-delay.md) in milliseconds. Future Phase 7.4
 packages retain coordinated axes across eight layouts.
 
+In 7.4-B, [DiagramHeader](../src/loudspeakerstudio/ui/diagram_selector.py)
+owns shared typography, button geometry and styling. Drivers retains its
+measurement captions and selection commands. The Crossover subclass
+SelectorBar positions the unit and range pair first, fits the clickable
+title, then clamps the full-width center of Curves between those groups. Each Directivity
+binding owns one exclusive direction group for the lifetime of the button.
+The Curves menus reuse actions while labels, styles, visibility, theme
+and diagnostics match. Menu keys contain no sample arrays. Exceptional
+permissions are rebuilt against the current circuit. Retire child menus
+explicitly when clearing actions. Keep direction actions across rebuilds.
+
 ### Crossover axis links
 
 [AxisLinks](../src/loudspeakerstudio/ui/axis_links.py) belongs to one
@@ -223,11 +234,21 @@ intervals. Clear automatic defaults on project or crossover version
 changes. Reload explicit shared intervals by reference. Keep local manual
 limits for unlinked plots. See [navigation and reset semantics](simulation-workspace.md#shared-navigation-in-phase-73-a1).
 
-Group visible plots by exact Hz limits. Use the narrowest ViewBox and
+[FrequencyAxis](../src/loudspeakerstudio/ui/diagram_axes.py) draws the
+numbers and first unit in the existing axis picture. It reserves a single
+row based on font height and clearance below the lowest ordinate. Use
+configured Hz limits directly to format the endpoints. Position values
+on the log scale. Reserve room for the first number and its unit.
+Drivers computes its own labels for each independent view. Group visible
+Crossover plots by exact Hz limits. Use the narrowest ViewBox and
 actual label advances from the participating fonts. Keep the two limits,
 then fit major labels with six logical pixels of separation. Preserve grid
 lines independently. Long custom endpoints may use horizontal font fitting
-to protect the edge margins. A single queued update collects geometry
+to protect the edge margins. As with the grid paths, stabilize vertical
+axis tick strokes just before painting. Roundoff near an integer row can
+otherwise give different pixels when rendering with a translated header
+or through PlotCache. The view and data coordinates stay unchanged.
+A single queued update collects geometry
 changes. A pending paint resolves the group first to avoid drawing two
 densities in one resize. Only changed label sets invalidate additional
 plot caches. [Regression tests](../tests/test_axis_links.py) exercise
@@ -1446,11 +1467,9 @@ Represent these distinctions in `models` independently of the storage schema.
 | Diagram instance | Local axes, visible curves and display options. Smoothing and project comparison versions remain future work |
 
 The [approved future packages](product-requirements.md#diagram-configuration)
-leave numerical results independent of workspace geometry.
+leave numerical results independent of workspace geometry. Retain the
+[7.4-B controls](diagram-headers.md) and exclude them from header gestures.
 
-- **7.4-B** keeps title selection, Curves, grouped range controls and
-  units. Separate interactive targets from header gestures. Keep filters
-  and specialized settings accessible without a permanent maximize icon.
 - **7.4-C** maps six logical positions to the eight graphical choices.
   Keep hidden slots and type selection independent. Save a temporary
   maximize state separately from 1 × 1. Restore via double-click, context

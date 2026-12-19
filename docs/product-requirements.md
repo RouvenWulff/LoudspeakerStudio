@@ -857,7 +857,8 @@ estimation. The following scope includes future diagram work.
    by the product owner on Apple Silicon macOS.
 10. **7.4-A** delivered [appearance preferences](#appearance-preferences-in-phase-74-a)
     and [Palette A](#scientific-curve-palette-a), accepted on Apple Silicon macOS.
-    **7.4-B through E** cover [headers, layouts, splitters, persistence and adaptive rendering](#diagram-configuration).
+    **7.4-B** completed [compact headers](#consistent-diagram-headers-and-controls) with native acceptance on Apple Silicon macOS.
+    **7.4-C through E** cover [layouts, splitters, persistence and adaptive rendering](#diagram-configuration).
     **7.4-F** adds [interactive numeric input fields](#interactive-numeric-input-fields) before the external Alpha.
 11. **7.5** integrates snapshots, overlays and comparisons into Crossover.
 
@@ -897,8 +898,8 @@ Explain unavailable results on demand, including missing plane coverage.
 Keep gaps in regular results explicit. Preserve coverage, provenance
 and limitations as described in the [controls](ui-design-guidelines.md#spatial-controls-in-phase-714).
 
-Give each Directivity header its own compact **Positive**, **Negative**
-and **Both** filter. Show the selected text at a stable width and
+In each Directivity **Curves** menu, group **Positive**, **Negative**
+and **Both** under **Direction**. Mark the current selection and
 start each plane in **Positive** on first use. Include 0° in every mode,
 initially visible. Preserve individual **Curves** choices across switches,
 including a hidden 0°.
@@ -981,10 +982,9 @@ before implementation. No selector, model field or migration ships in 7.3.1.
 
 ### Diagram configuration
 
-Phase 7.4-A retains the standard six positions. The following decisions
-are approved for later packages. Implementation requires separate approval.
-
-**7.4-B** keeps the [compact header controls](#consistent-diagram-headers-and-controls).
+**7.4-B** retains the standard six positions with
+[compact header controls](#consistent-diagram-headers-and-controls).
+The following packages require separate implementation approval.
 
 **7.4-C** provides a graphical selector. Use accurate miniature views,
 an unmistakable active state, names where useful, mouse and keyboard
@@ -1095,7 +1095,10 @@ repeated modal dialogs.
 Use one logarithmic frequency-axis implementation across compatible
 measurement and simulation plots, including Spinorama, Group Delay and
 both sonograms. For 20 Hz to 20 kHz prefer major labels
-`20, 50, 100, 200, 500, 1k, 2k, 5k, 10k, 20k`. Share major and minor
+`20 Hz, 50, 100, 200, 500, 1k, 2k, 5k, 10k, 20k`. Use a single row.
+Give the actual lower boundary in Hz below 1000 Hz and in kHz otherwise.
+Keep its number aligned with the tick where space permits. Prioritize both
+endpoints over nearby intermediate labels. Share major and minor
 tick rules, grid styles, label formats, axis fonts and geometry. Align
 equivalent frequency coordinates across comparable plots. The owner
 observed that a small window-width increase restored the complete label
@@ -1115,17 +1118,18 @@ layouts. See the [width and scaling checks](ui-design-guidelines.md#frequency-gr
 
 Phase 7.4-B preserves the clickable title and dropdown indicator,
 visible **Curves** text button, visually grouped **−** and **+** controls
-where applicable, and the appropriate unit. Keep the title left, the
-primary selector centered where relevant and the unit on the right.
+where applicable, and the appropriate unit. Keep the title left and
+center Curves across the complete header wherever space permits. Keep
+the unit and range buttons on the right. Use the same joined range pair
+and regular action weight in Drivers and Crossover.
 Keep placement stable across states. Keep frequent actions direct
 and specialized settings in their menus, including sonogram settings.
 Keep interactive controls out of maximize gestures and omit a permanent
 maximize icon. This supersedes earlier proposals to remove these controls.
 Retain mouse and keyboard operation, **Axis Settings** and **Reset View**.
 Combine direction mode and visibility in one menu per Directivity plot.
-Show the active mode on its button. Preserve the approved
-[7.3-A.2 Spinorama menu refinement](ui-design-guidelines.md#spinorama-header-in-phase-73-a2)
-in the later header work.
+Mark the active mode in the menu and retain the **Curves** label.
+Preserve the [7.3-A.2 Spinorama menu refinement](ui-design-guidelines.md#spinorama-header-in-phase-73-a2).
 Preserve existing behavior, independent preferences, shared navigation
 and coordinated adaptive frequency labels. See the approved
 [header design guidelines](ui-design-guidelines.md#diagram-headers-in-phase-74).

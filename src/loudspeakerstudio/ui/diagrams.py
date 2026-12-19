@@ -12,7 +12,6 @@ from PySide6.QtGui import (
     QPen,
 )
 from PySide6.QtWidgets import (
-    QFrame,
     QGraphicsPathItem,
     QGridLayout,
     QHBoxLayout,
@@ -23,9 +22,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .appearance import Theme, header_height, title_font
-from .diagram_axes import ordinate_width
-from .diagram_selector import SelectorBar
+from .appearance import Theme, title_font
+from .diagram_axes import FrequencyAxis, OrdinateAxis, frequency_labels, ordinate_width
+from .diagram_selector import DiagramHeader, SelectorBar
 
 _MAJOR_HZ = (20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000)
 _MINOR_HZ = tuple(
@@ -92,31 +91,40 @@ class Diagram(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        self.header = QFrame()
-        self.header.setObjectName("diagramHeader")
-        self.header.setFixedHeight(header_height())
-        header = QHBoxLayout(self.header)
-        header.setContentsMargins(10, 0, 10, 0)
-        header.setSpacing(6)
         self.title: QLabel | QToolButton
+        self.header: DiagramHeader
         if selectable:
-            self.selector = SelectorBar(title)
+            self.selector = SelectorBar(title, unit)
+            self.header = self.selector
             self.title = self.selector.title
-            header.addWidget(self.selector, 1)
+            self.unit = self.selector.unit
         else:
+            self.header = DiagramHeader()
+            header = QHBoxLayout(self.header)
+            header.setContentsMargins(10, 0, 10, 0)
+            header.setSpacing(6)
             self.title = QLabel(title)
             self.title.setFont(title_font())
             header.addWidget(self.title)
-        self.unit = QLabel(unit)
-        header.addWidget(self.unit, 0 if selectable else 1, Qt.AlignmentFlag.AlignRight)
+            self.unit = QLabel(unit)
+            header.addWidget(self.unit, 1, Qt.AlignmentFlag.AlignRight)
         layout.addWidget(self.header)
 
-        self.plot = pg.PlotWidget(enableMenu=False)
+        self.frequency = FrequencyAxis()
+        self.plot = pg.PlotWidget(
+            enableMenu=False,
+            axisItems={
+                "bottom": self.frequency,
+                "left": OrdinateAxis("left"),
+                "right": OrdinateAxis("right"),
+            },
+        )
         self.plot.setAccessibleName(f"{title} — no data")
         self.plot.setMinimumSize(180, 90)
         self.plot.setInteractive(False)
         self.plot.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         item = self.plot.getPlotItem()
+        item.hideAxis("right")
         self.metrics = QFontMetrics(self.font())
         self.overhang = self.metrics.horizontalAdvance("20k") // 2 + 5
         self._plot_margins(secondary=False)
@@ -124,7 +132,7 @@ class Diagram(QWidget):
         item.setMouseEnabled(x=False, y=False)
         item.setLogMode(x=True, y=False)
         item.setXRange(_X_MIN, _X_MAX, padding=0)
-        self.frequency = item.getAxis("bottom")
+        self.frequency.configure(self.font(), self.overhang)
         self.frequency.enableAutoSIPrefix(False)
         self.ordinate = item.getAxis("left")
         for axis in (self.frequency, self.ordinate):
@@ -175,19 +183,14 @@ class Diagram(QWidget):
 
     def _label_ticks(self) -> None:
         """Thin labels according to the actual plot area, retaining all grid lines."""
-        width = self.view.width()
-        # The shortest major interval is a factor of two on the log scale.
-        gap = width * log10(2) / (_X_MAX - _X_MIN)
-        ticks: tuple[int, ...] = _MAJOR_HZ
-        if gap < self.metrics.horizontalAdvance("20k") + 8:
-            ticks = (20, 100, 500, 2000, 20000)
-        if width < 7 * self.metrics.horizontalAdvance("20k"):
-            ticks = (20, 200, 2000, 20000)
-        frequency_ticks = []
-        for hz in _MAJOR_HZ:
-            label = str(hz) if hz < 1000 else f"{hz // 1000}k"
-            frequency_ticks.append((log10(hz), label if hz in ticks else ""))
-        self.frequency.setTicks([frequency_ticks])
+        self.frequency.set_labels(
+            frequency_labels(
+                (20, 20000),
+                [log10(hz) for hz in _MAJOR_HZ],
+                self.view.width(),
+                [self.font()],
+            )
+        )
         if self.levels:
             intervals = len(self.levels) - 1
             available = max(1, int(self.view.height() / (self.metrics.height() + 2)))
@@ -208,17 +211,13 @@ class Diagram(QWidget):
 
     def apply_theme(self, theme: Theme) -> None:
         """Refresh plot and axis colors without replacing the view."""
-        self.header.setStyleSheet(
-            f"#diagramHeader {{background: {theme.header};"
-            f"border-bottom: 1px solid {theme.border};}}"
-        )
+        self.header.apply_theme(theme)
         self.plot.setBackground(theme.canvas)
         self.unit.setStyleSheet(f"color: {theme.muted}")
         self.empty.setStyleSheet(
             f"background: {theme.canvas}; color: {theme.muted};"
             "padding: 3px 8px; margin: 0 0 32px 24px"
         )
-        self.frequency.setLabel("Frequency (Hz)", color=theme.muted)
         for axis in (self.frequency, self.ordinate):
             axis.setPen(theme.muted)
             axis.setTextPen(theme.muted)

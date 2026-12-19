@@ -82,6 +82,7 @@ class DelayDiagram(ResultDiagram):
     def bind(self, button: QToolButton, changed: Callable[[], None]) -> None:
         self.selector.install(button)
         self.menu = button.menu()
+        self._menu_key: tuple[object, ...] | None = None
         self.changed = changed
         self.choices = _selection(self.preferences.names())
         self.menu.aboutToShow.connect(self.inspection.clear)
@@ -97,6 +98,7 @@ class DelayDiagram(ResultDiagram):
             self._save()
 
     def _save(self) -> None:
+        self._menu_key = None
         self.preferences.save_hidden(self.choices)
         if self.changed:
             self.changed()
@@ -109,6 +111,15 @@ class DelayDiagram(ResultDiagram):
 
     def populate(self) -> None:
         menu = self.menu
+        key = (
+            self.theme,
+            tuple(self.labels.items()),
+            tuple(self.unavailable.items()),
+            frozenset(self.choices),
+        )
+        if self._menu_key == key:
+            return
+        self._menu_key = key
         menu.clear()
         if self.labels:
             menu.addAction("Show All").triggered.connect(self.show_all)
@@ -151,6 +162,8 @@ class DelayDiagram(ResultDiagram):
 
     def release_results(self) -> None:
         self.dismiss_details()
+        self._menu_key = None
+        self.menu.clear()
         self.labels.clear()
         self.unavailable.clear()
         self.reports.clear()

@@ -58,15 +58,7 @@ class DiagramWorkspace(QWidget):
             self._mount(position)
         self.axes.initialize()
         self._link()
-        sample = self.panels[0]
-        minimum = (
-            sample.title.fontMetrics().horizontalAdvance("H Dir.")
-            + sample.fontMetrics().horizontalAdvance("dB SPL")
-            + 2 * sample.controls.plus.width()
-            + 24
-            + sample.fontMetrics().horizontalAdvance("Curves")
-            + 15
-        )
+        minimum = self.panels[0].selector.minimum_column()
         for column in range(2):
             self.grid.setColumnMinimumWidth(column, minimum)
             self.grid.setColumnStretch(column, 1)

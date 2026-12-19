@@ -1,10 +1,10 @@
 """Compact keyboard-accessible title and primary controls for a result plot."""
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QEvent, QPoint, Qt
 from PySide6.QtGui import QKeyEvent, QPainter, QPaintEvent, QPolygon, QResizeEvent
-from PySide6.QtWidgets import QMenu, QSizePolicy, QToolButton, QWidget
+from PySide6.QtWidgets import QFrame, QLabel, QMenu, QToolButton, QWidget
 
-from .appearance import title_font
+from .appearance import Theme, title_font
 
 
 class DiagramTitle(QToolButton):
@@ -36,7 +36,7 @@ class DiagramTitle(QToolButton):
         else:
             super().keyPressEvent(event)
 
-    def fit(self, width: int) -> None:
+    def fit(self, left: int, width: int) -> None:
         title = self.full_title
         short = {
             "Horizontal Directivity": ("H Directivity", "H Dir.", "H"),
@@ -61,7 +61,7 @@ class DiagramTitle(QToolButton):
         parent = self.parentWidget()
         assert parent
         self.setGeometry(
-            0,
+            left,
             1,
             min(width, fm.horizontalAdvance(text) + padding),
             parent.height() - 2,
@@ -90,77 +90,166 @@ class DiagramTitle(QToolButton):
         painter.end()
 
 
-class SelectorBar(QWidget):
-    """Reserve the right-hand unit and axis controls in the outer layout."""
+class DiagramHeader(QFrame):
+    """Common scientific header metrics and controls for both workspaces."""
 
-    def __init__(self, title: str) -> None:
+    def __init__(self) -> None:
         super().__init__()
-        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding)
-        self.title = DiagramTitle(title, self)
-        self.curves: QToolButton | None = None
-        self.option: QToolButton | None = None
-        self.full_width = 0
-        self.option_width = 0
-        self.side = ""
+        self.setObjectName("diagramHeader")
+        self.scale: tuple[QToolButton, ...] = ()
+        self.action: QToolButton | None = None
+        self._measure_controls()
 
-    def install(self, curves: QToolButton, option: QToolButton | None = None) -> None:
-        self.curves, self.option = curves, option
+    def install_scale(self, minus: QToolButton, plus: QToolButton) -> None:
+        self.scale = minus, plus
+        for button, name in zip(self.scale, ("lowerLimit", "raiseLimit"), strict=True):
+            button.setParent(self)
+            button.setObjectName(name)
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._measure_controls()
+
+    def install_action(self, button: QToolButton) -> None:
+        self.action = button
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._measure_controls()
+        if self.scale:
+            QWidget.setTabOrder(button, self.scale[0])
+            QWidget.setTabOrder(*self.scale)
+
+    def _measure_controls(self) -> None:
+        font = self.font()
+        font.setBold(False)
+        fm = self.fontMetrics()
+        self.step_size = max(24, fm.height() + 6)
+        self.setFixedHeight(self.step_size + 4)
+        if self.action:
+            self.action.setFont(font)
+            self.action.setFixedHeight(max(22, fm.height() + 6))
+        font.setPixelSize(fm.height())
+        for button in self.scale:
+            button.setFont(font)
+            button.setFixedSize(self.step_size, self.step_size)
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange and hasattr(self, "scale"):
+            self._measure_controls()
+
+    def apply_theme(self, theme: Theme) -> None:
+        self.setStyleSheet(
+            f"#diagramHeader {{background: {theme.header};"
+            f" border-bottom: 1px solid {theme.border};}}"
+            f"QToolButton {{color: {theme.text}; background: {theme.background};"
+            f" border: 1px solid {theme.border}; border-radius: 4px; padding: 0;}}"
+            "#lowerLimit {border-top-right-radius: 0; border-bottom-right-radius: 0;}"
+            "#raiseLimit {border-top-left-radius: 0; border-bottom-left-radius: 0;"
+            " border-left-width: 0;}"
+            f"QToolButton:hover {{background: {theme.hover};"
+            f" border-color: {theme.muted};}}"
+            f"QToolButton:pressed {{background: {theme.border};}}"
+            f"QToolButton:disabled {{color: {theme.disabled};"
+            f" background: {theme.header};}}"
+            f"QToolButton:focus {{border: 2px solid {theme.accent};}}"
+            f"#raiseLimit:focus {{border-left-width: 2px;}}"
+            "QToolButton::menu-indicator {image: none;}"
+        )
+
+
+class SelectorBar(DiagramHeader):
+    """Center Curves across the whole header, constrained by title and unit."""
+
+    def __init__(self, title: str, unit: str) -> None:
+        super().__init__()
+        self.title = DiagramTitle(title, self)
+        self.unit = QLabel(unit, self)
+        self.unit.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+        self._level = unit.startswith("dB")
+        self._measure()
+
+    @property
+    def curves(self) -> QToolButton | None:
+        return self.action
+
+    def install_scale(self, minus: QToolButton, plus: QToolButton) -> None:
+        super().install_scale(minus, plus)
+        self._measure()
+
+    def fixed_axis(self) -> None:
+        self.scale = ()
+        self._measure()
+
+    def install(self, curves: QToolButton) -> None:
+        curves.setObjectName("curvePicker")
         curves.setParent(self)
-        self.full_width = curves.sizeHint().width()
-        if option:
-            option.setParent(self)
-            self.option_width = option.width()
+        QWidget.setTabOrder(self.title, curves)
+        self.install_action(curves)
         self.arrange()
+
+    def _measure(self) -> None:
+        fm = self.fontMetrics()
+        self._text_width = fm.horizontalAdvance("Curves")
+        # A reference change must not move controls during live updates.
+        units: tuple[str, ...]
+        if self._level:
+            units = (
+                ("dB SPL", "dB rel.", "DI (dB)")
+                if self.scale
+                else ("dB re 0°", "dB SPL", "dB rel.")
+            )
+        else:
+            units = (self.unit.text(),)
+        self._unit_width = max(fm.horizontalAdvance(u) for u in units) + 1
+        self.arrange()
+
+    def minimum_column(self) -> int:
+        """Leave room for a compact title even in the narrowest split."""
+        return (
+            self.title.fontMetrics().horizontalAdvance("H Dir.")
+            + 17
+            + self._text_width
+            + 16
+            + self.fontMetrics().horizontalAdvance("dB SPL")
+            + 1
+            + 2 * self.step_size
+            + 15
+        )
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange and hasattr(self, "_level"):
+            font = self.font()
+            font.setBold(True)
+            self.title.setFont(font)
+            self._measure()
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         self.arrange()
 
     def arrange(self) -> None:
-        width = self.width()
-        if not self.curves:
-            self.title.fit(width)
-            return
-        gap = 2
-        option_width = self.option_width + gap if self.option else 0
-        if self.side and self.option:
-            narrow = width - option_width < 58
-            self.option.setText(
-                {"Positive": "+", "Negative": "−", "Both": "±"}.get(
-                    self.side, self.side
-                )
-                if narrow
-                else self.side
+        """Keep the two targets adjacent and the unit immediately to their left."""
+        compact = self.width() < self.minimum_column() + 100
+        margin, gap, padding = (3, 3, 8) if compact else (6, 6, 14)
+        right = self.width() - margin
+        for button in reversed(self.scale):
+            right -= button.width()
+            button.move(right, (self.height() - button.height()) // 2)
+        if self.scale:
+            right -= gap
+        right -= self._unit_width
+        self.unit.setGeometry(right, 2, self._unit_width, self.height() - 4)
+        end = right - gap
+        curves = self.curves
+        if curves:
+            width = max(curves.sizeHint().width(), self._text_width + padding)
+            end -= width + gap
+        self.title.fit(margin, max(0, end - margin))
+        if curves:
+            ideal = (self.width() - width) // 2
+            start = self.title.geometry().right() + 1 + gap
+            x = min(right - gap - width, max(ideal, start))
+            curves.setGeometry(
+                x, (self.height() - curves.height()) // 2, width, curves.height()
             )
-            self.option.setFixedWidth(self.height() if narrow else self.option_width)
-            option_width = self.option.width() + gap
-        fm = self.title.fontMetrics()
-        minimum = fm.horizontalAdvance("H Dir." if self.option else "Phase") + 20
-        if self.title.full_title == "Spinorama":
-            minimum = fm.horizontalAdvance("Spinorama") + 20
-        compact = width < minimum + option_width + self.full_width
-        self.curves.setText("☰" if compact else "Curves")
-        size = self.curves.sizeHint()
-        # Keep the primary control centered independently of the title.
-        parent = self.parentWidget()
-        assert parent
-        center = parent.width() // 2 - self.x()
-        x = min(
-            width - size.width() - option_width,
-            max(center - size.width() // 2, minimum),
-        )
-        self.curves.setGeometry(
-            x, (self.height() - size.height()) // 2, size.width(), size.height()
-        )
-        limit = x - gap
-        if self.option:
-            h = min(self.height(), self.option.sizeHint().height())
-            if self.option.minimumHeight() == self.option.maximumHeight():
-                h = self.option.height()
-            left = width - self.option.width()
-            self.option.setGeometry(
-                left, (self.height() - h) // 2, self.option.width(), h
-            )
-            if self.curves.isHidden():
-                limit = left - gap
-        self.title.fit(max(0, limit))

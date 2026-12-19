@@ -220,7 +220,7 @@ class MainWindow(QMainWindow):
             "Reset Diagram Layout", lambda: self.diagrams.reset_layout()
         )
         view.addAction(self.reset_diagrams)
-        self.axis_menu = view.addMenu("Crossover Axes")
+        self.axis_menu = view.addMenu("Diagram Axes")
         view.addSeparator()
         self.appearance_menu = view.addMenu("Appearance")
         group = QActionGroup(self)

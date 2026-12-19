@@ -222,10 +222,17 @@ setup and comparable excitation. Verify timing and level consistency before
 relying on a sum.
 
 In **Crossover**, click a diagram title to choose any of the nine
-available types. Copies have independent curve selections. Compatible
+available types. A shortened title shows its full name on hover.
+Use the centered **Curves** button to select traces where available.
+In both **Drivers** and **Crossover**, the joined **−** and **+** buttons
+adjust the upper axis limit. Read the frequency unit at the first tick,
+for example **20 Hz** or **1 kHz**.
+Copies have independent curve selections. Compatible
 axes are [linked by default](docs/simulation-workspace.md#shared-navigation-in-phase-73-a1).
 Uncheck **Link Frequency Axis** or **Link Level Axis** in a plot menu to
-navigate independently. Use **View → Crossover Axes** for global switches. **View → Reset Diagram Layout** restores the original assignments.
+navigate independently. **View → Diagram Axes** controls **Synchronize SPL Axes**
+and **Synchronize Frequency Axes** across Crossover. **View → Reset Diagram Layout**
+restores the original assignments.
 These [display choices](docs/simulation-workspace.md#workspace-layout) stay
 on this computer. In the default layout SPL shows 0° magnitude beside Acoustic Phase. Each
 has its own **Curves** menu for individual drivers and **Sum**. The second
@@ -238,9 +245,10 @@ Available-Angle Energy Average starts visible when supported. Its solid blue
 line represents the available directions only. Read dashed directivity
 indices in dB with Measurement Cursor. Select only indices to use a
 [dedicated DI scale](docs/simulation-workspace.md#spinorama-index-display).
-The two Directivity plots start in **Positive**. Each remembers its own
-**Positive**, **Negative** or **Both** filter. Use **Curves** for individual
-traces and **Show All** to restore them.
+In either Directivity plot, open **Curves**. Under **Direction**, choose
+**Positive** (initial), **Negative** or **Both**. Each plot remembers its
+filter and individual angles independently. **Show All** restores the
+available traces for the selected direction.
 
 Choose [Group Delay](docs/group-delay.md) for the on-axis system delay
 in milliseconds. **Curves** lets you show the system and each active

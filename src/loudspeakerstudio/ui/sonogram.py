@@ -116,6 +116,7 @@ class SonogramDiagram(SolvedDiagram):
         self.legend = Legend(self)
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.plot_box.addWidget(self.legend, 0, 1)
+        self.selector.fixed_axis()
         self.controls.minus.hide()
         self.controls.plus.hide()
         self.inspection.field_tip = self._tip
