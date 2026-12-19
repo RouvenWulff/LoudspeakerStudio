@@ -32,15 +32,16 @@ mandatory manufacturer database, online service or cloud account.
 | 7.3-A.1 | [Linked axes and navigation](simulation-workspace.md#shared-navigation-in-phase-73-a1), manual frequency zoom and coordinated labels accepted on Apple Silicon |
 | 7.3-A.2 | [Curve styles, delayed identification, selection and menu consistency](visual-refinements.md) and [wire editing](wire-review.md) accepted on Apple Silicon |
 | 7.3-A.3 | [Stable simulation error presentation and schematic accents](error-presentation.md) accepted on Apple Silicon, following the [solver correction](current-balance.md) |
-| 7.3-B | Separate Horizontal Sonogram and Vertical Sonogram diagrams |
+| 7.3-B | [Horizontal and Vertical Sonograms](sonograms.md) completed and accepted on Apple Silicon |
 | 7.3.1 | Group Delay and Excess Group Delay |
 | 7.4 | One, two, four or six diagrams, maximization, coordinated layouts and further header simplification |
 | 7.5 | [Snapshots, overlays and comparative analysis](product-requirements.md#snapshots-and-comparisons) in Crossover |
 
 The [memory and performance review and movement preference](pre-sonogram-review.md)
 passed automated validation and a native smoke test on Apple Silicon.
-The extended native review remains planned before 7.3-B. Outstanding
-cross-platform checks remain open.
+The extended native review and cross-platform checks remain open.
+Phase 7.3.1 is next, subject to separate approval. When Phase 7.4 adds
+maximized diagrams, [evaluate adaptive sonogram resolution](sonograms.md#future-evaluation).
 [Temporary Bypass and Open Circuit](product-requirements.md#component-electrical-states)
 and [inductor DCR labels](product-requirements.md#future-inductor-labels-and-component-specifications)
 remain future work.

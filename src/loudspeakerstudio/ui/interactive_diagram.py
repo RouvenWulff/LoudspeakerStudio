@@ -148,6 +148,7 @@ class InteractiveDiagram(Diagram):
         # A replacement view can change the range, never the plot quantity.
         self.state = replace(
             state,
+            angular=self.defaults.angular,
             impedance=self.defaults.impedance,
             wrapped_phase=self.defaults.wrapped_phase,
             step=self.defaults.step,
@@ -186,6 +187,8 @@ class InteractiveDiagram(Diagram):
             self._sync_geometry()
         self.x_grid, x_minor = frequency_grid(state.log_frequency)
         self.y_grid, y_minor = linear_grid(state.ordinate, state.step)
+        if state.angular and state.ordinate == (-180, 180):
+            self.y_grid = list(range(-180, 181, 15))
         for item, xs, ys in (
             (self.major_grid, self.x_grid, self.y_grid),
             (self.minor_grid, x_minor, y_minor),
@@ -211,8 +214,20 @@ class InteractiveDiagram(Diagram):
             axes.append((self.right, state.phase, [0.0], self.phase_text_width))
         locale = QLocale.system()
         for axis, bounds, grid, width in axes:
+            if state.angular and bounds[0] == -bounds[1]:
+                # Keep the reference axis visible even on short plots.
+                half = next(
+                    (
+                        n
+                        for n in (6, 4, 3, 2)
+                        if 2 * n <= vertical and bounds[1] % (15 * n) == 0
+                    ),
+                    1,
+                )
+                grid = [bounds[1] * i / half for i in range(-half + 1, half)]
+                vertical = 2 * half
             labels = ticks(bounds, grid, vertical)
-            suffix = "" if axis is self.ordinate else "°"
+            suffix = "" if axis is self.ordinate and not state.angular else "°"
             labels = [
                 (pos, text.replace(".", locale.decimalPoint()) + suffix)
                 for pos, text in labels

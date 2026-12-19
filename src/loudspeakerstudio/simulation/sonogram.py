@@ -1,0 +1,146 @@
+"""Directional level fields. Use complete system magnitudes, never integrated energy."""
+
+from bisect import bisect_left
+from collections.abc import Mapping
+from dataclasses import dataclass
+from math import isfinite
+from types import MappingProxyType
+
+import numpy as np
+
+from .angular import _magnitude
+from .frequency import evaluation_frequencies
+from .spatial import DirectionalResponse, Real, _check_sources
+
+
+@dataclass(frozen=True, slots=True)
+class Support:
+    """One exact direction, discrete band or neighboring pair in signed degrees."""
+
+    lower: float
+    upper: float
+    mirrored: bool
+
+
+def _at(spectrum: DirectionalResponse, hz: Real) -> Real:
+    """Match Directivity's log-frequency dB segments. Break at true nulls."""
+    x = spectrum.frequency_hz
+    y = spectrum.level_db
+    if np.array_equal(x, hz):
+        return y
+    levels = np.interp(np.log10(hz), np.log10(x), y, left=np.nan, right=np.nan)
+    levels[(hz < x[0]) | (hz > x[-1])] = np.nan
+    if np.any(np.isneginf(y)):
+        levels[np.isneginf(levels) & ~np.isin(hz, x[y == -np.inf])] = np.nan
+    return levels
+
+
+class Sonogram:
+    """Single-plane data on original grids. None reserves a failed direction."""
+
+    def __init__(
+        self, rows: Mapping[float, DirectionalResponse | None], max_gap: float
+    ) -> None:
+        if not 0 < max_gap < 180 or any(not -180 <= a <= 180 for a in rows):
+            raise ValueError("Invalid angular domain")
+        self.max_gap = max_gap
+        self.rows = MappingProxyType({a: r for a, r in rows.items() if r is not None})
+        if not self.rows:
+            raise ValueError("No valid directions")
+        planes = set()
+        for angle, r in self.rows.items():
+            plane, a = r.direction.key
+            if plane != "axis":
+                planes.add(plane)
+            if (a != angle and not (a == 180 and angle == -180)) or len(r.supports) > 1:
+                raise ValueError("Expected original or reflected directions")
+        if len(planes) > 1:
+            raise ValueError("Mixed measurement planes")
+        first = next(iter(self.rows.values()))
+        if any(s.reference != first.reference for s in self.rows.values()):
+            raise ValueError("Incompatible level references")
+        _check_sources([(s, 1.0) for s in self.rows.values()])
+        self.absolute = first.reference.absolute
+        self.angles = tuple(sorted({*rows, 0.0}))
+        self.band = (
+            min(r.frequency_hz[0] for r in self.rows.values()),
+            max(r.frequency_hz[-1] for r in self.rows.values()),
+        )
+
+    def support(self, angle: float, interpolate: bool) -> Support | None:
+        """Never span an invalid direction, missing axis or unsupported gap."""
+        if not -180 <= angle <= 180:
+            return None
+        i = bisect_left(self.angles, angle)
+        if angle in self.rows:
+            lo = hi = angle
+        elif i == 0 or i == len(self.angles):
+            return None
+        else:
+            lo, hi = self.angles[i - 1 : i + 1]
+            if interpolate:
+                if hi - lo > self.max_gap:
+                    return None
+            else:
+                nearest = lo if angle - lo <= hi - angle else hi
+                if abs(nearest - angle) > self.max_gap / 2:
+                    return None
+                lo = hi = nearest
+        if lo not in self.rows or hi not in self.rows:
+            return None
+        return Support(
+            lo, hi, any(self.rows[x].reflected_from is not None for x in (lo, hi))
+        )
+
+    def levels(
+        self, hz: Real, angles: Real, *, normalized: bool, interpolate: bool
+    ) -> Real:
+        """Evaluate angle × frequency in dB. NaN denotes no evidence, −∞ a null."""
+        hz = evaluation_frequencies(hz)
+        if angles.ndim != 1 or not np.isfinite(angles).all():
+            raise ValueError("Expected finite angles")
+        out = np.full((angles.size, hz.size), np.nan)
+        if normalized and 0 not in self.rows:
+            return out
+        aligned: dict[float, Real] = {}
+
+        def row(a: float) -> Real:
+            if a not in aligned:
+                aligned[a] = _at(self.rows[a], hz)
+            return aligned[a]
+
+        for i, x in enumerate(angles):
+            a = float(x)
+            pair = self.support(a, interpolate)
+            if pair is None:
+                continue
+            lo, hi = pair.lower, pair.upper
+            if lo == hi:
+                out[i] = row(lo)
+            else:
+                out[i] = _magnitude(row(lo), row(hi), a - lo, hi - a)
+        return self.normalize(out, row(0)) if normalized else out
+
+    @staticmethod
+    def normalize(levels: Real, reference: Real) -> Real:
+        """Subtract only finite references. Preserve directional zeros."""
+        with np.errstate(over="ignore"):
+            difference = levels - np.where(np.isfinite(reference), reference, np.nan)
+        difference[np.isfinite(levels) & ~np.isfinite(difference)] = np.nan
+        return difference
+
+    def read(
+        self, hz: float, angle: float, *, normalized: bool, interpolate: bool
+    ) -> tuple[float, Support] | None:
+        support = self.support(angle, interpolate)
+        if support is None or not isfinite(hz) or hz <= 0:
+            return None
+        db = float(
+            self.levels(
+                np.array([hz]),
+                np.array([angle]),
+                normalized=normalized,
+                interpolate=interpolate,
+            )[0, 0]
+        )
+        return None if np.isnan(db) else (db, support)

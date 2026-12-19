@@ -314,8 +314,9 @@ off-axis plane substitution, extrapolation or rear estimate.
 A horizontal 0°–90° sweep in 15° steps provides 19 points on a requested
 5° grid and ten on the Spinorama grid including forward. It supplies no
 negative or rearward observations and cannot yield full Sound Power.
-Use the same original data for both queries. The future sonogram must
-distinguish measured points, estimates and gaps.
+Use the same original data for both queries. The [sonogram](sonograms.md) reports
+the origins of directional sums, estimates and gaps. Its display sampling
+never enters the calculation of spatial metrics.
 
 `AngularResult` retains requested direction, actual observations, signed
 bracket, method, diagnostics, optional phase and spectrum. Each generated
@@ -812,9 +813,10 @@ separately, then repeat with asymmetric controls.
    Future [Low Frequency Extension](enclosure.md#signal-path-and-validation)
    must preserve coverage, provenance and E90 limits. A simulated on-axis
    extension alone supplies no angular evidence.
-   Follow the [intervening stages](product-vision.md#approved-sequence)
-   before sonograms. **7.3-B** will add separate Horizontal Sonogram
-   and Vertical Sonogram diagrams. **7.3.1** will add selectable
+   In the [approved sequence](product-vision.md#approved-sequence),
+   **7.3-B** added separate Horizontal Sonogram and Vertical Sonogram
+   diagrams. The owner [accepted the presentation](sonograms.md#native-acceptance)
+   on Apple Silicon. **7.3.1** will add selectable
    [Group Delay and Excess Group Delay](#delay-validation-in-phase-731).
 6. **7.4** will provide configurable 1, 2, 4 and 6 diagram layouts,
    maximization, the 7.3-A.1 [common logarithmic frequency axes](product-requirements.md#frequency-axes-in-phase-73-a1),

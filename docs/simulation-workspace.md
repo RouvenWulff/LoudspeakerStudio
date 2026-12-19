@@ -354,17 +354,21 @@ accommodate these controls alongside **Curves** and retain the 7.3-A.2
 
 Phase 7 calls for optional electrical impedance phase on Impedance and
 electrical transfer magnitude with optional filter phase on Filter Transfer.
-Distinguish both from Acoustic Phase in labels, axes and controls. Future
-two-dimensional sonograms need cursor coordinates for frequency and
-direction, with level read from valid coverage.
+Distinguish both from Acoustic Phase in labels, axes and controls.
+The [sonogram cursor](sonograms.md) reads frequency and direction from
+the plot and evaluates the level from valid system data.
 
 Phase 7.3-A provides type selection in the six-position grid. Phase
-7.3-B will add independent **Horizontal Sonogram** and **Vertical
-Sonogram** entries. Phase 7.4 [layout options](product-requirements.md#diagram-configuration)
+7.3-B adds independent **Horizontal Sonogram** and **Vertical
+Sonogram** entries. Use **Sonogram Settings…** for palette, reference,
+span, upper limit, angle range, interpolation and isobars. **Axis Settings…**
+also accepts custom angular limits. **Spatial Calculation Settings…**
+changes the global assumptions in every affected diagram.
+Phase 7.4 [layout options](product-requirements.md#diagram-configuration)
 will allow one, two, four or six diagrams.
 Changing layout or maximizing a panel must preserve existing results and
 inspection settings. Global layout preferences must stay separate from
-measurements and project files. Future sonograms require directional coverage
+measurements and project files. Sonograms require directional coverage
 and a valid reference for the selected level representation. The
 [Spinorama plan](product-requirements.md#spinorama-and-spatial-results)
 specifies the calculation order, coverage requirements and estimate labels.
@@ -436,7 +440,7 @@ to participate. These choices also start on. Turning off a global switch
 pauses that link across Crossover and keeps individual checkmarks.
 
 - Edit the two frequency limits in **Axis Settings…** for a logarithmic
-  overview or detail. All six types share the same bounds in Hz when
+  overview or detail. All eight types share the same bounds in Hz when
   linked. There is no separate wheel zoom or horizontal pan gesture on
   these plots. Data gaps and the limits of each recording remain intact.
 - Move the acoustic range with the wheel. Shift + wheel, the existing

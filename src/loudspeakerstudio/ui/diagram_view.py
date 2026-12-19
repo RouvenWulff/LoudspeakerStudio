@@ -42,6 +42,7 @@ class DiagramView:
     wrapped_phase: bool = False
     directivity: Limits | None = None
     di_only: bool = False
+    angular: bool = False
 
     def __post_init__(self) -> None:
         if not 0 < self.frequency[0] < self.frequency[1] < float("inf"):
@@ -57,7 +58,13 @@ class DiagramView:
                 raise ValueError("Index limits must stay between -150 and 150 dB.")
         low, high = self.vertical_limits
         if self.magnitude[0] < low or self.magnitude[1] > high:
-            unit = "°" if self.wrapped_phase else "Ω" if self.impedance else "dB"
+            unit = (
+                "°"
+                if self.wrapped_phase or self.angular
+                else "Ω"
+                if self.impedance
+                else "dB"
+            )
             raise ValueError(
                 f"Vertical limits must stay between {low:g} and {high:g} {unit}."
             )
@@ -65,7 +72,7 @@ class DiagramView:
     @property
     def vertical_limits(self) -> Limits:
         """Permitted primary display range, independent of data and secondary phase."""
-        if self.wrapped_phase:
+        if self.wrapped_phase or self.angular:
             return WRAPPED_PHASE_LIMITS
         return IMPEDANCE_LIMITS if self.impedance else LEVEL_LIMITS
 

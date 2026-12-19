@@ -1,5 +1,6 @@
 """Workspace-local frequency inspection over independent original grids."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from math import isfinite, isnan, log10
 from sys import float_info
@@ -100,6 +101,7 @@ class Inspection(QObject):
         self.anchor: tuple[float, float] | None = None
         self.selection: str | None = None
         self.simulated = False
+        self.field_tip: Callable[[float, float], str] | None = None
         self.paused = False
         self.series: list[Series] = []
         self.overlay = Overlay(diagram)
@@ -486,7 +488,7 @@ class Inspection(QObject):
                     f,
                     dot,
                     (log10(f), y),
-                    self._tip(f, reading),
+                    self.field_tip(f, y) if self.field_tip else self._tip(f, reading),
                     reading.color if reading else None,
                     self._trace(reading, y) if reading else None,
                 )

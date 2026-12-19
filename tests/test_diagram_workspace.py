@@ -36,6 +36,7 @@ from loudspeakerstudio.ui.diagram_workspace import PLOTS, DiagramWorkspace
 from loudspeakerstudio.ui.inspection_overlay import number
 from loudspeakerstudio.ui.preferences import Side
 from loudspeakerstudio.ui.result_plots import SolvedDiagram, SpinoramaDiagram
+from loudspeakerstudio.ui.sonogram import SonogramDiagram
 
 LEFT = Position.TOP_LEFT
 RIGHT = Position.TOP_RIGHT
@@ -75,19 +76,34 @@ def test_all_positions_and_identical_plots(
             assert all(d.plots[k] is old for k, old in previous.items() if k != pos)
             cell = d.grid.itemAtPosition(*divmod(i, 2))
             assert cell and cell.widget() is panel
-            assert panel.curves
+            if isinstance(panel, SonogramDiagram):
+                assert panel.field and 15 in panel.field.rows
+            else:
+                assert panel.curves
             d.select(pos, kind)
             assert panel is d.plots[pos]
         flush()
         assert sum(p.isVisible() for p in d.findChildren(SolvedDiagram)) == 6
-        assert len({p.layers[0][0] for p in d.panels}) == 6
+        if kind in (Kind.HORIZONTAL_SONOGRAM, Kind.VERTICAL_SONOGRAM):
+            qtbot.waitUntil(lambda: not c.maps.busy)
+            images = [p.image for p in d.panels if isinstance(p, SonogramDiagram)]
+            assert len(set(images)) == 6 and all(
+                not image.pixmap().isNull() for image in images
+            )
+        else:
+            assert len({p.layers[0][0] for p in d.panels}) == 6
         assert len({p.inspection.cache for p in d.panels}) == 6
         for panel in d.panels:
             assert len(panel.inspection.group) == 6
             assert {i.diagram for i in panel.inspection.group} == set(d.panels)
-            np.testing.assert_array_equal(
-                panel.curves[0].magnitude, d.panels[0].curves[0].magnitude
-            )
+            if isinstance(panel, SonogramDiagram):
+                first = d.panels[0]
+                assert isinstance(first, SonogramDiagram) and panel.field is first.field
+                assert panel.image.pixmap().toImage() == first.image.pixmap().toImage()
+            else:
+                np.testing.assert_array_equal(
+                    panel.curves[0].magnitude, d.panels[0].curves[0].magnitude
+                )
         w.reset_diagrams.trigger()
         flush()
         assert d.kinds == DEFAULTS

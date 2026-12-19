@@ -147,18 +147,19 @@ group and releases cached pixels. The workspace closes old menus and
 dialogs and blocks idle actions. Retired plots lose their subscriptions,
 layers, sample data, Data Tips and selection. Qt owns one reusable widget
 per visited position and type, with controls wired once. This bounds
-the workspace at six active and at most thirty inactive widgets for the
-six current types. Destroying the workspace releases them together.
+the workspace at six active and at most 42 inactive widgets for the
+eight current types. Destroying the workspace releases them together.
 On selection the workspace links the six current inspections, transfers
 cursor mode and applies the current theme. Only the changed cell needs
 its data bound again.
 
 [ResultsController](../src/loudspeakerstudio/ui/results.py) owns one
-background scheduler for the window. It binds controls by position and
-presents the current conventional curves, directional sweep or spatial
+spatial scheduler and one bounded raster queue per window. It binds
+controls by position and presents conventional curves, a directional sweep or a spatial
 snapshot. A pending result keeps its updating state. Publication looks up
 the mounted recipients at delivery time. A job never captures a widget.
-Plot selection never enters the project refresh or worker submission path.
+Plot selection can request a raster from published data without submitting
+a new simulation.
 Keep the common spatial request even when its plots are absent so the
 latest validated results and diagnostic information are available on a
 type change. Skip rendering and menu construction for absent types.
@@ -180,8 +181,11 @@ No QSettings value changes project serialization or schema 3.
 **Reset Diagram Layout** clears assignments alone. For a future type add
 its stable ID and factory, bind its local presentation to supported data
 and test it in every position and in duplicate. Retain the same assignment,
-reset and retirement paths. Phase 7.3-B needs distinct Horizontal Sonogram
-and Vertical Sonogram types with their own coordinate mapping. Phase 7.3.1
+reset and retirement paths. Phase 7.3-B adds `horizontal-sonogram`
+and `vertical-sonogram`. Each shares the logarithmic frequency coordinate
+and retains its own angular range and color scale. The [raster queue](sonograms.md#rendering-and-ownership)
+shares current grids by plane and interpolation mode, discards obsolete
+batches and releases inactive pictures. Phase 7.3.1
 adds Group Delay and Excess Group Delay. Phase 7.4 extends the layout to
 1, 2, 4 and 6 panels, maximization, coordinated axes and simpler headers.
 
@@ -327,13 +331,14 @@ bounded widget reuse and release inactive layers and raster images.
 ### Inspection and rendering
 
 Each workspace links its compatible inspection instances as a group.
-Only frequency is synchronized. Each member selects from its own visible
-series on the original frequency grid and projects through its own axes.
+Only frequency is synchronized. Line plots select from their visible
+series on the original frequency grid and project through their own axes.
+Sonograms evaluate their level field at the cursor frequency and angle.
 Only the hovered member builds a [Data Tip](ui-design-guidelines.md#diagram-inspection).
 Primary phase uses the same
 finite-neighbor and half-turn checks as optional phase inspection. Extend
 the group to future frequency plots such as Filter Transfer
-and Group Delay. Sonograms also require direction-specific coordinates.
+and Group Delay.
 
 While a diagram is visible, `ui.plot_cache.PlotCache` uses a Qt graphics
 effect to retain one device-resolution pixmap per plot. It captures the
@@ -532,9 +537,9 @@ panels provide reusable headers, theme handling, logarithmic frequency
 coordinates, level axes, grid drawing and tick layout for both directivity
 planes. The [Spinorama plan](product-requirements.md#spinorama-and-spatial-results)
 requires coherent directional solutions before any energetic or spatial
-averaging. A sonogram still needs
-validated level data indexed by frequency and measured angle, coverage
-and reference checks, a color layer, a scale and a legend. Preserve the
+averaging. [Sonograms](sonograms.md) adapt the original Directivity sweep
+and exact spatial reflections to a Qt-free level field. A separate layer
+owns display sampling, colors, contours and legend. Preserve the
 distinction between measured samples, supported interpolation and gaps.
 The visible angular bounds provide no evidence of measured coverage.
 

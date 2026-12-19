@@ -101,7 +101,9 @@ class AxisDialog(QDialog):
         rows = [
             ("Frequency (Hz)", state.frequency),
             (
-                "Directivity index (dB)"
+                "Angle (°)"
+                if state.angular
+                else "Directivity index (dB)"
                 if state.di_only
                 else "Acoustic Phase (°)"
                 if unit == "°"

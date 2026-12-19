@@ -51,6 +51,8 @@ from .result_plots import (
     sample_batch,
 )
 from .simulation_feedback import electrical_advice, electrical_issue
+from .sonogram import SonogramDiagram
+from .sonogram_jobs import SonogramJobs
 from .spatial_details import (
     GROUPS,
     INDEX,
@@ -429,6 +431,7 @@ class ResultsController:
         self.canvas = crossover.canvas
         self.angular: dict[Direction, Results] = {}
         self.live = LiveAnalysis()
+        self.maps = SonogramJobs(diagrams)
         self.timer = QTimer(diagrams)
         self.timer.setInterval(8)
         self.timer.timeout.connect(self._publish)
@@ -481,6 +484,12 @@ class ResultsController:
         binding = _Binding()
         self._bound[panel] = self._active[pos] = binding
         prefs = Presentation(self.preferences.store, pos, kind)
+        if isinstance(panel, SonogramDiagram):
+            panel.changed = partial(self.maps.request, panel)
+            panel.spatial_action.triggered.connect(
+                partial(self.preferences.edit, panel)
+            )
+            return
         if kind == Kind.IMPEDANCE:
             return
         if kind == Kind.SPL:
@@ -569,6 +578,11 @@ class ResultsController:
     def _replace(self, pos: Position) -> None:
         self._active[pos].clear()
         self._bind(pos)
+        self.maps.publish(
+            self.angular,
+            self.snapshot,
+            self._blocked or ("Updating…" if self.busy else ""),
+        )
         if pos in self.spin_menus:
             self._spinorama(self._spatial_message, pos)
         elif pos in self.direction_menus:
@@ -1034,6 +1048,10 @@ class ResultsController:
             self._published = None
         self._context = context
         self.busy = bool(directions_count)
+        self.maps.suspend(
+            self._published is not None and not self._blocked,
+            self._blocked or ("Updating…" if self.busy else "No angles measured"),
+        )
         if self.busy:
             self.live.submit(
                 self.model,
@@ -1059,6 +1077,7 @@ class ResultsController:
             self.busy = False
             self.timer.stop()
             self._spinorama("Spatial calculation failed")
+            self.maps.suspend(False, "Spatial calculation failed")
             for pos in self.direction_menus:
                 self._directional(pos)
             return
@@ -1076,6 +1095,7 @@ class ResultsController:
             else None
         )
         self._spinorama("No supported results")
+        self.maps.publish(sweep, self.snapshot, self._blocked)
         for pos in self.direction_menus:
             plane = PLANES[self.workspace.kinds[pos]]
             mirror = (
@@ -1106,6 +1126,8 @@ class ResultsController:
     def shutdown(self) -> None:
         self.timer.stop()
         self.live.shutdown()
+        self.maps.suspend(False, "No data")
+        self.maps.shutdown()
         self.busy = False
         self._published = self._context = self.snapshot = None
         self.angular = {}

@@ -1,5 +1,43 @@
 # Development status
 
+## Phase 7.3-B – completed and accepted on Apple Silicon
+
+Work started on clean `main` at
+`2df5b02f933e4fb8437b913ecb57932f3ca32a85` on Apple Silicon. The
+[two new sonograms](sonograms.md) bring the Crossover grid to eight
+selectable types and 48 position/type combinations. They use the current
+Directivity system sums, bounded magnitude interpolation, optional
+existing plane symmetry and separate fixed display scales. Missing
+vertical or rear observations remain unavailable. Local choices leave
+project schema 3, solver tolerances and dependencies unchanged.
+
+On ARM64 macOS both full Qt Offscreen runs with warnings as errors
+collected 2,427 tests each. Each passed 2,419 with the eight expected
+longdouble skips and no failures. The development run took 163.77 s and
+the checkpoint run took 164.35 s. All 162 targeted checkpoint cases
+passed. Both 2× runs passed 361 cases. Ruff lint and formatting,
+strict mypy, pip check and Qt-free scientific imports passed.
+All 93 private C5 cases passed again. Nine peak current-balance ratios
+varied slightly after reinsertion. Changing node order reproduced both
+sets of ratios. With the same order, all 90 comparisons matched the
+baseline exactly across ten orders and nine capacitances.
+Direct comparisons with the seven
+horizontal lines matched all 6,706 samples with symmetry off and again
+with symmetry on. The 24 local comparison images and all private data
+remain outside version control.
+
+The owner accepted the native presentation, default Turbo palette and
+Crossover integration using a real horizontal-only project. The
+[remaining native checks](sonograms.md#native-acceptance) and the
+[earlier extended review](pre-sonogram-review.md#native-acceptance),
+including stationary Option movement, remain open.
+
+Phase 7.3.1 Group Delay and Excess Group Delay is next and requires
+separate authorization. Follow up on [resolution, performance and memory](sonograms.md#future-evaluation)
+when reviewing large plots and multi-way systems. Performance Optimization B
+and the [Phase 4.4 VituixCAD comparison](simulation-workspace.md#phase-44--deferred-validation)
+remain deferred. Intel macOS, Windows and Linux remain unverified here.
+
 ## Pre-sonogram review – automated validation and native smoke test passed
 
 The [extended review](pre-sonogram-review.md) starts at
@@ -20,7 +58,7 @@ checks passed. Hidden Cocoa at 2× covered 3,600 diagram changes.
 The owner completed a native smoke test on the Apple Silicon MacBook Air
 and reported no issues. The [extended native review](pre-sonogram-review.md#native-acceptance)
 remains pending, including the stationary Option gesture. The next planned
-phase is 7.3-B, Horizontal and Vertical Sonograms. Performance Optimization B
+phase at that checkpoint was 7.3-B, Horizontal and Vertical Sonograms. Performance Optimization B
 stays deferred.
 Intel macOS, Windows and Linux solver validation and the
 [Phase 4.4 external comparisons](simulation-workspace.md#phase-44--deferred-validation)

@@ -592,7 +592,11 @@ axis and identify the angle plane. Label the color scale and legend with
 units and the active reference. Offer absolute and on-axis-normalized
 views only with suitable data. Distinguish measured regions, supported
 interpolation and missing coverage in both themes. Do not fill missing
-angles with assumed data. See [diagram configuration](product-requirements.md#diagram-configuration).
+angles with assumed data. Keep [Sonogram Settings…](sonograms.md) and
+global spatial settings in the context menu. Keep the right-hand legend
+fixed during edits, positive angles above zero and missing cells clear.
+Use the same Turbo and Classic colors in both themes. A two-tone cursor
+remains visible against bright colors and gaps. See [diagram configuration](product-requirements.md#diagram-configuration).
 
 #### Group Delay in Phase 7.3.1
 

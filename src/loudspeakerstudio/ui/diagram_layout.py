@@ -27,6 +27,8 @@ class Kind(StrEnum):
     SPINORAMA = "spinorama"
     HORIZONTAL = "horizontal-directivity"
     VERTICAL = "vertical-directivity"
+    HORIZONTAL_SONOGRAM = "horizontal-sonogram"
+    VERTICAL_SONOGRAM = "vertical-sonogram"
 
 
 DEFAULTS = {

@@ -153,7 +153,7 @@ class Diagram(QWidget):
         self.view.sigResized.connect(self._label_ticks)
         self._label_ticks()
 
-        box = QGridLayout()
+        self.plot_box = box = QGridLayout()
         box.addWidget(self.plot, 0, 0)
         self.empty = QLabel("No data")
         self.empty.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)

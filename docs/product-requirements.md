@@ -678,7 +678,7 @@ two equal columns and three rows.
 | Impedance | Spinorama |
 | Horizontal Directivity | Vertical Directivity |
 
-Phase 7.3-A implements these as defaults. Support all 36 position and
+Phase 7.3-B retains the 7.3-A defaults. Support all 48 position and
 type combinations and simultaneous copies. Use the title menu to replace
 one diagram at a time. Persist assignments and individual presentation
 choices locally. **View → Reset Diagram Layout** resets only assignments.
@@ -770,8 +770,8 @@ estimation. The following scope includes future diagram work.
 2. Add electrical filter transfers and electrical phase. Retain the
    independent Acoustic Phase diagram. Separate directivity and Sound
    Power where appropriate.
-3. Support [limited measurement sets](spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
-   before adding horizontal and vertical sonograms. Phase 7.2.2-B provides
+3. Phase 7.2.2-B supports [limited measurement sets](spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
+   and provides
    a partial window, available-angle index and horizontal and partial-rear
    reflection levels and indices. Use no implicit full-space estimate.
    Keep estimated PIR and H_decay as future research candidates.
@@ -789,8 +789,10 @@ estimation. The following scope includes future diagram work.
    The owner accepted 7.3-A.1 through 7.3-A.3 and the current balance
    correction on Apple Silicon. [Component electrical states](#component-electrical-states)
    remain a separate future requirement.
-8. Complete the [native memory and performance investigation](performance-a.md#resource-observations)
-   before **7.3-B** introduces Horizontal and Vertical Sonogram types.
+8. The [resource review](pre-sonogram-review.md) and native smoke test
+   preceded **7.3-B**. The owner accepted the [sonogram presentation,
+   Turbo palette and workspace integration](sonograms.md#native-acceptance)
+   on Apple Silicon. Keep the extended native resource checks open.
 9. Add selectable Group Delay and Excess Group Delay in **7.3.1**.
 10. **7.4** extends selection to 1, 2, 4 and 6 diagram layouts,
     maximization, coordinated axes and full header simplification.
@@ -974,9 +976,10 @@ a separator. Omit empty groups and redundant separators throughout.
 
 #### Directivity sonograms
 
-Provide distinct horizontal and vertical frequency-angle diagrams in 7.3-B. Identify the plane,
-quantity, reference and units with a color scale and legend. Offer absolute
-levels only with suitable reference data. Offer on-axis normalization only
+Provide distinct [horizontal and vertical frequency-angle diagrams](sonograms.md) in 7.3-B.
+Identify the plane, quantity, reference and units with a color scale and
+legend. Offer absolute levels only with suitable reference data.
+Offer on-axis normalization only
 where a compatible on-axis response exists at the corresponding frequencies.
 Show the distinction between measured values, supported interpolation
 and unavailable regions. Never invent missing angles or treat unavailable
@@ -1105,7 +1108,10 @@ Check quantity, reference and normalization before linking levels.
 Absolute, relative and normalized curves can use dB with incompatible
 meanings. Preserve their original conventions. Exclude phase, impedance,
 delay, Spinorama directivity indices and sonogram angles from level
-synchronization. Sonogram color scales require separate future approval.
+synchronization. The approved independent sonogram scales use Turbo by
+default and offer Classic. Keep a fixed span and upper limit during edits.
+Offer optional 3, 6 and 10 dB contours and discrete angular bands. Preserve
+positive differences in the cursor even when the palette saturates.
 See the [workspace regression and performance requirements](simulation-workspace.md#shared-navigation-in-phase-73-a1).
 
 When replacing an acoustic diagram, retain compatible visible limits.

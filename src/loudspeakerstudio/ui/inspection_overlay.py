@@ -303,8 +303,24 @@ class Overlay(QWidget):
             cursor_dot = None
             if self.hz is not None:
                 x = log10(self.hz)
-                painter.setPen(QPen(QColor(self.theme.muted), 1, Qt.PenStyle.DashLine))
-                painter.drawLine(self.point(x, low), self.point(x, high))
+                guides = [(self.point(x, low), self.point(x, high))]
+                ink = QColor(self.theme.muted)
+                if state.angular:
+                    if self.text:
+                        guides.append(
+                            (
+                                self.point(left, self.pointer[1]),
+                                self.point(right, self.pointer[1]),
+                            )
+                        )
+                    # Keep the cursor visible over both bright colors and gaps.
+                    painter.setPen(QPen(QColor(0, 0, 0, 110), 1))
+                    for start, end in guides:
+                        painter.drawLine(start, end)
+                    ink = QColor(255, 255, 255, 215)
+                painter.setPen(QPen(ink, 1, Qt.PenStyle.DashLine))
+                for start, end in guides:
+                    painter.drawLine(start, end)
                 if self.dot:
                     cursor_dot = self.point(x, self.dot[0])
             positions = []
@@ -396,7 +412,11 @@ class Overlay(QWidget):
             # horizontal room. Only long names may be elided.
             painter.save()
             width = metrics.horizontalAdvance(line)
-            if len(lines) > 1 and " · " not in line and width > row.width():
+            if (
+                len(lines) > 1
+                and (self.diagram.state.angular or " · " not in line)
+                and width > row.width()
+            ):
                 font = painter.font()
                 font.setStretch(max(1, int(99 * row.width() / width)))
                 painter.setFont(font)

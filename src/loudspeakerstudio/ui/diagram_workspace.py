@@ -7,10 +7,13 @@ from PySide6.QtCore import QSettings
 from PySide6.QtGui import QAction, QActionGroup
 from PySide6.QtWidgets import QDialog, QGridLayout, QMenu, QWidget
 
+from loudspeakerstudio.models import MeasurementPlane
+
 from .appearance import DARK, Theme
 from .axis_links import AxisLinks
 from .diagram_layout import DEFAULTS, Kind, Position, Presentation, assignment, selected
 from .result_plots import ResultDiagram, SolvedDiagram, SpinoramaDiagram, TraceDiagram
+from .sonogram import SonogramDiagram
 
 # Menu order and labels can change without changing saved assignments.
 _LEVEL = (60, 110, 5)
@@ -21,6 +24,13 @@ PLOTS: dict[Kind, tuple[str, str, tuple[int, int, int], type[SolvedDiagram]]] = 
     Kind.SPINORAMA: ("Spinorama", "dB", _LEVEL, SpinoramaDiagram),
     Kind.HORIZONTAL: ("Horizontal Directivity", "dB", _LEVEL, TraceDiagram),
     Kind.VERTICAL: ("Vertical Directivity", "dB", _LEVEL, TraceDiagram),
+    Kind.HORIZONTAL_SONOGRAM: (
+        "Horizontal Sonogram",
+        "dB",
+        (-90, 90, 15),
+        SonogramDiagram,
+    ),
+    Kind.VERTICAL_SONOGRAM: ("Vertical Sonogram", "dB", (-90, 90, 15), SonogramDiagram),
 }
 
 
@@ -88,7 +98,7 @@ class DiagramWorkspace(QWidget):
         menu = panel.selector.title.choices
         group = QActionGroup(menu)
         for option, (label, *_) in PLOTS.items():
-            if option == Kind.HORIZONTAL:
+            if option in (Kind.HORIZONTAL, Kind.HORIZONTAL_SONOGRAM):
                 menu.addSeparator()
             action = menu.addAction(label)
             group.addAction(action)
@@ -108,6 +118,13 @@ class DiagramWorkspace(QWidget):
         )
         if isinstance(panel, TraceDiagram):
             panel.automatic = automatic
+        if isinstance(panel, SonogramDiagram):
+            panel.restore(
+                prefs,
+                MeasurementPlane.HORIZONTAL
+                if kind == Kind.HORIZONTAL_SONOGRAM
+                else MeasurementPlane.VERTICAL,
+            )
         panel.controls.sync(panel.state)
         self.axes.bind(
             panel,

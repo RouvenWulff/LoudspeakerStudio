@@ -41,6 +41,8 @@ class DiagramTitle(QToolButton):
         short = {
             "Horizontal Directivity": ("H Directivity", "H Dir.", "H"),
             "Vertical Directivity": ("V Directivity", "V Dir.", "V"),
+            "Horizontal Sonogram": ("H Sonogram", "H Sono.", "H"),
+            "Vertical Sonogram": ("V Sonogram", "V Sono.", "V"),
             "Acoustic Phase": ("Phase",),
             "Spinorama": ("Spin.",),
             "Impedance": ("Imp.",),
