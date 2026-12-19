@@ -39,6 +39,14 @@ _E24 = (
     91,
 )
 SERIES = {"E6": _E24[::4], "E12": _E24[::2], "E24": _E24}
+PREFERRED_COARSE_STEPS = 5
+# Fixed increments are expressed in the field's display units.
+_LOSS_STEPS = (Decimal("0.01"), Decimal("0.1"))
+INCREMENTS = {
+    "dcr_ohm": _LOSS_STEPS,
+    "esr_ohm": _LOSS_STEPS,
+    "voltage_rms_v": (Decimal("0.1"), Decimal("1")),
+}
 PASSIVES = (m.Resistor, m.Inductor, m.Capacitor)
 TOLERANCE = NumericField("tolerance_percent", "Tolerance", "%")
 FIELDS: dict[type[m.Component], tuple[NumericField, ...]] = {
@@ -55,6 +63,19 @@ FIELDS: dict[type[m.Component], tuple[NumericField, ...]] = {
         NumericField("voltage_rms_v", "Voltage", "V RMS", optional=False),
     ),
 }
+
+
+def adjusted_text(
+    field: NumericField, part: m.Component, steps: int, coarse: bool
+) -> str:
+    """Prepare a decimal edit for the usual parser and component validation."""
+    regular, larger = INCREMENTS[field.key]
+    value = field.display(getattr(part, field.key))
+    # An explicit increase from Unset starts at the existing zero-loss
+    # assumption. Decreasing it must never turn absence into a known zero.
+    if not value and steps <= 0:
+        return ""
+    return str(Decimal(value or "0") + steps * (larger if coarse else regular))
 
 
 def step_value(value: float, series: str, steps: int) -> float:

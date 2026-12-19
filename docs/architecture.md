@@ -995,7 +995,7 @@ remain fixed. No format migration is required.
 `ui.schematic.SchematicCanvas` projects the active version onto a disposable
 Qt graphics scene. `schematic_symbols` draws vector paths and upright labels.
 `schematic_view` handles zoom and pan. The origin, grid and bounds use
-logical coordinates. One stored interval maps to 15 scene units at 100%. Positive
+logical coordinates. One stored interval maps to 15 scene units at every zoom. Positive
 x runs right and positive y down. At zero rotation positive and negative
 anchors are two intervals left and right of the centre. Ground and junction
 positions are their anchors. A query returns all interaction targets within
@@ -1010,7 +1010,28 @@ IDs can still belong to another copy of a project. Capture visits on
 version changes, successful saves and close. Restore after establishing scene bounds and
 preserve the corner across subsequent Qt layout and resize passes. Without
 a valid preference, start at 100% near the origin with room for negative
-legacy bounds. No fitting, centering or translation of model data occurs.
+legacy bounds. Stored scales are absolute. Preserve compatible scales
+exactly, including 1.0, now displayed as 111%. Clamp positive finite
+scales outside the range and ignore invalid preferences. No migration
+is needed.
+
+[Phase 7.4-G](schematic-editor.md#zoom-and-navigation) uses the uniform
+view transform as the sole scale. Derive the absolute limits (0.225–4.50)
+from 0.90 and the endpoints of the immutable 24-level tuple. The toolbar
+and modified mouse wheel look up the next level strictly above or below
+the rounded readout, avoiding a repeated label after a continuous gesture.
+Derive each target directly from the reference scale. Pinch and explicit
+fit retain full precision. Zoom preserves the scene point at
+the pointer or viewport center subject to integer scrollbars and limits.
+The toolbar follows scale changes, including layout startup and restore.
+
+For an explicit fit, the canvas combines symbols, their visible caption
+rectangles, normal wire strokes and persistent contact markers. The grid,
+hover styling and foreground previews are excluded. Use the smaller of
+the default scale and the two viewport-to-content ratios multiplied by
+0.90, subject to the same minimum. Only fitting or restoring a local view
+can extend the navigation margin for centering. The editable origin and
+model geometry stay fixed. No edit, resize or panel change invokes fitting.
 The driver path draws upright polarity marks after rotating the leads.
 Both Invert and the form use the existing per-symbol session edit.
 
@@ -1533,20 +1554,36 @@ editable circuit data while preserving access to shared project measurements.
 
 ### Interactive Numeric Input Fields
 
-Plan [Phase 7.4-F](product-requirements.md#interactive-numeric-input-fields)
-before the external Alpha. Share one numeric editing behavior across
-workspaces. Configure units, regular and modified steps, preferred series,
-minimum and maximum, display precision, validation, focus requirements and
-live-update callbacks per parameter.
+[NumericEdit](../src/loudspeakerstudio/ui/numeric_edit.py) is a local
+QLineEdit for [7.4-F](product-requirements.md#interactive-numeric-input-fields).
+It emits a signed count and a Shift flag. The only modes are regular
+and coarse. The owner supplies the field policy and publication callback.
 
-- The UI handles direct entry, keyboard shortcuts, intentional focus and
-  pointer location. Accumulate high-resolution wheel or trackpad deltas
-  only within the active gesture. Apply the [focus rules](ui-design-guidelines.md#interactive-numeric-input-fields)
-  without altering schematic input.
-- Application commands reuse component stepping and unit conversion.
-  Compute steps from preferred values or exact increments to prevent
-  rounding drift. Validate and publish one consistent project state.
-  Consider grouping continuous edits in undo and redo.
+- Apply the [focus rules](ui-design-guidelines.md#interactive-numeric-input-fields)
+  locally. Rebinding checks the session's simulation instance, version
+  and component, even when reopening the same project. Button and scroll
+  area tab focus prevents a click from first committing a draft.
+- Use one [Qt wheel delta](https://doc.qt.io/qt-6/qwheelevent.html)
+  per event. Prefer logical pixels for phased gestures, touchpads and
+  pixel-only input. An unphased mouse can report estimated pixels, so
+  prefer its wheel angle when available. Numeric fields use 20 logical
+  pixels or 120 angle units per step. The owner positively evaluated
+  this field sensitivity on Apple Silicon macOS. Preserve Qt's direction
+  and accept horizontal redirection with Shift.
+- Accumulate exact fractions of a step without a timer. Keep the remainder
+  across ordinary updates, zero movement, changes in delta units and
+  same-component refreshes. Discard it on reversal or a step mode change.
+  Phased updates require a local begin, which can have zero displacement.
+  End and marked momentum clear the stream. Qt cannot distinguish
+  unmarked inertia from deliberate updates with identical event data.
+- [Component Properties](../src/loudspeakerstudio/ui/component_properties.py)
+  sends one or five preferred steps per increment through the existing
+  schematic command. For DCR, ESR and source voltage,
+  [component fields](../src/loudspeakerstudio/application/component_fields.py)
+  adds the physical increment in decimal display units. The usual field
+  parser converts to SI and the model validates the full replacement.
+  A changed project triggers one session notification per accepted event.
+  Text editing retains Qt's local undo and redo.
 - Keep simulation independent of Qt and input devices. Reuse bounded
   live work scheduling, safe coalescing, rejection of stale publications
   and error recovery. Complete the last accepted state even when earlier

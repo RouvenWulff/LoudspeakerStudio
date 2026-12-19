@@ -37,7 +37,7 @@ def test_toolbar(window: MainWindow, theme: Theme) -> None:
     canvas = window.crossover.canvas
     buttons = canvas.tools.buttons
     view = canvas.view
-    assert len(canvas.tools.findChildren(QToolButton)) == 7
+    assert len(canvas.tools.findChildren(QToolButton)) == 11
     assert [b.accessibleName() for b in canvas.tools.modes.values()] == [
         "Keep connections",
         "Disconnect on move",
@@ -54,7 +54,7 @@ def test_toolbar(window: MainWindow, theme: Theme) -> None:
         "Ground",
         "Driver",
     ]
-    assert view.transform().isIdentity()
+    assert view.transform().m11() == 0.9
     for i, (tool, button) in enumerate(buttons.items()):
         assert button.isVisible() and not button.icon().isNull()
         assert canvas.tools.rect().contains(button.geometry())
@@ -78,7 +78,7 @@ def test_shortcuts(window: MainWindow, tool: Tool) -> None:
     assert view.tool is None
     QTest.keyClick(view, KEY(ord(tool.name)))
     assert view.tool == tool
-    pos = QPoint(157, 122)
+    pos = view.mapFromScene(157, 122)
     QTest.mouseClick(port, RIGHT, pos=pos)
     first, second = (90, 180) if tool is Tool.D else (0, 90)
     assert view.angle == second and not window.session.modified
@@ -128,16 +128,17 @@ def test_drag_rotate_delete(window: MainWindow) -> None:
     owner = s.place_symbol(Tool.R, (11, 7))
     p = s.project
     result = s.simulation.current
-    start = QPoint(176, 106)
+    start = view.mapFromScene(176, 106)
     QTest.mousePress(port, LEFT, pos=start)
     QTest.mouseMove(port, start + QPoint(21, 8))
-    QTest.mouseMove(port, start + QPoint(44, 34))
+    QTest.mouseMove(port, view.mapFromScene(220, 140))
     assert view.dragging and s.project is p
-    QTest.mouseRelease(port, LEFT, pos=start + QPoint(44, 34))
+    QTest.mouseRelease(port, LEFT, pos=view.mapFromScene(220, 140))
     layout = s.project.active_version.layout
     assert layout and layout.parts[-1].position == (14, 9)
-    QTest.mouseClick(port, RIGHT, pos=QPoint(210, 135))
-    rotate, separator, delete = view.menu.actions()
+    QTest.mouseClick(port, RIGHT, pos=view.mapFromScene(210, 135))
+    fit, nav, rotate, separator, delete = view.menu.actions()
+    assert fit.text() == "Zoom to Fit" and nav.isSeparator()
     assert separator.isSeparator()
     assert delete.text() == "Delete"
     view.menu.close()
@@ -148,7 +149,7 @@ def test_drag_rotate_delete(window: MainWindow) -> None:
     QTest.keyClick(view, KEY.Key_Delete)
     assert owner not in canvas.symbols
     g = s.place_symbol(Tool.G, (10, 6))
-    QTest.mouseClick(port, LEFT, pos=QPoint(150, 100))
+    QTest.mouseClick(port, LEFT, pos=view.mapFromScene(150, 100))
     QTest.keyClick(view, KEY.Key_Backspace)
     assert g not in canvas.symbols
 
@@ -156,12 +157,13 @@ def test_drag_rotate_delete(window: MainWindow) -> None:
 def test_protected_source(window: MainWindow) -> None:
     view = window.crossover.canvas.view
     port = view.viewport()
-    QTest.mouseClick(port, LEFT, pos=QPoint(45, 75))
+    QTest.mouseClick(port, LEFT, pos=view.mapFromScene(45, 75))
     for key in (KEY.Key_Delete, KEY.Key_Backspace):
         QTest.keyClick(view, key)
     assert not window.session.modified
     QTest.keyClick(view, KEY.Key_F10, Qt.KeyboardModifier.ShiftModifier)
-    (rotate,) = view.menu.actions()
+    fit, nav, rotate = view.menu.actions()
+    assert fit.text() == "Zoom to Fit" and nav.isSeparator()
     assert "Rotate" in rotate.text()
     view.menu.close()
     rotate.trigger()
@@ -175,7 +177,7 @@ def test_navigation_and_input(window: MainWindow) -> None:
     port = view.viewport()
     QTest.keyClick(view, KEY.Key_L)
     QTest.keyPress(view, KEY.Key_Space)
-    QTest.mousePress(port, LEFT, pos=QPoint(45, 75))
+    QTest.mousePress(port, LEFT, pos=view.mapFromScene(45, 75))
     QTest.mouseMove(port, QPoint(20, 40))
     QTest.mouseRelease(port, LEFT, pos=QPoint(20, 40))
     QTest.keyRelease(view, KEY.Key_Space)
@@ -205,15 +207,15 @@ def test_drag_source_once_and_abort(window: MainWindow) -> None:
         window._refresh()
 
     s.on_change = changed
-    start = QPoint(45, 75)
+    start = view.mapFromScene(45, 75)
     for abort in (True, False):
         QTest.mousePress(port, LEFT, pos=start)
         QTest.mouseMove(port, QPoint(68, 85))
-        QTest.mouseMove(port, QPoint(105, 120))
+        QTest.mouseMove(port, view.mapFromScene(105, 120))
         assert not calls and s.project is first
         if abort:
             QTest.keyClick(view, KEY.Key_Escape)
-        QTest.mouseRelease(port, LEFT, pos=QPoint(105, 120))
+        QTest.mouseRelease(port, LEFT, pos=view.mapFromScene(105, 120))
         if abort:
             assert not calls and not s.modified
     layout = s.project.active_version.layout
@@ -226,7 +228,7 @@ def test_edge_placement_and_terminal(window: MainWindow) -> None:
     canvas = window.crossover.canvas
     view = canvas.view
     port = view.viewport()
-    QTest.mouseClick(port, LEFT, pos=QPoint(45, 45))
+    QTest.mouseClick(port, LEFT, pos=view.mapFromScene(45, 45))
     assert not view.scene().selectedItems()
     QTest.keyClick(view, KEY.Key_R)
     QTest.mouseClick(port, LEFT, pos=QPoint(2, 2))
@@ -234,7 +236,8 @@ def test_edge_placement_and_terminal(window: MainWindow) -> None:
     assert view.sceneRect().contains(bounds)
     assert view.mapFromScene(0, 0) == QPoint(0, 0)
     QTest.mouseClick(port, RIGHT, pos=QPoint(10, 2))
-    _, separator, delete = view.menu.actions()
+    fit, nav, _, separator, delete = view.menu.actions()
+    assert fit.text() == "Zoom to Fit" and nav.isSeparator()
     assert separator.isSeparator()
     view.menu.close()
     delete.trigger()
@@ -259,7 +262,7 @@ def test_right_facing_driver(window: MainWindow) -> None:
     assert sum(x == max(xs) for x in xs) > sum(x == min(xs) for x in xs)
     QTest.mouseClick(button, LEFT)
     assert view.angle == 90
-    pos = QPoint(180, 120)
+    pos = view.mapFromScene(180, 120)
     QTest.mouseMove(view.viewport(), pos)
     QTest.mouseClick(view.viewport(), LEFT, pos=pos)
     v = window.session.project.active_version
@@ -271,7 +274,7 @@ def test_right_facing_driver(window: MainWindow) -> None:
     assert path.boundingRect().right() > 15 and path.boundingRect().left() > -10
     for expected in [180, 90, 180, 90]:
         QTest.mouseClick(view.viewport(), RIGHT, pos=pos)
-        rotate = view.menu.actions()[0]
+        rotate = view.menu.actions()[2]
         view.menu.close()
         rotate.trigger()
         current = window.session.project.active_version
@@ -374,7 +377,7 @@ def test_toolbar_drop(window: MainWindow, tool: Tool, tmp_path: Path) -> None:
     s.on_change = changed
     clicks = []
     button.clicked.connect(lambda: clicks.append(True))
-    target = QPoint(156, 124)
+    target = view.mapFromScene(156, 124)
     local = button.mapFromGlobal(view.viewport().mapToGlobal(target))
     QTest.mousePress(button, LEFT)
     QTest.mouseMove(button, local)

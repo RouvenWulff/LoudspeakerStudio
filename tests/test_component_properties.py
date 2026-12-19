@@ -252,7 +252,7 @@ def test_proposals(window: MainWindow, mode: str) -> None:
     if mode == "wire":
         end = s.place_symbol(Tool.R, (20, 3))
         s.connect_wire(pin(drawing(s).parts[0].owner), pin(end))
-    point = grid(10, 3 if mode == "wire" else 7)
+    point = v.mapFromScene(grid(10, 3 if mode == "wire" else 7))
     before = s.project
     if mode == "drag":
         button, local = drag_tool(w, Tool.D, point)
@@ -321,7 +321,7 @@ def test_placement_dialog(window: MainWindow, existing: bool, action: str) -> No
 
     v.begin(Tool.D)
     QTimer.singleShot(0, choose)
-    QTest.mouseClick(v.viewport(), LEFT, pos=grid(8, 7))
+    QTest.mouseClick(v.viewport(), LEFT, pos=v.mapFromScene(grid(8, 7)))
     assert not v.tool and window.pages.currentWidget() is window.splitter
     if action == "cancel" or (action == "reuse" and not existing):
         assert s.project is before and not events

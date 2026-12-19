@@ -172,12 +172,41 @@ nominal values and nonnegative losses. Clear a loss field to restore
 Typing 0 specifies a known zero. The source accepts zero for editing,
 but a zero drive cannot produce a normalized transfer.
 
-Choose E6, E12 (initial) or E24 beside the designation. The local
-application remembers the choice across projects. Direct input is always
-free. The −/+ buttons, Up/Down in the confirmed value field and a mouse
-wheel over the drawing take strictly lower/higher steps, including across
-decades. For example, 1.78 mH steps to 1.5 or 1.8 mH in E12. Changing the
-series alone preserves the value, project state and results.
+Click the numeric field or reach it with Tab or Shift+Tab. Keep the
+pointer over that same field to scroll, or use ↑/↓. Up increases the
+value. Hold Shift for the larger of the two steps. The existing −/+
+buttons adjust only the nominal R, L or C and also support Shift.
+
+| Field | Regular | Shift |
+| --- | ---: | ---: |
+| Resistance, inductance, capacitance | 1 preferred value | 5 preferred values |
+| DCR or ESR | 0.01 Ω | 0.1 Ω |
+| Source voltage | 0.1 V RMS | 1 V RMS |
+
+Choose E6, E12 (initial) or E24 beside the designation. The application
+remembers the choice across projects. Changing series preserves the
+stored value. Manual input stays free. From an off-series value, the
+first step goes to the strictly next or previous preferred number.
+For example, 1.78 mH steps to 1.5 or 1.8 mH in E12. From 0.68 mH,
+Shift gives 0.27 or 1.8 mH. One action publishes only its final result.
+
+Increasing an untouched **Unset** loss starts from the zero-loss
+assumption. Decreasing it leaves it unspecified. A regular increase from
+0.335 Ω gives 0.345 Ω. Steps outside the valid range leave the value
+unchanged. Confirm a typed draft before stepping, even when clearing a
+loss. The same editing and validation rules apply to decimal commas,
+points and scientific notation.
+
+Hover and automatic focus leave scrolling to the surrounding panel.
+After switching parts, projects or versions, leaving the field's focus
+or deactivating the window, click or Tab into the field again. Begin a
+new trackpad gesture there. Slow two-finger movement adds up while the
+fingers stay down. Each 20 logical scroll pixels gives one step, with
+any remainder kept for the next movement. Reversing direction discards
+the old remainder. A mouse detent gives one step. The field ignores
+motion marked as momentum by Qt. Some devices omit that distinction.
+[Wheel navigation on the drawing](product-requirements.md#wheel-navigation-and-value-editing-in-phase-64)
+keeps its existing behavior, including horizontal scrolling with Shift.
 
 Tolerance starts at **Not specified**. Choose ±1%, ±2%, ±5%, ±10%, ±20%
 or **Custom**. Enter a percentage from 0 inclusive to 100 exclusive with
@@ -359,6 +388,41 @@ selected. You can delete Ground separately. Other Ground symbols keep
 their shared reference and unselected leads remain in place. Removing
 a driver symbol preserves the project driver and recordings. **Rotate**
 toggles the two orientations of one symbol.
+
+## Zoom and navigation
+
+The controls immediately before the movement modes act on the drawing only.
+Use **−** and **+** to move one level down or up. Click the percentage
+to reset to **100%**. These controls keep the viewport center within
+scroll limits. The new 100% is 10% smaller than the former default.
+Existing local views retain their size within the 25%–500% limits,
+so the former default reads 111%.
+
+The toolbar and Cmd/Ctrl + mouse wheel use the same 24 levels.
+
+| Step in percentage points | Levels in percent |
+| ---: | --- |
+| 5 | 25, 30, 35, 40, 45, 50 |
+| 10 | 60, 70, 80, 90, 100, 110, 120, 130, 140, 150 |
+| 25 | 175, 200 |
+| 50 | 250, 300, 350, 400, 450, 500 |
+
+Pinch and **Zoom to Fit** are continuous. The readout rounds to whole
+percentages without changing the underlying scale. The next discrete
+step uses the displayed percentage. From 73%, step down to 70% or up to
+80%. From 163%, step down to 150% or up to 175%.
+
+Choose **Zoom to Fit** from the toolbar or the schematic context menu to
+center the drawing once. This includes disconnected parts, visible captions,
+pins, wires and bends. The grid and temporary previews do not affect the fit.
+Allow about 5% on each side along the limiting dimension. Small drawings
+stop at 100%. Very large drawings stay centered at the minimum (25%)
+and may require panning. An empty view stays unchanged. After editing,
+resizing or toggling Component Properties, fit again when needed.
+
+With the idle schematic focused, press **F** to fit or **Cmd+0** on macOS
+(**Ctrl+0** on Windows/Linux) to reset the scale. Finish or cancel an
+active edit before using the toolbar or these shortcuts.
 
 Use Cmd + wheel on macOS or Ctrl + wheel on Windows/Linux to zoom at
 the pointer. Pinch also zooms. Shift + wheel scrolls horizontally. A

@@ -1,9 +1,10 @@
 """Resolution-independent schematic navigation, independent of the project."""
 
+from bisect import bisect_left, bisect_right
 from math import ceil, floor, isfinite
 from time import monotonic
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt, Signal
 from PySide6.QtGui import (
     QColor,
     QFocusEvent,
@@ -24,10 +25,39 @@ from .schematic_symbols import GRID
 
 # Beyond every supported layout coordinate, even with a full viewport of margin.
 _FAR_EDGE = 2_000_000
+DEFAULT_SCALE = 0.90
+ZOOM_LEVELS: tuple[int, ...] = (
+    *range(25, 50, 5),
+    *range(50, 150, 10),
+    *range(150, 200, 25),
+    *range(200, 501, 50),
+)
+MIN_SCALE = DEFAULT_SCALE * ZOOM_LEVELS[0] / 100
+MAX_SCALE = DEFAULT_SCALE * ZOOM_LEVELS[-1] / 100
+
+
+def zoom_percent(scale: float) -> int:
+    """Use the same whole percentage for display, stepping and button limits."""
+    return round(scale / DEFAULT_SCALE * 100)
+
+
+def stepped_scale(scale: float, steps: int) -> float:
+    """Skip the displayed level even if a continuous gesture stopped just short."""
+    percent = zoom_percent(scale)
+    if steps > 0 and percent < ZOOM_LEVELS[-1]:
+        index = bisect_right(ZOOM_LEVELS, percent) + steps - 1
+    elif steps < 0 and percent > ZOOM_LEVELS[0]:
+        index = bisect_left(ZOOM_LEVELS, percent) + steps
+    else:
+        return scale
+    level = ZOOM_LEVELS[max(0, min(index, len(ZOOM_LEVELS) - 1))]
+    return DEFAULT_SCALE * level / 100
 
 
 class SchematicView(QGraphicsView):
     """Navigate the scene without changing any saved positions."""
+
+    scale_changed = Signal(float)
 
     def __init__(self) -> None:
         super().__init__()
@@ -47,10 +77,11 @@ class SchematicView(QGraphicsView):
         self._button = Qt.MouseButton.NoButton
         self._gesture = False
         self._pinch_until = 0.0
+        self._set_scale(DEFAULT_SCALE)
 
     def start_layout(self, source: QPointF | None = None) -> None:
         """Fix the upper and left scroll limits in scene units for this layout."""
-        self.resetTransform()
+        self._set_scale(DEFAULT_SCALE)
         bounds = self.scene().itemsBoundingRect()
         # Geometry never depends on splitter size. Keep legacy negative
         # coordinates reachable without centering a completed drawing.
@@ -64,11 +95,29 @@ class SchematicView(QGraphicsView):
         self.setSceneRect(left, top, _FAR_EDGE - left, _FAR_EDGE - top)
         self._anchor(QPointF(left, top) if source is None else origin)
 
-    def _anchor(self, point: QPointF) -> None:
-        target = self.transform().map(point)
-        corner = self.transform().map(self.sceneRect().topLeft())
-        self.horizontalScrollBar().setValue(max(ceil(corner.x()), round(target.x())))
-        self.verticalScrollBar().setValue(max(ceil(corner.y()), round(target.y())))
+    def _anchor(
+        self,
+        point: QPointF,
+        position: QPointF | None = None,
+        *,
+        allow_margin: bool = False,
+    ) -> None:
+        target = (self.transform().map(point) - (position or QPointF())).toPoint()
+        area = self.sceneRect()
+        corner = self.transform().map(area.topLeft())
+        if allow_margin and (target.x() < corner.x() or target.y() < corner.y()):
+            # A centered view can extend above or left of the editable origin.
+            # Half a device-independent pixel keeps inward rounding stable
+            # after saving and restoring a fractional transform.
+            scale = self.transform().m11()
+            if target.x() < corner.x():
+                area.setLeft((target.x() - 0.5) / scale)
+            if target.y() < corner.y():
+                area.setTop((target.y() - 0.5) / scale)
+            self.setSceneRect(area)
+            corner = self.transform().map(area.topLeft())
+        self.horizontalScrollBar().setValue(max(ceil(corner.x()), target.x()))
+        self.verticalScrollBar().setValue(max(ceil(corner.y()), target.y()))
 
     def view_state(self) -> str:
         """Store logical scene coordinates independent of display density."""
@@ -81,12 +130,13 @@ class SchematicView(QGraphicsView):
             x, y, scale = map(float, state.split())
         except ValueError:
             return
-        if not all(isfinite(n) for n in (x, y, scale)) or not 0.25 <= scale <= 5:
+        if not all(isfinite(n) for n in (x, y, scale)) or scale <= 0:
             return
         if max(abs(x), abs(y)) > _FAR_EDGE:
             return
-        self.setTransform(QTransform.fromScale(scale, scale))
-        self._anchor(QPointF(x, y))
+        # Preferences store absolute transforms, including pre-7.4-G scales.
+        self._set_scale(scale)
+        self._anchor(QPointF(x, y), allow_margin=True)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         # Qt can perform additional layout passes on show, split or screen
@@ -120,14 +170,36 @@ class SchematicView(QGraphicsView):
             ]
         )
 
+    def _set_scale(self, scale: float) -> None:
+        scale = max(MIN_SCALE, min(MAX_SCALE, scale))
+        if self.transform().m11() != scale:
+            self.setTransform(QTransform.fromScale(scale, scale))
+            self.scale_changed.emit(scale)
+
+    def _zoom_at(self, position: QPointF, scale: float) -> None:
+        anchor = self.viewportTransform().inverted()[0].map(position)
+        self._set_scale(scale)
+        self._anchor(anchor, position)
+
     def zoom(self, position: QPoint, factor: float) -> None:
         """Keep the scene point under the cursor within scrollbar rounding."""
-        old = self.transform().m11()
-        ratio = max(0.25, min(5.0, old * factor)) / old
-        anchor = self.mapToScene(position)
-        self.scale(ratio, ratio)
-        delta = self.mapFromScene(anchor) - position
-        self._pan(-delta)
+        self._zoom_at(QPointF(position), self.transform().m11() * factor)
+
+    def zoom_center(self, scale: float) -> None:
+        self._zoom_at(QRectF(self.viewport().rect()).center(), scale)
+
+    def fit_content(self, bounds: QRectF) -> None:
+        """Center once, leaving 5% on each side of the limiting dimension."""
+        viewport = QRectF(self.viewport().rect())
+        if bounds.isEmpty() or viewport.isEmpty():
+            return
+        scale = min(
+            DEFAULT_SCALE,
+            0.9 * viewport.width() / bounds.width(),
+            0.9 * viewport.height() / bounds.height(),
+        )
+        self._set_scale(scale)
+        self._anchor(bounds.center(), viewport.center(), allow_margin=True)
 
     def _pan(self, delta: QPoint) -> None:
         # Qt rounds scroll limits to the nearest pixel. Round inward for
@@ -158,8 +230,11 @@ class SchematicView(QGraphicsView):
             self._pan(pixels if not pixels.isNull() else angle)
             return
         if mods == Qt.KeyboardModifier.ControlModifier and angle.y():
-            self.zoom(
-                event.position().toPoint(), 1.2 ** max(-5, min(5, angle.y() / 120))
+            # Honor batched detents and the existing five-detent event cap.
+            count = max(1, min(5, abs(angle.y()) // 120))
+            steps = count if angle.y() > 0 else -count
+            self._zoom_at(
+                event.position(), stepped_scale(self.transform().m11(), steps)
             )
             return
         if mods == Qt.KeyboardModifier.ShiftModifier:

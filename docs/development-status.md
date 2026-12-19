@@ -1,5 +1,77 @@
 # Development status
 
+## Phase 7.4-G – completed with the approved zoom refinement
+
+The product owner completed native acceptance of [schematic navigation](schematic-editor.md#zoom-and-navigation),
+the revised 100% reference (0.90) and Zoom to Fit on Apple Silicon macOS.
+The owner then approved 24 discrete levels from 25% to 500% and waived
+another native round for this final change. The toolbar and modified
+wheel step from the displayed percentage. Pinch and one-time fitting
+stay continuous. Fit stops at 100%. Very large drawings may still need
+panning at 25%. Saved views keep compatible scales and clamp to the new
+limits otherwise.
+
+Before the final adjustment, 374 focused Qt Offscreen tests and 82
+targeted 2× checks passed. After the adjustment, 80 targeted tests and
+72 targeted 2× checks passed with isolated settings and warnings as
+errors. These include all adjacent transitions in both directions,
+continuous zoom, saved views and rounding at the limits.
+
+The combined 7.4-F/G checkpoint run on Apple Silicon macOS used Qt
+Offscreen and warnings as errors. Of 2,702 tests, 2,694 passed in 209.61 s
+with zero failures. Eight skipped cases require extra longdouble precision
+or exponent range unavailable on this platform. Ruff lint and formatting,
+strict mypy and dependency checks passed. The final level adjustment
+received automated validation only.
+
+DCR and ESR remain in Component Properties. New schematic label lines
+are separate [future work](product-requirements.md#future-inductor-labels-and-component-specifications).
+Direct trackpad adjustment on the drawing is deferred for consideration
+after external Alpha feedback. Ordinary two-finger scrolling still pans.
+
+## Phase 7.4-F – completed and accepted on Apple Silicon macOS
+
+The owner accepted the interactive numeric fields and corrected trackpad
+sensitivity on Apple Silicon macOS. Development started from 7.4-E at
+`ddbc3e1533bc9608e29df53c6b06b58984a8f10a` on `main`.
+[Component Properties](schematic-editor.md#edit-component-properties)
+supports intentional wheel and trackpad input, Up/Down and the existing
+nominal −/+ buttons. Regular and Shift-based coarse steps are the only
+modes. R, L and C move by one or five preferred values. DCR and ESR
+move by 0.01 or 0.1 Ω. Source voltage uses 0.1 or 1 V RMS. Drafts remain
+local until confirmed. The drawing keeps its own wheel behavior.
+
+The owner reported missed slow two-finger adjustments on a MacBook Air.
+The initial 60-pixel threshold, lost remainders on empty updates and
+delta-unit changes, and a 500 ms timeout for unphased input could
+impede slow adjustments. The exact native event stream was not recorded.
+The correction uses 20 logical scroll pixels per step, retains partial
+displacement without a timeout and rejects marked momentum. The
+120-unit mouse detent and schematic and diagram gestures are unchanged.
+
+All 103 focused NumericEdit and Component Properties tests passed after
+the correction, with Qt Offscreen, isolated settings and warnings as
+errors. Sixty single-pixel updates interleaved with empty updates now
+give the same three steps as one 60-pixel movement. The owner positively
+evaluated the corrected 20-pixel sensitivity on Apple Silicon macOS.
+Individual Shift axis and unmarked inertia cases were not separately
+confirmed.
+
+Before the trackpad correction, on Apple Silicon macOS with isolated
+Qt Offscreen settings and warnings as errors, all 362 targeted tests
+passed, including 73 new cases. All
+58 targeted 2× UI checks passed. A draft initially committed before a
+button step because the scroll area took mouse focus. Tab focus on the
+area and step buttons now keeps the draft intact. The live test checked
+one solve and publication request per step, then compared the final
+electrical and acoustic responses after rapid edits with a fresh solve.
+
+Other platforms remain unverified. The approved
+[Enclosure increments](enclosure.md#interactive-numeric-input-fields)
+use the same two modes. Major Enclosure work still follows the external
+Alpha. Schema 3, solver, scientific tolerances and dependencies are
+unchanged.
+
 ## Phase 7.4-E – completed and accepted on Apple Silicon macOS
 
 The product owner [completed native acceptance](adaptive-sonograms.md#scientific-checks-and-acceptance)
@@ -33,9 +105,7 @@ The test now checks the actual plot height at the current pixel ratio.
 A comparison of 386 scientific arrays matched the accepted build exactly.
 
 Continue monitoring long-session memory growth during release validation.
-Native checks on Intel macOS, Windows and Linux remain open. Phase 7.4-F
-remains the next functional package and requires separate implementation
-authorization.
+Native checks on Intel macOS, Windows and Linux remain open.
 
 ## Phases 7.4-C and 7.4-D – completed and accepted on Apple Silicon macOS
 

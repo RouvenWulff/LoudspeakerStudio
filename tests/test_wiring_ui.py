@@ -45,6 +45,8 @@ def window(qtbot: QtBot) -> MainWindow:
     w.show()
     w.workspace.click()
     QApplication.processEvents()
+    # Exercise the original pixel hit boundaries at 15 pixels per grid step.
+    w.crossover.canvas.view.restore_view("0 0 1")
     return w
 
 
@@ -98,7 +100,11 @@ def test_wiring_feedback(window: MainWindow, theme: Theme, tmp_path: Path) -> No
     assert v.wire_id == drawing(s).routes[0].route_id
     assert not port.grab().isNull()
     QTest.keyClick(v, KEY.Key_F10, SHIFT)
-    assert [action.text() for action in v.menu.actions()] == ["Delete wire"]
+    assert [action.text() for action in v.menu.actions()] == [
+        "Zoom to Fit",
+        "",
+        "Delete wire",
+    ]
     v.menu.close()
     QTest.keyClick(v, KEY.Key_Backspace)
     assert not drawing(s).routes and rings() == 3 and node(s, a) is node(s, b) is None
@@ -122,7 +128,7 @@ def test_branch_and_junction(window: MainWindow) -> None:
     QTest.mouseClick(port, LEFT, pos=QPoint(195, 135))
     assert node(s, d) == node(s, a)
     QTest.mouseClick(port, RIGHT, pos=QPoint(195, 90))
-    action = v.menu.actions()[0]
+    action = v.menu.actions()[2]
     assert action.text() == "Delete wire"
     v.menu.close()
     action.trigger()
@@ -253,7 +259,8 @@ def test_drag_group(window: MainWindow, mode: str) -> None:
     for cancel in (True, False):
         if mode == "toolbar":
             QTest.mouseClick(port, RIGHT, pos=start)
-            (action,) = v.menu.actions()
+            fit, nav, action = v.menu.actions()
+            assert fit.text() == "Zoom to Fit" and nav.isSeparator()
             assert action.text() == "Delete"
             # Offscreen window activation is queued when a popup closes.
             v.menu.close()
@@ -298,7 +305,7 @@ def test_ambiguous_pin_and_navigation(window: MainWindow) -> None:
     QTest.mouseClick(port, LEFT, pos=QPoint(165, 45))
     assert not v.start and "Overlapping" in window.statusBar().currentMessage()
     QTest.mouseClick(port, RIGHT, pos=QPoint(135, 45))
-    assert v.menu.actions()[0].text() == "Rotate"
+    assert v.menu.actions()[2].text() == "Rotate"
     v.menu.close()
     p = s.project
     QTest.mouseClick(port, LEFT, pos=QPoint(45, 45))

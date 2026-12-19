@@ -39,15 +39,16 @@ mandatory manufacturer database, online service or cloud account.
 | 7.4-C | [Eight graphical layouts and temporary maximization](diagram-layouts.md#owner-review) completed and accepted on Apple Silicon macOS |
 | 7.4-D | [Adjustable splitters, persistent layouts and 1 + 2 default](diagram-layouts.md#owner-review) completed and accepted on Apple Silicon macOS |
 | 7.4-E | [Adaptive sonograms, processing by demand and resource validation](adaptive-sonograms.md) completed and accepted on Apple Silicon macOS |
-| 7.4-F | [Interactive Numeric Input Fields](product-requirements.md#interactive-numeric-input-fields) across applicable controls before the external Alpha |
+| 7.4-F | [Interactive Numeric Input Fields](product-requirements.md#interactive-numeric-input-fields) in Component Properties, completed and accepted on Apple Silicon macOS |
+| 7.4-G | [Schematic zoom and navigation](schematic-editor.md#zoom-and-navigation) completed after native acceptance on Apple Silicon macOS and automated validation of the final approved zoom levels |
 | 7.5 | [Snapshots, overlays and comparative analysis](product-requirements.md#snapshots-and-comparisons) in Crossover |
 
 The [memory and performance review and movement preference](pre-sonogram-review.md)
 passed automated validation and a native smoke test on Apple Silicon.
 The extended native review and cross-platform checks remain open.
-The approved 7.4-F design remains the next functional package and
-requires separate implementation authorization. Clickable titles provide type selection in each
-position. Reconsider diagram drag and drop only in response to external
+The [two stepping modes](product-requirements.md#interactive-numeric-input-fields)
+also apply to future Enclosure inputs. Clickable titles provide type
+selection in each position. Reconsider diagram drag and drop only in response to external
 Alpha feedback. It is outside Phase 7.4 and the initial Alpha requirements.
 The [per-instance Phase Source](product-requirements.md#future-driver-phase-source)
 is approved future work without a scheduled phase. It will require

@@ -18,6 +18,7 @@ from PySide6.QtGui import (
     QPainterPath,
     QPen,
     QPixmap,
+    QResizeEvent,
     QTransform,
     QWheelEvent,
 )
@@ -27,6 +28,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLineEdit,
     QMenu,
+    QSizePolicy,
     QToolButton,
     QWidget,
 )
@@ -46,7 +48,13 @@ from .appearance import Theme
 from .driver_assignment import AssignmentDialog
 from .schematic_preview import Preview, scene_point
 from .schematic_symbols import GRID, SymbolItem, symbol_path
-from .schematic_view import SchematicView
+from .schematic_view import (
+    DEFAULT_SCALE,
+    ZOOM_LEVELS,
+    SchematicView,
+    stepped_scale,
+    zoom_percent,
+)
 
 if TYPE_CHECKING:
     from .schematic import SchematicCanvas
@@ -77,6 +85,14 @@ class _PlacementButton(QToolButton):
         self.press: QPoint | None = None
         self.dragged = False
         self.clicked.connect(lambda: view.begin(tool))
+
+    def sizeHint(self) -> QSize:
+        return QSize(36, 28)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        width = min(32, self.width() - 4)
+        self.setIconSize(QSize(width, round(width * 22 / 32)))
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
         # The toolbar button owns the mouse grab, including secondary clicks.
@@ -142,14 +158,28 @@ class _PlacementButton(QToolButton):
         super().mouseReleaseEvent(event)
 
 
+class _ZoomButton(QToolButton):
+    """Match the movement buttons when there is room on the row."""
+
+    def sizeHint(self) -> QSize:
+        return QSize(28, 28)
+
+
 class ComponentBar(QWidget):
-    """Insertion tools and the user's default movement mode."""
+    """Insertion, navigation and movement controls on one responsive row."""
+
+    @staticmethod
+    def _size(button: QToolButton, width: int = 28) -> None:
+        button.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+        button.setFixedHeight(28)
+        button.setMinimumWidth(19)
+        button.setMaximumWidth(width)
 
     def __init__(self, view: "EditorView") -> None:
         super().__init__()
         row = QHBoxLayout(self)
-        row.setContentsMargins(8, 0, 6, 3)
-        row.setSpacing(2)
+        row.setContentsMargins(4, 0, 4, 3)
+        row.setSpacing(0)
         self.buttons: dict[Tool, QToolButton] = {}
         for tool, name in zip(
             Tool, ("Resistor", "Inductor", "Capacitor", "Ground", "Driver"), strict=True
@@ -158,12 +188,38 @@ class ComponentBar(QWidget):
             button.setAccessibleName(name)
             button.setToolTip(f"{name} ({tool.name})")
             button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-            button.setIconSize(QSize(32, 22))
-            button.setFixedSize(36, 28)
+            self._size(button, 36)
             button.setCheckable(True)
             row.addWidget(button)
             self.buttons[tool] = button
         row.addStretch(1)
+        self.zoom_out = _ZoomButton()
+        self.percentage = QToolButton()
+        self.zoom_in = _ZoomButton()
+        self.fit = _ZoomButton()
+        for control, text, tip in (
+            (self.zoom_out, "−", "Zoom Out"),
+            (self.percentage, "100%", "Reset Zoom to 100%"),
+            (self.zoom_in, "+", "Zoom In"),
+            (self.fit, "", "Zoom to Fit (F)"),
+        ):
+            self._size(control)
+            control.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            control.setText(text)
+            control.setToolTip(tip)
+            control.setAccessibleName(tip)
+            row.addWidget(control)
+        metrics = self.percentage.fontMetrics()
+        digits = max(metrics.horizontalAdvance(str(i)) for i in range(10))
+        self.percentage.setFixedWidth(3 * digits + metrics.horizontalAdvance("%") + 6)
+        self.fit.setIconSize(QSize(16, 16))
+        self.zoom_out.clicked.connect(lambda: view.toolbar_zoom(-1))
+        self.zoom_in.clicked.connect(lambda: view.toolbar_zoom(1))
+        self.percentage.clicked.connect(view.reset_zoom)
+        self.fit.clicked.connect(view.zoom_to_fit)
+        view.scale_changed.connect(self._show_scale)
+        self._show_scale(view.transform().m11())
+        row.addSpacing(4)
         self.modes: dict[bool, QToolButton] = {}
         group = QButtonGroup(self)
         for detach, label in (
@@ -183,6 +239,14 @@ class ComponentBar(QWidget):
         self.modes[view.disconnect_mode].setChecked(True)
         self.modes[True].toggled.connect(view.set_mode)
         view.active.connect(self._check)
+
+    def _show_scale(self, scale: float) -> None:
+        percent = zoom_percent(scale)
+        label = f"{percent}%"
+        if self.percentage.text() != label:
+            self.percentage.setText(label)
+        self.zoom_out.setEnabled(percent > ZOOM_LEVELS[0])
+        self.zoom_in.setEnabled(percent < ZOOM_LEVELS[-1])
 
     def _check(self, key: str) -> None:
         for tool, button in self.buttons.items():
@@ -210,6 +274,19 @@ class ComponentBar(QWidget):
                 painter.setPen(QPen(QColor(theme.text), 1.6 / scale))
                 painter.drawPath(path)
             button.setIcon(QIcon(icon))
+        fit = QPixmap(48, 48)
+        fit.setDevicePixelRatio(3)
+        fit.fill(Qt.GlobalColor.transparent)
+        with QPainter(fit) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.translate(8, 8)
+            painter.setPen(QPen(QColor(theme.text), 1.4))
+            painter.drawRect(QRectF(-3.5, -2.5, 7, 5))
+            for _ in range(4):
+                painter.drawLine(-6, -6, -3, -6)
+                painter.drawLine(-6, -6, -6, -3)
+                painter.rotate(90)
+        self.fit.setIcon(QIcon(fit))
         for broken, mode in self.modes.items():
             pix = QPixmap(66, 66)
             pix.setDevicePixelRatio(3)
@@ -323,6 +400,32 @@ class EditorView(SchematicView):
         # Reaching overhanging labels must not let successive placements
         # push the original drawing boundary indefinitely to the upper left.
         self.origin = self.sceneRect().topLeft()
+
+    def _navigation_ready(self) -> bool:
+        return not (
+            self.tool
+            or self.start
+            or self.moving
+            or self.marquee is not None
+            or self._drag is not None
+            or self._space
+            or self._gesture
+        )
+
+    def toolbar_zoom(self, steps: int) -> None:
+        if self._navigation_ready():
+            self._set_hover(None)
+            self.zoom_center(stepped_scale(self.transform().m11(), steps))
+
+    def reset_zoom(self) -> None:
+        if self._navigation_ready():
+            self._set_hover(None)
+            self.zoom_center(DEFAULT_SCALE)
+
+    def zoom_to_fit(self) -> None:
+        if self._navigation_ready():
+            self._set_hover(None)
+            self.fit_content(self.canvas.content_bounds())
 
     def _grid(self) -> Point:
         p = (
@@ -602,6 +705,9 @@ class EditorView(SchematicView):
     def _menu(self, uid: UUID | None, pos: QPoint) -> None:
         self.menu.clear()
         selected = self.selected()
+        self.menu.addAction("Zoom to Fit", self.zoom_to_fit)
+        if self.wires or uid:
+            self.menu.addSeparator()
         if self.wires:
             self.menu.addAction(
                 "Delete wire" if not selected and len(self.wires) == 1 else "Delete",
@@ -629,11 +735,9 @@ class EditorView(SchematicView):
                             v.element_polarity(driver) is m.Polarity.INVERTED
                         )
             if any(not self.canvas.symbols[t].protected for t in selected):
-                if self.menu.actions():
+                if len(selected) == 1:
                     self.menu.addSeparator()
                 self.menu.addAction("Delete", self._delete)
-        else:
-            return
         self.menu.popup(self.viewport().mapToGlobal(pos))
 
     def _keyboard_menu(self) -> None:
@@ -667,6 +771,19 @@ class EditorView(SchematicView):
             self.detaching = not self.disconnect_mode
             self.viewport().update()
             return
+        if self.hasFocus() and not event.isAutoRepeat():
+            if (
+                key == Qt.Key.Key_F
+                and event.modifiers() == Qt.KeyboardModifier.NoModifier
+            ):
+                self.zoom_to_fit()
+                return
+            if (
+                key == Qt.Key.Key_0
+                and event.modifiers() == Qt.KeyboardModifier.ControlModifier
+            ):
+                self.reset_zoom()
+                return
         if self._drag is None and not self._space:
             if key == Qt.Key.Key_Menu or (
                 key == Qt.Key.Key_F10
@@ -782,7 +899,9 @@ class EditorView(SchematicView):
                 else:
                     self._move_start(wire, event.modifiers())
             self.canvas._selection()
-        elif not right:
+        elif right:
+            self._menu(None, self.pointer)
+        else:
             self.marquee = self.mapToScene(self.pointer)
             self.additive = shift
 
@@ -965,9 +1084,10 @@ class EditorView(SchematicView):
 
     def viewportEvent(self, event: QEvent) -> bool:
         if isinstance(event, QNativeGestureEvent) and (
-            self.moving or self.marquee is not None
+            self.moving or self.marquee is not None or self.from_drag
         ):
-            self.cancel()
+            event.accept()
+            return True
         if event.type() == QEvent.Type.Leave:
             self._set_hover(None)
             if self.tool or self.start:

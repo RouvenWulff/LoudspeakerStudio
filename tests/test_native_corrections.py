@@ -1,13 +1,14 @@
 """Offscreen acceptance checks through the actual editor, plots and project session."""
 
 from dataclasses import replace
+from math import ceil
 from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_equal
-from PySide6.QtCore import QPoint
+from PySide6.QtCore import QPoint, QPointF
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox
 from pytestqt.qtbot import QtBot
 from test_active_network import H, V, measured, project, speaker
@@ -226,7 +227,8 @@ def test_menu_and_properties_share_polarity(qtbot: QtBot, tmp_path: Path) -> Non
     layout = drawing(s)
     before = s.simulation.current
     v._menu(uid, QPoint(40, 40))
-    actions = v.menu.actions()
+    fit, separator, *actions = v.menu.actions()
+    assert fit.text() == "Zoom to Fit" and separator.isSeparator()
     assert [a.text() for a in actions] == ["Rotate", "Invert", "", "Delete"]
     assert not actions[1].isChecked() and actions[2].isSeparator()
     v.menu.close()
@@ -253,7 +255,7 @@ def test_menu_and_properties_share_polarity(qtbot: QtBot, tmp_path: Path) -> Non
         atol=1e-12,
     )
     v._menu(uid, QPoint(40, 40))
-    assert v.menu.actions()[1].isChecked()
+    assert v.menu.actions()[3].isChecked()
     v.menu.close()
     w.crossover.properties.polarity.activated.emit(0)
     assert v.canvas.symbols[uid].path() == initial
@@ -377,7 +379,7 @@ def test_reopen_geometry_and_logical_view(
     fresh.activate_version(first.version_id)
     assert fresh.project.active_version == edited and not fresh.modified
     fresh.new_project()
-    assert port.transform().m11() == 1 and port.mapToScene(QPoint()).isNull()
+    assert port.transform().m11() == 0.9 and port.mapToScene(QPoint()).isNull()
 
 
 @pytest.mark.parametrize(
@@ -397,7 +399,7 @@ def test_without_valid_view_preference(
     w.session.open_project(path)
     settle()
     v = w.crossover.canvas.view
-    assert (
-        v.transform().isIdentity() and v.mapToScene(QPoint()) == v.sceneRect().topLeft()
-    )
+    assert v.transform().m11() == 0.9
+    corner = v.sceneRect().topLeft() * 0.9
+    assert v.mapToScene(QPoint()) == QPointF(ceil(corner.x()), ceil(corner.y())) / 0.9
     assert not w.session.modified

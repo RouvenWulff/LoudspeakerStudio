@@ -381,26 +381,35 @@ Use red only for actual editing errors.
 
 ### Engineering grids and plot ranges
 
-Use 15 logical pixels per grid interval and 60 between terminals at 100%.
-The paths, leads, Ground and junctions are 25% smaller than the initial
-20-pixel design. Keep the initial view transform at unity. Double the
+Keep 15 scene units per grid interval and 60 between terminals. The
+default transformation of 0.90 gives 13.5 and 54 logical pixels at 100%.
+Scale symbols, wires and text together. Double the
 visible interval until dots remain at least 11 pixels apart when zooming
 out. Keep snapping on the original grid. Measure hit distances for
 clicking wiring targets in logical screen pixels. Leave the workspace
 proportions unchanged.
 
-Start a blank schematic with the source centre 45 pixels from the left
-and 75 from the top. Leave three free grid intervals above the positive
+Start a blank schematic with the source center three grid intervals
+from the left and five from the top. Leave three free grid intervals above the positive
 terminal. Align the Ground anchor with the connected negative
 terminal without a wire or marker. Centre the voltage below the source
-and its directly attached Ground with six logical pixels of clearance.
+and its directly attached Ground with six scene units of clearance.
 Include straight returns up to three grid steps below the negative terminal. Keep
 the label with the source if Ground moves away. Display the localized
 value followed immediately by V (2,83V or 2.83V). Omit the reference
 and RMS suffix on the drawing. The electrical value remains RMS.
 Preserve existing placements and routes. Never zoom to fit automatically.
 
-Zoom at the pointer with Cmd/Ctrl + wheel or native pinch from 25% to 500%.
+Place **−**, the clickable whole percentage, **+** and the four-corner
+**Zoom to Fit** icon before the movement controls. Reserve a stable
+three-digit percentage width. At narrow widths shrink tool widths and
+placement artwork within the same row. Keep both movement buttons at
+28 × 28. See [zoom and navigation](schematic-editor.md#zoom-and-navigation).
+
+Use the same 25%–500% limits for all zoom operations. At the pointer,
+Cmd/Ctrl + wheel uses the toolbar levels and native pinch stays continuous.
+Keep fitting continuous too. Step from the displayed whole percentage
+and disable the corresponding button at either displayed limit.
 Pan with the middle button, two-finger scrolling in both axes or Space
 and primary-button drag. Use a closed hand while dragging. Keep the view
 through workspace and theme changes. Keep the simulation hint stationary.
@@ -412,7 +421,8 @@ Fix the top and left navigation limits at the initial viewport corner.
 For a new design this is grid origin (0, 0). If an existing drawing
 extends past either edge, allow enough room to reach its outermost
 symbols, labels and routes with one grid interval of clearance. Keep
-the limits fixed in scene coordinates as zoom changes. Allow travel to
+the limits fixed in scene coordinates during ordinary zoom. Allow
+extra viewing margin for explicit fitting and restoration. Allow travel to
 the right and down across the full supported drawing area.
 
 Clamp each axis independently for all pan and zoom gestures. Keep the
@@ -561,15 +571,17 @@ Keep measurement management in Drivers.
 
 ## Interactive Numeric Input Fields
 
-The planned [7.4-F interaction](product-requirements.md#interactive-numeric-input-fields)
-applies across workspaces before the external Alpha. Keep direct entry
-and Up/Down available. Offer meaningful coarse steps with Shift and fine
-steps with Command on macOS or Control on Windows and Linux. Preserve
+The [7.4-F interaction](product-requirements.md#interactive-numeric-input-fields)
+in Component Properties offers regular and Shift-based coarse steps only.
+Keep direct entry, Up/Down and the existing nominal −/+ buttons available.
+Describe the steps in the tooltip and accessible description. Preserve
 native text shortcuts and assistive technology conventions.
 
 Accept wheel steps only over a field the user deliberately focused by
 click or keyboard navigation. Hover alone must allow parent scrolling.
 Automatic focus after component selection does not arm adjustments.
+Require a new click or Tab/Shift+Tab after a change of component,
+project or version. Keep drafts intact until confirmation or cancellation.
 Discard residual motion when pointer or focus moves, or a menu or dialog
 opens or closes. Never transfer trackpad momentum to another field.
 Test a fresh intentional gesture after each interruption. Preserve direct
@@ -814,7 +826,8 @@ the same order throughout the application.
   group **Axis Settings** and **Reset View** first. Separate applicable
   tools such as **Show Phase**, **Measurement Cursor** and **Show Min/Max**.
 - In component, driver, wire, multi-selection and other schematic menus,
-  place destructive actions last in their own group. For a passive
+  start with **Zoom to Fit** in a separate navigation group. Keep
+  destructive actions last in their own group. For a passive
   component show **Rotate**, a separator and **Delete**. For a driver
   show **Rotate** and **Invert**, then a separator and **Delete**.
 

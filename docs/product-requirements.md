@@ -270,6 +270,21 @@ the view through delayed layout changes without fitting or translating
 the drawing. Fall back to normal zoom and the initial top-left bounds
 with access to legacy layouts.
 
+### Schematic zoom and navigation
+
+Provide [local zoom controls](schematic-editor.md#zoom-and-navigation)
+with a clickable scale readout, center-based zoom and a one-time fit
+of all persistent content. Use 24 discrete levels from 25% through 500%
+for the toolbar and modified mouse wheel. Allow continuous pinch and fit
+within the same limits, with fit capped at 100%. Preserve selection,
+movement mode, diagram axes and all simulation results. Scope the
+shortcuts to the idle canvas.
+
+After external Alpha feedback, consider direct trackpad value adjustment
+on schematic components. The gesture and modifiers remain undecided.
+Preserve ordinary two-finger panning and consider the distance-based
+[NumericEdit interaction](#interactive-numeric-input-fields).
+
 ### Single-shot placement
 
 | Key | Pending element |
@@ -472,26 +487,24 @@ to round it. Series selection and tolerance are independent.
 
 ### Interactive Numeric Input Fields
 
-**Phase 7.4-F** is approved for development before the initial external
-Alpha. Provide a shared interaction model for suitable physical numeric
-fields. Preserve precise direct entry under each field's existing rules.
-Support Up and Down, wheel and high-resolution trackpad input. Where
-meaningful, Shift selects coarse steps and Command on macOS or Control
-on Windows and Linux selects fine steps. Preserve system accessibility,
-platform shortcuts and text editing.
+**Phase 7.4-F** implements exactly two modes in Crossover Component
+Properties. Use regular steps or hold Shift for coarse steps with the
+wheel, trackpad, Up/Down or the existing nominal −/+ buttons. Command,
+Control and Option/Alt have no numeric stepping role. Preserve platform
+shortcuts, accessibility and free manual entry at the supported precision.
 
 Wheel changes require both intentional focus by click or keyboard
 navigation and the pointer over that field. Unfocused controls let the
 parent scroll. Follow the [focus and gesture rules](ui-design-guidelines.md#interactive-numeric-input-fields)
 and preserve direct wheel editing on the schematic.
 
-In Component Properties include resistance, capacitance, inductance,
-inductor DCR, capacitor ESR where available and other suitable physical
-quantities. Reuse schematic stepping, preferred numbers, unit conversion,
-formatting and decade transitions. Keep manual entry independent of the
-series. For E12, one step from 0.68 mH gives 0.82 mH up or 0.56 mH down.
-For a continuous DCR field, 0.33 Ω might step to 0.34 Ω or 0.32 Ω.
-Exclude designations, text, enumerations and tolerance menus.
+Resistance, capacitance and inductance use one or five adjacent values
+in the selected series. A coarse step follows five regular steps from
+the same starting value and publishes only the final value. DCR and ESR
+use 0.01 Ω or 0.1 Ω. Source voltage uses 0.1 V RMS or 1 V RMS. Preserve
+manual precision such as 0.335 Ω when adding an increment. See
+[component editing](schematic-editor.md#edit-component-properties).
+Keep designations, text, enumerations and tolerances independent.
 
 Accepted adjustments update the field, schematic label and project
 together. Give immediate feedback for single steps. Keep scrolling
@@ -499,8 +512,10 @@ responsive through the established background simulation coordination,
 bounded queues, stale-result rejection and stable diagram presentation.
 Coalesce safe intermediate work while always completing the final value
 or showing its validation or calculation error. Preserve scientific checks
-and recovery. Prevent accumulated rounding drift. Consider one undo/redo
-group per continuous adjustment gesture within the editing architecture.
+and recovery. Prevent accumulated rounding drift. Preserve ordinary text
+undo and redo. Project-wide history remains outside this phase.
+For future project history, consider grouping each continuous adjustment
+into one undoable edit.
 
 Reuse the [same behavior](architecture.md#interactive-numeric-input-fields)
 for [future Enclosure inputs](enclosure.md#interactive-numeric-input-fields)
@@ -859,7 +874,8 @@ estimation. The following scope includes future diagram work.
     **7.4-C and D** implement [eight layouts, temporary maximization,
     splitters and persistence](diagram-layouts.md). **7.4-E** covers
     [adaptive rendering](#diagram-configuration).
-    **7.4-F** adds [interactive numeric input fields](#interactive-numeric-input-fields) before the external Alpha.
+    **7.4-F** adds [interactive numeric input fields](#interactive-numeric-input-fields).
+    **7.4-G** adds [schematic zoom and navigation](#schematic-zoom-and-navigation) before the external Alpha.
 11. **7.5** integrates snapshots, overlays and comparisons into Crossover.
 
 Integrate and validate the science and complete native acceptance at

@@ -153,6 +153,12 @@ failed save stops the pending action. There is no autosave or backup.
 Open Recent keeps up to ten local paths. Use **Clear Recent Projects** to
 forget them. Startup never reopens a file automatically.
 
+Use **−** and **+** above the drawing to zoom around the viewport center
+using 24 levels from 25% to 500%. Pinch and Zoom to Fit remain continuous.
+Click the percentage to reset to **100%**. With the schematic focused,
+press **Cmd+0** on macOS or **Ctrl+0** on Windows/Linux to reset, or
+**F** for [Zoom to Fit](docs/schematic-editor.md#zoom-and-navigation).
+
 Click a symbol to inspect it. Hold Cmd on macOS or Ctrl on Windows/Linux
 and turn the wheel to zoom at the pointer. A supported trackpad pinch
 also zooms. A plain wheel scrolls vertically. Shift scrolls horizontally.
@@ -174,6 +180,9 @@ acoustic contribution while keeping its wires and load.
 Enter arbitrary valid values with a decimal point or comma. Press Return
 to confirm or Escape to revert. E6, E12 (default) and E24 set the step
 size for preferred values. The choice follows the application across projects.
+Click a [numeric component field](docs/schematic-editor.md#edit-component-properties)
+or use Tab to focus it. Scroll over that field or press ↑/↓ to adjust.
+Hold Shift for larger steps. Confirm typed values before stepping.
 Tolerances are stored per part. Calculations use nominal values.
 
 Driver placement proposes the first unused project driver in this version.

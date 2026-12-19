@@ -6,6 +6,7 @@ from uuid import UUID
 from PySide6.QtCore import QEvent, QLocale, QObject, QSettings, Qt
 from PySide6.QtGui import QKeyEvent
 from PySide6.QtWidgets import (
+    QApplication,
     QGridLayout,
     QLabel,
     QLineEdit,
@@ -21,6 +22,7 @@ from loudspeakerstudio.application.session import ProjectSession
 
 from .appearance import Theme
 from .driver_assignment import Choice
+from .numeric_edit import NumericEdit
 from .schematic import SchematicCanvas
 
 _PREFERENCE = "schematic/preferredSeries"
@@ -44,6 +46,7 @@ class ComponentProperties(QWidget):
         self.session = session
         self.owner: UUID | None = None
         self.version: UUID | None = None
+        self._simulation = session.simulation
         self.summary = QLabel("No component selected")
         self.summary.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
@@ -69,17 +72,15 @@ class ComponentProperties(QWidget):
         canvas.view.series = self.series.currentText()
 
         def prefer(name: str) -> None:
+            self.nominal.reset_motion()
+            self.loss.reset_motion()
             canvas.view.series = name
             settings.setValue(_PREFERENCE, name)
 
         self.series.currentTextChanged.connect(prefer)
-        self.nominal = self._entry("Value", 1)
-        self.loss = self._entry("Series resistance", 2)
+        self.nominal = self._numeric("Value", 1)
+        self.loss = self._numeric("Series resistance", 2)
         self.loss.setPlaceholderText("Unset")
-        self.loss.setToolTip(
-            "Leave blank for unspecified resistance (assumed zero). "
-            "Enter 0 for an explicit zero."
-        )
         self.tolerance = Choice("Tolerance")
         self.tolerance.addItems(
             ["Not specified", *[f"±{n}%" for n in _PRESETS], "Custom"]
@@ -108,13 +109,47 @@ class ComponentProperties(QWidget):
         button = QToolButton()
         button.setText(label)
         button.setAccessibleName("Increase value" if step > 0 else "Decrease value")
-        button.setToolTip(button.accessibleName())
+        hint = "Hold Shift to move five preferred values."
+        button.setToolTip(f"{button.accessibleName()}. {hint}")
+        button.setAccessibleDescription(hint)
+        # Clicking must not first commit a draft and then step its value.
+        button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         button.setFixedSize(
             button.fontMetrics().height() + 6, button.fontMetrics().height() + 6
         )
-        button.clicked.connect(lambda: self.canvas.view.step_selected(step))
+        button.clicked.connect(lambda: self._button_step(step))
         self.grid.addWidget(button, 1, column)
         return button
+
+    def _button_step(self, step: int) -> None:
+        mods = QApplication.keyboardModifiers()
+        if mods in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.ShiftModifier):
+            self.nominal.reset_motion()
+            self.loss.reset_motion()
+            self._step(self.nominal, step, mods == Qt.KeyboardModifier.ShiftModifier)
+
+    def _step(self, editor: NumericEdit, steps: int, coarse: bool) -> None:
+        if (
+            not self.owner
+            or editor not in self.keys
+            or not editor.isVisible()
+            or not editor.isEnabled()
+            or editor.isReadOnly()
+            or any(e.isModified() for e in self.keys)
+            or self._simulation is not self.session.simulation
+            or self.version != self.session.project.active_version.version_id
+        ):
+            return
+        key = self.keys[editor]
+        if key not in fields.INCREMENTS:
+            self.canvas.view.step_selected(
+                steps * (fields.PREFERRED_COARSE_STEPS if coarse else 1)
+            )
+            return
+        part = fields.component(self.session.project.active_version, self.owner)
+        field = next(f for f in fields.FIELDS[type(part)] if f.key == key)
+        text = fields.adjusted_text(field, part, steps, coarse)
+        self._apply(lambda owner: self.session.edit_component(owner, key, text))
 
     def _row(self, widget: QWidget, label: str, row: int) -> None:
         title = QLabel(label)
@@ -127,11 +162,20 @@ class ComponentProperties(QWidget):
 
     def _entry(self, label: str, row: int) -> QLineEdit:
         editor = QLineEdit()
+        self._install(editor, label, row)
+        return editor
+
+    def _numeric(self, label: str, row: int) -> NumericEdit:
+        editor = NumericEdit()
+        editor.stepped.connect(lambda count, coarse: self._step(editor, count, coarse))
+        self._install(editor, label, row)
+        return editor
+
+    def _install(self, editor: QLineEdit, label: str, row: int) -> None:
         editor.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         editor.installEventFilter(self)
         editor.editingFinished.connect(lambda: self._commit(editor))
         self._row(editor, label, row)
-        return editor
 
     def text(self) -> str:
         """Return the selection description even while the form is visible."""
@@ -145,7 +189,28 @@ class ComponentProperties(QWidget):
 
     def _value(self, editor: QLineEdit, field: NumericField, part: m.Component) -> None:
         self.keys[editor] = field.key
-        editor.setText(_display(field, part))
+        text = _display(field, part)
+        if isinstance(editor, NumericEdit):
+            hint = "Click or Tab here, then scroll or use ↑/↓."
+            if field.key in fields.INCREMENTS:
+                regular, larger = fields.INCREMENTS[field.key]
+                hint += f"\n{regular} {field.unit}, {larger} {field.unit} with Shift."
+            else:
+                hint += "\nOne preferred value per step, five with Shift."
+            if editor is self.loss:
+                hint += (
+                    "\nLeave blank for unspecified loss (assumed zero). "
+                    "Enter 0 for a known zero."
+                )
+            editor.setToolTip(hint)
+            editor.setAccessibleDescription(hint)
+            if not editor.isModified() and editor.text() != text:
+                cursor = editor.cursorPosition()
+                editor.setText(text)
+                if editor.hasFocus():
+                    editor.setCursorPosition(min(cursor, len(text)))
+        else:
+            editor.setText(text)
         self.rows[editor].setText(field.label if editor != self.custom else "Custom")
         editor.setAccessibleName(f"{field.label} ({field.unit})")
         self.units[editor].setText(field.unit)
@@ -165,7 +230,17 @@ class ComponentProperties(QWidget):
             ),
             None,
         )
-        self.owner = part.component_id if part else None
+        owner = part.component_id if part else None
+        rebound = (
+            owner != self.owner
+            or version.version_id != self.version
+            or self._simulation is not self.session.simulation
+        )
+        if rebound:
+            for editor in self.keys:
+                editor.setModified(False)
+        self._simulation = self.session.simulation
+        self.owner = owner
         self.version = version.version_id
         self.keys.clear()
         visible: list[QWidget] = []
@@ -208,10 +283,15 @@ class ComponentProperties(QWidget):
                 visible.extend((self.driver, self.polarity))
         for widget in self.rows:
             self._visible(widget, widget in visible)
+        if rebound:
+            # Hiding a previously focused row can itself move tab focus.
+            self.nominal.disarm()
+            self.loss.disarm()
 
     def _apply(self, change: Callable[[UUID], None]) -> None:
         if (
             self.owner is None
+            or self._simulation is not self.session.simulation
             or self.version != self.session.project.active_version.version_id
         ):
             return
@@ -246,19 +326,9 @@ class ComponentProperties(QWidget):
             and event.type() == QEvent.Type.KeyPress
         ):
             if event.key() == Qt.Key.Key_Escape:
+                watched.setModified(False)
                 self.show_selection(self.text())
                 self.canvas.view.setFocus()
-                return True
-            if (
-                watched == self.nominal
-                and self.series.isVisible()
-                and event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down)
-                and not event.modifiers()
-                and not watched.isModified()
-            ):
-                self.canvas.view.step_selected(
-                    1 if event.key() == Qt.Key.Key_Up else -1
-                )
                 return True
         return super().eventFilter(watched, event)
 

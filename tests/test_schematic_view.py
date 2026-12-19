@@ -37,7 +37,7 @@ def test_navigation(qtbot: QtBot, theme: Theme) -> None:
         QApplication.sendEvent(viewport, wheel)
         assert view.transform().m11() > previous
         assert (view.mapFromScene(point) - pos).manhattanLength() <= 2
-    for factor, limit in [(100, 5), (0.001, 0.25)]:
+    for factor, limit in [(100, 4.5), (0.001, 0.225)]:
         view.zoom(pos, factor)
         assert view.transform().m11() == pytest.approx(limit)
         assert not view.grab().isNull()
@@ -74,7 +74,7 @@ def test_pinch_event(qtbot: QtBot) -> None:
     )
     QApplication.sendEvent(viewport, gesture)
     assert gesture.isAccepted()
-    assert view.transform().m11() == pytest.approx(1.25)
+    assert view.transform().m11() == pytest.approx(0.9 * 1.25)
     assert (view.mapFromScene(anchor) - cursor).manhattanLength() <= 1
 
 
@@ -141,7 +141,7 @@ def test_workspace_isolation(qtbot: QtBot) -> None:
     view.zoom(pos, 1.3)
     w.apply_theme(LIGHT)
     assert canvas.symbols[uid].isSelected()
-    assert view.transform().m11() == pytest.approx(1.3)
+    assert view.transform().m11() == pytest.approx(0.9 * 1.3)
     assert sizes == (w.splitter.sizes(), w.crossover.splitter.sizes())
     assert w.session.project is p and not w.session.modified
     assert w.results.model.current is result
@@ -181,7 +181,7 @@ def test_targets(qtbot: QtBot, rotation: int, positive: tuple[int, int]) -> None
     assert canvas.targets[Target(part.component_id, "negative")] == -scene_point(
         positive
     )
-    for scale in [0.25, 1.0, 5.0]:
+    for scale in [0.225, 0.25, 1.0, 4.5]:
         view = canvas.view
         view.zoom(view.viewport().rect().center(), scale / view.transform().m11())
         mapped = view.mapFromScene(scene_point(positive))
@@ -224,7 +224,7 @@ def test_two_finger_pan(qtbot: QtBot, delta: QPoint) -> None:
     for _ in range(3):
         _scroll(view, delta, QPoint(0, 120), Qt.ScrollPhase.ScrollUpdate)
     assert view.mapFromScene(0, 0) == start + delta * 3
-    assert view.transform().isIdentity()
+    assert view.transform().m11() == 0.9
 
 
 def test_source_and_middle_drag(qtbot: QtBot) -> None:
@@ -249,10 +249,10 @@ def test_source_and_middle_drag(qtbot: QtBot) -> None:
     part = version.layout.parts[0]
     symbol = c.symbols[part.owner]
     start = v.mapFromScene(symbol.pos())
-    assert start == QPoint(45, 75) and v.transform().isIdentity()
+    assert start == QPoint(41, 68) and v.transform().m11() == 0.9
     pos = c.targets[Target(part.owner, "positive")]
     neg = c.targets[Target(part.owner, "negative")]
-    assert v.mapFromScene(pos) == QPoint(45, 45)
+    assert v.mapFromScene(pos) == QPoint(41, 41)
     assert neg - pos == QPointF(0, 60)
     assert len(c.targets_at(v.mapFromScene(neg))) == 2
     assert sum(isinstance(i, QGraphicsEllipseItem) for i in v.scene().items()) == 1
@@ -276,7 +276,7 @@ def test_source_and_middle_drag(qtbot: QtBot) -> None:
     assert w.session.simulation.current is result
     w.session.create_version()
     assert w.session.project.active_version.layout
-    assert v.transform().isIdentity()
+    assert v.transform().m11() == 0.9
     assert v.mapFromScene(45, 75) == start
     w.apply_theme(DARK)
 
@@ -309,7 +309,7 @@ def test_pinch_overlapping_scroll(qtbot: QtBot) -> None:
         QApplication.sendEvent(v.viewport(), event)
         _scroll(v, QPoint(7, 11), QPoint(), Qt.ScrollPhase.ScrollUpdate)
         _scroll(v, QPoint(), QPoint(0, 120), Qt.ScrollPhase.NoScrollPhase)
-    assert v.transform().m11() == pytest.approx(1.25)
+    assert v.transform().m11() == pytest.approx(0.9 * 1.25)
     assert (v.mapFromScene(point) - pos).manhattanLength() <= 1
 
 
@@ -336,9 +336,9 @@ def test_unphased_pixel_scroll_with_live_results(qtbot: QtBot) -> None:
     _scroll(view, QPoint(0, 20), QPoint(), Qt.ScrollPhase.NoScrollPhase)
     _scroll(view, QPoint(-4, -2), QPoint(-30, -15), Qt.ScrollPhase.NoScrollPhase)
     assert view.mapFromScene(0, 0) == start + QPoint(-4, 18)
-    assert view.transform().isIdentity()
+    assert view.transform().m11() == 0.9
     _scroll(view, QPoint(), QPoint(0, -120), Qt.ScrollPhase.NoScrollPhase)
-    assert view.transform().m11() < 1
+    assert view.transform().m11() == pytest.approx(0.81)
     assert s.simulation.current is result and s.project is p
 
 
@@ -381,7 +381,7 @@ def test_drag_stops_and_reverses_immediately(qtbot: QtBot, middle: bool) -> None
     QTest.mouseMove(viewport, stop)
     assert view.mapToScene(QPoint()) == QPointF()
     QTest.mouseMove(viewport, stop - QPoint(2, 1))
-    assert view.mapToScene(QPoint()) == QPointF(2, 1)
+    assert view.mapToScene(QPoint()) == QPointF(2, 1) / 0.9
     QTest.mouseRelease(viewport, button, pos=stop - QPoint(2, 1))
     if not middle:
         QTest.keyRelease(view, Qt.Key.Key_Space)
@@ -397,16 +397,16 @@ def test_scroll_and_zoom_clamp_each_axis(qtbot: QtBot) -> None:
         _scroll(view, QPoint(40, 40), QPoint(), phase)
         assert view.mapToScene(QPoint()) == QPointF()
     _scroll(view, QPoint(-700, -500), QPoint(), phase)
-    assert view.mapToScene(QPoint()) == QPointF(700, 500)
+    assert view.mapToScene(QPoint()) == QPointF(700, 500) / 0.9
     _scroll(view, QPoint(760, -5), QPoint(), phase)
-    assert view.mapToScene(QPoint()) == QPointF(0, 505)
+    assert view.mapToScene(QPoint()) == QPointF(0, 505) / 0.9
     pos = QPoint(100, 80)
     anchor = view.mapToScene(pos)
     view.zoom(pos, 0.5)
     assert view.mapToScene(QPoint()).x() == 0
     assert abs(view.viewportTransform().map(anchor).y() - pos.y()) <= 0.5
     _scroll(view, QPoint(-6, 999), QPoint(), phase)
-    assert view.mapToScene(QPoint()) == QPointF(12, 0)
+    assert view.mapToScene(QPoint()) == QPointF(12, 0) / 0.9
     _scroll(view, QPoint(50, 50), QPoint(), phase)
     for _ in range(5):
         _scroll(view, QPoint(), QPoint(0, -120), Qt.ScrollPhase.NoScrollPhase)
@@ -427,7 +427,7 @@ def test_large_negative_drawing_remains_reachable(qtbot: QtBot) -> None:
     bounds = v.scene().itemsBoundingRect()
     assert bounds.width() > v.viewport().width() and bounds.left() < 0
     limits = v.sceneRect().topLeft()
-    for scale in [1.0, 0.25, 1.3, 5.0]:
+    for scale in [1.0, 0.225, 0.25, 1.3, 4.5]:
         v.zoom(QPoint(90, 80), scale / v.transform().m11())
         _scroll(v, QPoint(10000, 10000), QPoint(), Qt.ScrollPhase.ScrollUpdate)
         margin = v.mapToScene(QPoint()) - limits
@@ -459,4 +459,4 @@ def test_pinch_out_at_initial_corner(qtbot: QtBot) -> None:
         )
         QApplication.sendEvent(v.viewport(), gesture)
         assert v.mapToScene(QPoint()) == QPointF()
-    assert v.transform().m11() == pytest.approx(0.8 * 0.7 * 0.9)
+    assert v.transform().m11() == pytest.approx(0.9 * 0.8 * 0.7 * 0.9)

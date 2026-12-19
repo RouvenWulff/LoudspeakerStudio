@@ -135,6 +135,9 @@ class CrossoverWorkspace(QWidget):
         self.toggle.toggled.connect(properties_action.setChecked)
         panel_layout.addWidget(self.toggle)
         self.properties_area = QScrollArea()
+        # A click on a step button must not shift focus to its scroll area
+        # and commit an unfinished field before the button handles the click.
+        self.properties_area.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.properties_area.setWidgetResizable(True)
         self.properties_area.setFrameShape(QFrame.Shape.NoFrame)
         self.canvas.view.session = session

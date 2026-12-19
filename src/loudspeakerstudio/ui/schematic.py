@@ -2,7 +2,15 @@
 
 from uuid import UUID
 
-from PySide6.QtCore import QPoint, QPointF, QSettings, QSignalBlocker, Qt, Signal
+from PySide6.QtCore import (
+    QPoint,
+    QPointF,
+    QRectF,
+    QSettings,
+    QSignalBlocker,
+    Qt,
+    Signal,
+)
 from PySide6.QtGui import QColor, QPainterPath, QPen
 from PySide6.QtWidgets import (
     QGraphicsPathItem,
@@ -20,6 +28,7 @@ from .schematic_editor import ComponentBar, EditorView
 from .schematic_preview import scene_point as scene_point
 from .schematic_symbols import GRID, SymbolItem
 
+_WIRE_WIDTH = 1.3
 _MOVEMENT_MODE = "schematic/movementMode"
 
 
@@ -63,6 +72,7 @@ class SchematicCanvas(QWidget):
         self.hint.setContentsMargins(8, 3, 8, 3)
         self.hint.hide()
         layout.addWidget(self.hint)
+        self._marker_bounds = QRectF()
         self.lines: dict[UUID, QGraphicsPathItem] = {}
         self.symbols: dict[UUID, SymbolItem] = {}
         self.layout_data = Layout()
@@ -85,7 +95,7 @@ class SchematicCanvas(QWidget):
         hovered = uid == self.view.hover
         ink = self.theme.symbol_accent if selected or hovered else self.theme.text
         self.lines[uid].setPen(
-            QPen(QColor(ink), 2.5 if selected else 1.8 if hovered else 1.3)
+            QPen(QColor(ink), 2.5 if selected else 1.8 if hovered else _WIRE_WIDTH)
         )
 
     def _selection(self) -> None:
@@ -109,6 +119,19 @@ class SchematicCanvas(QWidget):
         else:
             text = "No component selected"
         self.selection.emit(text)
+
+    def content_bounds(self) -> QRectF:
+        """Measure only persistent artwork, independent of hover and selection."""
+        bounds = QRectF(self._marker_bounds)
+        for symbol in self.symbols.values():
+            bounds |= symbol.sceneBoundingRect()
+            for caption, _ in symbol.captions:
+                bounds |= caption.sceneBoundingRect()
+        half = _WIRE_WIDTH / 2
+        for line in self.lines.values():
+            # Include the normal wire stroke even for a straight, zero-width path.
+            bounds |= line.path().boundingRect().adjusted(-half, -half, half, half)
+        return bounds
 
     def targets_at(self, position: QPoint) -> tuple[Target, ...]:
         """Return all nearby candidates, including distinct overlapping terminals."""
@@ -194,7 +217,7 @@ class SchematicCanvas(QWidget):
             for bend in route.bends:
                 path.lineTo(scene_point(bend))
             path.lineTo(self.targets[route.end])
-            line = scene.addPath(path, QPen(QColor(self.theme.text), 1.3))
+            line = scene.addPath(path, QPen(QColor(self.theme.text), _WIRE_WIDTH))
             line.setData(0, str(route.route_id))
             self.lines[route.route_id] = line
         for placement in (*layout.parts, *layout.grounds):
@@ -237,6 +260,7 @@ class SchematicCanvas(QWidget):
             ):
                 self.symbols[pin.owner].position_voltage(bottoms[anchors[ground]])
         counts = degrees(layout, anchors)
+        self._marker_bounds = QRectF()
         drawn = set()
         for t, point in self.targets.items():
             if anchors[t] in drawn:
@@ -262,6 +286,7 @@ class SchematicCanvas(QWidget):
             )
             marker.setData(0, t.role)
             marker.setPos(point)
+            self._marker_bounds |= marker.sceneBoundingRect()
             marker.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
         if not same:
             if (

@@ -32,15 +32,14 @@ pixel densities. Earlier interactive previews are conceptual references.
 ## Interactive Numeric Input Fields
 
 Reuse the [7.4-F interaction](product-requirements.md#interactive-numeric-input-fields)
-when the future Enclosure workspace is developed. The shared input
-behavior is planned before the external Alpha. Major Enclosure work
-follows that release and requires separate scientific validation.
+when the future Enclosure workspace is developed. Major Enclosure work
+follows the external Alpha and requires separate scientific validation.
 
-These are proposed starting values for usability trials. Choose fine
-increments individually where meaningful. Respect supported units,
-valid physical limits and engineering constraints.
+The approved increments below define the only two stepping modes.
+Allow manual entry at any supported precision within the physical and
+engineering constraints of the parameter.
 
-| Parameter | Regular step | Coarse step |
+| Parameter | Regular step | Shift / coarse step |
 | --- | ---: | ---: |
 | Cabinet height | 1 mm | 10 mm |
 | Cabinet width | 1 mm | 10 mm |
