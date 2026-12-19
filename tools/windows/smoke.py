@@ -3,10 +3,12 @@
 import json
 import logging
 import sys
+import traceback
 from dataclasses import replace
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import monotonic
+from typing import TextIO
 
 import numpy as np
 from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
@@ -111,7 +113,7 @@ def exercise(root: Path) -> None:
             raise RuntimeError("Window shutdown")
 
 
-def run() -> int:
+def run(trace: TextIO) -> int:
     app = application()
     app.setQuitOnLastWindowClosed(False)
     with TemporaryDirectory() as temp:
@@ -122,6 +124,7 @@ def run() -> int:
             try:
                 exercise(root)
             except Exception:
+                traceback.print_exc(file=trace)
                 logging.exception("Smoke failed")
                 app.exit(1)
             else:

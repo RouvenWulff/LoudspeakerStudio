@@ -233,13 +233,21 @@ def verify(path: Path, build: str) -> None:
         }
         env.update(PATH=f"{system / 'System32'};{system}", QT_QPA_PLATFORM="windows")
         # No Python, Qt, repository or build-tool paths in the child environment.
-        subprocess.run(
-            [str(exe), "--internal-smoke-test"],
-            env=env,
-            cwd=clean,
-            check=True,
-            timeout=120,
-        )
+        try:
+            subprocess.run(
+                [str(exe), "--internal-smoke-test"],
+                env=env,
+                cwd=clean,
+                check=True,
+                timeout=120,
+            )
+        except subprocess.SubprocessError:
+            trace = clean / "smoke-trace.txt"
+            if trace.exists():
+                print(trace.read_text(encoding="utf-8", errors="replace")[-8000:])
+            else:
+                print("Smoke launcher did not create its trace")
+            raise
         actual = json.loads((clean / "smoke.json").read_text(encoding="utf-8"))
         if actual != {
             "version": VERSION,

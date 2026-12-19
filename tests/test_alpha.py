@@ -91,6 +91,24 @@ def test_source_smoke(tmp_path: Path) -> None:
     }
 
 
+def test_smoke_failure_without_console(tmp_path: Path) -> None:
+    import runpy
+    from types import ModuleType
+
+    import pytest
+
+    entry = Path(__file__).resolve().parents[1] / "tools/windows/launcher.py"
+    launch = runpy.run_path(str(entry))["smoke_test"]
+    with (
+        pytest.MonkeyPatch.context() as environment,
+        patch.dict(sys.modules, {"smoke": ModuleType("smoke")}),
+    ):
+        environment.chdir(tmp_path)
+        assert launch() == 1
+    assert "ImportError" in (tmp_path / "smoke-trace.txt").read_text(encoding="utf-8")
+    assert not (tmp_path / "smoke.json").exists()
+
+
 def test_uncaught_error_without_console(tmp_path: Path) -> None:
     result = subprocess.run(
         [

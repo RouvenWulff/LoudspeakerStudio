@@ -16,6 +16,10 @@ The [third run](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/50
 created the executable. Archive validation rejected the editable installation
 URL collected by PyInstaller. Drop that URL and the installation file list
 from the temporary application metadata copy. Keep the archive guard intact.
+The [fourth run](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/50555520824)
+reached the separate extraction but the GUI process timed out. Capture
+startup exceptions and blocked Python stacks only for the synthetic smoke
+test. Keep the 120-second limit and require the complete result marker.
 Require a passing build, artifact inspection, desktop validation and
 redistribution review before external testing.
 
