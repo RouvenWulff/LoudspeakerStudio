@@ -170,15 +170,17 @@ def test_local_visibility_axes_reset_and_restart(qtbot: QtBot) -> None:
     d.select(LEFT, Kind.IMPEDANCE)
     z = d.plots[LEFT]
     z.controls.phase.trigger()
+    assert z.inspection.extrema.isChecked()
     z.inspection.extrema.trigger()
-    assert z.state.show_phase and z.inspection.extrema.isChecked()
+    assert z.state.show_phase and not z.inspection.extrema.isChecked()
     assert not d.plots[Position.MIDDLE_LEFT].state.show_phase
-    assert not d.plots[Position.MIDDLE_LEFT].inspection.extrema.isChecked()
+    assert d.plots[Position.MIDDLE_LEFT].inspection.extrema.isChecked()
     d.select(LEFT, Kind.SPL)
     assert d.plots[LEFT].state == view and key in c.spl_menus[LEFT].hidden
     d.select(LEFT, Kind.IMPEDANCE)
     assert (
-        d.plots[LEFT].state.show_phase and d.plots[LEFT].inspection.extrema.isChecked()
+        d.plots[LEFT].state.show_phase
+        and not d.plots[LEFT].inspection.extrema.isChecked()
     )
     d.store.sync()
     restored = show(qtbot, ProjectSession(s.project))
@@ -186,7 +188,7 @@ def test_local_visibility_axes_reset_and_restart(qtbot: QtBot) -> None:
     layout = restored.diagrams
     assert layout.kinds == d.kinds
     assert layout.plots[LEFT].state.show_phase
-    assert layout.plots[LEFT].inspection.extrema.isChecked()
+    assert not layout.plots[LEFT].inspection.extrema.isChecked()
     restored.apply_theme(LIGHT)
     restored.results.preferences.set_spatial(BOTH)
     snap = ready(qtbot, restored)
@@ -195,7 +197,7 @@ def test_local_visibility_axes_reset_and_restart(qtbot: QtBot) -> None:
     flush()
     assert layout.kinds == d.kinds
     assert layout.plots[LEFT].state.show_phase
-    assert layout.plots[LEFT].inspection.extrema.isChecked()
+    assert not layout.plots[LEFT].inspection.extrema.isChecked()
     layout.select(LEFT, Kind.SPL)
     assert layout.response.state == view
     assert key in restored.results.spl_menus[LEFT].hidden
@@ -204,6 +206,33 @@ def test_local_visibility_axes_reset_and_restart(qtbot: QtBot) -> None:
     assert restored.geometry() == geometry and not restored.session.modified
     layout.select(RIGHT, Kind.SPL)
     assert key not in restored.results.spl_menus[RIGHT].hidden
+
+
+@pytest.mark.parametrize("shared", [False, True])
+def test_legacy_impedance_choices(qtbot: QtBot, tmp_path: Path, shared: bool) -> None:
+    store = QSettings(str(tmp_path / "local.ini"), QSettings.Format.IniFormat)
+    store.setValue("diagrams/impedanceExtrema", shared)
+    store.sync()
+    w = show(qtbot, ProjectSession())
+    assert w.drivers.measurements.impedance.inspection.extrema.isChecked() == shared
+    assert w.diagrams.impedance.inspection.extrema.isChecked() == shared
+    w.diagrams.select(LEFT, Kind.IMPEDANCE)
+    assert w.diagrams.plots[LEFT].inspection.extrema.isChecked()
+    original = w.diagrams.plots[Position.MIDDLE_LEFT]
+    w.drivers.measurements.impedance.inspection.extrema.trigger()
+    original.inspection.extrema.trigger()
+    store.sync()
+    assert store.value("diagrams/impedanceExtrema", type=bool) == shared
+    restored = show(qtbot, ProjectSession())
+    assert (
+        restored.drivers.measurements.impedance.inspection.extrema.isChecked() != shared
+    )
+    assert (
+        restored.diagrams.plots[Position.MIDDLE_LEFT].inspection.extrema.isChecked()
+        != shared
+    )
+    assert restored.diagrams.plots[LEFT].inspection.extrema.isChecked()
+    assert not restored.session.modified
 
 
 def test_migration_malformed_and_duplicate_selections(

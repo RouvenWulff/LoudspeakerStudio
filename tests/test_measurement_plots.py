@@ -573,7 +573,7 @@ def test_extrema_beyond_display_limits(window: MainWindow) -> None:
     a.apply_view(DiagramView((-150, 150), show_phase=True))
     assert a.state.phase[0] < -361 and a.state.phase[1] > 721
     z.apply_view(DiagramView((0, 150), impedance=True))
-    z.inspection.extrema.setChecked(True)
+    assert z.inspection.extrema.isChecked()
     z.grab()
     minimum, maximum = z.inspection.overlay.labels
     assert minimum[2] is not None and maximum[2] is None

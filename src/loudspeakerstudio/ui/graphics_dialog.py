@@ -123,7 +123,7 @@ class GraphicsDialog(ExportDialog):
         self.always = self.check("Label Single System Curves", key="singleLabel")
         self.legend.toggled.connect(self.position.setEnabled)
         self.minimum = self.check("Show Impedance Minimum", True, key="minimum")
-        self.maximum = self.check("Show Impedance Maximum", key="maximum")
+        self.maximum = self.check("Show Impedance Maximum", True, key="maximum")
         self.comparisons = self.check(
             "Include Comparison Versions", True, key="comparisons"
         )

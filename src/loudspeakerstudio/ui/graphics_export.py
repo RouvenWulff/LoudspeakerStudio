@@ -41,7 +41,7 @@ class Graphic:
     position: str = AUTO
     always: bool = False
     minimum: bool = True
-    maximum: bool = False
+    maximum: bool = True
     proportion: tuple[int, int] | None = None
 
 

@@ -120,7 +120,8 @@ only the selected layout's initial proportions. All six assignments,
 presentation choices and other layouts' proportions survive. The selected
 layout and restored proportions persist across restarts. An explicit 1 × 1
 remains unchanged. Neither switching nor resetting edits a project.
-Use **Reset View** on a plot for its axis defaults.
+Use **Reset View** on a plot for its axis defaults. On impedance this
+also restores **Show Min/Max** for that plot.
 
 The first Crossover split allocates 40% to editing and 60% to diagrams.
 Drag the dividers to customize the arrangement. The application stores
@@ -297,8 +298,11 @@ and phase traces. When space is insufficient, only the visible markers
 remain for affected labels. Hover over **Ω** in the impedance header to
 read both extrema, including off-screen values. Neither overlay reserves
 layout space.
-The preference defaults to off. Drivers and each Crossover impedance
-instance remember their choices independently across restarts.
+One **Show Min/Max** switch controls both markers and defaults to on.
+Drivers and each Crossover impedance plot remember their choices
+independently across restarts. Hiding the legend leaves both markers
+unchanged. [Graphics export](export.md#impedance-annotations) has
+separate minimum and maximum options.
 Neither inspection tool changes the axis limits. **Outside view** means
 samples are available outside the chosen bounds. **No data** indicates absent
 results. Undefined phase, infinite impedance and −∞ level leave gaps in lines.

@@ -1267,10 +1267,13 @@ in ohms and the corresponding frequencies in Hz. Mark both extrema unobtrusively
 on the curve. Use the complete valid range of unsmoothed data, independent of
 the visible frequency window. Recompute whenever the underlying data changes.
 
-In 7.3-A the previous shared preference supplies the starting choice for
-Drivers and the original Crossover impedance position. Persist each
-instance independently across restarts. Keep it out of project files and leave the
-project's modified state unchanged when toggled.
+Enable the single switch by default and on **Reset View** for that plot.
+Restore explicit local choices first. The older shared preference applies
+only to Drivers and the original Crossover impedance position when their
+own choices are absent. Persist each instance independently across restarts
+without modifying project data. Keep legend visibility independent.
+[Graphics export](export.md#impedance-annotations) retains its two separate
+controls. Both default to enabled and turn on again after Graphics **Reset**.
 
 ### Optional measurement cursor
 

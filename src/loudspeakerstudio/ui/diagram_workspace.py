@@ -155,9 +155,9 @@ class DiagramWorkspace(QWidget):
         if kind == Kind.IMPEDANCE:
             key = prefs.prefix + "extrema"
             legacy = (
-                self.store.value("diagrams/impedanceExtrema")
+                self.store.value("diagrams/impedanceExtrema", True)
                 if prefs.original
-                else False
+                else True
             )
             panel.inspection.extrema.setChecked(
                 self.store.value(key, legacy) in (True, "true")

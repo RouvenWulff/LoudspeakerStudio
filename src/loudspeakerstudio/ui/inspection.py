@@ -130,6 +130,7 @@ class Inspection(QObject):
         self.extrema = menu.addAction("Show Min/Max")
         self.extrema.setCheckable(True)
         self.extrema.setVisible(diagram.state.impedance)
+        self.extrema.setChecked(diagram.state.impedance)
         self.extrema.toggled.connect(self.update_extrema)
         self._viewport = diagram.plot.viewport()
         self._viewport.setMouseTracking(True)
@@ -598,5 +599,5 @@ def link_extrema(
             panel.extrema.setChecked(enabled)
 
     for panel in (first, second):
-        panel.extrema.setChecked(bool(store.value(key, False, type=bool)))
+        panel.extrema.setChecked(bool(store.value(key, True, type=bool)))
         panel.extrema.triggered.connect(change)

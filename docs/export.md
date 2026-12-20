@@ -25,7 +25,7 @@ theme changes and project switches leave both sets intact.
 | Aspect Ratio | Automatic for Crossover Schematic and Current Diagram Layout, 3:2 for Single Diagram |
 | Graphics labels | Project name, version and branding on |
 | Graphics curves | Include Legend on, Automatic, single-system labels off, comparisons and reference on where compatible |
-| Impedance | Minimum on, maximum off |
+| Impedance | Minimum and maximum on |
 | Purchasing | Two speakers, Grouped, Component Type, drivers and inactive parts excluded |
 | Purchasing PDF | PDF, A4 portrait, checkboxes on, branding on |
 | Purchasing columns | Designations, DCR, ESR and tolerance on |
@@ -113,10 +113,12 @@ labels prefer one plot or a larger sheet.
 
 ### Impedance annotations
 
-Show Impedance Minimum starts enabled and Show Impedance Maximum starts
-disabled. Each plot uses only its primary version's input impedance
-magnitude |Z(f)|. Both controls are independent of screen markers and
-legend visibility. Comparisons and the reference add no extrema.
+**Show Impedance Minimum** and **Show Impedance Maximum** both start
+enabled for PNG and PDF. Each keeps its own saved choice across restarts.
+Graphics **Reset** enables both. The controls are independent of the
+[shared on-screen switch](simulation-workspace.md#inspecting-a-curve)
+and legend visibility. Each plot uses only its primary version's input
+impedance magnitude |Z(f)|. Comparisons and the reference add no extrema.
 
 Use the first finite supported sample attaining each extreme in the
 inclusive plotted frequency interval. No interpolation or peak refinement

@@ -503,7 +503,7 @@ class ResultsController:
         if measurements is not None:
             key = "diagrams/measuredImpedanceExtrema"
             measured = measurements.impedance.inspection.extrema
-            legacy = settings.value("diagrams/impedanceExtrema")
+            legacy = settings.value("diagrams/impedanceExtrema", True)
             measured.setChecked(settings.value(key, legacy) in (True, "true"))
             measured.toggled.connect(lambda checked: settings.setValue(key, checked))
         for pos in diagrams.plots:

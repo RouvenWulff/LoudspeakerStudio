@@ -171,6 +171,8 @@ class InteractiveDiagram(Diagram):
         self.apply_view(replace(self.state, show_phase=visible))
 
     def reset(self) -> None:
+        if self.state.impedance:
+            self.inspection.extrema.setChecked(True)
         self.apply_view(replace(self.defaults, show_phase=self.state.show_phase))
 
     def apply_view(self, state: DiagramView) -> None:

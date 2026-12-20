@@ -75,6 +75,8 @@ comparison (01–04, 18–27), differences (28–33), ownership (24, 34)
 and recovery (45–49). The third correction adds checks 50–55 for
 legends, graphic proportions and branding. Run those with the related
 comparison and export checks before the isolated recovery exercises.
+Use [56–58](#impedance-defaults-for-correction-112) for the impedance
+defaults in an isolated profile.
 
 Make a filesystem copy of Anti.Dot in a new private test folder. Open
 only that copy. Keep a second untouched copy for restarting a case.
@@ -144,7 +146,7 @@ a suitable disposable fixture. Never change original measurements.
 | --- | --- | --- | --- | --- | --- |
 | LS75-35 | Complete schematic | Panned view, selected part, several versions | Choose another version in Export Graphics. Toggle grid, values, branding and project/version labels. Expand preview | Complete drawing, including disconnected parts and states. No controls. Title stays centered with and without branding. Long names clear the wordmark | Keep active version unchanged |
 | LS75-36 | PNG output | Dark app, light output | Check nine presets and 1200 px default. Enter 2400, confirm with Return and try an invalid width. Toggle transparency and try Dark | Correct width and content-based height in Automatic. Invalid draft blocks output. Default two-color branding. No checkerboard in file | Use matching backgrounds. Test dropdown near a screen edge |
-| LS75-37 | Single diagram | Two SPL views with different ranges, comparison and reference | Check all nine types, duplicate position names and a hidden type. Select a version outside Compare. Toggle overlays and legend, try a forced corner | Correct owner, ranges and hidden configuration. No duplicated owner or reassigned reference. Missing data explained. Screen unchanged | Check minimum alone, both extrema and neither on Impedance. Automatic omits lone System unless requested |
+| LS75-37 | Single diagram | Two SPL views with different ranges, comparison and reference | Check all nine types, duplicate position names and a hidden type. Select a version outside Compare. Toggle overlays and legend, try a forced corner | Correct owner, ranges and hidden configuration. No duplicated owner or reassigned reference. Missing data explained. Screen unchanged | Check each extremum alone, both and neither on Impedance. Automatic omits lone System unless requested |
 | LS75-38 | Layout export | Asymmetric 1+2 with seven horizontal angles, then a sonogram | Compare Automatic and Outside. Try A4 landscape, A3 portrait, US Letter and maximized. Change version and restrict impedance frequency | Compact keys clear curves and primary extrema or wrap below axes. Sharp PDF text and centered title. Correct proportions, scales and isobars | Check extrema against in-range samples. Sonogram detail is bounded |
 | LS75-39 | Export safety and preferences | Existing disposable PNG | Decline replacement, try invalid destination. Cancel with branding off and custom width. Reopen after restart, then Reset | Existing output intact. Valid choices persist, including Light or Current. Fresh active version and filename. Reset restores branding and 1200 px. History, reference and appearance unchanged | Use disposable folders. Check separate last successful directories with LS75-42 |
 | LS75-40 | Purchase quantity | Duplicate with identical 10 Ω R1 and R3 plus R2 and R10 | Open Export Bill of Materials…, Grouped, two speakers. Switch to Individual and sort by designation, then value | Optional box, Designation, Component, Value, losses, Tolerance, Qty., Total. Matching pair gives 2 and 4. R2 precedes R10 | Check short totals, category separators and values such as 680 µH |
@@ -183,3 +185,15 @@ instance after confirming writing has finished.
 
 Restore the recorded local choices. Keep the untouched copy, test outputs
 and notes separate from the original project and application repository.
+
+## Impedance defaults for correction 1.12
+
+Pending native review. Record the platform and build separately from the
+earlier results. Use an isolated profile and a project with distinct
+measured and simulated extrema inside both axes.
+
+| ID | Check | Start | Action | Expected | Precaution |
+| --- | --- | --- | --- | --- | --- |
+| LS75-56 | First launch | Empty preferences | Open Drivers and two Crossover impedance plots. Hide and show the legend where available. Switch Light and Dark, narrow the plots, maximize and restore | Each plot has one checked Show Min/Max action. Both values in Ω and frequencies in Hz appear where space permits. Markers stay independent of the legend | Check phase, cursor, Outside view and the Ω tooltip when labels cannot fit |
+| LS75-57 | Saved choices | A profile with a previously saved off choice | Check the old choice. Turn Show Min/Max off in Drivers and one Crossover plot, leave the other on and restart. Try Reset Diagram Layout, then Reset View on each disabled plot. Restart again | Each choice survives independently. Layout reset preserves it. Reset View restores both markers only on the target plot. No project modification | Use a copy of the test profile. Check an older shared off choice on the original positions only |
+| LS75-58 | Graphics | Fresh export preferences with screen markers hidden | Preview and export PNG and PDF for a single diagram and a layout. Toggle Include Legend, then each impedance option separately. Restart and check the saved choices. Use Graphics Reset | Both options start on. Each can be turned off alone or together. Files match the preview with Ω and Hz. Reset restores both. Screen choices stay unchanged | Compare against samples in the exported frequency range. Check label clearance in both themes |

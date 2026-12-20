@@ -52,9 +52,8 @@ def test_sources_follow_each_displayed_layer(qtbot: QtBot) -> None:
     ]
     assert key.auto.isChecked() and key.isHidden() and len(key.items) == 7
     z = w.diagrams.impedance
-    z.inspection.extrema.setChecked(True)
-    markers = z.inspection.overlay.extrema
-    assert markers
+    markers = z.inspection.overlay.extrema.copy()
+    assert len(markers) == 2
     z.plot_legend.hide_action.trigger()
     assert z.inspection.overlay.extrema == markers
     s.set_reference()

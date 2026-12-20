@@ -166,7 +166,7 @@ def plan_chart(
     always: bool,
     fixed: bool,
     minimum: bool = True,
-    maximum: bool = False,
+    maximum: bool = True,
 ) -> Plan:
     """Lay out the final document once. Only automatic PNG can grow."""
     font = QFont()

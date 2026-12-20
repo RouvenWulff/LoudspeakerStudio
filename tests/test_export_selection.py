@@ -95,7 +95,6 @@ def test_other_version_data(qtbot: QtBot) -> None:
     d.open()
     d.version.setCurrentIndex(0)
     d.content.setCurrentIndex(2)
-    d.maximum.setChecked(True)
     d.format.setCurrentText("PDF")
     selected = s.project.activate_version(
         s.project.crossover_versions.versions[0].version_id
@@ -169,6 +168,7 @@ def test_rapid_selection_and_disposal(qtbot: QtBot) -> None:
                 d.refresh()
                 d.appearance.setCurrentText("Dark")
                 d.minimum.setChecked(False)
+                d.maximum.setChecked(False)
                 gate.set()
                 art = ready(qtbot, d)
                 z = art.options.charts[0].traces[0]
@@ -205,7 +205,6 @@ def test_duplicate_impedance_and_retained_ranges(qtbot: QtBot) -> None:
     d.diagram.setCurrentText("Impedance · Bottom Right")
     assert ready(qtbot, d).options.charts[0].state.frequency == (300, 3000)
     d.content.setCurrentIndex(2)
-    d.maximum.setChecked(True)
     plans = ready(qtbot, d).layout(False)[1]
     for i, plan in enumerate(plans):
         lo, hi = plan.annotations
@@ -254,8 +253,7 @@ def test_impedance_output(qtbot: QtBot, appearance: str) -> None:
     d.diagram.setCurrentText("Impedance")
     d.appearance.setCurrentText(appearance)
     d.transparent.setChecked(True)
-    assert d.minimum.isChecked() and not d.maximum.isChecked()
-    d.maximum.setChecked(True)
+    assert d.minimum.isChecked() and d.maximum.isChecked()
     with patch.object(
         s.simulation, "refresh", side_effect=AssertionError("unexpected solve")
     ):
@@ -287,6 +285,12 @@ def test_impedance_output(qtbot: QtBot, appearance: str) -> None:
         d.legend.setChecked(False)
         plan = ready(qtbot, d).layout(True)[1][0]
         assert not plan.legend and [a.peak.name for a in plan.annotations] == ["Max"]
+        d.minimum.setChecked(True)
+        d.maximum.setChecked(False)
+        plan = ready(qtbot, d).layout(True)[1][0]
+        assert not plan.legend and [a.peak.name for a in plan.annotations] == ["Min"]
+        d.minimum.setChecked(False)
+        assert not ready(qtbot, d).layout(True)[1][0].annotations
     assert before == p.state and not p.inspection.extrema.isChecked()
     d.reject()
 

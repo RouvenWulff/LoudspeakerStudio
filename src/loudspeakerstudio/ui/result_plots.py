@@ -122,6 +122,8 @@ class SolvedDiagram(InteractiveDiagram):
                 pointer[0].repick(pointer[1])
 
     def reset(self) -> None:
+        if self.state.impedance:
+            self.inspection.extrema.setChecked(True)
         magnitude = (
             self.axes.reset_level(self) if self.axes else self.defaults.magnitude
         )

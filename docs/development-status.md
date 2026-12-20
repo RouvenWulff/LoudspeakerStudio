@@ -1,5 +1,34 @@
 # Development status
 
+## Correction 1.12 — impedance marker defaults
+
+Approved feature-freeze exception based on `938dc06`. Drivers and each
+Crossover impedance plot retain one **Show Min/Max** switch. It starts
+enabled and **Reset View** enables it on that plot. Local choices still
+take precedence over the shared legacy setting where applicable. Layout
+resets preserve these choices. [PNG and PDF](export.md#impedance-annotations)
+retain separate minimum and maximum options, both enabled by default
+and after Graphics **Reset**. No change to calculation, tolerances,
+label placement, legend behavior or project storage.
+
+On Intel macOS 15.5 with Python 3.13.3 and Qt 6.12.1, 36 focused
+offscreen tests passed, including isolated launch, restart, reset,
+legacy settings and output. Nine focused checks also passed at 2×.
+Ruff lint and formatting, strict mypy and dependency checks passed.
+
+The two disjoint offscreen selections covered 2,853 tests with warnings
+as errors. 2,851 passed and two failed. The sonogram readiness timeout
+in `test_mixed_cursor_axes_and_resize[1.0]` did not recur alone or in
+the nine-test sonogram UI module. Its cause is unconfirmed.
+`test_reopen_geometry_and_logical_view[1.73]` reproducibly failed the
+exact transform comparison after switching versions, including on an
+isolated copy of unchanged `938dc06`. The vertical translation differed
+by about 1.42 × 10⁻¹⁴ pixels on this iMac. The schematic and its tests
+are unchanged.
+
+[Native checks LS75-56 through LS75-58](phase-75-acceptance.md#impedance-defaults-for-correction-112)
+remain pending. No release or tag before owner acceptance.
+
 ## Windows Alpha redistribution preparation — 2026-12-20
 
 Preserve [build 50557012944](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/50557012944)

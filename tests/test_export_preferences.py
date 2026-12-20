@@ -225,16 +225,14 @@ def test_preferences(qtbot: QtBot, close: str) -> None:
         new.appearance.currentText() == "Current"
         and new.composition().options.theme == DARK
     )
-    assert all(
-        field.isChecked()
-        for field in [new.always, new.maximum, new.grid, new.transparent]
-    )
+    assert all(field.isChecked() for field in [new.always, new.grid, new.transparent])
     assert not any(
         field.isChecked()
         for field in [
             new.legend,
             new.identify,
             new.minimum,
+            new.maximum,
             new.version_id,
             new.reference,
             new.comparisons,
@@ -267,7 +265,7 @@ def test_preferences(qtbot: QtBot, close: str) -> None:
     again.reject()
     fresh = GraphicsDialog(w)
     assert fresh.brand.isChecked() and fresh.pixels.currentText() == "1200 px"
-    assert fresh.minimum.isChecked() and not fresh.maximum.isChecked()
+    assert fresh.minimum.isChecked() and fresh.maximum.isChecked()
     assert fresh.composition().options.theme == LIGHT
     fresh.reject()
     assert BillDialog(w).speakers.value() == 2
@@ -281,6 +279,7 @@ def test_directory_and_legacy(qtbot: QtBot, tmp_path: Path) -> None:
     store.setValue("export/graphics/Orientation", "Portrait")
     store.setValue("export/graphics/ink", "obsolete")
     store.setValue("export/graphics/minimum", "nonsense")
+    store.setValue("export/graphics/Show Impedance Maximum", False)
     store.setValue("export/bill/count", "-12")
     dirs = []
     for i, dialog in enumerate((GraphicsDialog(w), BillDialog(w))):
@@ -294,7 +293,7 @@ def test_directory_and_legacy(qtbot: QtBot, tmp_path: Path) -> None:
                 dialog.orientation.currentText() == "Portrait"
                 and dialog.appearance.currentText() == "Light"
             )
-            assert dialog.minimum.isChecked()
+            assert dialog.minimum.isChecked() and not dialog.maximum.isChecked()
             dialog.brand.setChecked(True)
         else:
             assert isinstance(dialog, BillDialog) and dialog.speakers.value() == 2
@@ -329,7 +328,16 @@ app=QApplication([])
 project_actions.QSettings=lambda *_:QSettings(sys.argv[1],QSettings.Format.IniFormat)
 w=MainWindow()
 g,b=GraphicsDialog(w),BillDialog(w)
+measured = w.drivers.measurements.impedance.inspection
+solved = w.diagrams.impedance.inspection
+def choices():
+    return (measured.extrema.isChecked(), solved.extrema.isChecked(),
+            g.minimum.isChecked(), g.maximum.isChecked())
 if sys.argv[2]=="write":
+    assert choices() == (True, True, True, True)
+    measured.extrema.trigger()
+    solved.extrema.trigger()
+    g.maximum.toggle()
     g.brand.setChecked(False)
     g.diagram.setCurrentText('Group Delay')
     b.speakers.setValue(4)
@@ -344,7 +352,8 @@ if sys.argv[2]=="write":
     g.ratio.setCurrentText("16:9")
     w.diagrams.horizontal.plot_legend.show_action.trigger()
     w.diagrams.impedance.plot_legend.hide_action.trigger()
-else:
+elif sys.argv[2]=="read":
+    assert choices() == (False, False, True, False)
     assert not b.brand.isChecked() and g.ratio.currentText()=="16:9"
     g.content.setCurrentIndex(0)
     assert g.ratio.currentText()=="Custom"
@@ -353,12 +362,20 @@ else:
     assert w.diagrams.impedance.plot_legend.mode=="hide"
     assert not g.brand.isChecked() and b.speakers.value()==4
     assert g.diagram.currentText()=="Group Delay"
+    w.drivers.measurements.impedance.reset()
+    assert choices() == (True, False, True, False)
+    w.diagrams.impedance.reset()
+    assert choices() == (True, True, True, False)
+    g.reset()
+    assert choices() == (True, True, True, True)
+else:
+    assert choices() == (True, True, True, True)
 g.reject()
 b.reject()
 w.files.settings.sync()
 w.close()
 """
-    for mode in ("write", "read"):
+    for mode in ("write", "read", "after-reset"):
         subprocess.run(
             [
                 sys.executable,

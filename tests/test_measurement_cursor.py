@@ -16,6 +16,7 @@ from test_workspace_refinements import sweep
 from loudspeakerstudio.application.measurement_target import Group
 from loudspeakerstudio.models import AcousticMeasurement, ImpedanceMeasurement
 from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
+from loudspeakerstudio.ui.diagram_layout import Position
 from loudspeakerstudio.ui.inspection_overlay import frequency, number
 from loudspeakerstudio.ui.interactive_diagram import InteractiveDiagram
 from loudspeakerstudio.ui.result_plots import Curve
@@ -131,6 +132,42 @@ def check_pixels(d: InteractiveDiagram) -> None:
     cache.invalidate()
     cache.setEnabled(True)
     settle()
+
+
+@pytest.mark.parametrize("theme", [LIGHT, DARK])
+def test_impedance_marker_defaults(qtbot: QtBot, theme: Theme) -> None:
+    w = show(qtbot, sweep())
+    w.apply_theme(theme)
+    qtbot.waitUntil(lambda: not w.results.busy)
+    d = w.diagrams
+    z = d.impedance
+    info = z.inspection
+    assert info.extrema.text() == "Show Min/Max" and info.extrema.isChecked()
+    z.plot_legend.hide_action.trigger()
+    for maximized in (False, True):
+        if maximized:
+            w.resize(1320, 900)
+            d.toggle_maximum(Position.MIDDLE_LEFT)
+            assert d.maximum == Position.MIDDLE_LEFT
+        settle()
+        z.grab()
+        assert z.plot_legend.isHidden()
+        assert [v[0] for v in info.overlay.extrema] == ["Min", "Max"]
+        minimum, maximum = info.overlay.labels
+        assert not minimum[1].intersects(maximum[1])
+        for (text, box, _), (name, hz, value, _) in zip(
+            info.overlay.labels, info.overlay.extrema, strict=True
+        ):
+            assert text.startswith(f"{name}: {number(value)} Ω\n{frequency(hz)}")
+            assert text.replace("\n", " · ") in z.unit.toolTip()
+            if maximized:
+                assert not box.isEmpty()
+        info.extrema.trigger()
+        z.grab()
+        assert not info.overlay.labels and not info.overlay.extrema
+        assert not z.unit.toolTip()
+        next(a for a in z.controls.menu.actions() if a.text() == "Reset View").trigger()
+        assert info.extrema.isChecked() and len(info.overlay.extrema) == 2
 
 
 @pytest.mark.parametrize("theme", [LIGHT, DARK])

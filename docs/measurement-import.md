@@ -133,14 +133,16 @@ with [quantity-specific increments](simulation-workspace.md#inspecting-a-curve).
   plot shows a Data Tip. Frequency Response gives the known direction and
   level. Impedance shows the measured **Driver** magnitude. Both include
   valid corresponding phase even with **Show Phase** off. Values may be
-  interpolated between samples for display only. **Show Min/Max** on
-  impedance uses all samples, including those outside the viewport.
+  interpolated between samples for display only.
+- **Show Min/Max** starts enabled on impedance. It marks both measured
+  extrema in Ω with their frequencies in Hz, using all samples including
+  those outside the viewport.
   A peak above 150 Ω retains its actual value and the **Outside view** label.
   See [diagram inspection](simulation-workspace.md#inspecting-a-curve).
   No action automatically fits the data.
 - **Reset View** restores 20 Hz to 20 kHz and 60–110 dB SPL or 0–40 Ω
   on the targeted plot. It keeps phase visibility and restores automatic
-  phase limits.
+  phase limits. On impedance it also enables **Show Min/Max**.
 - **Show Phase** starts off on both Drivers diagrams and on simulated
   impedance. Crossover SPL uses the separate Acoustic Phase plot for
   driver and summed phases. Dashed overlays use the matching

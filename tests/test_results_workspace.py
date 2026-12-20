@@ -273,11 +273,14 @@ def test_nonfinite_and_extrema(qtbot: QtBot, tmp_path: Path) -> None:
 
     z, b = pair()
     info = z.inspection
-    assert not info.extrema.isChecked()
+    assert info.extrema.isChecked()
     f = np.array([20.0, 100.0, 200.0, 300.0])
     values = np.array([4.0, 4.0, np.inf, 5.0])
     phase = np.array([20.0, 10.0, np.nan, -20.0])
     z.display([Curve("System", f, values, phase)], "Ω")
+    info.extrema.trigger()
+    assert not b.inspection.extrema.isChecked()
+    assert not pair()[0].inspection.extrema.isChecked()
     info.extrema.trigger()
     assert b.inspection.extrema.isChecked() and pair()[0].inspection.extrema.isChecked()
     z.resize(500, 300)
