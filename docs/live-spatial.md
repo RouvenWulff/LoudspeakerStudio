@@ -423,7 +423,7 @@ permissions and conflicts.
 The main thread compares the simulation instance, conventional input
 key, measurements, declarations, permissions and settings. Each relevant
 change disqualifies the running result and replaces the single pending
-request. There is no edit debounce. An 8 ms GUI timer polls completion
+request. There is no edit debounce. A 3 ms GUI timer polls completion
 only during work. The GUI discards superseded results even on a switch
 away and back. The controller withdraws the snapshot and can keep a
 [compatible plot](#presentation-during-live-edits) until publication.
@@ -434,16 +434,23 @@ geometry, theme and cursor changes leave the scientific inputs alone.
 
 ### Presentation during live edits
 
-[Eligibility](../src/loudspeakerstudio/ui/live_presentation.py) requires a
-successful publication with complete original directions, an unambiguous
-physical inventory and a valid full-band current solve. Reject inactive
-components, scoped permissions and incomplete immediate results. Compare
-the simulation owner, project and version IDs, driver definitions and
-settings, recording identities, declarations, polarities, nodes, ground,
-component types, terminals, assignments, source, reference direction,
-spatial settings and exact electrical grid. Exclude only nominal resistance,
-inductance, capacitance, DCR and ESR from the circuit comparison. A context
-break revokes retention even if the user switches back before completion.
+[Visual continuity](../src/loudspeakerstudio/ui/live_presentation.py)
+requires a previously published picture, a current electrical solution and
+a compatible context. A partial set of angles, a restricted measurement
+band or a mirrored direction can support a valid plot. Whether the plot
+may stay visible is independent of the evidence required to calculate
+each sample. The original measurements, symmetry, interpolation and
+estimation rules still determine availability and provenance.
+
+Compare the simulation owner, project and version IDs, driver definitions
+and settings, recording identities, declarations, scoped permissions,
+polarities, nodes, ground, component types, terminals, assignments, source,
+inactive components, reference direction, spatial settings, range reduction
+and exact electrical grid. Exclude only nominal resistance, inductance,
+capacitance, DCR and ESR from the circuit comparison. A context break
+revokes retention even if the user switches back before completion.
+Resolving queued edits for a menu or layout change preserves compatible
+panels that stayed mounted. Retired panels release their pictures.
 
 The controller increments its generation on each new request. An occupied
 eligible panel retains its plotted layers with the earlier generation ID.
@@ -484,6 +491,29 @@ respects the same inspection boundary. Withdrawal cancels pending and
 visible labels. A mirrored system direction retains its provenance even
 when the original trace is hidden. Future [enclosure integration](enclosure.md#signal-path-and-validation)
 must invalidate dependent requests when a linked variant changes.
+
+### Checking intermediate paints
+
+The [paint regression](../tests/test_live_frames.py) holds back the worker
+while Qt handles wheel steps and draws the plot area. It samples rendered
+pixels inside the axes on each plot composite, checks the legend, axes,
+geometry and placeholder, then compares the final picture with a fresh
+render. The paint hook never requests another paint. Test data include
+horizontal measurements every 15° from 0° to +90° with automatic driver
+symmetry, unequal coverage, band limits and a second plane.
+
+In Alpha 4 the original-only check rejected a whole publication when one
+direction came from driver symmetry. The next edit could then remove curves
+and rasters before the replacement arrived. Delaying the pending text left
+the cleared plot visible. In a native Intel Mac replay of 24 wheel steps on
+the horizontal-only two-way case, 38 of 49 horizontal sonogram paints were
+empty at `061b3c3`, compared with 0 of 11 after retention. Removing the
+extra clears also removed redundant paints. These counts describe Qt plot
+composites. Repeat with a physical wheel during display acceptance.
+
+A failed electrical solve preempts even a running directional update.
+The failure diagnostic stays visible when that worker finishes. Only a
+full spatial report can supply aggregate metrics to Spinorama.
 
 ### Reuse of measured originals
 

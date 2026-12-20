@@ -46,7 +46,7 @@ from .diagram_layout import LEGACY_DEFAULTS, Kind, Position, Presentation
 from .diagram_workspace import DiagramWorkspace
 from .driver_measurements import DriverMeasurements
 from .inspection_overlay import number
-from .live_presentation import compatible_context, measured, shared_forward
+from .live_presentation import compatible_context, shared_forward
 from .preferences import Preferences, Side
 from .result_plots import (
     Curve,
@@ -499,7 +499,7 @@ class ResultsController:
         diagrams.destroyed.connect(self.live.shutdown)
         self._working = False
         self.generation = 0
-        self._published: int | None = None
+        self._visual_generation: int | None = None
         self._context: tuple[object, ...] | None = None
         self._forward = False
         self._axes_pending: set[float] = set()
@@ -650,8 +650,8 @@ class ResultsController:
         if not self.active:
             return
         if self.queued:
-            self._published = None
-            # Newly mounted plots must never consume the preceding wheel frame.
+            # Retired panels already released their frames. Keep compatible
+            # pixels on panels that stayed mounted while resolving the edit.
             self._shown = self._inputs = ()
             self.refresh()
         if (added and self._planes is not None) or self.live.pending:
@@ -892,7 +892,7 @@ class ResultsController:
                 and c.angle != 0
                 for c in choices.panel.curves
             ):
-                choices.suspend(self._published)
+                choices.suspend(self._visual_generation)
                 return
             if 0 not in angles and self._forward:
                 forward = _sum(self.model.current)
@@ -911,7 +911,7 @@ class ResultsController:
                     forward, name=_angle(0), angle=0, origin="Shared measured axis"
                 )
             elif not angles and self._axes_pending:
-                choices.suspend()
+                choices.suspend(self._visual_generation)
                 return
         for angle, result in sorted(angles.items()):
             if not included(angle):
@@ -1020,12 +1020,14 @@ class ResultsController:
             or (self.snapshot is not None and self.snapshot.planes is not None)
         ) and not self._blocked:
             for menu in targets:
-                menu.suspend(self._published)
+                menu.suspend(self._visual_generation)
             return
         available: dict[str, Curve] = {}
         absolute = set()
         problems = []
-        if self.snapshot:
+        # A directional pass has no aggregate metrics. A blocked solve
+        # bypasses the pending state above to show its diagnostic at once.
+        if self.snapshot and self.snapshot.planes is None:
             for name in METRICS:
                 q = self.snapshot.quality[name]
                 c = q.curve
@@ -1092,7 +1094,7 @@ class ResultsController:
         self.live.release_cache()
         self._working = False
         self._inputs = self._shown = ()
-        self._published = self.snapshot = None
+        self._visual_generation = self.snapshot = None
         self.angular = {}
         self.curves.clear()
         self.delays.clear()
@@ -1179,7 +1181,6 @@ class ResultsController:
     def flush(self) -> None:
         """Resolve the latest model before changing any presentation choices."""
         if self.queued:
-            self._published = None
             self._inputs = ()
             self.refresh()
 
@@ -1275,6 +1276,10 @@ class ResultsController:
         self.snapshot = None
         if not expanding:
             self.generation += 1
+        context = compatible_context(p, self.model, self._requested)
+        if context is None or context != self._context or self._blocked:
+            self._visual_generation = None
+        self._context = context
         if planes is not None and not planes:
             self.angular = {}
             self._working = False
@@ -1282,9 +1287,9 @@ class ResultsController:
             # Keep its compatible generation across repeated wheel steps.
             if self.spin_menus and interactive and not self._blocked:
                 for spin in self.spin_menus.values():
-                    spin.suspend(self._published)
+                    spin.suspend(self._visual_generation)
             else:
-                self._published = None
+                self._visual_generation = None
                 self._spinorama("No spatial data")
             self.live.release_cache()
             self.maps.suspend(False, "No spatial data")
@@ -1315,16 +1320,10 @@ class ResultsController:
                 if directions_count <= 11 and not common_failure
                 else {}
             )
-        context = compatible_context(
-            p, self.model, self._requested, counts, self.angular
-        )
-        if context is None or context != self._context:
-            self._published = None
-        self._context = context
         self._working = bool(directions_count)
         if not expanding:
             self.maps.suspend(
-                self._published is not None and not self._blocked,
+                self._visual_generation is not None and not self._blocked,
                 self._blocked or (UPDATING if self._working else "No angles measured"),
             )
         if self._working:
@@ -1349,7 +1348,7 @@ class ResultsController:
             result = self.live.poll()
         except Exception:
             logging.exception("Spatial analysis failed")
-            self._published = None
+            self._visual_generation = None
             self._working = False
             self.timer.stop()
             self._spinorama("Spatial calculation failed")
@@ -1365,9 +1364,11 @@ class ResultsController:
         self.snapshot, sweep = result
         refresh = sweep is not self.angular
         self.angular = sweep
-        self._published = (
+        # Only the panels that actually received a picture can retain it.
+        # The worker may also have returned mirrors or incomplete directions.
+        self._visual_generation = (
             self.generation
-            if self._context and measured(self.snapshot, sweep)
+            if self._context and not self.snapshot.failure and not self.snapshot.problem
             else None
         )
         if self._aggregate.isActive() and not self.queued:
@@ -1415,7 +1416,7 @@ class ResultsController:
         self.maps.shutdown()
         self.delays.shutdown()
         self._working = False
-        self._published = self._context = self.snapshot = None
+        self._visual_generation = self._context = self.snapshot = None
         self.angular = {}
         self._shown = self._inputs = self._reference_context = ()
         self.curves.clear()
@@ -1484,8 +1485,14 @@ class ResultsController:
         active = effective_project(p)
         self.model.direction = reference_axis(active)
         self.model.refresh(p)
-        if interactive and (
-            (self._working and self._planes is not None) or self.maps.pending
+        # A failed solve or loss of permission must invalidate an older
+        # in-flight frame immediately, even during a sequence of wheel steps.
+        if (
+            interactive
+            and ((self._working and self._planes is not None) or self.maps.pending)
+            and self._context is not None
+            and compatible_context(p, self.model, self.preferences.spatial)
+            == self._context
         ):
             # SPL, phase, impedance and delay remain independent of a slower
             # directional or image frame. No queue of past edits is retained.

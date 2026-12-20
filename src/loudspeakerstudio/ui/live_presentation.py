@@ -10,7 +10,7 @@ from loudspeakerstudio.application.simulation import (
     elements,
     recordings,
 )
-from loudspeakerstudio.application.spatial import SpatialSettings, SpatialSnapshot
+from loudspeakerstudio.application.spatial import SpatialSettings
 from loudspeakerstudio.models import Capacitor, Inductor, Project, Resistor
 from loudspeakerstudio.simulation.spatial import Direction as Polar
 
@@ -32,26 +32,16 @@ def compatible_context(
     project: Project,
     model: WorkspaceSimulation,
     settings: SpatialSettings,
-    counts: Mapping[Direction, int],
-    sweep: Mapping[Direction, Results],
 ) -> tuple[object, ...] | None:
-    """Compare every circuit field except the five editable passive values."""
+    """Identify a visual frame across edits of the five passive values.
+
+    A plotted direction or metric can remain visible even if other directions
+    were unavailable, derived or measured on a restricted band. This identity
+    never authorizes reuse of a solve, a cursor reading or an export.
+    """
     current = model.current
     electrical = current.electrical
-    if (
-        not electrical
-        or not complete(current)
-        or model.context_choices
-        or current.inactive
-    ):
-        return None
-    size = len(elements(project))
-    if (
-        not counts
-        or any(n != size for n in counts.values())
-        or len({Polar(*d).key for d in counts}) != len(counts)
-        or any(not complete(r) for r in sweep.values())
-    ):
+    if electrical is None or current.failure:
         return None
     version = project.active_version
     circuit = version.circuit
@@ -74,22 +64,10 @@ def compatible_context(
         model.direction,
         tuple(model.metadata.items()),
         model.confirmed,
+        tuple(model.context_choices.items()),
+        current.reduction,
         settings,
         electrical.frequency_hz.tobytes(),
-    )
-
-
-def measured(snapshot: SpatialSnapshot, sweep: Mapping[Direction, Results]) -> bool:
-    return (
-        not snapshot.problem
-        and not snapshot.failure
-        and all(
-            complete(result)
-            and (q := snapshot.directions.get(Polar(*d).key)) is not None
-            and q.method == "measured"
-            and q.spectrum is not None
-            for d, result in sweep.items()
-        )
     )
 
 

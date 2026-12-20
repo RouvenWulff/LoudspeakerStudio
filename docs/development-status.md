@@ -1,5 +1,14 @@
 # Development status
 
+## 7.8-F · Corrected Alpha 4 Windows acceptance build
+
+The owner accepted the local [diagram continuity correction](live-spatial.md#presentation-during-live-edits)
+on the Intel iMac. The earlier Windows acceptance artifact at `061b3c3`
+remains unpublished and must be preserved. Keep `0.1.0a4` and prepare a
+separate Windows acceptance package from the corrected revision with
+`publish=false`. Record its workflow, digests and expiry separately.
+Windows acceptance and publication approval remain outstanding.
+
 ## 7.8-F · Alpha 4 native acceptance
 
 [Alpha 3](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.3)
