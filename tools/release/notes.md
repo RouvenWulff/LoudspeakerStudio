@@ -1,5 +1,12 @@
 [LoudspeakerStudio](https://github.com/{repo}) is an open-source desktop application for measurement-based loudspeaker simulation and passive crossover design.
 
+## What changed in Alpha 3
+
+- Adjusting crossover components can now reuse previously solved values when the full circuit and scientific inputs match. Rapid wheel bursts keep every value step while sharing redraws.
+- Directional plots and sonograms can show intermediate frames during continuous adjustments. Spinorama gives priority to the visible directional plots. Large angular sweeps and high-resolution maps can still lag behind the schematic.
+- Switching to Drivers withdraws Crossover plot requests. Returning to a layout or revealing a plot uses the current project and crossover version. Numerical inspection pauses while a directional frame is being replaced.
+- **Mirror Horizontal Measurements** now uses the shared dropdown style. A compact note explains automatic mirroring. Original measurements, explicit driver choices and legacy project behavior are preserved.
+
 ## Getting started
 
 1. [Download the portable Windows x64 ZIP](https://github.com/{repo}/releases/download/{tag}/{windows}) and compare its SHA-256 with the adjacent checksum.

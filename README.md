@@ -384,7 +384,7 @@ The [CI workflow](.github/workflows/ci.yml) runs on pushes to `main` and pull
 requests targeting `main`. Once the workflow is on the default branch, you can
 also select **Actions → CI → Run workflow** on GitHub.
 
-Each run starts four independent jobs on
+Each run starts two isolated test partitions per platform on
 [standard GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
 | Configured target | Runner label |
@@ -392,7 +392,10 @@ Each run starts four independent jobs on
 | macOS 26, Intel x86_64 | `macos-26-intel` |
 | macOS 26, Apple Silicon ARM64 | `macos-26` |
 | Windows Server 2025, x86_64 | `windows-2025` |
-| Ubuntu 24.04, x86_64 | `ubuntu-24.04` |
+
+Ubuntu is temporarily paused. See the [CI and release procedure](docs/alpha-release.md)
+for restoration, crash isolation and exact-revision pre-release gates.
+Ruff and strict typing run once on Apple Silicon.
 
 Each job creates a fresh Python 3.13 virtual environment, installs the `dev`
 group from `pyproject.toml` using prebuilt wheels and installs LoudspeakerStudio in
@@ -404,10 +407,10 @@ The other platforms continue independently.
 | Check | What to look for in the log |
 | --- | --- |
 | `python -m pip check` | Missing or incompatible installed dependencies |
-| `python -m pytest` | Failing test names, tracebacks or Qt startup errors |
+| `python -m tools.ci_tests 1` or `2` | Failing test names, tracebacks or Qt startup errors |
 | `python -m ruff check .` | File locations and violated lint rules |
 | `python -m ruff format --check .` | Files that need formatting |
-| `python -m mypy src tests` | Type errors under the project's strict settings |
+| `python -m mypy --strict src tests tools` | Type errors under the project's strict settings |
 
 The table of targets describes the configuration. Check the job results for
 the specific commit to see which platforms passed. The tests cover package
@@ -421,9 +424,10 @@ LoudspeakerStudio is currently in early development.
 
 The owner [accepted 7.5-A and B](docs/phase-75-acceptance.md) on Apple
 Silicon macOS. [Alpha 1](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.1)
-is the first public Windows x64 pre-release. The [Alpha 2 build](docs/windows-alpha.md)
-defaults to **Disconnect on move** while preserving existing choices and
-uses a compact horizontal symmetry notice. See [releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
+is the first public Windows x64 pre-release. [Alpha 2](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.2)
+introduced **Disconnect on move** by default. [Alpha 3](docs/windows-alpha.md)
+improves [live crossover updates](docs/performance-wheel.md) and clarifies
+[horizontal mirroring](docs/measurement-import.md#horizontal-symmetry). See [releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
 for available downloads, the [German guide](docs/windows-alpha-de.md) for
 setup and the [roadmap](docs/product-vision.md) for future work.
 

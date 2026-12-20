@@ -1,10 +1,12 @@
-# Windows x64 Alpha 2 distribution
+# Windows x64 Alpha 3 distribution
 
 [Alpha 1](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.1)
-remains at `3f24449`. Keep its artifacts and records intact. Alpha 2
-uses `0.1.0a2`, display version `0.1.0 Alpha 2` and Windows version
-`0.1.0.2` in both executables. Tag only the verified build revision as
-`v0.1.0-alpha.2`. Publish the Windows ZIP together with its complete
+remains at `3f24449` and
+[Alpha 2](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.2)
+at `aa1df3e`. Preserve both sets of artifacts and records. Alpha 3
+uses `0.1.0a3`, display version `0.1.0 Alpha 3` and Windows version
+`0.1.0.3` in both executables. Tag only the verified build revision as
+`v0.1.0-alpha.3`. Publish the Windows ZIP together with its complete
 revision-specific source ZIP, both SHA-256 files and README-DE.md as a
 pre-release. Keep internal acceptance and verification records separate.
 See the [roadmap](product-vision.md#standalone-external-alpha).
@@ -20,7 +22,7 @@ Event Viewer identified System32 MSVCP140.dll 14.34.31931.0 at offset
 official x64 package enabled normal startup and a successful owner UI
 check with **the same previous binary**. This strongly implicates the
 outdated runtime. For Alpha 1 the owner subsequently confirmed Windows 11 startup
-and accepted the runtime update dialog. Repeat native checks for Alpha 2.
+and accepted the runtime update dialog. Repeat native checks for Alpha 3.
 
 The Windows loader resolves imports before entry. PyInstaller then
 loads CPython. Importing the desktop entry module can load Qt, NumPy
@@ -206,6 +208,13 @@ compiled executables or shell rendering. Check the extracted executable
 resources on the runner and repeat the [native icon checks](ersttest-de.md)
 on the target desktop with each build.
 
+## Automated release
+
+Use the [manual release dispatch](alpha-release.md) for a pre-release.
+This reuses the read-only Windows job below and automates all uploads,
+including the complete corresponding sources. Only its separate publication
+job can write a release. Keep native acceptance notes private.
+
 ## Manual Windows build
 
 1. After separate approval, commit the reviewed files and publish the
@@ -235,7 +244,7 @@ on the target desktop with each build.
    closes. Require exit zero and the expected frozen identity and platform.
    Then require successful visible startup through the same outer executable.
 5. Download the outer windows-alpha-build artifact. Extract its inner
-   `LoudspeakerStudio-0.1.0-alpha.2-Windows-x64.zip`, adjacent .sha256
+   `LoudspeakerStudio-0.1.0-alpha.3-Windows-x64.zip`, adjacent .sha256
    and build.json. Match the revision to the approved commit and compare
    the checksum before desktop tests. A checksum alone cannot authenticate
    an unsigned build.

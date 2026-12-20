@@ -1,4 +1,4 @@
-# LoudspeakerStudio 0.1.0 Alpha 2 für Windows x64
+# LoudspeakerStudio 0.1.0 Alpha 3 für Windows x64
 
 ## Start
 
@@ -19,7 +19,7 @@ Bei einer weiterhin angezeigten Fehlermeldung notiere bitte ihren Wortlaut.
 
 1. Vergleiche die SHA-256-Prüfsumme der ZIP-Datei mit der vom Herausgeber.
    In PowerShell im Downloadordner genügt dafür
-   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.2-Windows-x64.zip`.
+   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.3-Windows-x64.zip`.
 2. Entpacke die komplette ZIP-Datei in einen eigenen Ordner. Lass den
    Unterordner `app` samt `_internal` neben `LoudspeakerStudio.exe` unverändert.
 3. Starte `LoudspeakerStudio.exe`. Die Alpha ist unsigniert. Falls Windows
@@ -51,9 +51,9 @@ ist zusammen mit dem Programm erhältlich.
   FRD, TXT und CSV. **Impedance** nimmt eine ZMA-, TXT- oder CSV-Datei an.
   Prüfe Winkel, Spalten, gemessene Phase, Bezugspegel und gemeinsame
   Zeitreferenz, bevor du den Import bestätigst.
-- **Horizontal Symmetry** steht bei neuen Treibern auf **Automatic**.
-  Sind nur positive Seitenwinkel vorhanden, weist **ⓘ Horizontal symmetry
-  assumed** auf die Spiegelung hin. Die Erklärung steht im Tooltip und
+- **Mirror Horizontal Measurements** steht bei neuen Treibern auf **Automatic**.
+  Sind nur positive Seitenwinkel vorhanden, weist **ⓘ Negative angles are
+  mirrored.** auf die Spiegelung hin. Die Erklärung steht im Tooltip und
   ist für Bildschirmleser verfügbar. Ein echter negativer Winkel beendet
   sie. **Enabled** ergänzt fehlende Gegenrichtungen. **Disabled** schaltet
   die Spiegelung dieses Treibers aus. Vertikale Messungen bleiben unabhängig.

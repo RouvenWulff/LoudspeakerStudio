@@ -1,5 +1,15 @@
 # Development status
 
+## 7.8-E · Alpha 3 handover
+
+Release identity `0.1.0a3`, Windows resources `0.1.0.3`, public pre-release
+tag `v0.1.0-alpha.3`. Use the exact [release gates](alpha-release.md) and
+record run IDs, final checksums and public verification separately from
+the source revision. Preserve both older releases. The first rollout
+requires a publication-disabled rehearsal before promoting its artifacts.
+Native Windows 10/11 startup, physical scroll and display checks remain
+separate from hosted validation.
+
 ## 7.8-D · Drivers and shared dropdowns
 
 [Mirror Horizontal Measurements](measurement-import.md#horizontal-symmetry)
