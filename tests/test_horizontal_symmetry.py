@@ -258,7 +258,13 @@ def test_compact_assumption_coverage(qtbot: QtBot, tmp_path: Path) -> None:
         qtbot.wait(30)
         assert hint.isVisible()
         assert hint.palette().color(hint.foregroundRole()) == QColor(theme.muted)
-        assert hint.heightForWidth(hint.width()) <= hint.fontMetrics().height() + 4
+        # The information glyph can use a taller fallback font on Windows.
+        # Measure the complete label at a width that cannot force a wrap.
+        text_width = hint.fontMetrics().horizontalAdvance(hint.text())
+        assert hint.contentsRect().width() >= text_width
+        single_line = hint.heightForWidth(2 * text_width)
+        assert hint.heightForWidth(hint.width()) == single_line
+        assert hint.height() >= single_line
         assert measurements.tabs.minimumHeight() == baseline + hint.heightForWidth(
             measurements.width()
         )
@@ -268,7 +274,8 @@ def test_compact_assumption_coverage(qtbot: QtBot, tmp_path: Path) -> None:
         hint.fontMetrics().horizontalAdvance("ⓘ Horizontal symmetry") + 12
     )
     qtbot.wait(30)
-    assert hint.heightForWidth(hint.width()) > hint.fontMetrics().height() + 4
+    assert hint.contentsRect().width() < text_width
+    assert hint.heightForWidth(hint.width()) > single_line
     assert hint.height() >= hint.heightForWidth(hint.width())
     import_angle(-30)
     assert hint.isHidden() and measurements.tabs.minimumHeight() == baseline

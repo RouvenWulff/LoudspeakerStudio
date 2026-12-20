@@ -22,6 +22,13 @@ processes confirmed both choices and no write on a fresh startup. Local
 smoke, runtime policy, Ruff, strict mypy, dependency, documentation and
 workflow checks passed.
 
+The first Windows validation of §0cf6b49§ passed 512 cases and failed
+the new compact label test. The complete label needed 18 pixels at a
+width of 713, exceeding the assumed 12 pixels plus four. Compare against
+the same label at ample width to account for platform font metrics.
+Require one line at normal width and taller unclipped text when narrow.
+This correction changes only the test and its documentation.
+
 The [Windows pipeline](windows-alpha.md) now checks the movement preference
 and exercises both refinements in the extracted build. Keep the updated
 internal checklist and verification records outside the public uploads.
