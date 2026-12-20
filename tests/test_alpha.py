@@ -171,7 +171,7 @@ def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
 
 def test_frozen_installation_records(tmp_path: Path) -> None:
     import runpy
-    from importlib.metadata import distribution
+    from importlib.metadata import distribution, version
 
     import pytest
 
@@ -190,7 +190,17 @@ def test_frozen_installation_records(tmp_path: Path) -> None:
         record.write_text("build-only", encoding="utf-8")
     with pytest.raises(ValueError, match="direct_url.json"):
         build["archive"](folder, tmp_path / "unsafe.zip")
+    stub = internal / "pyqtgraph" / "Qt" / "QtCore" / "__init__.pyi"
+    stub.parent.mkdir(parents=True)
+    stub.touch()
+    package = internal / f"numpy-{version('numpy')}.dist-info"
+    package.mkdir()
+    installer = package / "RECORD"
+    installer.touch()
+    notice = package / "LICENSE.txt"
+    notice.touch()
     build["runtime_metadata"](internal)
+    assert not stub.exists() and not installer.exists() and notice.exists()
     assert not any(record.exists() for record in records)
     assert target.read_bytes() == Path(str(dist.locate_file(metadata))).read_bytes()
     build["archive"](folder, tmp_path / "safe.zip")

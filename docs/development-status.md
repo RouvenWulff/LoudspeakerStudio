@@ -24,6 +24,10 @@ The [diagnostic run](https://github.com/RouvenWulff/LoudspeakerStudio/actions/ru
 identified the excluded Qt PDF module imported by the purchasing dialog.
 Include Qt PDF and exercise the actual PDF preview during smoke testing.
 Include PDFium and its embedded libraries in the notice and source review.
+The [first successful build](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/50556467090)
+passed 456 tests and the extracted smoke test. Inspection identified
+development stubs and wheel installation records. Exclude these from
+the final package, retain licenses and record the separate PDF wheel.
 Require a passing build, artifact inspection, desktop validation and
 redistribution review before external testing.
 

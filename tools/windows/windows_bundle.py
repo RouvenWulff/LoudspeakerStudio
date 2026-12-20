@@ -116,12 +116,14 @@ def runtime_metadata(internal: Path) -> None:
         )
         target = internal / str(metadata)
         target.parent.mkdir(parents=True, exist_ok=True)
-        if name == APP:
-            # PyInstaller can collect the entire editable distribution through
-            # importlib.metadata. Its URL and RECORD describe the build machine.
-            for record in ("direct_url.json", "RECORD"):
-                (target.parent / record).unlink(missing_ok=True)
+        # Automatic metadata collection can include the original installer
+        # records and build paths. Preserve licenses and runtime entry points.
+        for record in ("direct_url.json", "RECORD", "INSTALLER", "REQUESTED", "WHEEL"):
+            (target.parent / record).unlink(missing_ok=True)
         shutil.copyfile(str(dist.locate_file(metadata)), target)
+    # The pyqtgraph hook collects static type stubs alongside its runtime data.
+    for stub in (internal / "pyqtgraph" / "Qt").rglob("*.pyi"):
+        stub.unlink()
 
 
 def freeze(work: Path, info: Path) -> Path:
@@ -189,6 +191,7 @@ def archive(folder: Path, path: Path) -> None:
                 file.is_symlink()
                 or file.suffix.lower()
                 in {
+                    ".pyi",
                     ".lss",
                     ".zma",
                     ".frd",
@@ -274,7 +277,14 @@ def main() -> None:
     out = ROOT / "dist" / "alpha"
     out.mkdir(parents=True, exist_ok=False)
     info = out / "build.json"
-    packages = (*RUNTIME, *TOOLS, "shiboken6", "PySide6_Essentials", "PySide6_Addons")
+    packages = (
+        *RUNTIME,
+        *TOOLS,
+        "shiboken6",
+        "PySide6_Essentials",
+        "PySide6_Addons",
+        "PySide6_Pdf",
+    )
     data = {
         "version": VERSION,
         "run": run,
