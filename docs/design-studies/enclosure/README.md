@@ -1,7 +1,7 @@
 # Enclosure V3 interaction study
 
-The product owner endorsed this layout and interaction concept for the
-future optional [Enclosure workspace](../../enclosure.md). Open the
+This study illustrates the agreed layout and interactions for the
+future optional [Enclosure workspace](../../internal/enclosure.md). Open the
 [self-contained HTML](LoudspeakerStudio-Enclosure-v3.html) locally in a
 browser. Reload to restore the examples. The study is documentation only.
 It has no connection to the desktop application or project files.
@@ -37,7 +37,7 @@ The common cabinet thickness, separate lid thickness and fixed butt joints
 illustrate only part of the planned construction tools. Clearance checks
 are incomplete. The volume model simplifies port displacement and omits
 additional IHA neck displacement. Do not cut panels from these drawings.
-Use [the requirements](../../enclosure.md) for variants, per-panel
+Use [the requirements](../../internal/enclosure.md) for variants, per-panel
 thickness, joints, materials, 3D interaction and manufacturing checks.
 
 The linear half-space example uses assumed losses, nominal impedance for

@@ -83,7 +83,7 @@ of scope.
 - Never silently replace missing physical models with approximations.
 - Clearly identify approximations and their limitations.
 
-When a physical model or scientific assumption is uncertain, consult the project owner before implementing it.
+When a physical model or scientific assumption is uncertain, consult the maintainer before implementing it.
 
 Never present placeholder simulation results as physically accurate calculations.
 
@@ -144,7 +144,7 @@ Use pytest for automated testing.
 - Keep reports concise and distinguish new checks, reused results,
   findings and remaining limitations.
 
-The product owner performs visual acceptance in the native application.
+The maintainer performs visual acceptance in the native application.
 Record the reported scope and platform separately from automated results.
 Continue functional, scientific and UI regression tests, relevant HiDPI
 checks, geometry and layout assertions, targeted rendering and pixel
@@ -183,15 +183,15 @@ LoudspeakerStudio should provide a modern, professional desktop user experience.
 
 Do not copy the visual design, branding or proprietary assets of existing applications.
 
-Major UI and workflow decisions require approval from the project owner.
+Major UI and workflow decisions require approval from the maintainer.
 
 ## 10. Documentation and Language
 
 - Source code, code comments and technical documentation must be written in English.
 - The application interface should initially be in English.
 - Design the application so that additional languages can be supported later.
-- Explain implementation decisions, questions and results to the project owner in German.
-- Assume the project owner has no formal software development background.
+- Explain implementation decisions, questions and results to the maintainer in German.
+- Assume the maintainer has no formal software development background.
 - Explain technical concepts clearly without unnecessary jargon.
 - Keep documentation consistent with the actual implementation.
 - Do not advertise functionality that has not been implemented.
@@ -241,12 +241,14 @@ Use focused local tests during implementation. Run complete scientific
 validation for relevant implementation, numerical or architectural changes.
 For packaging an unchanged revision, verified complete push CI for that
 exact revision may replace a duplicate full local run. Keep independent
-Windows distribution and source checks. See [release gates](docs/alpha-release.md).
-Publishing still requires explicit authorization.
+Windows distribution and source checks. See [release gates](docs/development/alpha-release.md).
+Keep acceptance builds separate from publication. Publish a new release
+only after native acceptance and explicit maintainer authorization.
 
 ### Multi-computer sessions and handover
 
-- Start each session by reading [development status](docs/development-status.md)
+- Start each session by reading the [session handover](docs/internal/handover.md)
+  and [current status](docs/internal/development-status.md)
   and checking `git status --short --branch` before editing files.
 - On a clean local `main`, run `git pull --ff-only origin main` before editing.
   Re-read any updated instructions and handover notes. Never pull `main` into
@@ -257,8 +259,13 @@ Publishing still requires explicit authorization.
 - Keep each clone's virtual environment and machine-specific settings local.
   Skip historical reviews and full validation solely for session setup unless
   requested or necessary. All task-specific checks and approval rules still apply.
-- Update `docs/development-status.md` for relevant changes and completed phases.
+- At significant milestones update [status](docs/internal/development-status.md),
+  [handover](docs/internal/handover.md), relevant [decisions](docs/internal/project-context.md)
+  and [backlog](docs/internal/backlog.md). Reconcile the [roadmap](docs/internal/roadmap.md)
+  when priorities change. For routine work update only affected documents.
   Include necessary updates in the same approved development commit.
+  Keep historical records separate from public guides. All tracked files,
+  including `docs/internal/`, are public.
 
 ## 14. AI Development Workflow
 
@@ -275,7 +282,7 @@ Before implementing a significant task:
 
 Do not implement unrelated features or perform unnecessary refactoring.
 
-If a requirement is ambiguous and the decision has significant consequences, ask the project owner before proceeding.
+If a requirement is ambiguous and the decision has significant consequences, ask the maintainer before proceeding.
 
 Never claim that code works unless it has been tested.
 
@@ -299,4 +306,4 @@ A development task is considered complete when:
 - Known limitations are disclosed.
 - Documentation is updated where necessary.
 - No unrelated modifications have been introduced.
-- The implementation is ready for review by the project owner.
+- The implementation is ready for review by the maintainer.

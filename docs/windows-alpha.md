@@ -1,4 +1,4 @@
-# Windows x64 Alpha 4 acceptance build
+# Windows x64 distribution
 
 Preserve the releases, artifacts and records for
 [Alpha 1](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.1)
@@ -6,28 +6,31 @@ at `3f24449`,
 [Alpha 2](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.2)
 at `aa1df3e` and
 [Alpha 3](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.3)
-at `d972236`. Alpha 4 uses `0.1.0a4`, display version `0.1.0 Alpha 4`
+at `d972236`. [Alpha 4](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.4)
+at `29eeae8` uses `0.1.0a4`, display version `0.1.0 Alpha 4`
 and Windows version `0.1.0.4` in both executables.
 
-Run the [rehearsal](alpha-release.md) on the exact revision with
+For subsequent builds run the [rehearsal](development/alpha-release.md) on the exact revision with
 `publish=false`. Keep both archives, their SHA-256 files and README-DE.md
 together in the verified artifact. Record the run, attempt, artifact IDs,
 digests and expiration for later promotion. Stop for native acceptance
 before creating any draft, release or tag. Keep internal records separate.
-See the [roadmap](product-vision.md#standalone-external-alpha).
+See the [original Alpha scope](internal/history/alpha-plan.md#standalone-external-alpha)
+and the [current roadmap](internal/roadmap.md).
 No measured example project is tracked for redistribution. The [German tester guide](windows-alpha-de.md)
 uses designers' own data. Keep the synthetic smoke fixture internal.
 
 ## Native startup and prerequisites
 
-The owner observed a Windows 11 x64 VM failure from both a shared Mac
+A Windows 11 x64 VM failed to start the application from both a shared Mac
 folder and a local copy. PowerShell returned −1073741819 (0xc0000005).
 Event Viewer identified System32 MSVCP140.dll 14.34.31931.0 at offset
 0x13008. The previous runner used 14.52.37029. Installing the current
-official x64 package enabled normal startup and a successful owner UI
+official x64 package enabled normal startup and a successful native UI
 check with **the same previous binary**. This strongly implicates the
-outdated runtime. For Alpha 1 the owner subsequently confirmed Windows 11 startup
-and accepted the runtime update dialog. Repeat native checks for Alpha 4.
+outdated runtime. Windows 11 startup and the runtime update dialog were subsequently
+verified for Alpha 1. See [release evidence](internal/history/releases.md)
+for the separate Alpha 4 acceptance and distribution checks.
 
 The Windows loader resolves imports before entry. PyInstaller then
 loads CPython. Importing the desktop entry module can load Qt, NumPy
@@ -82,7 +85,7 @@ interactive dialogs, actual legacy systems or graphics drivers.
 - The [network regressions](../tests/test_network.py) use circuit laws,
   independent branch and mesh solutions, resistive dividers, first-order
   RC and RL filters, series resonance, LC crossovers, complex measured
-  loads, notches and Zobel compensation. Keep the [solver limits](network-solver.md)
+  loads, notches and Zobel compensation. Keep the [solver limits](science/network-solver.md)
   and all extreme cases. [State tests](../tests/test_editing.py) cover
   exact node contraction, branch removal and invalid source shorts.
 - The [acoustic](../tests/test_acoustic.py) and [summation](../tests/test_summation.py)
@@ -105,18 +108,18 @@ interactive dialogs, actual legacy systems or graphics drivers.
   irregular grids, wraps, gaps and unresolved notches. [Spatial tests](../tests/test_spinorama.py)
   include independently weighted isotropic and dipole cases. [Sonograms](../tests/test_sonogram.py)
   preserve angular support, normalization, nulls and missing data.
-  Measured phase remains preferred. Preserve the [reconstruction research](group-delay.md#boundary-experiments)
+  Measured phase remains preferred. Preserve the [reconstruction research](science/group-delay.md#boundary-experiments)
   outside production delay.
 - A coverage gap motivated the combined test. No numerical changes are
   justified by this review. The Apple Silicon extended-precision skips are
   platform limitations. Insufficient angular support is a model limitation.
-  The earlier [phase observation](simulation-workspace.md#phase-44--deferred-validation)
+  The earlier [phase observation](user-guide/simulation-workspace.md#phase-44--deferred-validation)
   remains unresolved. Investigate conventions and numerical evidence during
   the post-publication VituixCAD comparison.
 
 ## Single-file transfer
 
-[Project storage](project-format.md) embeds the graph, driver settings,
+[Project storage](development/project-format.md) embeds the graph, driver settings,
 versions and assignments, source bytes, base filenames, import interpretation,
 measured frequency, levels or impedance magnitudes and optional phases,
 angles, planes and recording declarations. Samples use little-endian
@@ -155,7 +158,7 @@ a child process lock after three writes and checks the older generation
 when the newest project is absent, truncated or has malformed metadata.
 Invalid non-null paths, including empty containers, must not become unnamed
 projects. Validate the timestamp before displaying an offer. This automated
-evidence does not change the [original native counts](phase-75-acceptance.md).
+evidence does not change the [original native counts](internal/history/phase-75-acceptance.md).
 
 [Archive tests](../tests/test_project_files.py) and [desktop workflows](../tests/test_file_management.py)
 exercise strict schemas, invalid numbers and references, incomplete data,
@@ -168,7 +171,7 @@ per session. No software guarantee covers physical disk loss.
 Reused regression coverage includes [stale results and shutdown](../tests/test_spatial_workspace.py),
 [active sonogram refinement](../tests/test_adaptive_sonogram.py),
 [version comparisons and replacement](../tests/test_comparison.py) and
-[history](../tests/test_editing.py). Previous [native memory findings](adaptive-sonograms.md#memory)
+[history](../tests/test_editing.py). Previous [native memory findings](development/adaptive-sonograms.md#memory)
 show higher storage demand at high resolution and unexplained resident
 growth during diagram changes. No long-term ceiling has been established.
 Continue observation during Alpha without treating short tests as proof.
@@ -210,20 +213,20 @@ input ZIP outside the repository.
 
 Local configuration and simulated resource tests cannot certify the
 compiled executables or shell rendering. Check the extracted executable
-resources on the runner and repeat the [native icon checks](ersttest-de.md)
+resources on the runner and repeat the [native icon checks](internal/history/ersttest-de.md)
 on the target desktop with each build.
 
 ## Automated release
 
-Use the [manual release dispatch](alpha-release.md) for a pre-release.
+Use the [manual release dispatch](development/alpha-release.md) for a pre-release.
 This reuses the read-only Windows job below and automates all uploads,
 including the complete corresponding sources. Only its separate publication
 job can write a release. Keep native acceptance notes private.
 
 ## Manual Windows build
 
-1. After separate approval, commit the reviewed files and publish the
-   workflow on the default branch. [Manual dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+1. For a separately authorized standalone build, use the reviewed revision
+   on the default branch. [Manual dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
    requires it there. Choose **Actions → Windows Alpha (portable x64) →
    Run workflow** on the approved revision of main.
 2. The [workflow](../.github/workflows/windows-alpha.yml) uses a clean

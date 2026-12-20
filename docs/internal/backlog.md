@@ -1,0 +1,109 @@
+# Backlog
+
+Use the [roadmap](roadmap.md) for order. Inclusion here does not
+schedule work. Read the [requirements](product-requirements.md) before
+turning a proposal into an implementation task.
+
+## Current verification and triage
+
+Prioritize data loss and incorrect results, then crashes, project corruption
+and reliability, then reproducible usability or presentation defects. Review
+convenience requests and new features separately. Preserve the released
+baseline and carry relevant fixes forward with regression cases.
+
+- Reproduce the [phase discrepancy](../user-guide/simulation-workspace.md#phase-44--deferred-validation)
+  with aligned references and compare electrical transfers, impedance,
+  acoustic sums and delay. Vary coverage and angular spacing separately
+  for AAEA. The [original comparison plan](history/alpha-plan.md#76-a--independent-scientific-validation)
+  defines the controls. Agreement on one project cannot establish accuracy.
+- Repeat real [project transfer and recovery](../windows-alpha.md#recovery-and-file-safety)
+  across machines. The four P-46–P-49 cases have automated coverage.
+  Keep native evidence separate from isolated tests.
+- Check Windows 10 x64, additional display configurations and long sessions.
+  Linux CI restoration is a [separate decision](../development/alpha-release.md#ci-budget-and-coverage).
+- Review sustained wheel input, large angular sweeps, high-resolution maps
+  and memory growth in the upcoming audit. Do not select a remedy before
+  measuring. See [earlier investigations](history/README.md#performance-and-rendering).
+
+## Deferred areas and research
+
+### Approved future work
+
+- **Copy to Clipboard** in [Export Graphics](../user-guide/export.md) can ship independently
+  during Alpha after publication. Copy a lossless raster of the schematic,
+  one diagram or the complete layout to the system clipboard using the
+  chosen rendering, dimensions, aspect ratio, appearance, legends, branding
+  and applicable transparency. Require no file selection, confirm briefly
+  and retain ordinary file export.
+- Review [overlap and label spacing](product-requirements.md#future-schematic-label-spacing)
+  for compact optional [DCR and ESR annotations and purchasing specifications](product-requirements.md#future-inductor-labels-and-component-specifications).
+  Preserve explicit zero and leave no gap for absent values. Purchasing
+  metadata must never change electrical parameters.
+- Retain [rotation during movement](product-requirements.md#future-rotation-during-movement)
+  and optional [editable circuit templates](product-requirements.md#circuit-templates)
+  to support less experienced designers. Keep freeform editing available.
+  The initial templates and further guided workflows remain open.
+  Retain [schematic copy, cut, paste and duplication](product-requirements.md#passive-crossover-editor)
+  separately from copying rendered graphics.
+- Preserve [tolerance overlays](product-requirements.md#component-tolerances)
+  for nominal and varied values. Scientifically justified envelopes,
+  multi-component worst-case and Monte Carlo analysis remain deferred.
+- Future [Phase Source](product-requirements.md#future-driver-phase-source)
+  selection is per driver instance and version. Keep measured phase preferred
+  and default. Require explicit selection for minimum-phase reconstruction
+  and resolve timing and alignment first.
+
+### Deferred or conditional decisions
+
+- Review persistent driver colors under renaming and schematic changes
+  when another requirement warrants a schema extension. Keep Palette A.
+- Defer direct two-finger schematic component adjustment pending Alpha
+  feedback. Preserve two-finger canvas panning and Component Properties
+  NumericEdit gestures. Consider diagram swapping by drag and drop only
+  if tester feedback justifies it. Keep clickable diagram titles.
+- Retain [legacy schematic compatibility](../user-guide/schematic-editor.md) without
+  automatic rewiring. A possible repair tool must preview affected nodes
+  and branches and require confirmation. Maintain keyboard accessibility,
+  [curve identification](history/visual-refinements.md), scaling and cross-platform
+  usability checks.
+- [Performance Optimization B](history/performance-a.md#continuous-input) remains
+  deferred pending evidence. Retain [display smoothing](product-requirements.md#display-smoothing)
+  and optional numerical result exports (FRD, ZMA, CSV, TXT) as future
+  work separate from purchasing CSV. Keep future [project-specific
+  diagram settings](product-requirements.md#projects-and-external-data)
+  distinct from global preferences.
+
+### Research and longer-term topics
+
+- Preserve [minimum-phase and excess delay experiments](../science/group-delay.md#boundary-experiments),
+  regression cases and measurement bandwidth and frequency-boundary limits.
+  Reconstruction remains outside conventional Group Delay.
+- Investigate acoustic centers, spatial offsets, measurement distance,
+  microphone height, reference axes, near/far-field merging, baffle
+  diffraction and geometric propagation. Placement alone cannot establish
+  delay. Keep [spatial evidence](../science/spinorama.md#evidence-and-limits),
+  [rear energy](../science/rear-energy.md#limits-and-further-validation), estimated
+  PIR and H_decay separate from verified measured results.
+- Retain [later enclosure models](enclosure.md#drivers-and-model-scope),
+  [interoperability feasibility](product-requirements.md#future-import-export-and-interoperability)
+  and [other deferred topics](product-requirements.md#deferred-features)
+  including SPL tracing, active crossovers and DSP.
+
+## Decisions requiring further approval
+
+Automatic optimization, additional estimation methods, automatic component
+models, classification-specific icons, a repair assistant and additional
+workspaces beyond the approved scope require review. Driver open states,
+external measurement overlays and customized line styles are possibilities
+for review. No separate Analysis
+workspace is required for comparison.
+
+### Current exclusions
+
+- No parallel persistent snapshot system. [Set Reference, Restore and Clear](../user-guide/crossover-comparison.md#one-temporary-reference)
+  remain temporary. A reference can coexist with up to three compared
+  crossover versions including the active version.
+- No fine step mode, automatic recentering on Reset or Zoom to Fit, diagram
+  docking, floating diagram windows or 2 × 1 layout.
+- No mandatory online driver database or cloud dependency. Graphic file
+  export remains PNG and PDF only unless further formats receive approval.
