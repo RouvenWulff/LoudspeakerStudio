@@ -55,6 +55,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libegl1
 
+      - name: Configure Qt offscreen fonts on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          # Match the font database used by the portable Windows build.
+          $env:QT_QPA_FONTDIR = Join-Path $env:SystemRoot 'Fonts'
+          "QT_QPA_FONTDIR=$env:QT_QPA_FONTDIR" >> $env:GITHUB_ENV
+          python -c "from PySide6.QtGui import QGuiApplication, QFontDatabase, QFontInfo; app = QGuiApplication(['ci', '-platform', 'offscreen']); fonts = QFontDatabase.families(); print('Offscreen fonts:', len(fonts), QFontInfo(app.font()).family()); assert fonts"
+
       - name: Run tests
         env:
           QT_QPA_PLATFORM: offscreen

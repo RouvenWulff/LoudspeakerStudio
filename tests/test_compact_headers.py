@@ -43,6 +43,7 @@ def test_control_geometry_in_every_cell(qtbot: QtBot, large: bool) -> None:
             for theme, size in (
                 (LIGHT, w.minimumSize()),
                 (DARK, QSize(1500, 1000)),
+                (DARK, QSize(2400, 1000)),
             ):
                 w.apply_theme(theme)
                 w.resize(size)
@@ -82,9 +83,22 @@ def test_control_geometry_in_every_cell(qtbot: QtBot, large: bool) -> None:
                         assert bar.curves.text() == "Curves"
                         assert bar.curves.width() >= bar.curves.sizeHint().width()
                         assert not bar.curves.font().bold()
-                        if size.width() == 1500:
-                            center = bar.curves.geometry().center().x()
+                        # The title and unit bound the available interval.
+                        # Larger system fonts can constrain it even at 1500 px.
+                        gap = title.x()
+                        assert gap in (3, 6)
+                        button = bar.curves.geometry()
+                        left = title.geometry().right() + 1 + gap
+                        right = p.unit.x() - gap - button.width()
+                        assert left <= button.left() <= right
+                        ideal = (bar.width() - button.width()) // 2
+                        if size.width() == 2400:
+                            assert left <= ideal <= right
+                        if left <= ideal <= right:
+                            center = button.center().x()
                             assert abs(center - bar.rect().center().x()) <= 1
+                        else:
+                            assert button.left() == (left if ideal < left else right)
                         row.append(bar.curves)
                     row.append(p.unit)
                     minus, plus = p.controls.minus, p.controls.plus

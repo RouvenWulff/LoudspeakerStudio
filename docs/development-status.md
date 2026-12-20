@@ -29,6 +29,16 @@ the same label at ample width to account for platform font metrics.
 Require one line at normal width and taller unclipped text when narrow.
 This correction changes only the test and its documentation.
 
+The Windows distribution job for `12af336` passed 513 tests and the
+extracted startup checks. The full CI matrix also exposed failures that
+predate Alpha 2. Ubuntu failed the same enlarged-font centering assertion
+as Alpha 1. Windows CI on `0cf6b49` failed the same 74 cases as `3f24449`.
+Configure the Windows offscreen font directory as in the portable job.
+Test the [documented placement interval](diagram-headers.md#native-review-corrections)
+at minimum and 1500 px window widths, plus unconditional centering at
+2400 px. Retain the one-pixel tolerance and verify exact placement at
+the available edge when the center is occupied. No product layout changes.
+
 The [Windows pipeline](windows-alpha.md) now checks the movement preference
 and exercises both refinements in the extracted build. Keep the updated
 internal checklist and verification records outside the public uploads.
