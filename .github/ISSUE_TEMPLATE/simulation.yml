@@ -1,0 +1,57 @@
+name: Unexpected simulation results
+description: Report a difference from a calculation, measurement or other simulation.
+title: "[Simulation] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report will be public. Remove private information and share only files
+        and measurements you have permission to distribute. Projects can contain
+        embedded data. Skip any optional question you cannot answer.
+  - type: textarea
+    id: summary
+    attributes:
+      label: "Which result looks wrong?"
+      description: "Name the diagram, curve and frequency range if known."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "How can we reproduce the result?"
+      description: "Describe the circuit, source voltage, component values and steps."
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected result and reference"
+      description: "Include units and the reference measurement, calculation or software and its settings."
+  - type: textarea
+    id: actual
+    attributes:
+      label: "Actual result"
+      description: "Give example values, frequencies, units and any warnings."
+  - type: textarea
+    id: conditions
+    attributes:
+      label: "Measurement conditions"
+      description: "If known, include level, distance, timing, phase, polarity, angular coverage and mirroring."
+  - type: input
+    id: version
+    attributes:
+      label: "Application version"
+      description: "See About. Include the build number if available."
+  - type: input
+    id: platform
+    attributes:
+      label: "Operating system and architecture"
+      description: "For example Windows 11 x64 or macOS on Apple Silicon."
+  - type: input
+    id: scale
+    attributes:
+      label: "Display scaling"
+      description: "For a visual issue, include the display and scaling, for example 150%."
+  - type: textarea
+    id: example
+    attributes:
+      label: "Optional example or screenshot"
+      description: "Attach a screenshot or a small reproduction project if helpful. Remove private information, including embedded measurements you cannot share."
