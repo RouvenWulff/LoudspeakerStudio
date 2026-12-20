@@ -183,3 +183,39 @@ may leave no diagnostic record.
 - **Known limitations.** No signing configuration was found in the repository.
   The planned Alpha is unsigned. Keep Windows security protections enabled.
   Signing and other platform packages are separate future decisions.
+
+## Desktop redistribution build
+
+Keep the original Alpha archive. Use a new directory per revision. Deliver
+the tested Windows ZIP with its checksum, the matching
+`LoudspeakerStudio-Sources-<first 12 revision characters>.zip` with its
+checksum and the German tester materials. Provide equivalent access
+from the same download location without an extra fee under GPLv3 section
+6(d). Keep both available for the duration of binary access. Do not rely
+on a moving branch or expiring workflow artifact. The source companion
+is assembled and verified separately before sharing. Include the exact
+project snapshot, build files, matching upstream sources, third-party
+notices, hashes, library replacement instructions and build notes.
+
+[Desktop packaging](../tools/windows/windows_runtime.py) operates only
+on the temporary PyInstaller copy. The QtGui hook collects input context
+plugins. Only the unused virtual keyboard brings in Quick and QML here.
+Windows input, accessibility and dialogs use qwindows. The widget and
+diagram paths use raster painting. Omit the optional Mesa fallback and
+Qt Help translations, retain the native plugins, Qt OpenGL bindings and
+Qt PDF. Keep Schannel and Python's OpenSSL, omit the alternate Qt OpenSSL
+backend and its separate DLL pair. Only Turbo is loaded from PyQtGraph's
+palette data. Check Unicode input, accessibility, file selection, palette
+loading and FFT in the application smoke test. Clipboard round trip runs
+only in the disposable GitHub runner's frozen process.
+
+Use [Windows UCRT](https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment)
+and the [current Microsoft v14 x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
+on the target system. Use 14.51.36247 or later as the deployment floor
+based on the newest runtime in the input packages. The two unsigned NumPy
+extensions refer to a wheel-private MSVCP140 name. Verify exact input
+digests before restoring that import name and updating the PE checksum.
+Leave instructions, data and arithmetic untouched. Review new wheels
+explicitly when updating pins. Inspect normal and delayed native imports
+and check VC symbols against System32 before packaging. The runner has
+development tools installed. Test the prerequisite on clean desktops too.

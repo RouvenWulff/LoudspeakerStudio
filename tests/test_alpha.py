@@ -224,3 +224,49 @@ assert LOGO==Path.cwd()/"assets"/"logo.png"
         check=True,
         timeout=20,
     )
+
+
+def test_windows_desktop_runtime(tmp_path: Path) -> None:
+    import runpy
+
+    import pytest
+
+    root = Path(__file__).resolve().parents[1]
+    runtime = runpy.run_path(str(root / "tools/windows/windows_runtime.py"))
+    excluded = runtime["excluded"]
+    for path in (
+        "PySide6/Qt6VirtualKeyboard.dll",
+        "PySide6/plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll",
+        "PySide6/Qt6Quick.dll",
+        "PySide6/Qt6Qml.dll",
+        "PySide6/translations/qt_help_de.qm",
+        "PySide6/opengl32sw.dll",
+        "PySide6/plugins/tls/qopensslbackend.dll",
+        "libssl-3-x64.dll",
+        "ucrtbase.dll",
+        "api-ms-win-crt-math-l1-1-0.dll",
+        "VCRUNTIME140_1.dll",
+        "shiboken6/MSVCP140.dll",
+        "numpy.libs/" + runtime["PRIVATE_CRT"].decode(),
+        "pyqtgraph/colors/maps/PAL-relaxed.hex",
+    ):
+        assert excluded(path), path
+    for path in (
+        "PySide6/plugins/platforms/qwindows.dll",
+        "PySide6/plugins/platforminputcontexts/other.dll",
+        "PySide6/plugins/tls/qschannelbackend.dll",
+        "PySide6/Qt6Pdf.dll",
+        "PySide6/Qt6OpenGL.dll",
+        "PySide6/translations/qtbase_de.qm",
+        "libcrypto-3.dll",
+        "libssl-3.dll",
+        "pyqtgraph/colors/maps/turbo.csv",
+    ):
+        assert not excluded(path), path
+    binary = tmp_path / "unknown.pyd"
+    binary.write_bytes(b"unexpected")
+    with pytest.raises(ValueError, match="Unreviewed"):
+        runtime["use_system_crt"](
+            binary, next(iter(runtime["NUMPY_EXTENSIONS"].values()))
+        )
+    assert binary.read_bytes() == b"unexpected"

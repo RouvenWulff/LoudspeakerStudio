@@ -127,6 +127,8 @@ def runtime_metadata(internal: Path) -> None:
 
 
 def freeze(work: Path, info: Path) -> Path:
+    from windows_runtime import prepare
+
     logo = ROOT / "assets/logo.png"
     ico = work / "logo.ico"
     ico.write_bytes(icon(logo))
@@ -176,10 +178,21 @@ def freeze(work: Path, info: Path) -> Path:
     folder = work / "dist" / APP
     internal = folder / "_internal"
     runtime_metadata(internal)
+    prepare(internal, Path(os.environ["SystemRoot"]) / "System32")
     for library in ("qwindows.dll", "Qt6Core.dll", "Qt6Pdf.dll"):
         if not any(internal.rglob(library)):
             raise RuntimeError(f"Missing Qt runtime library {library}")
     notices(folder)
+    revision = json.loads(info.read_bytes())["revision"]
+    (folder / "SOURCE-CODE.txt").write_text(
+        f"{APP} {VERSION}   {revision}\n"
+        f"https://github.com/RouvenWulff/LoudspeakerStudio/tree/{revision}\n"
+        f"Download LoudspeakerStudio-Sources-{revision[:12]}.zip next to this ZIP.\n"
+        "It includes the application, build scripts, dependency sources and notices.\n"
+        "Keep both downloads available together at no additional charge.\n"
+        "See THIRD-PARTY.md for license terms and library replacement.\n",
+        encoding="utf-8",
+    )
     return folder
 
 
@@ -233,6 +246,8 @@ def verify(path: Path, build: str) -> None:
             if k in os.environ
         }
         env.update(PATH=f"{system / 'System32'};{system}", QT_QPA_PLATFORM="windows")
+        if os.environ.get("GITHUB_ACTIONS") == "true":
+            env["LSS_RUNNER_CLIPBOARD_TEST"] = "1"
         # No Python, Qt, repository or build-tool paths in the child environment.
         try:
             subprocess.run(

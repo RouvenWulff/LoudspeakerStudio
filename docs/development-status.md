@@ -1,5 +1,17 @@
 # Development status
 
+## Windows Alpha redistribution preparation — 2026-12-20
+
+Preserve [build 50557012944](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/50557012944)
+at `3015ac1ced35af85209dc28b008e845ee5a675cc`. All 456 Windows tests and
+the isolated frozen test passed. Review the [desktop packaging changes](windows-alpha.md#desktop-redistribution-build)
+and [notices](../tools/windows/THIRD-PARTY.md) before sharing a replacement.
+The new build uses Microsoft's separately installed x64 runtime and omits
+unused virtual keyboard dependencies. Match the application ZIP to a
+separate revision-specific source and notice archive. Keep verification
+reports internal. Native Windows 10 and 11 acceptance remains outstanding.
+No release, tag or external delivery is part of this preparation.
+
 ## Windows Alpha build validation — 2026-12-20
 
 The [Alpha checkpoint](https://github.com/RouvenWulff/LoudspeakerStudio/commit/7071bb8c9b1208ee5b61da9dee1e3e02c3dc2847)

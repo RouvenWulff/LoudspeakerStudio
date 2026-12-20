@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 import sys
 import traceback
 from dataclasses import replace
@@ -12,7 +13,9 @@ from typing import TextIO
 
 import numpy as np
 from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QAccessible, QImage, QInputMethodEvent
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication, QFileDialog, QLineEdit
 from scipy.special import expit  # type: ignore[import-untyped]
 
 from loudspeakerstudio import diagnostics
@@ -29,9 +32,38 @@ from loudspeakerstudio.ui.bom_dialog import BillDialog
 from loudspeakerstudio.ui.graphics_dialog import GraphicsDialog
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.recovery import Recovery
+from loudspeakerstudio.ui.sonogram import palette
+
+
+def desktop_resources() -> None:
+    """Check resources affected by desktop packaging without opening a native dialog."""
+    edit = QLineEdit()
+    QTest.keyClick(edit, Qt.Key.Key_A)
+    event = QInputMethodEvent()
+    event.setCommitString("Ü音")
+    QApplication.sendEvent(edit, event)
+    if edit.text() != "aÜ音" or not QAccessible.queryAccessibleInterface(edit):
+        raise RuntimeError("Text input or accessibility")
+    if os.environ.get("LSS_RUNNER_CLIPBOARD_TEST") == "1" and diagnostics.bundle():
+        edit.selectAll()
+        edit.copy()
+        edit.clear()
+        edit.paste()
+        if edit.text() != "aÜ音":
+            raise RuntimeError("Clipboard")
+    dialog = QFileDialog()
+    dialog.selectFile("Übertragung.lss")
+    if not dialog.selectedFiles()[0].endswith("Übertragung.lss"):
+        raise RuntimeError("Unicode file selection")
+    dialog.reject()
+    if palette(False).shape != (256, 4):
+        raise RuntimeError("Turbo palette")
+    if not np.array_equal(np.fft.fft([1.0, 0.0]), [1.0, 1.0]):
+        raise RuntimeError("NumPy FFT")
 
 
 def exercise(root: Path) -> None:
+    desktop_resources()
     if expit(0.0) != 0.5:
         raise RuntimeError("SciPy native extension")
     project = validation_project([])

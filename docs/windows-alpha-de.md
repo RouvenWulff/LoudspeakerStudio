@@ -8,6 +8,14 @@ Zielsysteme. Einzelne Windows-Versionen und Grafiktreiber können sich
 unterschiedlich verhalten. **Arbeite mit Kopien und sichere deine
 Messdateien und Projekte regelmäßig separat.**
 
+**Voraussetzung** ist die aktuelle [Microsoft Visual C++ v14 Runtime
+für x64](https://aka.ms/vc14/vc_redist.x64.exe). Verwende mindestens
+14.51.36247 oder eine neuere unterstützte v14-Version. Bei fehlender
+Runtime oder Meldungen zu MSVCP140 oder VCRUNTIME140 nutze ausschließlich
+das offizielle Microsoft-Paket. Die einmalige Installation oder Reparatur
+kann Administratorrechte erfordern. Lade keine einzelnen DLLs herunter.
+Bei einer weiterhin angezeigten Fehlermeldung notiere bitte ihren Wortlaut.
+
 1. Vergleiche die SHA-256-Prüfsumme der ZIP-Datei mit der vom Herausgeber.
    In PowerShell im Downloadordner genügt dafür
    `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.1-Windows-x64.zip`.
@@ -17,10 +25,15 @@ Messdateien und Projekte regelmäßig separat.**
    die Ausführung blockiert, melde bitte den Wortlaut der Warnung.
    Lass SmartScreen und Virenschutz eingeschaltet.
 
-Python, Installation, Administratorrechte und Internetzugang sind für
-die normale Nutzung nicht vorgesehen. „Portabel“ bezieht sich auf den
-Programmordner. Einstellungen, Wiederherstellung und Fehlerprotokolle
+Das Programm selbst benötigt nach Einrichtung der Runtime weder eine
+separate Python-Installation noch Administratorrechte oder Internetzugang.
+„Portabel“ bezieht sich auf den Programmordner. Einstellungen, Wiederherstellung und Fehlerprotokolle
 bleiben lokal im Windows-Benutzerprofil.
+
+LoudspeakerStudio steht unter der GNU GPLv3 und verwendet Qt, PySide6 und
+Shiboken unter der GNU LGPLv3. Siehe LICENSE.txt, THIRD-PARTY.md und
+SOURCE-CODE.txt. Das zugehörige Quellarchiv mit ergänzenden Lizenzhinweisen
+ist zusammen mit dem Programm erhältlich.
 
 ## Eine eigene Weiche entwickeln
 
