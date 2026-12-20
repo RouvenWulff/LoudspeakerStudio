@@ -152,6 +152,13 @@ class DirectionalResponse:
         object.__setattr__(self, "_db", levels.tobytes())
 
     @property
+    def driver_mirrored(self) -> bool:
+        """Whether any input to this coherent sum used a mirrored recording."""
+        return self.source is not None and any(
+            path.mirrored for path in self.source.individuals.values()
+        )
+
+    @property
     def reflected_from(self) -> "DirectionalResponse | None":
         """A single support records an exact reflection of an original."""
         return self.supports[0] if len(self.supports) == 1 else None

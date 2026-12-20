@@ -120,7 +120,8 @@ def test_all_supported_numeric_fields_have_editors() -> None:
     assert {f.key for f in PARAMETERS} == {
         f.name for f in fields(ThieleSmallParameters)
     }
-    assert {f.key for f in ADJUSTMENTS} == {
+    # The non-numeric policy is edited in the horizontal measurement tab.
+    assert {f.key for f in ADJUSTMENTS} | {"horizontal_symmetry"} == {
         f.name for f in fields(DriverSimulationSettings)
     }
 

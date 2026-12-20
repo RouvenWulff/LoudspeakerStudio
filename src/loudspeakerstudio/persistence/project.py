@@ -32,7 +32,7 @@ from ._archive import (
 )
 from ._project import Measurement, lookup, project_data, read_project
 
-SCHEMA = 4
+SCHEMA = 5
 
 
 @dataclass(frozen=True)
@@ -97,6 +97,11 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
             {
                 "format": "LoudspeakerStudio",
                 "schema": SCHEMA
+                if any(
+                    d.settings.horizontal_symmetry is not None
+                    for d in snapshot.project.drivers
+                )
+                else 4
                 if any(
                     getattr(c, "state", ComponentState.ACTIVE)
                     is not ComponentState.ACTIVE
@@ -175,8 +180,8 @@ def load(path: Path) -> Snapshot:
         )
         version = manifest.get("schema")
         check(
-            type(version) is int and version in (1, 2, 3, SCHEMA),
-            f"Unsupported project schema {version!r} (expected 1, 2, 3 or {SCHEMA})",
+            type(version) is int and version in (1, 2, 3, 4, SCHEMA),
+            f"Unsupported project schema {version!r} (expected 1, 2, 3, 4 or {SCHEMA})",
             "schema",
         )
         assert isinstance(version, int)

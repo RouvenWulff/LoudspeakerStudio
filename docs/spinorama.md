@@ -617,8 +617,11 @@ imports it sums exact directions and can interpolate complete system
 magnitudes for spatial energy. The two paths can disagree at interference
 nulls. A partial driver set at a recorded target blocks a system estimate
 unless a justified driver bracket supplies every missing contribution.
-Only complete systems are eligible for reflection. Preserve measured
-asymmetry and reserve failed originals. Evaluate energy last.
+The system option reflects only complete sums. An independent
+[driver policy](live-spatial.md#driver-symmetry) may provide missing
+horizontal supports before summation. It never asserts symmetry of
+the sum. Preserve measured asymmetry and reserve failed originals.
+Evaluate energy last.
 
 ### Local processing costs
 

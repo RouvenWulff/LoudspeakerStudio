@@ -39,6 +39,7 @@ from loudspeakerstudio.simulation.directional import (
     Preparation,
     Recordings,
     coordinate,
+    horizontal_mirrors,
 )
 from loudspeakerstudio.simulation.energy import RearEstimation, analyze_energy
 from loudspeakerstudio.simulation.frequency import RangeHz, frequency_grid
@@ -340,9 +341,20 @@ class _Calculation:
         self.gap = gap
         self.allow = allow
         self.settings = settings
+        from .simulation import elements
+
+        drivers = {
+            c.component_id: project.get_driver(c.driver_id)
+            for c in elements(project)
+            if c.driver_id
+        }
+        # A system-wide reflection must never override an individual opt-out
+        # or reintroduce a direction rejected by the automatic policy.
+        legacy = all(d.settings.horizontal_symmetry is None for d in drivers.values())
         self.symmetry = Symmetry(
-            horizontal=settings.horizontal, vertical=settings.vertical
+            horizontal=settings.horizontal and legacy, vertical=settings.vertical
         )
+        self.supports: dict[PhysicalKey, dict[UUID, tuple[Direction, ...]]] = {}
         self.estimation = (
             RearEstimation.E90_V1 if settings.estimate_rear else RearEstimation.DISABLED
         )
@@ -357,6 +369,11 @@ class _Calculation:
         self.axes, self.selected, self.ambiguous = _inventory(
             records, refs, self.coords
         )
+        for component, driver in drivers.items():
+            for angle, record in horizontal_mirrors(driver).items():
+                direction = Direction(MeasurementPlane.HORIZONTAL, angle)
+                self.axes[direction.key] = direction
+                self.selected[component][direction.key] = record
         mirrors = {
             mirror.key: mirror
             for d in self.axes.values()
@@ -388,9 +405,7 @@ class _Calculation:
             self.axes.values() if self.phase == "system" else self.targets.values()
         )
         supports = {
-            key: driver_supports(
-                [self.coords[m] for m in series.values()], targets, self.gap
-            )
+            key: driver_supports([self.targets[k] for k in series], targets, self.gap)
             for key, series in self.selected.items()
         }
         for d in targets:
@@ -398,7 +413,18 @@ class _Calculation:
             for key, points in supports.items():
                 pair = points.get(d.key, ())
                 if pair and (len(pair) == 1 or self.phase != "system"):
-                    inputs[key] = tuple(self.selected[key][x.key] for x in pair)
+                    group = tuple(self.selected[key][x.key] for x in pair)
+                    if (
+                        len(pair) == 2
+                        and pair[0].key[1] < 0 < pair[1].key[1]
+                        and any(
+                            self.coords[m].key != x.key
+                            for m, x in zip(group, pair, strict=True)
+                        )
+                    ):
+                        continue
+                    inputs[key] = group
+                    self.supports.setdefault(d.key, {})[key] = pair
             missing = tuple(k for k in self.records if k not in inputs)
             if missing:
                 if d.key in self.axes:
@@ -486,6 +512,7 @@ class _Calculation:
             self.electrical[band],
             d,
             inputs,
+            self.supports[d.key],
             self.refs,
             distinct,
             self.phase,

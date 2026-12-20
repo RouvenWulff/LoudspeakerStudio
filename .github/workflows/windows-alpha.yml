@@ -47,9 +47,15 @@ jobs:
             tests/test_recovery.py tests/test_file_management.py tests/test_editing.py `
             tests/test_network.py tests/test_acoustic.py tests/test_summation.py `
             tests/test_group_delay.py tests/test_spinorama.py tests/test_sonogram.py `
-            tests/test_bom.py tests/test_export.py tests/test_packages.py
-      - name: Freeze, extract, run the packaged GUI and hash the tested ZIP
-        run: python tools/windows/windows_bundle.py
+            tests/test_bom.py tests/test_export.py tests/test_packages.py tests/test_horizontal_symmetry.py
+      - name: Test runtime policy, build launcher and exercise both extracted GUI paths
+        shell: cmd
+        run: |
+          for /f "usebackq tokens=*" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          where cl.exe || exit /b 1
+          cl.exe /nologo /W4 /WX /MT tools\windows\test_runtime.c || exit /b 1
+          test_runtime.exe || exit /b 1
+          .venv\Scripts\python.exe tools\windows\windows_bundle.py
       - name: Upload build outputs for review
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

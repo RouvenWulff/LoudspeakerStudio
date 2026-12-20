@@ -135,8 +135,13 @@ def _trace(response: DirectionalResponse, angular: AngularResult | None) -> Evid
                 if "shortest_arc_assumed" in path.issues:
                     assumptions.add("frequency_shortest_arc")
 
-    reflected = response.reflected_from is not None or any(
-        p.reflected_from is not None for p in parents
+    driver_mirror = any(parent.driver_mirrored for parent in originals)
+    if driver_mirror:
+        assumptions.add("driver_horizontal_symmetry")
+    reflected = (
+        driver_mirror
+        or response.reflected_from is not None
+        or any(p.reflected_from is not None for p in parents)
     )
     if reflected:
         flag = (

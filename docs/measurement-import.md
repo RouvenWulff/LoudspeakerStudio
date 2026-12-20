@@ -4,6 +4,33 @@ Use `loudspeakerstudio.io` to read one acoustic frequency response, one
 electrical impedance measurement or an [acoustic batch](#acoustic-batches).
 The API also works independently of the desktop and project session.
 
+## Horizontal Symmetry
+
+In **Drivers → Horizontal**, use the dropdown below the original file
+table. The policy belongs to this project driver across all its circuit
+assignments. A duplicated driver receives an independent copy.
+
+- **Automatic** is the default for new drivers. With a uniquely assigned
+  positive horizontal direction and no negative horizontal direction, the
+  page shows **ⓘ Horizontal symmetry assumed** and “Negative angles are
+  mirrored from positive measurements.” A single real negative direction
+  stops all automatic reflection. Removing the last one restores it.
+- **Enabled** fills missing opposite directions from either side. An
+  actual recording always wins, even when the pair disagrees.
+- **Disabled** uses only recorded supports. Existing interpolation limits
+  still apply. The selected display side may hide available directions.
+
+The table, file count and raw Drivers curves always describe imports.
+The [spatial calculation](live-spatial.md#driver-symmetry) derives virtual
+supports for Crossover results, cursors, comparisons and graphics.
+A one-sided set does not establish physical symmetry. Choose Disabled
+for an asymmetric baffle or placement unless the assumption is justified.
+
+Older drivers show Disabled for individual reflection with a legacy
+tooltip. Their existing local system option remains effective for a
+wholly legacy circuit. Choosing a mode explicitly, including Disabled,
+records an individual decision. See [schema 5](project-format.md#schema-5).
+
 ## Import in Drivers
 
 Select a project driver and choose the destination tab before picking or

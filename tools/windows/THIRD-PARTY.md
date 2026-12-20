@@ -18,8 +18,8 @@ Portions of this software are copyright © The FreeType Project
 
 You may modify and replace LGPL libraries and reverse engineer the program
 to debug those modifications. Close the program, copy the folder and replace
-compatible x64 DLLs, Python extensions and plugins under _internal/PySide6
-or _internal/shiboken6 in place. Keep their relative paths and interfaces.
+compatible x64 DLLs, Python extensions and plugins under app/_internal/PySide6
+or app/_internal/shiboken6 in place. Keep their relative paths and interfaces.
 Rebuild with the supplied scripts for changes to frozen Python modules.
 There is no application signature check on replacement libraries.
 

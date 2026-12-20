@@ -55,7 +55,8 @@ _OPTIONS = (
     (
         "horizontal",
         "Assume horizontal symmetry",
-        "Mirror missing horizontal directions from the opposite side of the system.",
+        "System reflection for legacy drivers only. "
+        "Individual Horizontal Symmetry settings take priority.",
     ),
     (
         "vertical",

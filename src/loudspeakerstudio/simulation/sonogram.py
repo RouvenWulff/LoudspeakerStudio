@@ -89,7 +89,12 @@ class Sonogram:
         if lo not in self.rows or hi not in self.rows:
             return None
         return Support(
-            lo, hi, any(self.rows[x].reflected_from is not None for x in (lo, hi))
+            lo,
+            hi,
+            any(
+                self.rows[x].reflected_from is not None or self.rows[x].driver_mirrored
+                for x in (lo, hi)
+            ),
         )
 
     def levels(

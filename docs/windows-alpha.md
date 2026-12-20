@@ -6,6 +6,64 @@ the existing CI matrix are outside this preparation. No measured example
 project is tracked for redistribution. The [German tester guide](windows-alpha-de.md)
 uses designers' own data. Keep the synthetic smoke fixture internal.
 
+## Native startup and prerequisites
+
+The owner observed a Windows 11 x64 VM failure from both a shared Mac
+folder and a local copy. PowerShell returned −1073741819 (0xc0000005).
+Event Viewer identified System32 MSVCP140.dll 14.34.31931.0 at offset
+0x13008. The previous runner used 14.52.37029. Installing the current
+official x64 package enabled normal startup and a successful owner UI
+check with **the same previous binary**. This strongly implicates the
+outdated runtime. The new launcher still needs the two [VM checks](ersttest-de.md).
+
+The Windows loader resolves imports before entry. PyInstaller then
+loads CPython. Importing the desktop entry module can load Qt, NumPy
+and SciPy before Python installs local diagnostics. The outer
+[LoudspeakerStudio.exe](../tools/windows/start.c) is therefore a native
+GUI executable built without CRT linkage. The Windows SDK and MSVC are
+build-only tools. The builder checks normal and delayed PE imports
+against a short system DLL list and requires embedded version, icon and
+manifest resources. No VC redistributable DLL is added to either layer.
+
+The [Microsoft v14 guidance](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)
+requires a runtime at least as recent as the relevant build tools.
+14.51.36247 is the project deployment minimum based on the newest input
+runtime. The [CPython 3.13.17 x64 distribution](https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip)
+contains VCRUNTIME140 and VCRUNTIME140_1 at 14.51.36247.0. The Qt
+for Python and Shiboken wheels contain 14.44.35211.0, and NumPy's
+private MSVCP140 is 14.40.33810.0. These inputs establish a conservative
+floor. They cannot establish the exact crash threshold. The build
+logs excluded VC file versions, stops on a higher input and derives
+the required DLL list from the remaining PE imports. Recheck all three
+when changing dependencies. The [Microsoft x64 download](https://aka.ms/vc14/vc_redist.x64.exe)
+opens only through an explicit dialog action.
+
+Read the [documented x64 registry data](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170)
+in both registry views. Require Installed and compare the numeric major,
+minor and build fields, cross-checking Version when present. Ignore
+x86-only packages. Check System32 PE architecture and fixed file versions
+as data. Require the deployment floor for MSVCP140 and VCRUNTIME140.
+Auxiliary libraries have independent servicing revisions. Neither an exact
+package/file match nor an upper bound on v14 updates is required.
+Conflicting package data, invalid resources and missing components require
+repair. This is a prerequisite check, not an integrity scan of every byte.
+
+On success launch `app/LoudspeakerStudio.exe` by absolute Unicode path,
+preserve the command line and wait for its exit code. The launcher
+uses system DLL search paths and removes the current directory from
+DLL search. There is no resident service, installer, retry, telemetry or
+elevation. A failed process creation or nonzero exit reports a separate
+code. Diagnostics can exist only after the application has initialized them.
+
+The [policy test](../tools/windows/test_runtime.c) injects package and
+file observations without changing the runner. Both ZIP checks still
+use its real registry and files. Only blocking error dialogs are suppressed
+in the unattended build. The [visible check](../tools/windows/visible.py)
+uses regular startup, the windows plugin, event loop, visible main window,
+diagram objects, Drivers and Crossover navigation and a controlled close.
+A virtual runner session cannot certify physical display output, focus,
+interactive dialogs, actual legacy systems or graphics drivers.
+
 ## Scientific evidence
 
 - The [network regressions](../tests/test_network.py) use circuit laws,
@@ -57,7 +115,7 @@ Recovery metadata may contain a local absolute path in a separate journal.
 files for two drivers in a temporary directory, including non-ASCII names
 and spaces. Two versions share the woofer and use independent tweeter
 definitions. The tests include DCR, ESR, tolerance, gain and driver data.
-They copy only the schema 3 or 4 project, remove the synthetic sources,
+They copy only the schema 3, 4 or 5 project, remove the synthetic sources,
 check for leaked directory names and open the copy in an isolated Python
 process with empty user directories. No GUI preferences or warm caches
 participate. The comparison covers original bytes, metadata, samples,
@@ -66,8 +124,8 @@ and coherent sums at H0°, H30° and V30°. After editing a capacitor the
 response must change, then reproduce from another fresh process.
 
 This demonstrates single-file continuation under the tested runtime.
-Settings such as symmetry, rear estimation, local presentation and transient
-references are separate. Match analysis settings when comparing results.
+Driver symmetry travels with schema 5. System symmetry, rear estimation,
+local presentation and transient references are separate. Match analysis settings when comparing results.
 Original file headers, names, notes and user-entered text can disclose
 private information even without a path dependency. Check before sharing.
 Transfer a real authorized copy in both directions between machines before
@@ -145,6 +203,7 @@ may leave no diagnostic record.
    INI file, checks SciPy and NumPy, saves and reloads, waits for diagrams,
    checks electrical and acoustic results, renders PNG, PDF and BOM, then
    closes. Require exit zero and the expected frozen identity and platform.
+   Then require successful visible startup through the same outer executable.
 5. Download the outer windows-alpha-build artifact. Extract its inner
    `LoudspeakerStudio-0.1.0-alpha.1-Windows-x64.zip`, adjacent .sha256
    and build.json. Match the revision to the approved commit and compare

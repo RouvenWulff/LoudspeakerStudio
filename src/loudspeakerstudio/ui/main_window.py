@@ -601,6 +601,17 @@ class MainWindow(QMainWindow):
             and self.drivers.list.count() != len(project.drivers)
         ):
             self.drivers.refresh()
+        elif (target := self.drivers.measurements.pages[0].target) is not None:
+            current_driver = next(
+                (d for d in project.drivers if d.driver_id == target.driver.driver_id),
+                None,
+            )
+            if (
+                current_driver is not None
+                and current_driver.settings.horizontal_symmetry
+                != target.driver.settings.horizontal_symmetry
+            ):
+                self.drivers.measurements.show_driver(current_driver)
         path = self.session.path
         filename = f" — {path.name}" if path else ""
         self.setWindowTitle(f"{project.name}{filename}[*] — {PRODUCT}")

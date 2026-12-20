@@ -28,9 +28,15 @@ from PySide6.QtWidgets import (
 
 from loudspeakerstudio.application.measurement_target import Group, MeasurementTarget
 from loudspeakerstudio.application.session import ProjectSession
-from loudspeakerstudio.models import AcousticMeasurement, ProjectDriver
+from loudspeakerstudio.models import (
+    AcousticMeasurement,
+    HorizontalSymmetry,
+    ProjectDriver,
+)
+from loudspeakerstudio.simulation.directional import horizontal_mirrors
 
 from .appearance import DARK, HANDLE_WIDTH, ICON_SIZE, Theme, header_height, symbol
+from .dropdown import Dropdown
 from .measurement_plots import MeasurementDiagram, swatch
 
 
@@ -111,6 +117,29 @@ class _Inventory(QWidget):
         tools.addWidget(self.summary, 1)
         self.stack = QStackedWidget()
         layout.addWidget(self.stack, 1)
+        if group is Group.HORIZONTAL:
+            row = QHBoxLayout()
+            row.setContentsMargins(6, 0, 6, 2)
+            label = QLabel("Horizontal Symmetry")
+            label.setWordWrap(True)
+            self.symmetry = Dropdown()
+            self.symmetry.setAccessibleName(label.text())
+            self.symmetry.addItems([mode.value for mode in HorizontalSymmetry])
+            label.setBuddy(self.symmetry)
+            row.addWidget(label, 1)
+            row.addWidget(self.symmetry)
+            layout.addLayout(row)
+            self.assumption = QLabel(
+                "ⓘ Horizontal symmetry assumed\n"
+                "Negative angles are mirrored from positive measurements."
+            )
+            self.assumption.setWordWrap(True)
+            self.assumption.setContentsMargins(6, 0, 6, 3)
+            self.assumption.setSizePolicy(
+                QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
+            )
+            self.assumption.hide()
+            layout.addWidget(self.assumption)
         self.empty = QLabel()
         self.empty.setObjectName("driverHint")
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -143,6 +172,26 @@ class _Inventory(QWidget):
         previous = self.target
         self.target = target
         records = target.records(self.group) if target else {}
+        if self.group is Group.HORIZONTAL:
+            mode = (
+                target.driver.settings.horizontal_symmetry
+                if target
+                else HorizontalSymmetry.AUTOMATIC
+            )
+            self.symmetry.setEnabled(target is not None)
+            self.symmetry.setCurrentText((mode or HorizontalSymmetry.DISABLED).value)
+            self.symmetry.setToolTip(
+                "Legacy input. System symmetry applies separately."
+                if mode is None
+                else "Automatic reflects positive angles when no negatives exist."
+            )
+            self.assumption.setVisible(
+                bool(
+                    target
+                    and mode is HorizontalSymmetry.AUTOMATIC
+                    and horizontal_mirrors(target.driver)
+                )
+            )
         if (
             previous
             and target
@@ -291,7 +340,7 @@ class DriverMeasurements(QWidget):
         # The macOS document base otherwise paints over the themed background.
         self.tabs.tabBar().setDrawBase(False)
         self.tabs.setUsesScrollButtons(True)
-        self.tabs.setMinimumHeight(4 * header_height() + 16)
+        self.tabs.setMinimumHeight(5 * header_height() + 16)
         self.pages: list[_Inventory] = []
         for group in Group:
             page = _Inventory(group)
@@ -302,12 +351,22 @@ class DriverMeasurements(QWidget):
             page.dropped.connect(partial(self._drop, page))
             page.rejected.connect(self.rejected)
         self.splitter.addWidget(self.tabs)
+        self.pages[0].symmetry.activated.connect(self._set_symmetry)
         self._acoustic = self.pages[0]
         self.show_all.clicked.connect(lambda: self._acoustic.table.clearSelection())
         self.tabs.currentChanged.connect(self._display)
         for page in self.pages:
             if page.group is not Group.IMPEDANCE:
                 page.table.itemSelectionChanged.connect(self._display)
+
+    def _set_symmetry(self, index: int) -> None:
+        page = self.pages[0]
+        if page.target:
+            self.session.set_horizontal_symmetry(
+                page.target.driver.driver_id,
+                HorizontalSymmetry(page.symmetry.itemText(index)),
+            )
+            self._refresh(page.target)
 
     def show_driver(self, driver: ProjectDriver | None) -> None:
         """Keep unassigned records separate from both known planes."""
@@ -317,6 +376,10 @@ class DriverMeasurements(QWidget):
             for page in self.pages:
                 with QSignalBlocker(page.table):
                     page.populate(target, self.theme)
+        # Reserve wrap space only while the automatic assumption is shown.
+        hint = self.pages[0].assumption
+        extra = 0 if hint.isHidden() else 4 * hint.fontMetrics().lineSpacing()
+        self.tabs.setMinimumHeight(5 * header_height() + 16 + extra)
         self._display()
         self.impedance.display(
             Group.IMPEDANCE,
@@ -478,6 +541,7 @@ class DriverMeasurements(QWidget):
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
+        self.pages[0].assumption.setStyleSheet(f"color: {theme.accent}")
         for page in self.pages:
             page.color_keys(theme)
             for icon, button in page.buttons.items():

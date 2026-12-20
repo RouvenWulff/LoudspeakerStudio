@@ -186,6 +186,13 @@ instance after confirming writing has finished.
 Restore the recorded local choices. Keep the untouched copy, test outputs
 and notes separate from the original project and application repository.
 
+## Alpha correction package
+
+Use the [consolidated owner checklist](ersttest-de.md) for the old and
+updated Windows VM, driver symmetry, the existing impedance checks below
+and exact schematic view restoration. Keep both VM results separate from
+server tests. No publication before owner acceptance.
+
 ## Impedance defaults for correction 1.12
 
 Pending native review. Record the platform and build separately from the

@@ -227,7 +227,12 @@ def describe(q: ResultQuality) -> str:
                 for source in item.originals
             }
             lines.append(
-                "Original directions · " + ", ".join(map(_angle, sorted(originals)))
+                (
+                    "Support directions · "
+                    if "driver_horizontal_symmetry" in q.assumptions
+                    else "Original directions · "
+                )
+                + ", ".join(map(_angle, sorted(originals)))
             )
             if not {Origin.HORIZONTAL_SYMMETRY, Origin.VERTICAL_SYMMETRY} & q.origins:
                 lines.append("No symmetry used.")

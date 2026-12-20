@@ -109,9 +109,14 @@ class SchematicView(QGraphicsView):
         position: QPointF | None = None,
         *,
         allow_margin: bool = False,
+        translation: QPointF | None = None,
     ) -> None:
         scale = self.transform().m11()
-        target = (point - (position or QPointF()) / scale) * scale
+        target = (
+            (point - (position or QPointF()) / scale) * scale
+            if translation is None
+            else translation
+        )
         area = self.sceneRect()
         if allow_margin:
             # Previously saved views may extend above or left of the layout.
@@ -143,21 +148,30 @@ class SchematicView(QGraphicsView):
         """Store logical scene coordinates independent of display density."""
         matrix = self.viewportTransform()
         scale = matrix.m11()
-        return f"{-matrix.dx() / scale} {-matrix.dy() / scale} {scale}"
+        # Save the exact logical pixel offsets. Dividing by the scale
+        # and multiplying on restore loses a bit at some zoom levels.
+        return f"offset {-matrix.dx()} {-matrix.dy()} {scale}"
 
     def restore_view(self, state: str) -> None:
         """Ignore invalid local preferences, keeping the initial view."""
         try:
-            x, y, scale = map(float, state.split())
+            offset = state.startswith("offset ")
+            x, y, scale = map(float, state.removeprefix("offset ").split())
         except ValueError:
             return
         if not all(isfinite(n) for n in (x, y, scale)) or scale <= 0:
             return
+        translation = None
+        if offset:
+            if not MIN_SCALE <= scale <= MAX_SCALE:
+                return
+            translation = QPointF(x, y)
+            x, y = x / scale, y / scale
         if max(abs(x), abs(y)) > _FAR_EDGE:
             return
         # Preferences store absolute transforms, including pre-7.4-G scales.
         self._set_scale(scale)
-        self._anchor(QPointF(x, y), allow_margin=True)
+        self._anchor(QPointF(x, y), allow_margin=True, translation=translation)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         # Qt can perform additional layout passes on show, split or screen

@@ -17,6 +17,7 @@ from loudspeakerstudio.models import (
     Component,
     DriverDefinition,
     DriverElement,
+    DriverSimulationSettings,
     ImpedanceMeasurement,
     Inductor,
     MeasurementMetadata,
@@ -77,6 +78,8 @@ def system(*groups: Sequence[AcousticMeasurement], filtered: bool = False) -> Pr
     for i, series in enumerate(groups):
         driver = ProjectDriver(
             name=f"D{i}",
+            # Retain this fixture's original system-only symmetry contract.
+            settings=DriverSimulationSettings(horizontal_symmetry=None),
             definition=DriverDefinition(
                 acoustic_measurements=series,
                 impedance_measurement=ImpedanceMeasurement([20, 20000], [8, 8], [0, 0]),

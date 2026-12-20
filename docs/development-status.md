@@ -1,5 +1,44 @@
 # Development status
 
+## Alpha 1 correction package on Intel macOS
+
+Approved exceptions following `c8f4f7e`. Version 0.1.0a1 and the existing
+joint impedance switch and separate export options are unchanged.
+[Driver symmetry](measurement-import.md#horizontal-symmetry) now defaults
+to Automatic for new drivers. [Schema 5](project-format.md#schema-5)
+persists only actual decisions and original data. Legacy inputs retain
+the system policy. The [scientific comparison](live-spatial.md#driver-symmetry)
+matches explicit signed data exactly for the tested complex, spatial and
+sonogram results. The local C.1 and C.2 archives passed hash checks,
+all 1,296 rows with six statistics and the independent and production
+comparisons. The private 93-case C5 materials were unavailable on this iMac.
+
+The view now stores exact logical pixel offsets. Dividing by the scale
+on save and multiplying on restore had introduced a rounding error.
+Existing stored scene-coordinate views remain valid. Regression coverage
+includes repeated restores at all 24 levels. The ten-second sonogram
+timeout recurred at the first mixed-cursor case in a full run, although
+both scales passed in isolation and at 2×. In a 78-case sequence,
+3,505 Qt top-level objects still existed before that case. Processing
+previously queued DeferredDelete events before each Qt test reduced
+this to 210. This addresses suite isolation without changing the
+application worker, timeout, assertions or numerical tolerances.
+
+The final isolated Intel macOS 15.5 suite (Python 3.13.3, Qt 6.12.1)
+passed all 2,887 tests with warnings treated as errors. Focused 1.5×
+and 2× UI checks, strict mypy, Ruff lint and format, pip check, imports
+of all 20 simulation modules without Qt, the portable C policy checks,
+actionlint and local documentation link checks passed.
+
+The [Windows launcher](windows-alpha.md#native-startup-and-prerequisites)
+checks v14 x64 before CPython or Qt. The previous binary started and
+passed the owner's Windows 11 check after updating 14.34.31931.
+The revised workflow tests the prerequisite policy, launcher PE imports,
+extracted calculation path and regular visible startup. Keep its artifacts
+together with the matching source companion. Native acceptance of this
+revision is pending. Use the [German checklist](ersttest-de.md).
+No release, tag, draft or external sharing before acceptance.
+
 ## Correction 1.12 — impedance marker defaults
 
 Approved feature-freeze exception based on `938dc06`. Drivers and each

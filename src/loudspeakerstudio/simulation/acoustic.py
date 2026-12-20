@@ -141,6 +141,7 @@ class AcousticResponse:
     frequency_interpolated: bool = False
     second_measurement: AcousticMeasurement | None = None
     angular: "AngularResult | None" = None
+    mirrored: bool = False
 
     @property
     def measurements(self) -> tuple[AcousticMeasurement, ...]:

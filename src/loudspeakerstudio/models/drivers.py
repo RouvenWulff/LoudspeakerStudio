@@ -135,6 +135,14 @@ class DriverDefinition:
         )
 
 
+class HorizontalSymmetry(Enum):
+    """Reflection policy for one project driver, independent of vertical data."""
+
+    AUTOMATIC = "Automatic"
+    ENABLED = "Enabled"
+    DISABLED = "Disabled"
+
+
 class Polarity(Enum):
     """Electrical polarity of a project driver in one crossover version."""
 
@@ -155,8 +163,14 @@ class DriverSimulationSettings:
     level_adjustment_db: Scalar = 0.0
     time_offset_s: Scalar = 0.0
     target_distance_m: Scalar | None = None
+    # None preserves the pre-schema-5 system-only policy for legacy inputs.
+    horizontal_symmetry: HorizontalSymmetry | None = HorizontalSymmetry.AUTOMATIC
 
     def __post_init__(self) -> None:
+        if self.horizontal_symmetry is not None and not isinstance(
+            self.horizontal_symmetry, HorizontalSymmetry
+        ):
+            raise TypeError("Expected a horizontal symmetry policy")
         for name in ("level_adjustment_db", "time_offset_s"):
             object.__setattr__(self, name, finite_scalar(name, getattr(self, name)))
         if self.target_distance_m is not None:

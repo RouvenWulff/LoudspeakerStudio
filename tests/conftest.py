@@ -11,9 +11,14 @@ def local_ui_preferences(
 ) -> None:
     if "qtbot" not in request.fixturenames:
         return
-    from PySide6.QtCore import QSettings
+    from PySide6.QtCore import QCoreApplication, QEvent, QSettings
 
     from loudspeakerstudio.ui import project_actions
+
+    # pytest-qt closes registered windows with deleteLater(). processEvents()
+    # alone can leave those deletions until a later test enters a local loop.
+    if QCoreApplication.instance() is not None:
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
     path = str(request.getfixturevalue("tmp_path") / "local.ini")
     monkeypatch.setattr(

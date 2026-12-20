@@ -241,7 +241,8 @@ single diagrams and layouts. Single diagrams start at 3:2. Each dialog
 remembers its own output settings.
 
 [Schema 4](docs/project-format.md) preserves electrical state overrides.
-All-active designs still save as schema 3 with per-symbol polarity.
+[Schema 5](docs/project-format.md#schema-5) stores individual horizontal
+policies. All-active projects without these policies still use schema 3.
 Schema 1 and 2 files open without topology changes. Use Save As to keep
 a copy for older builds.
 
@@ -317,7 +318,11 @@ Manual calibration and measurement voltage controls are deferred.
 
 The [Spinorama Python modules](docs/spinorama.md) provide spatial
 averaging, seven regular metrics, local angular interpolation and optional
-horizontal and vertical symmetry. Both assumptions default to off.
+system symmetry. Both system assumptions default to off. New drivers
+use [Automatic horizontal symmetry](docs/measurement-import.md#horizontal-symmetry)
+for positive-only horizontal sets. A real negative angle stops automatic
+reflection. Select Enabled or Disabled per driver to override it. The
+horizontal system option remains available to wholly legacy circuits.
 Seven horizontal measurements from 0° to +90° at 15° intervals support
 **Listening Window (Partial)** by default. In **Curves**, optionally show
 **Available-Angle DI**, **Horizontal Reflections (Partial)** and its DI.

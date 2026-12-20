@@ -10,6 +10,14 @@ directory. Symlinks, project paths and existing ZIP archives are refused.
 Keep exported files private when they contain confidential measurements,
 names or designs.
 
+## Horizontal direction evidence
+
+Horizontal Directivity and Sonogram graphics use the same published
+[driver symmetry](live-spatial.md#driver-symmetry) and comparison state
+as the workspace. Check the visible direction selection when exporting
+both signs. Original driver inventory plots remain measurement-only.
+No export option can grant missing spatial coverage.
+
 ## Remembered settings
 
 Each dialog remembers valid choices locally, including changes confirmed

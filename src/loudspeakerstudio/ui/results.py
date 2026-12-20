@@ -858,7 +858,9 @@ class ResultsController:
         }
         if self.busy:
             if (not self.angular and plane not in self._forward_only) or any(
-                c.origin in ("System symmetry", "Shared measured axis") and c.angle != 0
+                c.origin
+                in ("System symmetry", "Driver symmetry", "Shared measured axis")
+                and c.angle != 0
                 for c in choices.panel.curves
             ):
                 choices.suspend(self._published)
@@ -905,7 +907,10 @@ class ResultsController:
                 t.phase_deg,
                 total=angle == 0,
                 angle=angle,
-                origin="Measured direction · system sum",
+                origin="Driver symmetry"
+                if result.acoustic
+                and any(path.mirrored for path in result.acoustic.individuals.values())
+                else "Measured direction · system sum",
             )
         if self.snapshot:
             for a in {0.0, 180.0, *(-a for a in angles)}:

@@ -522,7 +522,11 @@ invalidate the analysis.
   directions explicitly and preserve upstream reasons. The caller owns
   dataset identity and must keep driver, filtered driver and complete
   system assumptions separate. Never infer one from another.
-- A reflected `DirectionalResponse` shares immutable buffers and links
+- [Horizontal Symmetry](live-spatial.md#driver-symmetry) is stored per
+  driver. In a derived sum the participating path records `mirrored`
+  and points back to its unmodified measurement. No extra recording
+  enters the inventory. This precedes the system options above.
+- A system-reflected `DirectionalResponse` shares immutable buffers and links
   to its original through `reflected_from`. Interpolation can reference
   two original or directly reflected supports. Inspect underlying sums
   for conflicts even through these links. Keep `AngularResult` for phase,
@@ -1866,7 +1870,11 @@ remain a read fallback until an explicit change or reset.
 ## Native project persistence
 
 [Schema 4](project-format.md#schema-4) adds passive state overrides.
-All-active projects keep schema 3.
+All-active projects without individual horizontal settings keep schema 3.
+[Schema 5](project-format.md#schema-5) stores a per-driver horizontal
+policy. The [spatial planner](live-spatial.md#driver-symmetry) supplies
+original complex responses at derived positions before summation.
+The system horizontal option remains local for legacy systems.
 
 [Schema 3](project-format.md) adds independent driver symbol polarity to
 portable `.lss` snapshots. The reader retains schema 2 drawings and accepts

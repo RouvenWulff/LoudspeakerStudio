@@ -90,16 +90,52 @@ establish an error bound. Select a smaller limit for rapid changes.
    Preserve relative level assumptions. Reject mixed scales, incompatible
    excitation and inconsistent known distances. Metadata text cannot
    establish timing or calibration.
-5. Apply symmetry only to complete system responses. Reserve failed
-   directions first. Keep both signs when measured, even when unequal.
-   An offset source or complementary driver lobes can produce a symmetric
-   sum without either driver being symmetric. Never reflect a driver,
-   substitute another plane or reflect front to rear.
+5. Apply any remaining system policy only to complete responses.
+   Reserve failed directions first. Keep both signs when measured, even
+   when unequal. Never transfer a plane or reflect front to rear. The
+   individual policy below acts before step 4.
 6. Supply the original off-grid inventory, failures and prescribed targets
    to `analyze_energy`. Use the existing [Spinorama definitions](spinorama.md)
    and `assess`. Angular magnitude estimates can enter energy calculations
    only at whole-system level. No estimated energy feeds a directional
    sum, reflection group or PIR.
+
+### Driver symmetry
+
+[`horizontal_mirrors`](../src/loudspeakerstudio/simulation/directional.py)
+maps signed physical targets to existing measurements before filtering
+or summation. It uses the same modulo-360° keys as angular analysis.
+For example 345° is −15°. Both signs of 0° and both signs of 180°
+are physical axes. Neither is copied or counted twice. Ambiguous
+off-axis aliases prevent automatic inference. Vertical data never
+decide horizontal symmetry. The [driver policy](measurement-import.md#horizontal-symmetry)
+is independent of the vertical system preference. The horizontal
+system preference applies only if all assigned drivers are legacy.
+This prevents a post-sum mirror from overriding real asymmetry or an
+individual opt-out.
+
+A virtual support uses the same complex samples, phase convention,
+timing, polarity, grid and consent as its source at the target direction.
+No conjugation, phase inversion, extra smoothing or extrapolation occurs.
+Interpolation between opposite virtual and original sides cannot fill a
+missing forward axis. A 0°…90° series can supply −90°…90° only. The
+existing band, gap, phase, component completeness and coverage tests
+still gate every metric. Missing rear evidence continues to block
+regular Sound Power and dependent indices. The separate experimental
+rear estimate retains its own eligibility rules.
+
+Exact sums with a reflected path carry `driver_symmetry`. Quality
+records `driver_horizontal_symmetry` and keeps the original measurements.
+A cache identity includes the driver settings and original data. Live
+and comparison workers publish only current requests. The temporary
+reference retains its own frozen inputs. Display filters do not change
+this evidence.
+
+[Regression tests](../tests/test_horizontal_symmetry.py) compare a
+filtered two-driver system with explicit signed originals against the
+same system with one-sided horizontal input. They check exact complex
+paths, phase, total, resolved directions, available metrics and normalized
+and absolute sonograms, plus a deliberately asymmetric pair.
 
 ### Choice of angular evidence
 

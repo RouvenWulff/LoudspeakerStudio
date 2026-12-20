@@ -170,6 +170,11 @@ def project_data(project: m.Project, records: dict[Measurement, int]) -> Object:
                 "name": d.name,
                 "definition": indices[key],
                 "settings": _values(d.settings, _SETTINGS),
+                **(
+                    {"horizontal_symmetry": d.settings.horizontal_symmetry.value}
+                    if d.settings.horizontal_symmetry is not None
+                    else {}
+                ),
             }
         )
     versions = project.crossover_versions
@@ -214,14 +219,20 @@ def read_project(data: Object, records: list[Measurement], schema: int) -> m.Pro
     drivers = []
     used.clear()
     for item in sequence(p["drivers"], 512):
-        d = fields(item, "id name definition settings")
+        names = "id name definition settings"
+        if schema >= 5 and isinstance(item, dict) and "horizontal_symmetry" in item:
+            names += " horizontal_symmetry"
+        d = fields(item, names)
         drivers.append(
             m.ProjectDriver(
                 driver_id=uid(d["id"]),
                 name=d["name"],
                 definition=lookup(definitions, d["definition"]),
                 settings=m.DriverSimulationSettings(
-                    **_numbers(d["settings"], _SETTINGS)
+                    horizontal_symmetry=m.HorizontalSymmetry(d["horizontal_symmetry"])
+                    if "horizontal_symmetry" in d
+                    else None,
+                    **_numbers(d["settings"], _SETTINGS),
                 ),
             )
         )

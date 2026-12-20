@@ -13,6 +13,8 @@ from loudspeakerstudio.models import (
     ComponentState,
     DriverDefinition,
     DriverElement,
+    HorizontalSymmetry,
+    MeasurementPlane,
     Polarity,
     Project,
     ProjectDriver,
@@ -524,6 +526,18 @@ class ProjectSession:
         """Remove a confirmed driver subject to the project's reference checks."""
         self._apply(self.project.remove_driver(driver_id), "Remove Driver")
 
+    def set_horizontal_symmetry(
+        self, driver_id: UUID, mode: HorizontalSymmetry
+    ) -> None:
+        """Change one driver's policy through the ordinary undoable project edit."""
+        driver = self.project.get_driver(driver_id)
+        settings = replace(driver.settings, horizontal_symmetry=mode)
+        if settings != driver.settings:
+            self._apply(
+                self.project.update_driver(replace(driver, settings=settings)),
+                "Change Horizontal Symmetry",
+            )
+
     def measurement_target(self, driver_id: UUID) -> MeasurementTarget:
         """Capture a project-owned driver snapshot before asking for user choices."""
         return MeasurementTarget(
@@ -536,8 +550,26 @@ class ProjectSession:
         target.check(self.project)
         definition = plan.validate()
         target.check(self.project)
+        driver = target.driver
+        settings = driver.settings
+        if (
+            settings.horizontal_symmetry is None
+            and not any(
+                m.plane is MeasurementPlane.HORIZONTAL
+                for m in driver.definition.acoustic_measurements
+            )
+            and any(
+                m.plane is MeasurementPlane.HORIZONTAL
+                for m in definition.acoustic_measurements
+            )
+        ):
+            settings = replace(
+                settings, horizontal_symmetry=HorizontalSymmetry.AUTOMATIC
+            )
         self._apply(
-            self.project.update_driver(replace(target.driver, definition=definition)),
+            self.project.update_driver(
+                replace(driver, definition=definition, settings=settings)
+            ),
             "Import Measurements",
         )
 

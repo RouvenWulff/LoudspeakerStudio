@@ -253,7 +253,7 @@ distance. Only the active diagram emphasizes a trace.
 With the cursor off, rest on the same highlighted curve for about
 550 ms to see its name and a color key. A single visible trace needs
 no label. Moving to another curve starts a fresh delay. Leaving the
-trace clears the name. **Mirrored** indicates system symmetry. The
+trace clears the name. **Mirrored** indicates a driver or system reflection. The
 shared measured axis is identified separately. Spatial result names
 keep their partial or estimated qualifiers. See the [palette and examples](visual-refinements.md).
 Use **Measurement Cursor** for numbers. It takes precedence over the name.
@@ -309,6 +309,13 @@ results. Undefined phase, infinite impedance and −∞ level leave gaps in line
 An all-silent response remains −∞ dB. No magnitude floor is applied.
 
 ## Spatial analysis
+
+Set [Horizontal Symmetry](measurement-import.md#horizontal-symmetry)
+in Drivers. Automatic starts enabled on new drivers and affects only
+eligible one-sided horizontal series. Select **Both** in the horizontal
+diagram to see both signs. The system horizontal option below applies
+only when all assigned drivers use the legacy policy. A new individual
+setting does not change the stored system preference.
 
 Open the Spinorama plot menu with secondary click, the Menu key or
 Shift + F10 and choose **Spatial Calculation Settings…**. This command

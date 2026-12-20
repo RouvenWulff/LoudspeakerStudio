@@ -27,6 +27,10 @@ if __name__ == "__main__":
     multiprocessing.freeze_support()
     if sys.argv[1:] == ["--internal-smoke-test"]:
         sys.exit(smoke_test())
+    if sys.argv[1:] == ["--internal-visible-test"]:
+        from visible import run
+
+        sys.exit(run())
     from loudspeakerstudio.__main__ import main
 
     sys.exit(main())

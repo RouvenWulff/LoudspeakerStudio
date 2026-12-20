@@ -17,7 +17,9 @@ and phase curve visibility is local to the current workspace session.
 All placement, orientation, route vertices, junctions and free ends remain
 version content. Viewing preferences are local to the computer. QSettings
 keys under `schematic/views/<project UUID>/<version UUID>` store logical
-top-left scene coordinates and zoom. Copies with the same identifiers
+the exact logical pixel offsets and zoom. Earlier scene-coordinate
+records remain readable. The offset form avoids a division and subsequent
+multiplication by a non-integral zoom on every restore. Copies with the same identifiers
 share a view on that computer. Moving the file to another computer need
 not carry this preference. In its absence, including for older projects,
 use normal zoom and the initial top-left bounds with clearance for legacy
@@ -54,15 +56,32 @@ Its `code` distinguishes filesystem errors (`io`, `cleanup`), invalid containers
 identifies an archive member where available. Keep the existing session
 until the entire load succeeds.
 
+## Schema 5
+
+The writer selects 5 when any project driver has a horizontal policy.
+Its optional driver field `horizontal_symmetry` is exactly `Automatic`,
+`Enabled` or `Disabled`. It belongs to the project driver, even when two
+assignments share a definition. All measurement descriptors, digests and
+original arrays keep their existing encoding. Derived directions are
+recomputed, including after recovery. No older reader can safely discard
+this decision. Use Save As to preserve a copy for older builds.
+
+Absence means legacy system processing, including in mixed archives.
+Schemas 1–4 never contain this field. Merely opening and saving them does
+not introduce an individual policy. The first horizontal import into an
+empty legacy series starts Automatic. A deliberate selection persists
+through removal and reimport. See [policy and scope](measurement-import.md#horizontal-symmetry).
+
 ## Schema 4
 
 A passive component may carry a `state` string. **Active** is the
 default when omitted. The writer emits **Bypassed** or **Open Circuit**
-only for those states, and selects schema 4 when any version needs one.
+only for those states, and selects schema 4 when any version needs one
+and no driver requires schema 5.
 The reader rejects unknown states and state fields on sources or drivers.
 Schemas 1–3 have no state field. They migrate to Active in memory without
 editing the original file. The writer uses schema 3 when every passive
-is Active. Older readers reject schema 4, preventing silent loss of
+is Active and no driver requires schema 5. Older readers reject schema 4, preventing silent loss of
 electrical changes. All existing graph, measurement, polarity and
 reference records keep their encoding. History, comparisons and temporary
 references never enter the archive or [local recovery](crossover-comparison.md#automatic-local-recovery).
@@ -71,7 +90,7 @@ references never enter the archive or [local recovery](crossover-comparison.md#a
 
 The format version is independent of the application release. A file is
 a single uncompressed ZIP with ASCII member names, no archive comment,
-encryption, ZIP64 or extra fields. JSON is UTF-8. Apart from the schema 4 extension, all fields are
+encryption, ZIP64 or extra fields. JSON is UTF-8. Apart from the schema 4 and 5 extensions, all fields are
 required, including nullable fields. Use JSON null for missing values.
 Use ordinary UUID strings and the documented enum values. Unknown fields,
 duplicate JSON keys, invalid references, non-finite numbers and unsupported
@@ -79,7 +98,7 @@ versions are errors.
 
 | Member | Contents |
 | --- | --- |
-| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 3 or 4, `project_sha256` and `references_sha256` |
+| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 3, 4 or 5, `project_sha256` and `references_sha256` |
 | `project.json` | Project graph and ordered measurement descriptors |
 | `references.json` | Project digest, recording declarations and confirmed assumptions |
 | `samples/N.f64` | One planar numerical payload for measurement index N |
@@ -112,7 +131,7 @@ meaning. Explicit zero persists independently in each field.
 
 A schema 1 version has no layout. Treat it as null without inserting
 components, Ground, junctions or wires. The same rule applies to explicit
-null in schemas 2–4. Show an unrouted inventory in stored order, with component
+null in schemas 2–5. Show an unrouted inventory in stored order, with component
 index i at grid position (9 × ((i mod 3) − 1), 7 × floor(i / 3)) and
 rotation zero. This fallback never changes the circuit or dirty flag.
 Saving preserves null until a real layout is supplied. Older releases
@@ -232,8 +251,8 @@ across engine changes.
 
 ## Spatial preferences
 
-Spatial Calculation Settings are local application preferences. No
-supported schema stores spatial calculation settings. Opening, duplicating
+Spatial Calculation Settings are local application preferences. These
+three options are separate from the schema 5 driver policy. Opening, duplicating
 or switching a version leaves this computer's options in effect. Changing
 them leaves all project archive members and the modified flag untouched.
 For reproducibility, communicate the three selected options separately

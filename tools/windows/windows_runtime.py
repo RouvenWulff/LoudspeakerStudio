@@ -17,7 +17,9 @@ NUMPY_EXTENSIONS = {
     ),
 }
 PRIVATE_CRT = b"msvcp140-a4c2229bdc2a2a630acdc095b4d86008.dll"
-VC = re.compile(r"(?:msvcp|vcruntime)140(?:_\d+)?\.dll")
+VC = re.compile(
+    r"(?:msvcp|vcruntime|concrt)140(?:_\d{1,3}|_codecvt_ids|_atomic_wait)?\.dll"
+)
 
 # PyInstaller collects whole Qt plugin categories. Only the virtual keyboard
 # pulls in Quick and QML. Native Windows text input is part of qwindows.
@@ -90,7 +92,7 @@ def use_system_crt(file: Path, expected: str) -> None:
     file.write_bytes(output)
 
 
-def prepare(internal: Path, system: Path) -> None:
+def prepare(internal: Path, system: Path) -> list[str]:
     """Check all normal and delayed native dependencies after filtering."""
     pefile = import_module("pefile")
 
@@ -100,6 +102,21 @@ def prepare(internal: Path, system: Path) -> None:
         relative = file.relative_to(internal).as_posix()
         if file.is_file() and excluded(relative):
             if file.suffix.lower() == ".dll":
+                if (
+                    VC.fullmatch(file.name.lower())
+                    or file.name.lower() == PRIVATE_CRT.decode()
+                ):
+                    with pefile.PE(str(file), fast_load=True) as pe:
+                        pe.parse_data_directories(directories=[2])
+                        info = pe.VS_FIXEDFILEINFO[0]
+                        release = (
+                            info.FileVersionMS >> 16,
+                            info.FileVersionMS & 65535,
+                            info.FileVersionLS >> 16,
+                        )
+                        print("Input VC", relative, release)
+                        if release > (14, 51, 36247):
+                            raise RuntimeError("Review runtime floor for newer inputs")
                 print(
                     "Excluded", relative, hashlib.sha256(file.read_bytes()).hexdigest()
                 )
@@ -145,3 +162,4 @@ def prepare(internal: Path, system: Path) -> None:
                 len(imports),
                 "imports verified",
             )
+    return sorted(runtime)

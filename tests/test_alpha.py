@@ -247,6 +247,9 @@ def test_windows_desktop_runtime(tmp_path: Path) -> None:
         "api-ms-win-crt-math-l1-1-0.dll",
         "VCRUNTIME140_1.dll",
         "shiboken6/MSVCP140.dll",
+        "PySide6/concrt140.dll",
+        "PySide6/msvcp140_codecvt_ids.dll",
+        "MSVCP140_ATOMIC_WAIT.dll",
         "numpy.libs/" + runtime["PRIVATE_CRT"].decode(),
         "pyqtgraph/colors/maps/PAL-relaxed.hex",
     ):

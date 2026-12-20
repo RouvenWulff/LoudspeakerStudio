@@ -126,7 +126,11 @@ def edit_field(driver: ProjectDriver, key: str, text: str) -> ProjectDriver:
             settings = replace(driver.settings, target_distance_m=value)
         else:
             assert value is not None
-            settings = replace(driver.settings, **{key: value})
+            if key == "level_adjustment_db":
+                settings = replace(driver.settings, level_adjustment_db=value)
+            else:
+                assert key == "time_offset_s"
+                settings = replace(driver.settings, time_offset_s=value)
         return replace(driver, settings=settings)
     if value is None and definition.thiele_small is None:
         return driver

@@ -1,12 +1,19 @@
 """Prepare original driver spectra before the existing filter and pressure sum."""
 
 from collections.abc import Mapping
+from dataclasses import replace
 from typing import Literal
 from uuid import UUID
 
 import numpy as np
 
-from loudspeakerstudio.models import AcousticMeasurement, Project
+from loudspeakerstudio.models import (
+    AcousticMeasurement,
+    HorizontalSymmetry,
+    MeasurementPlane,
+    Project,
+    ProjectDriver,
+)
 
 from .acoustic import PreparedRecording, _filter, prepare_recording
 from .angular import Observation, interpolate
@@ -30,8 +37,34 @@ def coordinate(m: AcousticMeasurement) -> Direction:
     return Direction(m.plane, m.angle_deg)
 
 
+def horizontal_mirrors(driver: ProjectDriver) -> dict[float, AcousticMeasurement]:
+    """Map missing signed directions to original records, never to derived copies."""
+    mode = driver.settings.horizontal_symmetry
+    if mode is None or mode is HorizontalSymmetry.DISABLED:
+        return {}
+    samples: dict[float, AcousticMeasurement] = {}
+    duplicates: set[float] = set()
+    for record in driver.definition.acoustic_measurements:
+        if record.plane is not MeasurementPlane.HORIZONTAL or record.angle_deg is None:
+            continue
+        plane, angle = coordinate(record).key
+        if plane == "axis":
+            continue
+        if angle in samples:
+            duplicates.add(angle)
+        samples[angle] = record
+    if mode is HorizontalSymmetry.AUTOMATIC and (
+        duplicates or any(a < 0 for a in samples)
+    ):
+        return {}
+    return {
+        -a: m for a, m in samples.items() if -a not in samples and a not in duplicates
+    }
+
+
 def _between(
     pair: tuple[PreparedRecording, ...],
+    directions: tuple[Direction, ...],
     target: Direction,
     ref: SummationReference,
     phase: DriverPhase,
@@ -43,14 +76,14 @@ def _between(
     if phase == "jointly_unwrapped" and ref.acoustic.phase_mode != "unwrapped":
         raise ValueError("unconfirmed_driver_phase")
     observations = []
-    for item in pair:
+    for item, direction in zip(pair, directions, strict=True):
         angles = np.frombuffer(item.phase, np.float64)
         if item.measurement.phase_deg is None:
             raise ValueError("missing_phase")
         if not np.all(np.isfinite(angles)):
             raise ValueError("undefined_phase")
         spectrum = DirectionalResponse(
-            coordinate(item.measurement),
+            direction,
             SpatialReference(ref.amplitude, ref.acoustic.absolute),
             np.frombuffer(item.hz, np.float64),
             np.frombuffer(item.level, np.float64),
@@ -101,6 +134,7 @@ class Preparation:
         electrical: ElectricalResponse,
         key: UUID,
         records: Recordings,
+        directions: tuple[Direction, ...],
         refs: Mapping[AcousticMeasurement, SummationReference],
         target: Direction,
         phase: DriverPhase,
@@ -121,10 +155,10 @@ class Preparation:
                 aligned.append(self._aligned[k])
             item = aligned[0]
             if len(records) > 1:
-                spec = tuple(aligned), target, phase, gap
+                spec = tuple(aligned), directions, target, phase, gap
                 if spec not in self._angles:
                     self._angles[spec] = _between(
-                        tuple(aligned), target, ref, phase, gap
+                        tuple(aligned), directions, target, ref, phase, gap
                     )
                 item = self._angles[spec]
             response = _filter(
@@ -138,6 +172,10 @@ class Preparation:
                 else "invalid_response"
             )
             return SummationDiagnostic(code, (key,), detail=str(exc))
+        if any(
+            coordinate(m).key != d.key for m, d in zip(records, directions, strict=True)
+        ):
+            response = replace(response, mirrored=True)
         return response, ref
 
     def sum_direction(
@@ -146,6 +184,7 @@ class Preparation:
         electrical: ElectricalResponse,
         target: Direction,
         inputs: Mapping[UUID, Recordings],
+        supports: Mapping[UUID, tuple[Direction, ...]],
         refs: Mapping[AcousticMeasurement, SummationReference],
         distinct: frozenset[UUID],
         phase: DriverPhase,
@@ -154,14 +193,33 @@ class Preparation:
         """Filter validated exact originals or local driver brackets on one grid."""
         if inputs.keys() != electrical.drivers.keys() or not all(
             1 <= len(records) <= 2
-            and (len(records) == 2 or coordinate(records[0]).key == target.key)
-            for records in inputs.values()
+            and (len(records) == 2 or supports[key][0].key == target.key)
+            and all(
+                coordinate(m).key == d.key
+                or (
+                    d.plane is MeasurementPlane.HORIZONTAL
+                    and d.key[0] != "axis"
+                    and coordinate(m).key == (d.plane.name, -d.key[1])
+                )
+                for m, d in zip(records, supports[key], strict=True)
+            )
+            for key, records in inputs.items()
         ):
             raise ValueError(
                 "Expected complete driver inputs at the requested direction"
             )
         paths = {
-            key: self._path(project, electrical, key, records, refs, target, phase, gap)
+            key: self._path(
+                project,
+                electrical,
+                key,
+                records,
+                supports[key],
+                refs,
+                target,
+                phase,
+                gap,
+            )
             for key, records in inputs.items()
         }
         return _sum(

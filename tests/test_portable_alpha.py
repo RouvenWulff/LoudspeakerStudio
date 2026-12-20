@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import sys
+from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -56,6 +57,17 @@ def imported(folder: Path, schema: int) -> ProjectSession:
             s.import_measurements(
                 ImportPlan(s.measurement_target(d.driver_id), group, [file])
             )
+    # Exercise the original schema 3/4 transfer paths with real imported bytes.
+    if schema < 5:
+        s = ProjectSession(
+            replace(
+                s.project,
+                drivers=[
+                    replace(d, settings=replace(d.settings, horizontal_symmetry=None))
+                    for d in s.project.drivers
+                ],
+            )
+        )
     s.simulation.refresh(s.project)
     s.simulation.declare(
         [r for d in s.project.drivers for r in d.definition.acoustic_measurements],
@@ -85,7 +97,7 @@ def imported(folder: Path, schema: int) -> ProjectSession:
     return s
 
 
-@pytest.mark.parametrize("schema", [3, 4])
+@pytest.mark.parametrize("schema", [3, 4, 5])
 def test_lossy_filter_with_measured_phase(tmp_path: Path, schema: int) -> None:
     """Independent series/shunt branch reduction, including a direct woofer."""
     s = imported(tmp_path, schema)
@@ -188,7 +200,7 @@ def receive(path: Path, edit: bool) -> list[str]:
     return [original, updated]
 
 
-@pytest.mark.parametrize("schema", [3, 4])
+@pytest.mark.parametrize("schema", [3, 4, 5])
 def test_single_file_transfer(tmp_path: Path, schema: int) -> None:
     receiver = tmp_path / "Empfänger 空 #1"
     receiver.mkdir()

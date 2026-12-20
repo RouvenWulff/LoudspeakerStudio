@@ -55,6 +55,7 @@ def evidence(project: Project) -> frozenset[object]:
             part.driver_id,
             active.get_driver(part.driver_id).definition.acoustic_measurements,
             active.get_driver(part.driver_id).settings.target_distance_m,
+            active.get_driver(part.driver_id).settings.horizontal_symmetry,
         )
         for part in elements(active)
         if part.driver_id
@@ -189,6 +190,8 @@ def calculate(state: State, demand: Demand) -> Output:
             record = measured.get(angle)
             origin = "Measured direction · system sum"
             if record and record.total:
+                if any(path.mirrored for path in record.individuals.values()):
+                    origin = "Driver symmetry"
                 total = record.total
                 hz, db, absolute = total.frequency_hz, total.level_db, total.absolute
             elif angle not in measured:

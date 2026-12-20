@@ -20,10 +20,18 @@ Bei einer weiterhin angezeigten Fehlermeldung notiere bitte ihren Wortlaut.
    In PowerShell im Downloadordner genügt dafür
    `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.1-Windows-x64.zip`.
 2. Entpacke die komplette ZIP-Datei in einen eigenen Ordner. Lass den
-   Unterordner `_internal` neben `LoudspeakerStudio.exe`.
+   Unterordner `app` samt `_internal` neben `LoudspeakerStudio.exe` unverändert.
 3. Starte `LoudspeakerStudio.exe`. Die Alpha ist unsigniert. Falls Windows
    die Ausführung blockiert, melde bitte den Wortlaut der Warnung.
    Lass SmartScreen und Virenschutz eingeschaltet.
+
+Starte immer die äußere `LoudspeakerStudio.exe`. Sie prüft vor dem
+Programmstart die x64-Runtime. **Required**, **Update Required** und
+**Repair Required** weisen auf eine fehlende, zu alte oder unvollständige
+Installation hin. **Download Update** öffnet den offiziellen Microsoft-Link
+erst nach deinem Klick. **Close** beendet den Start. Nach der Installation
+oder Reparatur erneut starten. Bei einem anderen Fehler notiere den
+angezeigten Code. Sehr frühe Abbrüche können ohne Fehlerprotokoll bleiben.
 
 Das Programm selbst benötigt nach Einrichtung der Runtime weder eine
 separate Python-Installation noch Administratorrechte oder Internetzugang.
@@ -42,6 +50,17 @@ ist zusammen mit dem Programm erhältlich.
   FRD, TXT und CSV. **Impedance** nimmt eine ZMA-, TXT- oder CSV-Datei an.
   Prüfe Winkel, Spalten, gemessene Phase, Bezugspegel und gemeinsame
   Zeitreferenz, bevor du den Import bestätigst.
+- **Horizontal Symmetry** steht bei neuen Treibern auf **Automatic**.
+  Sind nur positive Seitenwinkel vorhanden, weist **ⓘ Horizontal symmetry
+  assumed** auf die Spiegelung hin. Ein echter negativer Winkel beendet
+  sie. **Enabled** ergänzt fehlende Gegenrichtungen. **Disabled** schaltet
+  die Spiegelung dieses Treibers aus. Vertikale Messungen bleiben unabhängig.
+  Die Dateiliste zeigt nur Originale. Bei asymmetrischem Aufbau die
+  Annahme prüfen. 0° bis 90° liefern keine Rückwärtsmessungen.
+- Alte Projekte behalten den bisherigen Rechenweg. Die frühere horizontale
+  Systemoption gilt nur bei ausschließlich alten Treiberzuordnungen.
+  Speichere Änderungen unter einem neuen Namen. Ältere Programme können
+  das neue Projektformat mit individuellen Einstellungen nicht lesen.
 - Wechsle zu **Crossover**. Platziere Bauteile über die Werkzeugleiste
   oder mit R, L, C, G und D. Ein Rechtsklick dreht die Vorschau. Ordne
   jedem Lautsprechersymbol den passenden Treiber zu. Verbinde die

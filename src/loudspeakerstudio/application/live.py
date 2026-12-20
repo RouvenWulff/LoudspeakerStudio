@@ -34,8 +34,24 @@ class Request:
             snapshot = owner.directional_snapshot(
                 self.project, self.settings, self.planes
             )
-        if self.sweep is not None:
-            return snapshot, self.sweep
+        sweep = self._originals(snapshot) if self.sweep is None else self.sweep
+        # The GUI may have prepared a small measured-only sweep. Replace
+        # incomplete mixed paths and add virtual directions only at publication.
+        reflected: Sweep = {}
+        for query in snapshot.directions.values():
+            if query.method != "driver_symmetry" or not query.spectrum:
+                continue
+            total = query.spectrum.source
+            if total and total.total:
+                hz = total.total.frequency_hz
+                band = (float(hz[0]), float(hz[-1]))
+                reflected[total.plane, total.angle_deg] = Results(
+                    snapshot.electrical[band], total, inactive=snapshot.inactive
+                )
+        return snapshot, sweep | reflected if reflected else sweep
+
+    def _originals(self, snapshot: SpatialSnapshot) -> Sweep:
+        owner = self.owner
         sweep: Sweep = {}
         for direction in directions(self.project):
             # Keep scoped decisions and conflicting physical axes independent.
@@ -62,7 +78,7 @@ class Request:
                 )
             else:
                 sweep[direction] = owner.angular(self.project, direction)
-        return snapshot, sweep
+        return sweep
 
 
 class LiveAnalysis:

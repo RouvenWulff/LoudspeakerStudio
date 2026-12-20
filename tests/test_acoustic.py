@@ -147,6 +147,8 @@ def crossover(ways: int) -> tuple[Project, list[DriverElement]]:
         ]
         driver = ProjectDriver(
             name=f"D{i}",
+            # Retain this fixture's original system-only symmetry contract.
+            settings=DriverSimulationSettings(horizontal_symmetry=None),
             definition=DriverDefinition(
                 acoustic_measurements=records, impedance_measurement=load
             ),

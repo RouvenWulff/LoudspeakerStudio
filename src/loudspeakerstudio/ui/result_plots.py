@@ -167,7 +167,7 @@ class SolvedDiagram(InteractiveDiagram):
         if c.angle is not None and c.plane:
             sign = "+" if c.angle > 0 else ""
             label = prefix + f"{c.plane} · {sign}{name}".replace("-", "−")
-            if c.origin == "System symmetry":
+            if c.origin in ("System symmetry", "Driver symmetry"):
                 return label + " · Mirrored"
             if c.origin == "Shared measured axis":
                 return label + " · Shared axis"
@@ -187,6 +187,7 @@ class SolvedDiagram(InteractiveDiagram):
         sign = "+" if c.angle > 0 else "−" if c.angle < 0 else ""
         suffix = {
             "System symmetry": " · Mirrored",
+            "Driver symmetry": " · Mirrored",
             "Shared measured axis": " · Shared axis",
         }.get(c.origin, "")
         qualifier = c.name.partition("°")[2]

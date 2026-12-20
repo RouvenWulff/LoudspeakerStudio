@@ -562,3 +562,19 @@ def test_fit_panned_past_origin(window: MainWindow) -> None:
         assert transform == v.viewportTransform()
     assert scene == v.sceneRect() and bounds == canvas.content_bounds()
     assert window.session.project is previous
+
+
+def test_exact_repeated_view_restore(window: MainWindow) -> None:
+    from loudspeakerstudio.ui.schematic_view import DEFAULT_SCALE, ZOOM_LEVELS
+
+    v = window.crossover.canvas.view
+    assert len(ZOOM_LEVELS) == 24 and DEFAULT_SCALE == 0.9
+    for level in ZOOM_LEVELS:
+        v.zoom_center(DEFAULT_SCALE * level / 100)
+        v._pan(QPoint(-17, -31))
+        expected = v.viewportTransform()
+        for _ in range(3):
+            saved = v.view_state()
+            v.zoom_center(DEFAULT_SCALE)
+            v.restore_view(saved)
+            assert v.viewportTransform() == expected

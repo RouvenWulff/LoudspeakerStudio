@@ -127,6 +127,7 @@ def runtime_metadata(internal: Path) -> None:
 
 
 def freeze(work: Path, info: Path) -> Path:
+    from windows_launcher import build_launcher
     from windows_runtime import prepare
 
     logo = ROOT / "assets/logo.png"
@@ -178,10 +179,15 @@ def freeze(work: Path, info: Path) -> Path:
     folder = work / "dist" / APP
     internal = folder / "_internal"
     runtime_metadata(internal)
-    prepare(internal, Path(os.environ["SystemRoot"]) / "System32")
+    required = prepare(internal, Path(os.environ["SystemRoot"]) / "System32")
     for library in ("qwindows.dll", "Qt6Core.dll", "Qt6Pdf.dll"):
         if not any(internal.rglob(library)):
             raise RuntimeError(f"Missing Qt runtime library {library}")
+    outer = work / APP
+    outer.mkdir()
+    folder.rename(outer / "app")
+    folder = outer
+    build_launcher(work, folder / f"{APP}.exe", VERSION, required)
     notices(folder)
     revision = json.loads(info.read_bytes())["revision"]
     (folder / "SOURCE-CODE.txt").write_text(
@@ -246,6 +252,7 @@ def verify(path: Path, build: str) -> None:
             if k in os.environ
         }
         env.update(PATH=f"{system / 'System32'};{system}", QT_QPA_PLATFORM="windows")
+        env["LSS_BUILD_TEST"] = "1"
         if os.environ.get("GITHUB_ACTIONS") == "true":
             env["LSS_RUNNER_CLIPBOARD_TEST"] = "1"
         # No Python, Qt, repository or build-tool paths in the child environment.
@@ -272,6 +279,17 @@ def verify(path: Path, build: str) -> None:
             "frozen": True,
         }:
             raise RuntimeError(f"Unexpected smoke result {actual}")
+        subprocess.run(
+            [str(exe), "--internal-visible-test"],
+            env=env,
+            cwd=clean,
+            check=True,
+            timeout=90,
+        )
+        result = (clean / "visible.txt").read_text(encoding="ascii")
+        if result != "windows: shown, diagrams, navigation, closed":
+            raise RuntimeError("Visible desktop startup incomplete")
+        print(result)
 
 
 def main() -> None:

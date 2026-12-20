@@ -208,7 +208,7 @@ def _index(
             (obs,),
             None,
             obs.spectrum,
-            "measured",
+            "driver_symmetry" if obs.spectrum.driver_mirrored else "measured",
             ("missing_phase",) if obs._phase is None else (),
             obs._phase,
         )
@@ -262,6 +262,7 @@ def apply_symmetry(
                 opposite = points[plane, -angle]
                 note = {
                     "measured": "opposite_measured",
+                    "driver_symmetry": "opposite_generated",
                     "unavailable": "opposite_unusable",
                     "symmetry": "opposite_generated",
                 }[opposite.method]
@@ -372,6 +373,8 @@ def interpolate(
         try:
             if lft is None or rgt is None:
                 raise ValueError("unusable_original")
+            if low < 0 < high and (lft.driver_mirrored or rgt.driver_mirrored):
+                raise ValueError("outside_coverage")
             if high - low > limit:
                 raise ValueError("angular_gap_exceeds_limit")
             if lft.reference != rgt.reference:

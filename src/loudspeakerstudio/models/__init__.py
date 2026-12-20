@@ -15,6 +15,7 @@ from .circuits import (
 from .drivers import (
     DriverDefinition,
     DriverSimulationSettings,
+    HorizontalSymmetry,
     Polarity,
     ProjectDriver,
     ThieleSmallParameters,
@@ -43,6 +44,7 @@ __all__ = [
     "DriverElement",
     "DriverPolarity",
     "DriverSimulationSettings",
+    "HorizontalSymmetry",
     "ImpedanceMeasurement",
     "Inductor",
     "MeasurementMetadata",
