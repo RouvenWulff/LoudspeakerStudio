@@ -52,8 +52,12 @@ def desktop_resources() -> None:
         if edit.text() != "aÜ音":
             raise RuntimeError("Clipboard")
     dialog = QFileDialog()
+    # The Windows shell has no selection until its modal dialog is opened.
+    # Exercise Qt's widget backend here and check shell integration on a desktop.
+    dialog.setOption(QFileDialog.Option.DontUseNativeDialog)
     dialog.selectFile("Übertragung.lss")
-    if not dialog.selectedFiles()[0].endswith("Übertragung.lss"):
+    selection = dialog.selectedFiles()
+    if len(selection) != 1 or Path(selection[0]).name != "Übertragung.lss":
         raise RuntimeError("Unicode file selection")
     dialog.reject()
     if palette(False).shape != (256, 4):
