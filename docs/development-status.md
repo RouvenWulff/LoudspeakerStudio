@@ -1,5 +1,34 @@
 # Development status
 
+## 7.8-A · Windows x64 Alpha 2 maintenance
+
+[Alpha 1](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.1)
+shipped from `3f24449`. Its tag, five assets and local evidence remain
+the baseline. The owner confirmed startup on Windows 11 and accepted the
+runtime update dialog. The later README change at `12db06b` is retained.
+
+Alpha 2 (`0.1.0a2`) changes one default and one information label.
+[Disconnect on move](schematic-editor.md) applies when no valid local
+choice exists. Keep both stored values and Alt/Option inversion. The
+[automatic symmetry message](measurement-import.md#horizontal-symmetry)
+uses one compact label with an accessible explanation. Visibility logic,
+movement algorithms, numerical methods, tolerances and project schemas
+remain unchanged.
+
+Intel macOS 15.5 with Python 3.13.3 and Qt 6.12.1 passed all 2,901
+offscreen tests with warnings treated as errors. Focused checks passed
+64 cases and another 28 at each of 125%, 150% and 200%. Six separate
+processes confirmed both choices and no write on a fresh startup. Local
+smoke, runtime policy, Ruff, strict mypy, dependency, documentation and
+workflow checks passed.
+
+The [Windows pipeline](windows-alpha.md) now checks the movement preference
+and exercises both refinements in the extracted build. Keep the updated
+internal checklist and verification records outside the public uploads.
+Use the exact verified commit for `v0.1.0-alpha.2`. Windows 10, native
+Alpha 2 acceptance, private C5 data, independent scientific comparisons
+and long-session observation remain outstanding.
+
 ## Alpha 1 handover · icon and planning reference
 
 Start with [AGENTS.md](../AGENTS.md) and [project context](project-context.md)

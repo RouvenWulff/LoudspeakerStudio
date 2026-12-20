@@ -420,11 +420,12 @@ window behavior, display scaling or other OS versions.
 LoudspeakerStudio is currently in early development.
 
 The owner [accepted 7.5-A and B](docs/phase-75-acceptance.md) on Apple
-Silicon macOS. Ordinary feature development is frozen for the external
-Alpha. [Windows x64 preparation](docs/windows-alpha.md) targets a portable
-0.1.0 Alpha 1. See the [German tester guide](docs/windows-alpha-de.md)
-and [roadmap and backlog](docs/product-vision.md). The distribution
-target does not establish desktop compatibility or release availability.
+Silicon macOS. [Alpha 1](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.1)
+is the first public Windows x64 pre-release. The [Alpha 2 build](docs/windows-alpha.md)
+defaults to **Disconnect on move** while preserving existing choices and
+uses a compact horizontal symmetry notice. See [releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
+for available downloads, the [German guide](docs/windows-alpha-de.md) for
+setup and the [roadmap](docs/product-vision.md) for future work.
 
 With Measurement Cursor off, rest on a highlighted
 curve for about 550 ms for [curve identification](docs/ui-design-guidelines.md#delayed-curve-identification).

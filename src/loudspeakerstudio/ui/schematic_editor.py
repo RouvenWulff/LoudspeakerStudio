@@ -343,7 +343,7 @@ class EditorView(SchematicView):
         self.wires: set[UUID] = set()
         self.completed_click: QPoint | None = None
         self.before_waypoint: tuple[QPoint, tuple[Point, ...]] | None = None
-        self.disconnect_mode = False
+        self.disconnect_mode = True
         self.start: Target | Point | None = None
         self.open_start = False
         self.hover: Target | SymbolItem | UUID | None = None

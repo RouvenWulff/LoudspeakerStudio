@@ -17,6 +17,11 @@
   available for comparison during edits. Preserve local [export preferences](../export.md#impedance-annotations).
   On screen one switch controls both impedance extrema. Export retains
   separate choices. All start enabled.
+- **Implemented in Alpha 2.** [Movement](../schematic-editor.md) defaults
+  to Disconnect on move. Preserve both saved choices and keep temporary
+  Alt/Option inversion local to the drag. The [automatic symmetry notice](../measurement-import.md#horizontal-symmetry)
+  uses neutral secondary text to distinguish an assumption from an error.
+  Keep the explanation in its tooltip and accessible description.
 - **Approved concept.** [Enclosure V3](../design-studies/enclosure/README.md)
   pairs direct manipulation with numeric entry and linked views. Final
   internal labels and navigation require review before implementation.

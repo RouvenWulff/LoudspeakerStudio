@@ -150,6 +150,7 @@ def test_insert(window: MainWindow, mode: str, offset: int) -> None:
     s.connect_wire(a, b)
     button = v.canvas.tools.buttons[Tool.C]
     if mode == "move":
+        v.canvas.tools.modes[False].click()
         s.place_symbol(Tool.C, (9, 8))
     old = s.project
     result = s.simulation.current
@@ -240,6 +241,7 @@ def test_marquee(window: MainWindow, zoom: float, reverse: bool) -> None:
 
 @pytest.mark.parametrize("mode", ["normal", "option", "toolbar"])
 def test_drag_group(window: MainWindow, mode: str) -> None:
+    window.crossover.canvas.tools.modes[False].click()
     s = window.session
     v = window.crossover.canvas.view
     port = v.viewport()
@@ -361,6 +363,7 @@ def test_crossing_and_wire_delete(window: MainWindow) -> None:
 
 
 def test_ground_label_and_modifier_switch(window: MainWindow) -> None:
+    window.crossover.canvas.tools.modes[False].click()
     s = window.session
     v = window.crossover.canvas.view
     port = v.viewport()

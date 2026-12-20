@@ -1,4 +1,4 @@
-# LoudspeakerStudio 0.1.0 Alpha 1 für Windows x64
+# LoudspeakerStudio 0.1.0 Alpha 2 für Windows x64
 
 ## Start
 
@@ -19,7 +19,7 @@ Bei einer weiterhin angezeigten Fehlermeldung notiere bitte ihren Wortlaut.
 
 1. Vergleiche die SHA-256-Prüfsumme der ZIP-Datei mit der vom Herausgeber.
    In PowerShell im Downloadordner genügt dafür
-   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.1-Windows-x64.zip`.
+   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.2-Windows-x64.zip`.
 2. Entpacke die komplette ZIP-Datei in einen eigenen Ordner. Lass den
    Unterordner `app` samt `_internal` neben `LoudspeakerStudio.exe` unverändert.
 3. Starte `LoudspeakerStudio.exe`. Die Alpha ist unsigniert. Falls Windows
@@ -53,7 +53,8 @@ ist zusammen mit dem Programm erhältlich.
   Zeitreferenz, bevor du den Import bestätigst.
 - **Horizontal Symmetry** steht bei neuen Treibern auf **Automatic**.
   Sind nur positive Seitenwinkel vorhanden, weist **ⓘ Horizontal symmetry
-  assumed** auf die Spiegelung hin. Ein echter negativer Winkel beendet
+  assumed** auf die Spiegelung hin. Die Erklärung steht im Tooltip und
+  ist für Bildschirmleser verfügbar. Ein echter negativer Winkel beendet
   sie. **Enabled** ergänzt fehlende Gegenrichtungen. **Disabled** schaltet
   die Spiegelung dieses Treibers aus. Vertikale Messungen bleiben unabhängig.
   Die Dateiliste zeigt nur Originale. Bei asymmetrischem Aufbau die
@@ -66,6 +67,10 @@ ist zusammen mit dem Programm erhältlich.
   oder mit R, L, C, G und D. Ein Rechtsklick dreht die Vorschau. Ordne
   jedem Lautsprechersymbol den passenden Treiber zu. Verbinde die
   Anschlüsse mit Leitungen und prüfe offene Enden und Rückleiter.
+- **Disconnect on move** ist ab Alpha 2 voreingestellt. Beim Verschieben
+  bleiben externe Leitungen am Trennpunkt zurück. Mit **Keep connections**
+  passen sich die Leitungen an. Eine gespeicherte Auswahl bleibt erhalten.
+  **Alt** kehrt den Modus nur während des Verschiebens um.
 - Wähle ein Bauteil. Ändere Werte in **Component Properties** mit dem
   Mausrad oder den Pfeiltasten. Bestätige eine Eingabe mit Enter.
   **Edit → Undo** und **Redo** machen Änderungen rückgängig oder stellen

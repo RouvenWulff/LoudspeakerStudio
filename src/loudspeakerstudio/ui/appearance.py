@@ -54,6 +54,16 @@ def title_font(*, brand: bool = False) -> QFont:
     return font
 
 
+def secondary_font() -> QFont:
+    """Use the compact driver detail size without changing the system face."""
+    font = QApplication.font()
+    if font.pointSizeF() > 0:
+        font.setPointSizeF(max(1, font.pointSizeF() - 1))
+    elif font.pixelSize() > 0:
+        font.setPixelSize(max(1, font.pixelSize() - 1))
+    return font
+
+
 def header_height() -> int:
     """Size the version controls and panel headers for the current system font."""
     return max(28, QFontMetrics(title_font()).height() + 10)

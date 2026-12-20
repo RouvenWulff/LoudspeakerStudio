@@ -43,7 +43,7 @@ def test_toolbar(window: MainWindow, theme: Theme) -> None:
         "Disconnect on move",
     ]
     for detach, b in canvas.tools.modes.items():
-        assert b.isChecked() != detach
+        assert b.isChecked() == detach
         assert b.isVisible() and not b.icon().isNull()
         assert canvas.tools.rect().contains(b.geometry())
         assert b.accessibleName() in b.toolTip()

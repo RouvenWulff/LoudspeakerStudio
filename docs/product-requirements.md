@@ -408,7 +408,7 @@ bends. Shift adds the rectangle. Report counts for mixed selections.
 Delete, Backspace and the context menu remove eligible objects together.
 Protect voltage sources and retain project drivers and recordings.
 
-Group **Keep connections** (default) and **Disconnect on move** at the
+Group **Keep connections** and **Disconnect on move** (default) at the
 right of the toolbar. Alt (Option on macOS) temporarily reverses the mode.
 Apply both to symbols, wires and mixed groups. Preserve internal routes,
 relative positions, shared Ground and alternative paths. Adapt external

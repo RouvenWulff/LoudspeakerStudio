@@ -382,8 +382,9 @@ Keep the five component tools on the left in order. Let the gap after
 Driver expand and keep the two link buttons together at the right edge.
 Use 16-pixel icons in 28 × 28 logical pixel targets on the existing row.
 Distinguish the active mode with a muted fill and a one-pixel underline.
-Give both buttons accessible labels and tooltips. Start with **Keep connections**.
-**Disconnect on move** stays selected until changed. Alt (Option on macOS)
+Give both buttons accessible labels and tooltips. Start with **Disconnect on
+move** unless the user has selected **Keep connections**. Restore either
+saved choice without writing on startup. Alt (Option on macOS)
 temporarily reverses the mode. Name the effective action during the drag.
 Preview translated symbols and dashed paths over the original drawing.
 Use dashed amber rings at cuts and amber rings at newly open ends. Keep

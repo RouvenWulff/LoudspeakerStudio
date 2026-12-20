@@ -202,8 +202,7 @@ def test_offset_wire_reconnection(
     b = pin(s.place_symbol(Tool.C, (16, 5), 90))
     s.connect_wire(a, b)
     original = s.project.active_version
-    if not option:
-        QTest.mouseClick(v.canvas.tools.modes[True], LEFT)
+    QTest.mouseClick(v.canvas.tools.modes[not option], LEFT)
     mods = ALT if option else Qt.KeyboardModifier.NoModifier
     QTest.mousePress(port, LEFT, mods, grid(11, 3))
     QTest.mouseMove(port, grid(11, 11))

@@ -5,7 +5,7 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QMimeData, QSignalBlocker, QSize, Qt, Signal
-from PySide6.QtGui import QDragEnterEvent, QDropEvent, QKeyEvent
+from PySide6.QtGui import QDragEnterEvent, QDropEvent, QKeyEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFileDialog,
@@ -35,7 +35,15 @@ from loudspeakerstudio.models import (
 )
 from loudspeakerstudio.simulation.directional import horizontal_mirrors
 
-from .appearance import DARK, HANDLE_WIDTH, ICON_SIZE, Theme, header_height, symbol
+from .appearance import (
+    DARK,
+    HANDLE_WIDTH,
+    ICON_SIZE,
+    Theme,
+    header_height,
+    secondary_font,
+    symbol,
+)
 from .dropdown import Dropdown
 from .measurement_plots import MeasurementDiagram, swatch
 
@@ -129,15 +137,16 @@ class _Inventory(QWidget):
             row.addWidget(label, 1)
             row.addWidget(self.symmetry)
             layout.addLayout(row)
-            self.assumption = QLabel(
-                "ⓘ Horizontal symmetry assumed\n"
-                "Negative angles are mirrored from positive measurements."
-            )
-            self.assumption.setWordWrap(True)
+            explanation = "Negative angles are mirrored from positive measurements."
+            self.assumption = QLabel("ⓘ Horizontal symmetry assumed")
+            self.assumption.setToolTip(explanation)
+            self.assumption.setAccessibleDescription(explanation)
+            self.assumption.setFont(secondary_font())
             self.assumption.setContentsMargins(6, 0, 6, 3)
             self.assumption.setSizePolicy(
                 QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
             )
+            self.assumption.setWordWrap(True)
             self.assumption.hide()
             layout.addWidget(self.assumption)
         self.empty = QLabel()
@@ -376,16 +385,23 @@ class DriverMeasurements(QWidget):
             for page in self.pages:
                 with QSignalBlocker(page.table):
                     page.populate(target, self.theme)
-        # Reserve wrap space only while the automatic assumption is shown.
-        hint = self.pages[0].assumption
-        extra = 0 if hint.isHidden() else 4 * hint.fontMetrics().lineSpacing()
-        self.tabs.setMinimumHeight(5 * header_height() + 16 + extra)
+        self._size_inventory()
         self._display()
         self.impedance.display(
             Group.IMPEDANCE,
             target.records(Group.IMPEDANCE) if target else {},
             frozenset(),
         )
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        self._size_inventory()
+
+    def _size_inventory(self) -> None:
+        # Keep room for exactly the lines needed at the current splitter width.
+        hint = self.pages[0].assumption
+        extra = 0 if hint.isHidden() else hint.heightForWidth(self.width())
+        self.tabs.setMinimumHeight(5 * header_height() + 16 + extra)
 
     def _display(self) -> None:
         """Impedance is independent of the last visible acoustic inventory."""
@@ -541,7 +557,7 @@ class DriverMeasurements(QWidget):
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
-        self.pages[0].assumption.setStyleSheet(f"color: {theme.accent}")
+        self.pages[0].assumption.setStyleSheet(f"color: {theme.muted}")
         for page in self.pages:
             page.color_keys(theme)
             for icon, button in page.buttons.items():

@@ -284,11 +284,15 @@ preview until release. **Alt** (**Option** on macOS) temporarily reverses
 the selected mode. The preview names the effective action. Release the
 modifier to return to the selected mode. The toolbar remembers either
 choice on this computer across restarts, projects, versions, workspace
-and theme changes and Reset Diagram Layout. Missing or unknown settings
-use **Keep connections**. Changing the mode leaves the project, wiring
-and simulation untouched.
+and theme changes and Reset Diagram Layout. **Disconnect on move** is the
+factory default, including for missing or unrecognized settings and editors
+without local storage. Both existing choices remain valid. Opening the
+editor leaves `schematic/movementMode` untouched. Clicking a mode saves
+`keep` or `disconnect` immediately, even when confirming the default.
+Neither selecting a mode nor holding a modifier changes project data or
+triggers simulation.
 
-- **Keep connections** is the default. Internal routes travel with the group.
+- **Keep connections** moves internal routes with the group.
   External wires adjust locally. Separating directly attached pins can
   produce a real wire. Drag a wire across its direction to offset it between
   fixed ends. A straight wire with both ends fixed cannot slide lengthwise.

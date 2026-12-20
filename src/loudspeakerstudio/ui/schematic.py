@@ -57,9 +57,12 @@ class SchematicCanvas(QWidget):
         self.view = EditorView(self)
         if settings is not None:
             mode = settings.value(_MOVEMENT_MODE)
-            self.view.disconnect_mode = isinstance(mode, str) and mode == "disconnect"
+            if isinstance(mode, str) and mode in ("keep", "disconnect"):
+                self.view.disconnect_mode = mode == "disconnect"
         self.tools = ComponentBar(self.view)
-        self.tools.modes[True].toggled.connect(self._remember_mode)
+        # A click also records an explicit choice of the already active default.
+        for button in self.tools.modes.values():
+            button.clicked.connect(self._remember_mode)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -82,11 +85,11 @@ class SchematicCanvas(QWidget):
         self._key: tuple[object, ...] = ()
         self.view.scene().selectionChanged.connect(self._selection)
 
-    def _remember_mode(self, disconnect: bool) -> None:
+    def _remember_mode(self) -> None:
         # A modifier only changes the current drag, never this toolbar choice.
         if self.settings is not None:
             self.settings.setValue(
-                _MOVEMENT_MODE, "disconnect" if disconnect else "keep"
+                _MOVEMENT_MODE, "disconnect" if self.view.disconnect_mode else "keep"
             )
 
     def style_wire(self, uid: UUID) -> None:

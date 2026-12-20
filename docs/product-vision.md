@@ -120,15 +120,18 @@ projects, measurements, reports or telemetry.
   licenses and attribution. Use the [German guide](windows-alpha-de.md).
   Include an example only when suitable authorized data is available.
   A new demonstration project is optional for Alpha 1.
-- **7.7-C Publication.** Target **20 December 2026** for 0.1.0 Alpha 1,
-  conditional on validation, packaging and distribution clearance.
-  The intended tag is `v0.1.0-alpha.1`. Invite experienced designers to develop a
+- **7.7-C Publication.** [Alpha 1](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.1)
+  was published on 20 December 2026 at `3f24449`.
+  Invite experienced designers to develop a
   real crossover with their projects and measurements, reproduce existing
   designs where useful and compare with familiar tools. Ask for unexpected
   scientific results, usability issues and missing capabilities. The full
   internal acceptance checklist is optional for testers.
 
 ### 7.8 — Alpha maintenance and feedback
+
+**7.8-A** prepares Alpha 2 with the new default movement mode and compact
+symmetry notice. Preserve saved choices and the existing scientific scope.
 
 At publication, tag the tested revision as the stable Alpha reference.
 Keep feature work isolated where appropriate. Base maintenance fixes on

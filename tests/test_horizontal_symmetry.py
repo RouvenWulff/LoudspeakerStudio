@@ -8,6 +8,7 @@ from zipfile import ZipFile
 import numpy as np
 import pytest
 from numpy.testing import assert_array_equal
+from PySide6.QtGui import QAccessible, QColor
 from pytestqt.qtbot import QtBot
 from test_comparison import wait
 from test_component_properties import show
@@ -223,6 +224,61 @@ def test_import_history_and_persistence(tmp_path: Path) -> None:
         s.open_project(path)
         assert driver().settings.horizontal_symmetry is mode
         assert not s.modified
+
+
+def test_compact_assumption_coverage(qtbot: QtBot, tmp_path: Path) -> None:
+    s = ProjectSession()
+    uid = s.add_driver()
+    w = show(qtbot, s)
+    w.drivers_button.click()
+    measurements = w.drivers.measurements
+    page = measurements.pages[0]
+    hint = page.assumption
+    assert hint.isHidden()
+    baseline = measurements.tabs.minimumHeight()
+
+    def import_angle(angle: int) -> None:
+        path = tmp_path / f"H_{angle}.frd"
+        path.write_text("20 88 17\n20000 82 -45\n")
+        s.import_measurements(
+            ImportPlan(s.measurement_target(uid), Group.HORIZONTAL, [path])
+        )
+        w.drivers.refresh(uid)
+
+    import_angle(15)
+    explanation = "Negative angles are mirrored from positive measurements."
+    assert hint.text() == "ⓘ Horizontal symmetry assumed"
+    assert hint.toolTip() == explanation
+    interface = QAccessible.queryAccessibleInterface(hint)
+    assert interface and interface.text(QAccessible.Text.Description) == explanation
+    assert hint.font().pointSizeF() < page.font().pointSizeF()
+    w.resize(1600, 1000)
+    for theme in (DARK, LIGHT):
+        w.apply_theme(theme)
+        qtbot.wait(30)
+        assert hint.isVisible()
+        assert hint.palette().color(hint.foregroundRole()) == QColor(theme.muted)
+        assert hint.heightForWidth(hint.width()) <= hint.fontMetrics().height() + 4
+        assert measurements.tabs.minimumHeight() == baseline + hint.heightForWidth(
+            measurements.width()
+        )
+        assert hint.grab().devicePixelRatio() == hint.devicePixelRatioF()
+    # Force the label narrower than a single line even on a large desktop.
+    hint.setFixedWidth(
+        hint.fontMetrics().horizontalAdvance("ⓘ Horizontal symmetry") + 12
+    )
+    qtbot.wait(30)
+    assert hint.heightForWidth(hint.width()) > hint.fontMetrics().height() + 4
+    assert hint.height() >= hint.heightForWidth(hint.width())
+    import_angle(-30)
+    assert hint.isHidden() and measurements.tabs.minimumHeight() == baseline
+    s.remove_measurements(s.measurement_target(uid), frozenset({1}))
+    w.drivers.refresh(uid)
+    assert hint.isVisible()
+    for mode in (Mode.ENABLED, Mode.DISABLED, Mode.AUTOMATIC):
+        s.set_horizontal_symmetry(uid, mode)
+        w.drivers.refresh(uid)
+        assert hint.isVisible() == (mode is Mode.AUTOMATIC)
 
 
 def test_driver_control_reference_and_export(qtbot: QtBot) -> None:

@@ -80,8 +80,9 @@ def exercise(root: Path) -> None:
                     [82, 82],
                     [0, 0],
                     plane=MeasurementPlane.HORIZONTAL,
-                    angle_deg=0,
+                    angle_deg=angle,
                 )
+                for angle in (0, 15)
             ],
             impedance_measurement=ImpedanceMeasurement([20, 20000], [8, 8], [0, 0]),
         )
@@ -104,6 +105,25 @@ def exercise(root: Path) -> None:
     window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
     window.show()
     try:
+        canvas = window.crossover.canvas
+        if (
+            not canvas.view.disconnect_mode
+            or not canvas.tools.modes[True].isChecked()
+            or canvas.tools.modes[False].isChecked()
+            or window.files.settings.contains("schematic/movementMode")
+        ):
+            raise RuntimeError("Fresh movement preference")
+        window.drivers_button.click()
+        hint = window.drivers.measurements.pages[0].assumption
+        if (
+            not hint.isVisible()
+            or hint.text() != "ⓘ Horizontal symmetry assumed"
+            or hint.toolTip()
+            != "Negative angles are mirrored from positive measurements."
+            or hint.accessibleDescription() != hint.toolTip()
+        ):
+            raise RuntimeError("Horizontal symmetry information")
+        window.workspace.click()
         limit = monotonic() + 30
         c = window.results
         while c.busy or c.maps.busy or c.overlays.running:

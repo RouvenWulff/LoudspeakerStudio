@@ -53,6 +53,7 @@ def test_direct_preview(window: MainWindow, mode: str, tool: Tool, offset: int) 
     button = v.canvas.tools.buttons[tool]
     local = button.mapFromGlobal(port.mapToGlobal(target))
     if mode == "move":
+        v.canvas.tools.modes[False].click()
         s.place_symbol(tool, (15, 9))
     before = s.project
     for cancel in (True, False):
@@ -472,8 +473,7 @@ def test_return_to_open_ends(
     original = s.project.active_version.circuit
     geometry = paths(s)
     mods = ALT if option else Qt.KeyboardModifier.NoModifier
-    if not option:
-        QTest.mouseClick(v.canvas.tools.modes[True], LEFT)
+    QTest.mouseClick(v.canvas.tools.modes[not option], LEFT)
     QTest.mousePress(port, LEFT, mods, grid(10, 3))
     QTest.mouseMove(port, grid(10, 9))
     QTest.mouseRelease(port, LEFT, mods, grid(10, 9))
@@ -582,8 +582,8 @@ def test_right_aligned_movement_switch(window: MainWindow, theme: Theme) -> None
             assert button.width() >= 28 and button.height() >= 28
             assert button.isVisible() and bar.rect().contains(button.geometry())
             assert "Alt/Option" in button.toolTip()
-        assert keep.isChecked() and not cut.isChecked()
-        for button in (cut, cut, keep):
+        assert cut.isChecked() and not keep.isChecked()
+        for button in (keep, keep, cut):
             QTest.mouseClick(button, LEFT)
             assert button.isChecked() and keep.isChecked() != cut.isChecked()
             assert canvas.view.disconnect_mode == cut.isChecked()

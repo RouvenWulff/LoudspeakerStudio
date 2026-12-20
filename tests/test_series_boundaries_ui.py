@@ -32,8 +32,8 @@ def test_boundary_preview(window: MainWindow, theme: Theme, mode: str) -> None:
     end = endpoint(s, (13, 4))
     moving = mode in ("move", "disconnect")
     existing = s.place_symbol(Tool.C, (11, 13)) if moving else None
-    if mode == "disconnect":
-        QTest.mouseClick(view.canvas.tools.modes[True], LEFT)
+    if moving:
+        QTest.mouseClick(view.canvas.tools.modes[mode == "disconnect"], LEFT)
     before = s.project
     result = s.simulation.current
     target = grid(11, 9) + QPoint(-6, 5)

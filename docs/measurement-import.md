@@ -12,8 +12,9 @@ assignments. A duplicated driver receives an independent copy.
 
 - **Automatic** is the default for new drivers. With a uniquely assigned
   positive horizontal direction and no negative horizontal direction, the
-  page shows **ⓘ Horizontal symmetry assumed** and “Negative angles are
-  mirrored from positive measurements.” A single real negative direction
+  page shows **ⓘ Horizontal symmetry assumed** in smaller, muted text.
+  Its tooltip and accessible description read “Negative angles are mirrored
+  from positive measurements.” A single real negative direction
   stops all automatic reflection. Removing the last one restores it.
 - **Enabled** fills missing opposite directions from either side. An
   actual recording always wins, even when the pair disagrees.

@@ -1,9 +1,14 @@
-# Windows x64 Alpha 1 preparation
+# Windows x64 Alpha 2 distribution
 
-The [roadmap](product-vision.md#standalone-external-alpha) limits the first
-package to Windows x64. Publication, a release tag, signing and changes to
-the existing CI matrix are outside this preparation. No measured example
-project is tracked for redistribution. The [German tester guide](windows-alpha-de.md)
+[Alpha 1](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.1)
+remains at `3f24449`. Keep its artifacts and records intact. Alpha 2
+uses `0.1.0a2`, display version `0.1.0 Alpha 2` and Windows version
+`0.1.0.2` in both executables. Tag only the verified build revision as
+`v0.1.0-alpha.2`. Publish the Windows ZIP together with its complete
+revision-specific source ZIP, both SHA-256 files and README-DE.md as a
+pre-release. Keep internal acceptance and verification records separate.
+See the [roadmap](product-vision.md#standalone-external-alpha).
+No measured example project is tracked for redistribution. The [German tester guide](windows-alpha-de.md)
 uses designers' own data. Keep the synthetic smoke fixture internal.
 
 ## Native startup and prerequisites
@@ -14,7 +19,8 @@ Event Viewer identified System32 MSVCP140.dll 14.34.31931.0 at offset
 0x13008. The previous runner used 14.52.37029. Installing the current
 official x64 package enabled normal startup and a successful owner UI
 check with **the same previous binary**. This strongly implicates the
-outdated runtime. The new launcher still needs the two [VM checks](ersttest-de.md).
+outdated runtime. For Alpha 1 the owner subsequently confirmed Windows 11 startup
+and accepted the runtime update dialog. Repeat native checks for Alpha 2.
 
 The Windows loader resolves imports before entry. PyInstaller then
 loads CPython. Importing the desktop entry module can load Qt, NumPy
@@ -196,8 +202,9 @@ corresponding Git snapshot for the source companion. Keep the approved
 input ZIP outside the repository.
 
 Local configuration and simulated resource tests cannot certify the
-compiled executables or shell rendering. A new approved Windows build
-and [owner checks, section F](ersttest-de.md) are required.
+compiled executables or shell rendering. Check the extracted executable
+resources on the runner and repeat the [native icon checks](ersttest-de.md)
+on the target desktop with each build.
 
 ## Manual Windows build
 
@@ -220,12 +227,15 @@ and [owner checks, section F](ersttest-de.md) are required.
    executable with only system search paths, no Python or developer
    environment and a 120-second timeout. The [smoke test](../tools/windows/smoke.py)
    starts native Qt with a hidden window, synthetic project and private
-   INI file, checks SciPy and NumPy, saves and reloads, waits for diagrams,
-   checks electrical and acoustic results, renders PNG, PDF and BOM, then
+   INI file, checks SciPy and NumPy, saves and reloads, checks the fresh
+   toolbar and movement mode, opens Drivers to verify the compact symmetry
+   label, tooltip and accessible description, returns to Crossover,
+   waits for diagrams, checks electrical and acoustic results, renders
+   PNG, PDF and BOM, then
    closes. Require exit zero and the expected frozen identity and platform.
    Then require successful visible startup through the same outer executable.
 5. Download the outer windows-alpha-build artifact. Extract its inner
-   `LoudspeakerStudio-0.1.0-alpha.1-Windows-x64.zip`, adjacent .sha256
+   `LoudspeakerStudio-0.1.0-alpha.2-Windows-x64.zip`, adjacent .sha256
    and build.json. Match the revision to the approved commit and compare
    the checksum before desktop tests. A checksum alone cannot authenticate
    an unsigned build.
@@ -260,7 +270,7 @@ and [owner checks, section F](ersttest-de.md) are required.
   repository inaccessible to recipients. Include any missing copyright
   notices and runtime terms before providing the package to testers.
 - **Known limitations.** No signing configuration was found in the repository.
-  The planned Alpha is unsigned. Keep Windows security protections enabled.
+  The Alpha is unsigned. Keep Windows security protections enabled.
   Signing and other platform packages are separate future decisions.
 
 ## Desktop redistribution build

@@ -274,7 +274,9 @@ No private data is distributed with the project.
 ## Movement preference
 
 The [two toolbar choices](schematic-editor.md) use the existing window
-settings. Missing and unsupported values select Keep connections.
+settings. At this checkpoint, missing and unsupported values selected
+Keep connections. [Alpha 2](schematic-editor.md) changes the fallback
+to Disconnect on move and preserves both explicit preferences.
 Three separate Offscreen processes sharing only an isolated INI restored
 Keep, Disconnect and Keep in sequence. [Wired drag tests](../tests/test_movement_preference.py)
 exercise the resulting connections in both modes and their inversions.
