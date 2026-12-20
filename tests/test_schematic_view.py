@@ -413,6 +413,29 @@ def test_scroll_and_zoom_clamp_each_axis(qtbot: QtBot) -> None:
         assert view.mapToScene(QPoint()) == QPointF()
 
 
+@pytest.mark.parametrize("scale", [0.225, 0.99999999999999, 1.00000000000001])
+def test_fractional_scroll_stays_inside_negative_bounds(
+    qtbot: QtBot, scale: float
+) -> None:
+    view = SchematicView()
+    qtbot.addWidget(view)
+    view.show()
+    QApplication.processEvents()
+    # These limits expose rounding in the split scroll/transform inverse
+    # independently of the installed font and symbol label widths.
+    view.setSceneRect(-295, -292, 100000, 100000)
+    view.zoom(QPoint(90, 80), scale / view.transform().m11())
+    _scroll(view, QPoint(10000, 10000), QPoint(), Qt.ScrollPhase.ScrollUpdate)
+    limits = view.sceneRect().topLeft()
+    for origin in (
+        view.mapToScene(QPoint()),
+        view.viewportTransform().inverted()[0].map(QPointF()),
+    ):
+        margin = origin - limits
+        assert 0 <= margin.x() * scale < 1.001
+        assert 0 <= margin.y() * scale < 1.001
+
+
 def test_large_negative_drawing_remains_reachable(qtbot: QtBot) -> None:
     from loudspeakerstudio.dev_schematic import example
     from loudspeakerstudio.ui.schematic import SchematicCanvas

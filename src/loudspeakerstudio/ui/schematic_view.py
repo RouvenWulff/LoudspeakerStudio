@@ -124,13 +124,25 @@ class SchematicView(QGraphicsView):
             area.setTop(min(area.top(), target.y() / scale))
             self.setSceneRect(area)
 
+        # Qt can classify a near-unit scale as a translation and invert
+        # it without scaling. Use the same classification at the boundary.
+        unit = QTransform(scale, 0, 0, scale, 0, 0).isIdentity()
+
         def limit(edge: float) -> float:
-            # The inverse transform must stay inside the editable area even
-            # when a negative bound rounds outward by one floating-point step.
+            # mapToScene inverts the fractional translation separately from
+            # the integer scrollbar. Both it and the combined viewport
+            # transform must round inside the editable area.
             value = edge * scale
-            if value * (1 / scale) < edge:
-                return nextafter(value, inf)
-            return value
+            if unit:
+                return max(edge, value)
+            inverse = 1 / scale
+            while True:
+                scroll = QPointF(value, 0).toPoint().x()
+                residual = scroll - value
+                mapped = scroll * inverse - residual * inverse
+                if mapped >= edge and value * inverse >= edge:
+                    return value
+                value = nextafter(value, inf)
 
         target.setX(max(limit(area.left()), target.x()))
         target.setY(max(limit(area.top()), target.y()))

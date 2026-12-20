@@ -39,6 +39,15 @@ at minimum and 1500 px window widths, plus unconditional centering at
 2400 px. Retain the one-pixel tolerance and verify exact placement at
 the available edge when the center is occupied. No product layout changes.
 
+After the font correction, Ubuntu passed and Windows exposed a rounding
+defect at the negative scroll limit. At 0.225 scale the viewport corner
+could fall outside the drawing by one floating-point step. The regression
+reproduced locally without relying on platform fonts. Check the combined
+transform and the separate inverse of scrollbar and translation at
+the limit, including near-unit scales Qt treats as translations. Preserve
+the original bounds and tolerance. Local viewport, zoom and movement
+tests passed 96 cases. This affects viewport positioning only.
+
 The [Windows pipeline](windows-alpha.md) now checks the movement preference
 and exercises both refinements in the extracted build. Keep the updated
 internal checklist and verification records outside the public uploads.
