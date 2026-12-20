@@ -39,6 +39,7 @@ windows-build = [
 
 [tool.pytest.ini_options]
 qt_api = "pyside6"
+pythonpath = ["tools"]
 addopts = "--strict-config --strict-markers"
 
 [tool.ruff]
@@ -51,4 +52,5 @@ select = ["E", "F", "I", "UP"]
 [tool.mypy]
 python_version = "3.13"
 strict = true
+mypy_path = ["tools"]
 exclude = ['^\.venv/']

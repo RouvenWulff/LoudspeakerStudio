@@ -1,0 +1,278 @@
+"""Manual release entry points. Run from a clean GitHub Actions checkout."""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+from pathlib import Path
+from typing import Any
+from zipfile import ZipFile
+
+from .package import APP, HERE, Target, digest, inventory, require
+
+REPO = "RouvenWulff/LoudspeakerStudio"
+API = f"repos/{REPO}/"
+OUT = Path("release-files")
+PLATFORMS = ("macos-26-intel", "macos-26", "windows-2025")
+SHARDS = ("1", "2")
+type Record = dict[str, Any]
+
+
+def api(path: str, method: str = "GET", data: Record | None = None) -> Any:
+    command = ["gh", "api", API + path, "--method", method]
+    if data:
+        command.extend(["--input", "-"])
+    return json.loads(
+        subprocess.check_output(
+            command, input=json.dumps(data).encode() if data else None
+        )
+    )
+
+
+def check_run(run: Record, t: Target, workflow: str, event: str) -> None:
+    require(
+        run["head_sha"] == t.revision
+        and run["head_branch"] == "main"
+        and run["head_repository"]["full_name"] == REPO
+        and run["event"] == event
+        and run["path"] == f".github/workflows/{workflow}.yml"
+        and run["conclusion"] == "success",
+        f"Missing successful {workflow} evidence for {t.revision}",
+    )
+
+
+def ci(t: Target, wait: bool = False) -> None:
+    for _ in range(90):
+        runs = api(
+            f"actions/workflows/ci.yml/runs?head_sha={t.revision}&branch=main&event=push"
+        )["workflow_runs"]
+        require(runs, "No push CI for this revision")
+        run = runs[0]
+        if run["status"] == "completed" or not wait:
+            check_run(run, t, "ci", "push")
+            jobs = api(f"actions/runs/{run['id']}/jobs?filter=latest")["jobs"]
+            expected = {
+                f"Python 3.13 ({os_name}, {part})"
+                for os_name in PLATFORMS
+                for part in SHARDS
+            }
+            require(
+                {
+                    j["name"]
+                    for j in jobs
+                    if j["conclusion"] == "success" and j["head_sha"] == t.revision
+                }
+                == expected
+                and len(jobs) == len(expected),
+                "Missing or failed platform partition",
+            )
+            print("Verified CI", run["html_url"])
+            return
+        time.sleep(30)
+    raise TimeoutError("CI did not finish in 45 minutes")
+
+
+def artifact(run: str, t: Target, prefix: str, dest: Path) -> None:
+    require(re.fullmatch("[1-9][0-9]*", run), "Invalid run ID")
+    records = api(f"actions/runs/{run}/artifacts")["artifacts"]
+    matches = [r for r in records if re.fullmatch(f"{prefix}-{run}-[0-9]+", r["name"])]
+    require(matches, "Missing artifact " + prefix)
+    record = max(matches, key=lambda r: r["id"])
+    require(
+        record["workflow_run"]["head_sha"] == t.revision and not record["expired"],
+        "Wrong or expired artifact",
+    )
+    path = Path(prefix + ".zip")
+    with path.open("wb") as stream:
+        subprocess.run(
+            ["gh", "api", API + f"actions/artifacts/{record['id']}/zip"],
+            stdout=stream,
+            check=True,
+        )
+    require(
+        "sha256:" + digest(path) == record["digest"],
+        "GitHub artifact checksum mismatch",
+    )
+    with ZipFile(path) as z:
+        names = inventory(z)
+        expected = (
+            t.files if dest == OUT else {t.binary, t.binary + ".sha256", "build.json"}
+        )
+        require(names == expected, "Incomplete artifact or unexpected files")
+        dest.mkdir()
+        for name in names:
+            with z.open(name) as src, (dest / name).open("xb") as dst:
+                shutil.copyfileobj(src, dst, 1024 * 1024)
+    print("Verified artifact", record["id"], record["digest"])
+
+
+def notes(t: Target) -> str:
+    return (
+        (HERE / "notes.md")
+        .read_text()
+        .format(
+            repo=REPO, tag=t.tag, revision=t.revision, windows=t.binary, source=t.source
+        )
+        .strip()
+    )
+
+
+def existing(t: Target, assets: dict[str, tuple[int, str]]) -> Record | None:
+    tags = api("git/matching-refs/tags/" + t.tag)
+    exact = [tag["object"]["sha"] for tag in tags if tag["ref"] == "refs/tags/" + t.tag]
+    matches = [r for r in api("releases?per_page=100") if r["tag_name"] == t.tag]
+    require(len(matches) <= 1, "Conflicting releases")
+    if not matches:
+        require(not exact, "Tag already exists without the matching release")
+        return None
+    r: Record = matches[0]
+    require(
+        r["prerelease"]
+        and r["target_commitish"] == t.revision
+        and r["name"] == APP + " " + t.display
+        and r["body"].replace("\r\n", "\n").strip() == notes(t),
+        "Conflicting existing release",
+    )
+    require(exact == [t.revision] or r["draft"] and not exact, "Conflicting tag")
+    found = {
+        a["name"]: (a["size"], a["digest"])
+        for a in r["assets"]
+        if a["state"] == "uploaded"
+    }
+    require(
+        len(found) == len(r["assets"]) and found.items() <= assets.items(),
+        "Unexpected/incomplete release asset. Inspect draft before retrying",
+    )
+    require(r["draft"] or found == assets, "Published inventory mismatch")
+    return r
+
+
+def publish(t: Target, assets: dict[str, tuple[int, str]]) -> None:
+    current = existing(t, assets)
+    if current is None:
+        current = api(
+            "releases",
+            "POST",
+            {
+                "name": APP + " " + t.display,
+                "tag_name": t.tag,
+                "target_commitish": t.revision,
+                "body": notes(t),
+                "draft": True,
+                "prerelease": True,
+                "make_latest": "false",
+            },
+        )
+    assert current is not None
+    if current["draft"]:
+        rid = current["id"]
+        uploaded = {a["name"] for a in current["assets"]}
+        for name in sorted(t.files - uploaded):
+            url = f"https://uploads.github.com/{API}releases/{rid}/assets?name={name}"
+            mime = "application/zip" if name.endswith(".zip") else "text/plain"
+            subprocess.run(
+                [
+                    "gh",
+                    "api",
+                    "--method",
+                    "POST",
+                    url,
+                    "-H",
+                    "Content-Type: " + mime,
+                    "--input",
+                    str(OUT / name),
+                    "--silent",
+                ],
+                check=True,
+            )
+        ready = existing(t, assets)
+        require(
+            ready
+            and ready["id"] == rid
+            and ready["draft"]
+            and len(ready["assets"]) == len(t.files),
+            "Incomplete draft",
+        )
+        ci(t)
+        api(
+            f"releases/{rid}",
+            "PATCH",
+            {
+                "draft": False,
+                "prerelease": True,
+                "make_latest": "false",
+                "target_commitish": t.revision,
+            },
+        )
+    public = existing(t, assets)
+    require(public and not public["draft"], "Verify published release")
+    assert public
+    for name in sorted(t.files):
+        url = f"https://github.com/{REPO}/releases/download/{t.tag}/{name}"
+        subprocess.run(
+            [
+                "curl",
+                "-fsSL",
+                "--retry",
+                "4",
+                "--retry-all-errors",
+                "--range",
+                "0-0",
+                "-o",
+                os.devnull,
+                url,
+            ],
+            check=True,
+        )
+    print(public["html_url"])
+
+
+def main(action: str) -> None:
+    env = os.environ
+    require(
+        env["GITHUB_REPOSITORY"] == REPO
+        and env["GITHUB_REF"] == "refs/heads/main"
+        and env["GITHUB_EVENT_NAME"] == "workflow_dispatch"
+        and env["GITHUB_SHA"] == env["REVISION"],
+        "Use trusted main at the requested revision",
+    )
+    t = Target(env["REVISION"], env["RELEASE_VERSION"])
+    run = env["GITHUB_RUN_ID"]
+    prior = env.get("REHEARSAL", "")
+    if action == "check":
+        require(
+            not prior
+            or env["PUBLISH"] == "true"
+            and re.fullmatch("[1-9][0-9]*", prior),
+            "Expected numeric rehearsal for promotion",
+        )
+        print(t.tag, t.revision, notes(t))
+    elif action == "ci":
+        ci(t, True)
+    elif action == "assemble":
+        build = Path("windows")
+        artifact(run, t, "windows-alpha-build", build)
+        t.prepare(build, OUT, Path("inputs/dependencies.zip"), run)
+        assets = t.verify(OUT, run)
+        require(
+            existing(t, assets) is None,
+            "Release already exists. Retry original publication instead",
+        )
+        print(assets)
+    elif action == "publish":
+        require(env["PUBLISH"] == "true", "Publication disabled")
+        if prior:
+            require(re.fullmatch("[1-9][0-9]*", prior), "Invalid rehearsal")
+            check_run(api("actions/runs/" + prior), t, "release", "workflow_dispatch")
+        ci(t)
+        artifact(prior or run, t, "verified", OUT)
+        publish(t, t.verify(OUT, prior or run))
+    else:
+        raise ValueError(action)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

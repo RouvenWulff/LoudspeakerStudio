@@ -12,12 +12,13 @@ permissions:
 
 jobs:
   checks:
-    name: Python 3.13 (${{ matrix.os }})
+    name: Python 3.13 (${{ matrix.os }}, ${{ matrix.part }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-26-intel, macos-26, windows-2025, ubuntu-24.04]
+        os: [macos-26-intel, macos-26, windows-2025]
+        part: [1, 2]
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,6 +28,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            .github/workflows/ci.yml
 
       - name: Create virtual environment
         shell: bash
@@ -67,13 +72,16 @@ jobs:
       - name: Run tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest
+        run: python -m tools.ci_tests ${{ matrix.part }}
 
       - name: Check lint rules
+        if: matrix.os == 'macos-26' && matrix.part == 1
         run: python -m ruff check .
 
       - name: Check formatting
+        if: matrix.os == 'macos-26' && matrix.part == 1
         run: python -m ruff format --check .
 
       - name: Check types
-        run: python -m mypy src tests
+        if: matrix.os == 'macos-26' && matrix.part == 1
+        run: python -m mypy --strict src tests tools

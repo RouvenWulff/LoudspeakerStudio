@@ -1,0 +1,38 @@
+{
+  "url": "https://github.com/RouvenWulff/LoudspeakerStudio/releases/download/v0.1.0-alpha.2/LoudspeakerStudio-Sources-aa1df3e1fc7f.zip",
+  "sha256": "cab5ee0fabc3b9dee0a37b4814888dd9d03b6eff0391afc27648b630f1d89b20",
+  "python": "3.13.17",
+  "packages": {
+    "PySide6": "6.12.1",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pyqtgraph": "0.14.0",
+    "colorama": "0.4.6",
+    "pyinstaller": "6.22.3",
+    "pyinstaller-hooks-contrib": "2026.9",
+    "shiboken6": "6.12.1",
+    "PySide6_Essentials": "6.12.1",
+    "PySide6_Addons": "6.12.1",
+    "PySide6_Pdf": "6.12.1.140"
+  },
+  "groups": {
+    "runtime": [
+      "PySide6==6.12.1",
+      "numpy==2.5.5",
+      "scipy==1.18.1",
+      "pyqtgraph==0.14.0"
+    ],
+    "windows-build": [
+      "pyinstaller==6.22.3",
+      "pyinstaller-hooks-contrib==2026.9",
+      "altgraph==0.17.5",
+      "packaging==26.4",
+      "pefile==2024.8.26",
+      "pywin32-ctypes==0.2.3",
+      "setuptools==80.9.0",
+      "colorama==0.4.6"
+    ]
+  },
+  "paths": "ac07dd339d773c31391f833337525abb38674c56852205320ff6bb3d40d59f83",
+  "native_and_licenses": "5e398f1c2a07ec334a8e3ae851b0de03b47cd844248ad318dc89bf3fcb08f2c1"
+}

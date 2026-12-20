@@ -235,6 +235,15 @@ LoudspeakerStudio is an offline-first desktop application.
 - Suggest a meaningful commit message after completing each development task.
 - Keep generated files, virtual environments and temporary files out of version control.
 
+### Release validation
+
+Use focused local tests during implementation. Run complete scientific
+validation for relevant implementation, numerical or architectural changes.
+For packaging an unchanged revision, verified complete push CI for that
+exact revision may replace a duplicate full local run. Keep independent
+Windows distribution and source checks. See [release gates](docs/alpha-release.md).
+Publishing still requires explicit authorization.
+
 ### Multi-computer sessions and handover
 
 - Start each session by reading [development status](docs/development-status.md)

@@ -1,5 +1,12 @@
 # Development status
 
+## 7.8-B · CI and release preparation
+
+Preserve the published Alpha 1 and Alpha 2 tags and assets. The new
+[release procedure](alpha-release.md) requires exact push CI, a verified
+Windows build and a matching source companion. Rehearse before first use.
+No branch protection or release settings changed.
+
 ## 7.8-A · Windows x64 Alpha 2 maintenance
 
 [Alpha 1](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.1)
@@ -22,7 +29,7 @@ processes confirmed both choices and no write on a fresh startup. Local
 smoke, runtime policy, Ruff, strict mypy, dependency, documentation and
 workflow checks passed.
 
-The first Windows validation of §0cf6b49§ passed 512 cases and failed
+The first Windows validation of `0cf6b49` passed 512 cases and failed
 the new compact label test. The complete label needed 18 pixels at a
 width of 713, exceeding the assumed 12 pixels plus four. Compare against
 the same label at ample width to account for platform font metrics.
