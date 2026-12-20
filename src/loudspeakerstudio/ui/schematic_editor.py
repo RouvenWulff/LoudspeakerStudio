@@ -327,6 +327,7 @@ class EditorView(SchematicView):
         super().__init__()
         self.canvas = canvas
         self.session: ProjectSession | None = None
+        self.stepping = False
         self.series = "E12"
         self.tool: Tool | None = None
         self.from_drag = False
@@ -1087,9 +1088,12 @@ class EditorView(SchematicView):
         ):
             return False
         try:
+            self.stepping = True
             self.session.step_component(owner, self.series, steps)
         except ValueError as exc:
             self.rejected.emit(str(exc))
+        finally:
+            self.stepping = False
         return True
 
     def wheelEvent(self, event: QWheelEvent) -> None:

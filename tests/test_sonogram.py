@@ -216,3 +216,27 @@ def test_coherent_interference_and_directivity(inverted: bool, absolute: bool) -
     assert result and result.total
     assert_array_equal(field.rows[15].level_db, result.total.level_db)
     assert_array_equal(field.rows[15].frequency_hz, result.total.frequency_hz)
+
+
+def test_batched_angles_match_individual_interpolation() -> None:
+    levels = [80.0, -np.inf, 123.234567890123]
+    field = Sonogram(
+        {
+            -15: row(-15, levels),
+            0: row(0, [80.0, 55.0, -np.inf]),
+            13: row(13, levels),
+            17: None,
+            20: row(20, levels),
+        },
+        15,
+    )
+    angles = np.linspace(-20, 25, 281)[::-1]
+    for normalized in (False, True):
+        actual = field.levels(HZ, angles, normalized=normalized, interpolate=True)
+        reference = np.vstack(
+            [
+                field.levels(HZ, np.array([a]), normalized=normalized, interpolate=True)
+                for a in angles
+            ]
+        )
+        assert_array_equal(actual, reference)

@@ -1,6 +1,7 @@
 """One running image batch and the current set of visible replacement requests."""
 
 import logging
+from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 
 import numpy as np
@@ -22,6 +23,7 @@ class SonogramJobs:
 
     def __init__(self, workspace: DiagramWorkspace) -> None:
         self.workspace = workspace
+        self.after_display: Callable[[], None] | None = None
         self.timer = QTimer(workspace)
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.poll)
@@ -132,7 +134,15 @@ class SonogramJobs:
 
     def switch(self, panel: SonogramDiagram) -> None:
         self.pending.pop(panel, None)
-        panel.clear_image("Preparing…")
+        # Keep a compatible live image until its replacement is available.
+        # Mode switches and incompatible inputs still withdraw it immediately.
+        if not (
+            panel.mode == "Current"
+            and panel.inspection.paused
+            and panel.field is None
+            and panel.current_field
+        ):
+            panel.clear_image("Preparing…")
         panel.field = None
         ref = self.reference.get(panel.plane)
         if panel.mode == "Current":
@@ -239,6 +249,8 @@ class SonogramJobs:
                     displayed[key] = panel
                 else:
                     panel.clear_image("Rendering failed")
+            if self.after_display:
+                self.after_display()
             self.running.clear()
             self._trim()
             self.resized()
@@ -255,6 +267,7 @@ class SonogramJobs:
 
     def shutdown(self) -> None:
         self.reference.clear()
+        self.after_display = None
         self.closed = True
         self.timer.stop()
         self.resize_timer.stop()

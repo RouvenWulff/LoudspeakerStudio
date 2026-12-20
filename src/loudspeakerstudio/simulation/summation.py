@@ -112,7 +112,9 @@ def _total(responses: Sequence[AcousticResponse]) -> AcousticTotal:
                 (values.imag, [a.imag for a in arrays]),
             ):
                 target[:] = np.fromiter(
-                    map(fsum, zip(*columns, strict=True)),
+                    # Convert the float64 columns once in C. Keep fsum and
+                    # the original order at every frequency, including nulls.
+                    map(fsum, zip(*(c.tolist() for c in columns), strict=True)),
                     dtype=np.float64,
                     count=hz.size,
                 )

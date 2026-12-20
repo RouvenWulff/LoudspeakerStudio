@@ -272,7 +272,7 @@ class Overlays:
         self.refresh()
 
     def refresh(self) -> None:
-        if self.closed:
+        if self.closed or not self.controller.active:
             return
         c = self.controller
         s = c.session

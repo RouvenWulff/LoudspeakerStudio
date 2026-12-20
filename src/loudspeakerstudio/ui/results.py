@@ -250,7 +250,8 @@ def _level_group(
 class TraceMenu[K, P: SolvedDiagram]:
     """A plot-local selection. Menu actions only change the rendering."""
 
-    def __init__(self, panel: P) -> None:
+    def __init__(self, panel: P, flush: Callable[[], None] = lambda: None) -> None:
+        self.flush = flush
         self.panel = panel
         self.button = _button(f"Choose visible {panel.accessibleName()} curves")
         self.directions: QActionGroup | None = None
@@ -416,6 +417,7 @@ class TraceMenu[K, P: SolvedDiagram]:
         self._selection_changed()
 
     def _selection_changed(self) -> None:
+        self.flush()
         self._menu_key = None
         if self.save_selection:
             self.save_selection(self.hidden)
@@ -474,10 +476,23 @@ class ResultsController:
         self.maps = SonogramJobs(diagrams)
         self.delays = DelayResults(diagrams)
         self.timer = QTimer(diagrams)
-        self.timer.setInterval(8)
+        self.timer.setInterval(3)
+        self.active = True
+        self.queued = False
+        self._coalesced = False
+        self._turn = QTimer(diagrams)
+        self._turn.setSingleShot(True)
+        self._turn.timeout.connect(self._finish_turn)
+        self._frame = QTimer(diagrams)
+        self._frame.setSingleShot(True)
+        self._frame.timeout.connect(self._advance)
+        self._aggregate = QTimer(diagrams)
+        self._aggregate.setSingleShot(True)
+        self._aggregate.timeout.connect(self._finish_spin)
+        self.maps.after_display = self._pause_intermediate
         self.timer.timeout.connect(self._publish)
         diagrams.destroyed.connect(self.live.shutdown)
-        self.busy = False
+        self._working = False
         self.generation = 0
         self._published: int | None = None
         self._context: tuple[object, ...] | None = None
@@ -544,7 +559,7 @@ class ResultsController:
             return
         if kind == Kind.SPL:
             assert isinstance(panel, ResultDiagram)
-            spl = TraceMenu[UUID | None, ResultDiagram](panel)
+            spl = TraceMenu[UUID | None, ResultDiagram](panel, self.flush)
             binding.spl = spl
             spl.hidden = prefs.drivers()
             spl.save_selection = prefs.save_hidden
@@ -555,13 +570,13 @@ class ResultsController:
             return
         assert isinstance(panel, TraceDiagram)
         if kind == Kind.PHASE:
-            phase = TraceMenu[UUID | None, TraceDiagram](panel)
+            phase = TraceMenu[UUID | None, TraceDiagram](panel, self.flush)
             binding.phase = phase
             phase.hidden = prefs.drivers()
             phase.save_selection = prefs.save_hidden
             panel.selector.install(phase.button)
         elif kind == Kind.SPINORAMA:
-            spin = TraceMenu[str, TraceDiagram](panel)
+            spin = TraceMenu[str, TraceDiagram](panel, self.flush)
             binding.spin = spin
             prefix = "" if prefs.original else prefs.prefix
             spin.hidden = self.preferences.spinorama_selection(prefix)
@@ -576,7 +591,7 @@ class ResultsController:
             panel.selector.install(spin.button)
         else:
             plane = PLANES[kind]
-            angles = TraceMenu[float, TraceDiagram](panel)
+            angles = TraceMenu[float, TraceDiagram](panel, self.flush)
             binding.angles = angles
             angles.hidden = prefs.angles()
             angles.save_selection = prefs.save_hidden
@@ -627,13 +642,20 @@ class ResultsController:
         for pos in added:
             self._bind(pos)
         self._active = {pos: self._active[pos] for pos in plots}
+        if not self.active:
+            return
+        if self.queued:
+            self._published = None
+            # Newly mounted plots must never consume the preceding wheel frame.
+            self._shown = self._inputs = ()
+            self.refresh()
         if (added and self._planes is not None) or self.live.pending:
             self._schedule()
         self._delays()
         self.maps.publish(
             self.angular,
             self.snapshot,
-            self._blocked or ("Updating…" if self.busy else ""),
+            self._blocked or ("Updating…" if self._working else ""),
         )
         for pos in added:
             if pos in self.spin_menus:
@@ -789,6 +811,7 @@ class ResultsController:
     def _choose_side(
         self, pos: Position, choices: TraceMenu[float, TraceDiagram], side: Side
     ) -> None:
+        self.flush()
         if self.direction_menus.get(pos) is not choices or self.sides[pos] == side:
             return
         kind = self.workspace.kinds[pos]
@@ -801,6 +824,7 @@ class ResultsController:
             self.overlays.display()
 
     def _mode(self, plane: MeasurementPlane) -> None:
+        self.flush()
         for pos in self.direction_menus:
             if (
                 self.workspace.kinds[pos] == LEGACY_DEFAULTS[pos]
@@ -856,7 +880,7 @@ class ResultsController:
         angles = {
             Polar(p, a).key[1]: r for (p, a), r in self.angular.items() if p == plane
         }
-        if self.busy:
+        if self._working:
             if (not self.angular and plane not in self._forward_only) or any(
                 c.origin
                 in ("System symmetry", "Driver symmetry", "Shared measured axis")
@@ -985,7 +1009,11 @@ class ResultsController:
         targets = (
             [self.spin_menus[position]] if position else list(self.spin_menus.values())
         )
-        if self.busy and not self._blocked:
+        if (
+            self._working
+            or self._aggregate.isActive()
+            or (self.snapshot is not None and self.snapshot.planes is not None)
+        ) and not self._blocked:
             for menu in targets:
                 menu.suspend(self._published)
             return
@@ -1037,8 +1065,97 @@ class ResultsController:
             else:
                 menu.update(available.copy(), unit, message, problems.copy(), group)
 
-    def _schedule(self) -> None:
-        if self.live.closed:
+    @property
+    def busy(self) -> bool:
+        """Include an unsubmitted final wheel state and pending Spinorama."""
+        return self._working or self.queued or self._aggregate.isActive()
+
+    def set_active(self, active: bool) -> None:
+        """Withdraw Crossover demand before a different workspace edits the model."""
+        if self.active == active or self.live.closed:
+            return
+        self.active = active
+        if active:
+            self.refresh()
+            return
+        self.queued = self._coalesced = False
+        self._turn.stop()
+        self._frame.stop()
+        self._aggregate.stop()
+        self.live.invalidate()
+        self.live.release_cache()
+        self._working = False
+        self._inputs = self._shown = ()
+        self._published = self.snapshot = None
+        self.angular = {}
+        self.overlays.jobs.clear()
+        self.maps.suspend(False, "No data")
+        for pos, panel in self.workspace.plots.items():
+            self._active[pos].clear()
+            panel.release_results()
+
+    def step(self) -> None:
+        """Keep all edits, with at most one waiting request for visible plots."""
+        if not self.active or self.live.closed:
+            return
+        if self._turn.isActive():
+            # The editor has already applied each increment. A burst delivered
+            # in one Qt turn needs only the first and latest plot publication.
+            self.queued = self._coalesced = True
+            self._pause_intermediate()
+            return
+        self._turn.start(0)
+        self.refresh(interactive=True)
+
+    def _finish_turn(self) -> None:
+        if self._coalesced:
+            self._inputs = ()
+            self.refresh(interactive=True)
+
+    def _advance(self) -> None:
+        if not self.queued or self._coalesced or self.live.closed:
+            return
+        # Finish presenting the current directional frame, including its
+        # images. A slow aggregate alone never holds up a wheel frame.
+        if (self._working and self._planes is not None) or self.maps.pending:
+            self._frame.start(3)
+            return
+        self.queued = False
+        # A reversal may land on the just-completed frame. Re-enable its
+        # readings through the normal publication path in that case too.
+        self._inputs = ()
+        self._schedule(interactive=True)
+
+    def _pause_intermediate(self) -> None:
+        # The last completed frame can paint while the next is being solved.
+        # It cannot provide cursor readings for the new component values.
+        if self.queued:
+            for menu in self.direction_menus.values():
+                menu.suspend(self.generation)
+            for panel in self.maps.panels():
+                if panel.mode != "Reference":
+                    panel.inspection.pause()
+
+    def _finish_spin(self) -> None:
+        if self.queued or not self.spin_menus:
+            return
+        if self._working or self.maps.pending:
+            self._aggregate.start(10)
+        else:
+            self._schedule()
+
+    def flush(self) -> None:
+        """Resolve the latest model before changing any presentation choices."""
+        if self.queued:
+            self._published = None
+            self._inputs = ()
+            self.refresh()
+
+    def _schedule(self, *, interactive: bool = False) -> None:
+        if self.live.closed or not self.active:
+            return
+        if self.queued:
+            self.flush()
             return
         p = self.session.project
         self.overlays.refresh()
@@ -1047,13 +1164,19 @@ class ResultsController:
         changed = key != self._inputs
         planes = (
             None
-            if self.spin_menus
+            if self.spin_menus and not interactive
             else frozenset(
                 [PLANES[self.workspace.kinds[pos]] for pos in self.direction_menus]
                 + [panel.plane for panel in self.maps.panels()]
             )
         )
         expanding = not changed and self._requested == self.preferences.spatial
+        if (
+            interactive
+            and self.spin_menus
+            and (not expanding or self._planes is not None)
+        ):
+            self._aggregate.start(75)
         if expanding and self.live.pending:
             # A waiting replacement has no results to preserve. Restrict it
             # to current demand, or withdraw it if its last consumer left.
@@ -1066,6 +1189,9 @@ class ResultsController:
                 return
             if planes is not None:
                 planes |= self._planes
+        if interactive and self.spin_menus:
+            for spin in self.spin_menus.values():
+                spin.suspend(self._published)
         demand_changed = planes != self._planes
         self._planes = planes
         # A failed solve carries no new calibration evidence. Retain only
@@ -1106,7 +1232,7 @@ class ResultsController:
         if planes is not None and not planes:
             self.angular = {}
             self._published = None
-            self.busy = False
+            self._working = False
             self.live.release_cache()
             self.maps.suspend(False, "No spatial data")
             return
@@ -1142,13 +1268,14 @@ class ResultsController:
         if context is None or context != self._context:
             self._published = None
         self._context = context
-        self.busy = bool(directions_count)
+        self._working = bool(directions_count)
         if not expanding:
             self.maps.suspend(
                 self._published is not None and not self._blocked,
-                self._blocked or ("Updating…" if self.busy else "No angles measured"),
+                self._blocked
+                or ("Updating…" if self._working else "No angles measured"),
             )
-        if self.busy:
+        if self._working:
             self.live.submit(
                 self.model,
                 p,
@@ -1171,7 +1298,7 @@ class ResultsController:
         except Exception:
             logging.exception("Spatial analysis failed")
             self._published = None
-            self.busy = False
+            self._working = False
             self.timer.stop()
             self._spinorama("Spatial calculation failed")
             self.maps.suspend(False, "Spatial calculation failed")
@@ -1182,7 +1309,7 @@ class ResultsController:
             self.timer.stop()
         if result is None:
             return
-        self.busy = False
+        self._working = False
         self.snapshot, sweep = result
         refresh = sweep is not self.angular
         self.angular = sweep
@@ -1191,6 +1318,8 @@ class ResultsController:
             if self._context and measured(self.snapshot, sweep)
             else None
         )
+        if self._aggregate.isActive() and not self.queued:
+            self._aggregate.start(75)
         self._spinorama("No supported results")
         self.maps.publish(sweep, self.snapshot, self._blocked)
         for pos in self.direction_menus:
@@ -1219,15 +1348,20 @@ class ResultsController:
                 or (self._axes_pending and not self._forward)
             ):
                 self._directional(pos)
+        self._pause_intermediate()
 
     def shutdown(self) -> None:
+        self.queued = self._coalesced = False
+        self._turn.stop()
+        self._frame.stop()
+        self._aggregate.stop()
         self.timer.stop()
         self.overlays.shutdown()
         self.live.shutdown()
         self.maps.suspend(False, "No data")
         self.maps.shutdown()
         self.delays.shutdown()
-        self.busy = False
+        self._working = False
         self._published = self._context = self.snapshot = None
         self.angular = {}
         self._shown = self._inputs = self._reference_context = ()
@@ -1269,7 +1403,15 @@ class ResultsController:
         )
 
     @sample_batch()
-    def refresh(self) -> None:
+    def refresh(self, *, interactive: bool = False) -> None:
+        self.queued = self._coalesced = False
+        if not interactive:
+            self._turn.stop()
+            self._frame.stop()
+        self._aggregate.stop()
+        if not self.active:
+            self.model = self.session.simulation
+            return
         p = self.session.project
         if self.model is not self.session.simulation:
             self.model = self.session.simulation
@@ -1278,7 +1420,17 @@ class ResultsController:
         active = effective_project(p)
         self.model.direction = reference_axis(active)
         self.model.refresh(p)
-        self._schedule()
+        if interactive and (
+            (self._working and self._planes is not None) or self.maps.pending
+        ):
+            # SPL, phase, impedance and delay remain independent of a slower
+            # directional or image frame. No queue of past edits is retained.
+            self.queued = True
+            self._pause_intermediate()
+            if not self._frame.isActive():
+                self._frame.start(3)
+        else:
+            self._schedule(interactive=interactive)
         result = self.model.current
         key = (
             result,

@@ -77,6 +77,9 @@ def _free_label(
         x = max(0, min(xmax, round(marker.x() - area.left() - width / 2)))
         y = max(0, min(ymax, round(marker.y() - area.top() - height - 12)))
     region = mask[area.top() : area.bottom() + 1, area.left() : area.right() + 1]
+    # A clear preferred rectangle is the unique zero-cost placement.
+    if not region[y : y + height, x : x + width].any():
+        return QRectF(area.left() + x, area.top() + y, width, height)
     # One cumulative count per column makes each candidate row independent
     # of the number of samples in the plotted curves.
     rows = np.cumsum(region != 0, axis=0, dtype=np.int32)

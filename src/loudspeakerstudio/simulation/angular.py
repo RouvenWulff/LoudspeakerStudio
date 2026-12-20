@@ -155,6 +155,37 @@ def _magnitude(left: Real, right: Real, before: float, after: float) -> Real:
     return peak
 
 
+def magnitude_rows(
+    left: Real, right: Real, distances: list[tuple[float, float]]
+) -> Real:
+    """Apply the same linear-amplitude interpolation to a shared bracket.
+
+    Keep the scalar log weights and order of operations of _magnitude.
+    Each pair shares its active frequency mask across all output rows.
+    """
+    if len(distances) == 1:
+        return _magnitude(left, right, *distances[0])[None, :]
+    scale = 20 / log(10)
+    peak = np.maximum(left, right)
+    active = np.isfinite(peak) & (left != right)
+    result = np.broadcast_to(peak, (len(distances), len(peak))).copy()
+    if not active.any():
+        return result
+    weights = []
+    for before, after in distances:
+        total = log(before + after)
+        weights.append((log(after) - total, log(before) - total))
+    a, b = np.asarray(weights).T
+    with np.errstate(over="ignore", under="ignore"):
+        x = (left[active] - peak[active]) / scale + a[:, None]
+        y = (right[active] - peak[active]) / scale + b[:, None]
+        combined = peak[active] + scale * np.logaddexp(x, y)
+    if not np.isfinite(combined).all():
+        raise ValueError("Angular magnitude outside numerical range")
+    result[:, active] = combined
+    return result
+
+
 def _phase_between(
     left: Observation, right: Observation, fraction: float, shortest: bool
 ) -> tuple[str, bytes | None, tuple[str, ...]]:

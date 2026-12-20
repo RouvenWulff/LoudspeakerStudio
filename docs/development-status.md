@@ -1,5 +1,13 @@
 # Development status
 
+## 7.8-C · Wheel input and visibility
+
+[Measured wheel results](performance-wheel.md) show faster conventional
+plots and intermediate directional and image updates. Native sustained
+frame-rate targets remain open, particularly on large spatial sweeps.
+Keep original scientific resolution and checks. Recheck physical wheel
+interaction, both maps and long sessions during native acceptance.
+
 ## 7.8-B · CI and release preparation
 
 Preserve the published Alpha 1 and Alpha 2 tags and assets. The new

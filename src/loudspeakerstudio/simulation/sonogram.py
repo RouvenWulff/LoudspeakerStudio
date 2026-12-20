@@ -8,7 +8,7 @@ from types import MappingProxyType
 
 import numpy as np
 
-from .angular import _magnitude
+from .angular import magnitude_rows
 from .frequency import evaluation_frequencies
 from .spatial import DirectionalResponse, Real, _check_sources
 
@@ -114,6 +114,7 @@ class Sonogram:
                 aligned[a] = _at(self.rows[a], hz)
             return aligned[a]
 
+        brackets: dict[tuple[float, float], list[int]] = {}
         for i, x in enumerate(angles):
             a = float(x)
             pair = self.support(a, interpolate)
@@ -123,7 +124,15 @@ class Sonogram:
             if lo == hi:
                 out[i] = row(lo)
             else:
-                out[i] = _magnitude(row(lo), row(hi), a - lo, hi - a)
+                brackets.setdefault((lo, hi), []).append(i)
+        for (lo, hi), indices in brackets.items():
+            # Bound temporary arrays even for a very dense angle grid.
+            for start in range(0, len(indices), 32):
+                batch = indices[start : start + 32]
+                distances = [
+                    (float(angles[i]) - lo, hi - float(angles[i])) for i in batch
+                ]
+                out[batch] = magnitude_rows(row(lo), row(hi), distances)
         return self.normalize(out, row(0)) if normalized else out
 
     @staticmethod

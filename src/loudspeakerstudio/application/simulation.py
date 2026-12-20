@@ -281,6 +281,8 @@ class WorkspaceSimulation:
         self.direction: Direction | None = None
         self.current = Results()
         self._last: tuple[object, ...] = ()
+        # A short wheel reversal often revisits the exact solved circuit.
+        self._recent: list[tuple[tuple[object, ...], Results]] = []
         self._angular: dict[Direction, tuple[tuple[object, ...], Results]] = {}
         self._project_id = project_id
         self._spatial = SpatialCache()
@@ -336,6 +338,7 @@ class WorkspaceSimulation:
     def refresh(self, project: Project) -> Results:
         if self._project_id != project.project_id:
             self._spatial = SpatialCache()
+            self._recent.clear()
             self.direction = None
             self.confirmed = frozenset()
             self.context_choices.clear()
@@ -386,6 +389,15 @@ class WorkspaceSimulation:
                     self.current, electrical=replace(e, circuit=v.circuit)
                 )
             return self.current
+        # Include the exact circuit as well as the normalized scientific key.
+        # This also preserves inactive branch and diagnostic identities.
+        request = key, project.active_version.circuit
+        for previous, result in reversed(self._recent):
+            if previous == request:
+                self.current = result
+                self._angular.clear()
+                self._last = key
+                return result
         refs = self._references(records)
         distinct = (
             frozenset(d.driver_id for d, _ in drivers)
@@ -395,6 +407,9 @@ class WorkspaceSimulation:
         self.current = calculate(
             project, self.direction, refs, distinct, reduce_range=confirmation.reduced
         )
+        if self.current.electrical:
+            self._recent.append((request, self.current))
+            del self._recent[:-8]
         self._angular.clear()
         self._last = key
         return self.current

@@ -209,6 +209,13 @@ class CrossoverWorkspace(QWidget):
 
     def show_versions(self, collection: CrossoverVersions) -> None:
         """Disambiguate repeated names using the model's assigned numbers."""
+        signature = tuple((v.version_id, v.name, v.number) for v in collection.versions)
+        if (
+            getattr(self, "_version_rows", None) == signature
+            and self.versions.currentData() == collection.active_version_id
+        ):
+            return
+        self._version_rows = signature
         names = {v.name for v in collection.versions}
         show_numbers = len(names) != len(collection.versions)
         with QSignalBlocker(self.versions):

@@ -472,6 +472,7 @@ class MainWindow(QMainWindow):
 
     def _navigate(self, page: QWidget) -> None:
         self._finish_edits()
+        self.results.set_active(page is self.splitter)
         first = page is self.splitter and not self._crossover_initialized
         self.workspace.setChecked(page is self.splitter)
         self.drivers_button.setChecked(page is self.drivers)
@@ -623,7 +624,10 @@ class MainWindow(QMainWindow):
         )
         if path is not None and not self.session.modified:
             self.crossover.canvas.capture_saved_views()
-        self.results.refresh()
+        if self.crossover.canvas.view.stepping:
+            self.results.step()
+        else:
+            self.results.refresh()
         self._edit_actions()
         if self._ref is not self.session.reference:
             self._fit_toolbar()
