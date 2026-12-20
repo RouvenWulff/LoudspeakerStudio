@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="LoudspeakerStudio Logo" width="420">
+  <img src="assets/logo.png" alt="LoudspeakerStudio Logo" width="700">
 </p>
 
 # LoudspeakerStudio
