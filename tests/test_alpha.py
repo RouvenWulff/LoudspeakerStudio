@@ -3,8 +3,10 @@
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
+from hashlib import sha256
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,6 +18,7 @@ from loudspeakerstudio import diagnostics as diag
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.ui import support
 from loudspeakerstudio.ui.about import AboutDialog
+from loudspeakerstudio.ui.appearance import APP_ICONS, LOGO
 
 
 def test_build_identity(tmp_path: Path, qtbot: QtBot) -> None:
@@ -133,14 +136,37 @@ ProjectSession().save()
     assert "session.save:" in data and "ValueError" in data
 
 
+def test_approved_artwork() -> None:
+    from PySide6.QtGui import QImage
+    from PySide6.QtSvg import QSvgRenderer
+
+    root = Path(__file__).resolve().parents[1] / "assets"
+    sizes = (16, 24, 32, 48, 64, 128, 256, 1024)
+    assert LOGO == root / "logo.png"
+    assert sha256(LOGO.read_bytes()).hexdigest() == (
+        "c36be74aba02267e9cb95a1131bfea3b4111d154ccc8982d4e2e1e1309c48aaf"
+    )
+    icons = root / "icons"
+    assert APP_ICONS == {n: icons / f"app-{n}.png" for n in sizes}
+    for name in ("app.svg", "app-mini.svg"):
+        assert QSvgRenderer(str(icons / name)).isValid()
+    # Protect the separately drawn miniature against accidental downsampling.
+    assert sha256(APP_ICONS[16].read_bytes()).hexdigest() == (
+        "0efa7243df03cb576b094d8298bc0609f7086557c69a09c2c20be1c3fd9b60b4"
+    )
+    for n, path in APP_ICONS.items():
+        image = QImage(str(path))
+        assert not image.isNull() and image.width() == image.height() == n
+        assert image.hasAlphaChannel() and image.pixelColor(0, 0).alpha() == 0
+        assert image.pixelColor(n // 2, n // 2).alpha() == 255
+
+
 def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
     import ast
     import runpy
-    import struct
     from zipfile import ZipFile
 
     import pytest
-    from PySide6.QtGui import QImage
 
     root = Path(__file__).resolve().parents[1]
     build = runpy.run_path(str(root / "tools/windows/windows_bundle.py"))
@@ -151,12 +177,6 @@ def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
     call = ast.parse(resource, mode="eval").body
     assert isinstance(call, ast.Call)
     assert {arg.arg for arg in call.keywords} == {"ffi", "kids"}
-    ico = build["icon"](root / "assets/logo.png")
-    assert struct.unpack_from("<HHH", ico) == (0, 1, 7)
-    for i, size in enumerate((16, 24, 32, 48, 64, 128, 256)):
-        length, offset = struct.unpack_from("<II", ico, 6 + i * 16 + 8)
-        image = QImage.fromData(ico[offset : offset + length])
-        assert image.width() == image.height() == size
     folder = tmp_path / "LoudspeakerStudio"
     folder.mkdir()
     (folder / "README-DE.md").write_text("Alpha")
@@ -167,6 +187,50 @@ def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
     (folder / "private.LSS").touch()
     with pytest.raises(ValueError, match="Unintended file"):
         build["archive"](folder, tmp_path / "rejected.zip")
+
+
+def test_windows_icon_resources(tmp_path: Path) -> None:
+    import runpy
+    import struct
+
+    import pytest
+    from PySide6.QtGui import QImage
+
+    root = Path(__file__).resolve().parents[1]
+    build = runpy.run_path(str(root / "tools/windows/windows_bundle.py"))
+    launcher = runpy.run_path(str(root / "tools/windows/windows_launcher.py"))
+    args = build["artwork_arguments"](tmp_path)
+    assert args[:2] == ["--icon", str(tmp_path / "app.ico")]
+    assert '1 ICON "app.ico"' in launcher["resources"](diag.VERSION)
+    assert args[2::2] == ["--add-data"] * 9
+    assert set(args[3::2]) == {
+        f"{LOGO}:assets",
+        *(f"{p}:assets/icons" for p in APP_ICONS.values()),
+    }
+    ico = (tmp_path / "app.ico").read_bytes()
+    assert ico == (root / "assets/icons/app.ico").read_bytes()
+    group = bytearray(ico[:6])
+    images: dict[int, bytes] = {}
+    expected: dict[int, bytes] = {}
+    assert struct.unpack_from("<HHH", ico) == (0, 1, 7)
+    for i, size in enumerate((16, 24, 32, 48, 64, 128, 256)):
+        entry = 6 + i * 16
+        length, offset = struct.unpack_from("<II", ico, entry + 8)
+        assert ico[entry : entry + 2] == bytes([size % 256] * 2)
+        png = ico[offset : offset + length]
+        assert png == APP_ICONS[size].read_bytes()
+        image = QImage.fromData(png)
+        assert image.width() == image.height() == size
+        # A PE group points to resource IDs instead of ICO byte offsets.
+        resource_id = 20 - i
+        group.extend(ico[entry : entry + 12] + struct.pack("<H", resource_id))
+        images[resource_id] = png
+        expected[size] = png
+    launcher["verify_icon_group"](bytes(group), images, expected)
+    with pytest.raises(RuntimeError, match="artwork"):
+        launcher["verify_icon_group"](
+            bytes(group), images, expected | {16: expected[32]}
+        )
 
 
 def test_frozen_installation_records(tmp_path: Path) -> None:
@@ -207,6 +271,12 @@ def test_frozen_installation_records(tmp_path: Path) -> None:
 
 
 def test_frozen_logo_resolution(tmp_path: Path) -> None:
+    runtime = tmp_path / "Alpha Ü"
+    assets = runtime / "app" / "_internal" / "assets"
+    (assets / "icons").mkdir(parents=True)
+    shutil.copyfile(LOGO, assets / LOGO.name)
+    for path in APP_ICONS.values():
+        shutil.copyfile(path, assets / "icons" / path.name)
     subprocess.run(
         [
             sys.executable,
@@ -215,15 +285,53 @@ def test_frozen_logo_resolution(tmp_path: Path) -> None:
             """
 import sys
 from pathlib import Path
-sys._MEIPASS=str(Path.cwd())
-from loudspeakerstudio.ui.appearance import LOGO
-assert LOGO==Path.cwd()/"assets"/"logo.png"
+root = Path(sys.argv[1])
+sys._MEIPASS = str(root)
+from loudspeakerstudio.__main__ import application
+from loudspeakerstudio.ui.appearance import APP_ICONS, LOGO, application_icon
+assert LOGO == root / "assets" / "logo.png"
+app = application()
+assert app.windowIcon().cacheKey() == application_icon().cacheKey()
+for n, path in APP_ICONS.items():
+    assert path == root / "assets" / "icons" / f"app-{n}.png"
+    assert not app.windowIcon().pixmap(n).isNull()
 """,
+            str(assets.parent),
         ],
         cwd=tmp_path,
         check=True,
         timeout=20,
     )
+
+
+def test_windows_package_artwork(tmp_path: Path) -> None:
+    import runpy
+
+    import pytest
+
+    tools = Path(__file__).resolve().parents[1] / "tools/windows"
+    build = runpy.run_path(str(tools / "windows_bundle.py"))
+    root = tmp_path / "app" / "_internal"
+    for src in (LOGO, *APP_ICONS.values()):
+        dst = root / src.relative_to(tools.parents[1])
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+    with (
+        patch.object(sys, "path", [str(tools), *sys.path]),
+        patch("windows_launcher.verify_executable_icon") as verify,
+    ):
+        build["verify_artwork"](tmp_path)
+        assert [call.args[0] for call in verify.call_args_list] == [
+            tmp_path / "LoudspeakerStudio.exe",
+            tmp_path / "app/LoudspeakerStudio.exe",
+        ]
+        for call in verify.call_args_list:
+            assert call.args[1] == {
+                n: path.read_bytes() for n, path in APP_ICONS.items() if n <= 256
+            }
+        shutil.copyfile(LOGO, root / "assets/icons/app-16.png")
+        with pytest.raises(RuntimeError, match="app-16.png"):
+            build["verify_artwork"](tmp_path)
 
 
 def test_windows_desktop_runtime(tmp_path: Path) -> None:

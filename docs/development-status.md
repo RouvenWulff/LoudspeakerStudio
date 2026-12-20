@@ -1,5 +1,33 @@
 # Development status
 
+## Alpha 1 application icon · Variant 03 “Frequenzweiche”
+
+This presentation-only freeze exception starts from `d2e5cfd`. The
+version remains 0.1.0a1. The eleven [original icon resources](../assets/icons/)
+include two SVG sources, eight PNG sizes and one seven-size ICO.
+Qt shares the size-specific PNGs between the application and main window.
+Dialogs inherit the icon. The separately drawn 16 px version is preserved.
+The original wordmark, exports and user preferences are unchanged.
+
+The [Windows builder](windows-alpha.md#application-icon) uses the supplied
+ICO for both executables and checks their embedded image data and the
+runtime PNG files after extraction. Existing launcher prerequisite checks
+and both startup paths remain unchanged. The existing workflow invokes
+this builder. Include all eleven resources in the next source snapshot.
+
+Intel macOS offscreen validation passed all 2,891 tests with warnings
+treated as errors. Isolated source and simulated frozen startup, icon
+selection and About also passed at 125%, 150% and 200%. Seven additional
+branding and export checks passed at 150%. All eleven files matched
+the supplied archive byte for byte. Ruff lint and format, strict mypy,
+dependency checks, documentation links and whitespace checks passed.
+
+The package for `d2e5cfd` predates the icon. Keep it intact. No Windows
+build or distribution package was created for this change. A future
+authorized build must pass the executable checks before the owner can
+complete [native acceptance, section F](ersttest-de.md). The earlier
+Windows test results apply only to the earlier revision.
+
 ## Alpha 1 correction package on Intel macOS
 
 Approved exceptions following `c8f4f7e`. Version 0.1.0a1 and the existing

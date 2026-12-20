@@ -102,7 +102,15 @@ Use the compact LoudspeakerStudio wordmark in the header. In dark mode,
 the lighter red keeps “Studio” legible against the application background.
 Show the full product name and subtitle, **Loudspeaker Engineering Software**,
 in the window title. Use the original
-[`assets/logo.png`](../assets/logo.png) for About and the window icon.
+[`assets/logo.png`](../assets/logo.png) for About. Preserve the wordmark
+in the header and exports.
+
+For application and window icons, use the approved Variant 03
+“Frequenzweiche” [artwork](../assets/icons/app.svg). The shared Qt icon
+includes the original PNGs at 16, 24, 32, 48, 64, 128, 256 and 1024 px.
+Keep the [miniature](../assets/icons/app-mini.svg) and its dedicated
+16 px PNG intact. Let secondary windows inherit the icon. See the
+[Windows packaging checks](windows-alpha.md#application-icon).
 
 In About, show the complete artwork at up to 400 logical pixels wide on a
 dark background in both themes. Preserve its proportions and use the artwork

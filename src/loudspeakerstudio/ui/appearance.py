@@ -1,10 +1,11 @@
 """Application colors and compact toolbar symbols for the engineering workspace."""
 
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 from typing import Final
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -19,13 +20,29 @@ from PySide6.QtWidgets import QApplication
 
 from loudspeakerstudio.diagnostics import bundle
 
-LOGO = (bundle() or Path(__file__).resolve().parents[3]) / "assets" / "logo.png"
+ASSETS = (bundle() or Path(__file__).resolve().parents[3]) / "assets"
+LOGO = ASSETS / "logo.png"
+APP_ICONS = {
+    size: ASSETS / "icons" / f"app-{size}.png"
+    for size in (16, 24, 32, 48, 64, 128, 256, 1024)
+}
 APP_NAME = "LoudspeakerStudio"
 PRODUCT = f"{APP_NAME} – Loudspeaker Engineering Software"
 BRAND_COLOR: Final = "#B30505"
 _DARK_ACCENT_HOVER = "#F06464"
 ICON_SIZE = 18
 HANDLE_WIDTH = 6
+
+
+@cache
+def application_icon() -> QIcon:
+    """Share the approved size-specific artwork after QApplication starts."""
+    icon = QIcon()
+    for size, path in APP_ICONS.items():
+        if not path.is_file():
+            raise RuntimeError(f"Missing {APP_NAME} application icon: {path}")
+        icon.addFile(str(path), QSize(size, size))
+    return icon
 
 
 def title_font(*, brand: bool = False) -> QFont:

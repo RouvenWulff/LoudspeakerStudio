@@ -8,15 +8,29 @@ from math import log10
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QRect, Qt, QUrl
-from PySide6.QtGui import QAction, QDesktopServices, QPalette, QTextDocumentFragment
+from PySide6.QtCore import QRect, QSize, Qt, QUrl
+from PySide6.QtGui import (
+    QAction,
+    QDesktopServices,
+    QPalette,
+    QPixmap,
+    QTextDocumentFragment,
+)
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QInputDialog, QLabel, QMenu, QMessageBox
 from pytestqt.qtbot import QtBot
 
 from loudspeakerstudio.models import Project
 from loudspeakerstudio.ui.about import AboutDialog
-from loudspeakerstudio.ui.appearance import BRAND_COLOR, DARK, LIGHT, LOGO, Theme
+from loudspeakerstudio.ui.appearance import (
+    APP_ICONS,
+    BRAND_COLOR,
+    DARK,
+    LIGHT,
+    LOGO,
+    Theme,
+    application_icon,
+)
 from loudspeakerstudio.ui.dropdown import popup_rect
 from loudspeakerstudio.ui.main_window import MainWindow
 
@@ -109,12 +123,16 @@ def verify():
     assert app.applicationDisplayName() == "LoudspeakerStudio"
     assert app.organizationName() == "LoudspeakerStudio"
     assert app.applicationVersion() == version("loudspeakerstudio")
+    from loudspeakerstudio.ui.appearance import application_icon
     assert not app.windowIcon().isNull()
+    assert app.windowIcon().cacheKey() == application_icon().cacheKey()
+    assert window.windowIcon().cacheKey() == app.windowIcon().cacheKey()
     about, = [a for a in window.findChildren(QAction)
               if a.menuRole() == QAction.MenuRole.AboutRole]
     about.trigger()
     dialog = window.findChild(AboutDialog)
     assert dialog.isVisible()
+    assert dialog.windowIcon().cacheKey() == app.windowIcon().cacheKey()
     assert app.applicationVersion() in dialog.version.text()
     assert ("Development Build" in dialog.version.text()) == (
         ".dev" in app.applicationVersion()
@@ -136,6 +154,20 @@ runpy.run_module("loudspeakerstudio", run_name="__main__")
         env={**os.environ, "QT_QPA_PLATFORM": "offscreen"},
     )
     assert "Closed cleanly" in result.stdout
+
+
+def test_application_icon_sizes_and_scaling(window: MainWindow) -> None:
+    icon = application_icon()
+    assert not icon.isNull()
+    assert window.windowIcon().cacheKey() == icon.cacheKey()
+    assert {s.toTuple() for s in icon.availableSizes()} == {(n, n) for n in APP_ICONS}
+    for size, path in APP_ICONS.items():
+        pixmap = icon.pixmap(QSize(size, size), 1.0)
+        assert pixmap.toImage() == QPixmap(str(path)).toImage()
+    for scale in (1.0, 1.25, 1.5, 2.0):
+        pixmap = icon.pixmap(QSize(16, 16), scale)
+        assert pixmap.devicePixelRatio() == scale
+        assert pixmap.width() == pixmap.height() == 16 * scale
 
 
 def test_initial_window_and_close(window: MainWindow) -> None:
@@ -196,6 +228,7 @@ def _open_about(window: MainWindow) -> AboutDialog:
 
 def test_about_uses_approved_logo(window: MainWindow) -> None:
     assert LOGO == Path(__file__).resolve().parents[1] / "assets" / "logo.png"
+    assert window.logo.toImage() == QPixmap(str(LOGO)).toImage()
     dialog = _open_about(window)
     assert dialog.logo.accessibleName() == (
         "LoudspeakerStudio – Loudspeaker Engineering Software"

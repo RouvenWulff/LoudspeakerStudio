@@ -179,6 +179,26 @@ Ordinary edits do not write log records. Locked or unwritable storage may
 prevent logging. Native faults and failures before Python initialization
 may leave no diagnostic record.
 
+## Application icon
+
+The outer native launcher and the inner PyInstaller executable use the
+same [approved ICO](../assets/icons/app.ico). The build copies it unchanged
+to the resource compiler's working directory. Qt uses all eight original
+PNG sizes from `assets/icons` under the source root or the frozen resource
+root. The original `assets/logo.png` is packaged separately for branding.
+
+Before running either extracted startup check, the builder compares the
+nine runtime PNG files with their sources. It resolves both executables'
+PE icon groups and verifies the 16, 24, 32, 48, 64, 128 and 256 px images
+against the corresponding PNG bytes. The 16 px artwork is independently
+drawn. Include all eleven icon files, including both source SVGs, in the
+corresponding Git snapshot for the source companion. Keep the approved
+input ZIP outside the repository.
+
+Local configuration and simulated resource tests cannot certify the
+compiled executables or shell rendering. A new approved Windows build
+and [owner checks, section F](ersttest-de.md) are required.
+
 ## Manual Windows build
 
 1. After separate approval, commit the reviewed files and publish the
@@ -193,9 +213,9 @@ may leave no diagnostic record.
    windows-build group separate from normal desktop dependencies.
 3. [PyInstaller](https://pypi.org/project/pyinstaller/6.22.3/) runs on
    Windows only, in windowed one-directory mode. The [builder](../tools/windows/windows_bundle.py)
-   derives the icon sizes from the approved wordmark and embeds product
-   and file versions. It collects the Qt platform plugin, shared libraries,
-   application metadata and assets. The workflow never publishes a release.
+   embeds the approved application icon and product and file versions.
+   It collects the Qt platform plugin, shared libraries, application
+   metadata and assets. The workflow never publishes a release.
 4. A fresh extraction in an unrelated Unicode directory runs the actual
    executable with only system search paths, no Python or developer
    environment and a 120-second timeout. The [smoke test](../tools/windows/smoke.py)

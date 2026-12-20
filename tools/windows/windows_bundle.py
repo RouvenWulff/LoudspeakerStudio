@@ -15,8 +15,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from PySide6.QtCore import QBuffer, QIODevice, Qt
-from PySide6.QtGui import QImage, QImageWriter, QPainter
+from loudspeakerstudio.ui.appearance import APP_ICONS, LOGO
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -24,41 +23,33 @@ APP = "LoudspeakerStudio"
 VERSION = version(APP)
 RUNTIME = (APP, "PySide6", "numpy", "scipy", "pyqtgraph", "colorama")
 TOOLS = ("pyinstaller", "pyinstaller-hooks-contrib")
-SIZES = (16, 24, 32, 48, 64, 128, 256)
+ICO = ROOT / "assets/icons/app.ico"
+ARTWORK = (LOGO, *APP_ICONS.values())
 
 
-def icon(logo: Path) -> bytes:
-    """PNG-backed ICO entries. Center the unmodified wordmark at each size."""
-    source = QImage(str(logo))
-    if source.isNull():
-        raise ValueError("Missing artwork")
-    header = struct.pack("<HHH", 0, 1, len(SIZES))
-    data = bytearray()
-    for size in SIZES:
-        image = QImage(size, size, QImage.Format.Format_ARGB32)
-        image.fill(Qt.GlobalColor.transparent)
-        scaled = source.scaledToWidth(size, Qt.TransformationMode.SmoothTransformation)
-        with QPainter(image) as painter:
-            painter.drawImage(0, (size - scaled.height()) // 2, scaled)
-        buffer = QBuffer()
-        if not buffer.open(QIODevice.OpenModeFlag.WriteOnly) or not QImageWriter(
-            buffer, b"png"
-        ).write(image):
-            raise OSError("ICO encoding failed")
-        png = bytes(buffer.data().data())
-        header += struct.pack(
-            "<BBBBHHII",
-            size % 256,
-            size % 256,
-            0,
-            0,
-            1,
-            32,
-            len(png),
-            6 + 16 * len(SIZES) + len(data),
+def artwork_arguments(work: Path) -> list[str]:
+    """Use one unmodified ICO for the resource compiler and PyInstaller."""
+    ico = work / ICO.name
+    shutil.copyfile(ICO, ico)
+    args = ["--icon", str(ico)]
+    for path in ARTWORK:
+        args.extend(
+            ("--add-data", f"{path}:{path.parent.relative_to(ROOT).as_posix()}")
         )
-        data.extend(png)
-    return header + data
+    return args
+
+
+def verify_artwork(runtime: Path) -> None:
+    """Check both icon groups and the extracted wordmark and Qt resources."""
+    from windows_launcher import verify_executable_icon
+
+    for source in ARTWORK:
+        frozen = runtime / "app" / "_internal" / source.relative_to(ROOT)
+        if frozen.read_bytes() != source.read_bytes():
+            raise RuntimeError(f"Unexpected frozen artwork: {frozen.name}")
+    expected = {size: f.read_bytes() for size, f in APP_ICONS.items() if size <= 256}
+    for folder in (runtime, runtime / "app"):
+        verify_executable_icon(folder / f"{APP}.exe", expected)
 
 
 def identity() -> tuple[str, str]:
@@ -130,9 +121,6 @@ def freeze(work: Path, info: Path) -> Path:
     from windows_launcher import build_launcher
     from windows_runtime import prepare
 
-    logo = ROOT / "assets/logo.png"
-    ico = work / "logo.ico"
-    ico.write_bytes(icon(logo))
     resource = work / "version.txt"
     resource.write_text(identity()[1], encoding="utf-8")
     args = [
@@ -146,12 +134,9 @@ def freeze(work: Path, info: Path) -> Path:
         APP,
         "--contents-directory",
         "_internal",
-        "--icon",
-        str(ico),
+        *artwork_arguments(work),
         "--version-file",
         str(resource),
-        "--add-data",
-        f"{logo}:assets",
         "--add-data",
         f"{info}:.",
         "--paths",
@@ -235,6 +220,7 @@ def verify(path: Path, build: str) -> None:
         with ZipFile(path) as z:
             z.extractall(clean)
         runtime = clean / APP
+        verify_artwork(runtime)
         exe = runtime / f"{APP}.exe"
         system = Path(os.environ["SystemRoot"])
         env = {

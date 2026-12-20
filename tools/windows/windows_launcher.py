@@ -1,6 +1,7 @@
 """Build the independent x64 entry point with the Windows SDK and inspect its PE."""
 
 import re
+import struct
 import subprocess
 from importlib import import_module
 from pathlib import Path
@@ -23,7 +24,7 @@ def resources(version: str) -> str:
     numbers = ",".join(fields.groups())
     display = version.replace("a", " Alpha ")
     return f'''#include <windows.h>
-1 ICON "logo.ico"
+1 ICON "app.ico"
 1 VERSIONINFO
 FILEVERSION {numbers}
 PRODUCTVERSION {numbers}
@@ -49,6 +50,48 @@ BEGIN
  END
 END
 '''
+
+
+def verify_icon_group(
+    group: bytes, images: dict[int, bytes], expected: dict[int, bytes]
+) -> None:
+    """Resolve Windows GRPICONDIRENTRY resource IDs and compare exact PNG bytes."""
+    if group[:6] != struct.pack("<HHH", 0, 1, len(expected)):
+        raise RuntimeError("Unexpected executable icon group")
+    found: dict[int, bytes] = {}
+    for i in range(len(expected)):
+        width, height, length, resource_id = struct.unpack_from(
+            "<BB6xIH", group, 6 + 14 * i
+        )
+        image = images.get(resource_id)
+        if width != height or image is None or len(image) != length:
+            raise RuntimeError("Invalid executable icon entry")
+        found[width or 256] = image
+    if found != expected:
+        raise RuntimeError("Executable artwork differs from approved PNGs")
+
+
+def verify_executable_icon(target: Path, expected: dict[int, bytes]) -> None:
+    """Inspect RT_GROUP_ICON and RT_ICON in the actual extracted executable."""
+    with import_module("pefile").PE(str(target), fast_load=True) as pe:
+        pe.parse_data_directories(directories=[2])
+        icons: dict[int, bytes] = {}
+        groups: list[bytes] = []
+        for kind in pe.DIRECTORY_ENTRY_RESOURCE.entries:
+            if kind.id not in (3, 14):
+                continue
+            for entry in kind.directory.entries:
+                for language in entry.directory.entries:
+                    info = language.data.struct
+                    data = pe.get_data(info.OffsetToData, info.Size)
+                    if kind.id == 14:
+                        groups.append(data)
+                    else:
+                        icons[entry.id] = data
+        if not groups:
+            raise RuntimeError(f"Missing icon group in {target.name}")
+        for group in groups:
+            verify_icon_group(group, icons, expected)
 
 
 def inspect_launcher(target: Path) -> None:

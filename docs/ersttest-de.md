@@ -45,3 +45,19 @@ vollständig entpackte Paket und die äußere `LoudspeakerStudio.exe` verwenden.
   wechseln und das Projekt erneut öffnen. Ausschnitt und Bauteilpositionen
   bleiben stabil. Reset hält die linke obere Ecke bei 100 % fest.
   Zoom to Fit zentriert nicht automatisch.
+
+## F · Anwendungssymbol
+
+Erst mit einem neuen Windows-Build mit Variante 03 „Frequenzweiche“ prüfen.
+Das bisherige Paket zu `d2e5cfd` enthält noch das alte Symbol.
+
+- [ ] Im Explorer die Symbole von `LoudspeakerStudio.exe` und
+  `app/LoudspeakerStudio.exe` in kleinen und großen Ansichten vergleichen.
+  Das LS-Monogramm und die sich kreuzenden Kurven bleiben erkennbar.
+- [ ] Eine neue Desktopverknüpfung zur äußeren EXE erstellen und darüber
+  starten. Symbol der Verknüpfung, der laufenden Anwendung, in der
+  Taskleiste, in der Titelleiste und bei Alt+Tab prüfen.
+- [ ] Diese Prüfungen bei 100 %, 125 %, 150 % und 200 % Windows-Skalierung
+  wiederholen. Auf scharfe kleine Symbole und transparente Ecken achten.
+- [ ] Unveränderte Wortmarke im Kopfbereich und im About-Dialog prüfen.
+  Mit aktiviertem Branding PNG, PDF und die PDF-Stückliste vergleichen.

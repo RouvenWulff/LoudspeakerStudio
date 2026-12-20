@@ -9,7 +9,6 @@ from PySide6.QtGui import (
     QAction,
     QActionGroup,
     QCloseEvent,
-    QIcon,
     QKeySequence,
     QPixmap,
     QResizeEvent,
@@ -46,6 +45,7 @@ from .appearance import (
     LOGO,
     PRODUCT,
     Theme,
+    application_icon,
     symbol,
     system_theme,
     title_font,
@@ -121,7 +121,7 @@ class MainWindow(QMainWindow):
         self.logo = QPixmap(str(LOGO))
         if self.logo.isNull():
             raise RuntimeError(f"Unable to load {APP_NAME} logo from {LOGO}")
-        self.setWindowIcon(QIcon(self.logo))
+        self.setWindowIcon(application_icon())
         self._menus(settings)
         self._header()
         self.splitter = QSplitter(Qt.Orientation.Horizontal)

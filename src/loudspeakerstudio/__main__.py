@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QApplication
 from loudspeakerstudio import diagnostics
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.ui import support
-from loudspeakerstudio.ui.appearance import APP_NAME
+from loudspeakerstudio.ui.appearance import APP_NAME, application_icon
 from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.recovery import Recovery, directory
 
@@ -22,6 +22,7 @@ def application() -> QApplication:
     app.setApplicationVersion(diagnostics.VERSION)
     app.setOrganizationName(APP_NAME)
     app.setStyle("Fusion")
+    app.setWindowIcon(application_icon())
     return app
 
 
@@ -37,7 +38,6 @@ def main(session: ProjectSession | None = None) -> int:
     window = MainWindow(session)
     if handler_unavailable:
         window.statusBar().showMessage("Local diagnostics unavailable.")
-    app.setWindowIcon(window.windowIcon())
     try:
         recovery = Recovery(window, directory())
         if session is None:
