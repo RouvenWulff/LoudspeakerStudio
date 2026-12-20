@@ -3,7 +3,7 @@
 from html import escape
 
 from PySide6.QtCore import QSettings, QSignalBlocker, QSize, Qt
-from PySide6.QtGui import QAction, QIcon, QPainter, QPaintEvent
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -35,28 +35,6 @@ from .schematic import SchematicCanvas
 
 _PANEL_HEIGHT = "schematic/propertiesHeight"
 _MIN_PROPERTIES_HEIGHT = 96
-
-
-class _VersionSelector(Dropdown):
-    """Keep the native combo interaction and draw a theme-aware disclosure mark."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.indicator = QIcon()
-
-    def paintEvent(self, event: QPaintEvent) -> None:
-        super().paintEvent(event)
-        with QPainter(self) as painter:
-            mode = QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled
-            self.indicator.paint(
-                painter,
-                self.width() - 22,
-                (self.height() - 16) // 2,
-                16,
-                16,
-                Qt.AlignmentFlag.AlignCenter,
-                mode,
-            )
 
 
 class CrossoverWorkspace(QWidget):
@@ -92,7 +70,7 @@ class CrossoverWorkspace(QWidget):
         bar = QHBoxLayout(self.controls)
         bar.setContentsMargins(8, 5, 6, 5)
         bar.setSpacing(2)
-        self.versions = _VersionSelector()
+        self.versions = Dropdown()
         self.versions.setFixedHeight(header_height())
         self.versions.setAccessibleName("Active crossover version")
         self.versions.setSizeAdjustPolicy(
@@ -235,16 +213,6 @@ class CrossoverWorkspace(QWidget):
         """Match both panes to the selected palette."""
         self.theme = theme
         self.controls.setStyleSheet(theme.button_style())
-        self.versions.indicator = symbol("down", theme)
-        self.versions.setStyleSheet(
-            f"QComboBox {{background: {theme.canvas}; color: {theme.text};"
-            f"border: 1px solid {theme.border}; padding: 0 7px;}}"
-            "QComboBox::drop-down {width: 22px; border: none;}"
-            "QComboBox::down-arrow {image: none; width: 0; height: 0;}"
-            f"QComboBox:hover:enabled {{border-color: {theme.accent_hover};}}"
-            f"QComboBox:focus:enabled {{border-color: {theme.accent};}}"
-            f"QComboBox:disabled {{color: {theme.disabled};}}"
-        )
         self.toggle.setIcon(
             symbol("down" if self.toggle.isChecked() else "right", theme)
         )

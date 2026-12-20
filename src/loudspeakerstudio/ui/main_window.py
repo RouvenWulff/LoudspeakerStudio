@@ -54,6 +54,7 @@ from .comparison_controls import ComparisonControls
 from .crossover import CrossoverWorkspace
 from .diagram_workspace import DiagramWorkspace
 from .drivers import DriversWorkspace
+from .dropdown import Dropdown
 from .layout_picker import LayoutPicker
 from .measurement_dialog import MeasurementDialog
 from .numeric_edit import NumericDraft
@@ -581,6 +582,8 @@ class MainWindow(QMainWindow):
         self.compare_controls.sync(theme)
         self._fit_toolbar()
         self.drivers.apply_theme(theme)
+        for dropdown in self.findChildren(Dropdown):
+            dropdown.apply_theme(theme)
         for about in self.findChildren(AboutDialog):
             about.apply_theme(theme)
         for importer in self.findChildren(MeasurementDialog):

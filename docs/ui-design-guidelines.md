@@ -1125,3 +1125,25 @@ font and header sizes. Allow up to eight rows before scrolling, fewer on
 small displays. Keep the action row outside any scrolling review area.
 See the
 [approved requirements](product-requirements.md#phase-52-project-navigation-and-import-dialogs).
+
+## Shared dropdowns
+
+Use Dropdown for combo boxes, including editable widths and specialized
+choices. Use the same theme-colored canvas, border, disclosure arrow, popup
+and focus states. Preserve existing wheel policies and cancellation.
+Keep Mirror Horizontal Measurements and its selector on one row at normal
+widths. Allow the label and compact secondary note to wrap in narrow panes.
+Only display the note while Automatic actually provides mirrored directions.
+
+## Phase 8.5 transition controls
+
+Planned only. For the selected applicable driver with enclosure simulation
+enabled, edit start and end directly in Component Properties. Show two
+independently draggable vertical boundaries in SPL with subtle shading
+between them. Keep values and positions synchronized in both directions
+and update simulation interactively. Hide both forms of transition editing
+otherwise. Put advanced options behind a settings control. Link to the
+existing variant and navigate directly to it for geometry or configuration
+in Enclosure. Preserve all original recordings. The merge method awaits
+independent research and validation. Enclosure also requires immediate
+feedback during adjustment.

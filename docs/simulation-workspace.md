@@ -310,7 +310,7 @@ An all-silent response remains −∞ dB. No magnitude floor is applied.
 
 ## Spatial analysis
 
-Set [Horizontal Symmetry](measurement-import.md#horizontal-symmetry)
+Set [Mirror Horizontal Measurements](measurement-import.md#horizontal-symmetry)
 in Drivers. Automatic starts enabled on new drivers and affects only
 eligible one-sided horizontal series. Select **Both** in the horizontal
 diagram to see both signs. The system horizontal option below applies

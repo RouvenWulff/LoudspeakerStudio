@@ -191,8 +191,13 @@ Keep original recordings intact. Persist the association and calculation
 settings per applicable driver and crossover version as reproducible project
 data. Warn when a variant differs from the measured installation.
 
-Candidate controls include **Use enclosure simulation**, enclosure version,
-**Measurement valid from**, transition frequency or boundaries, blend width,
+In Phase 8.5 keep geometry and configuration exclusively in Enclosure.
+Crossover links an existing variant and provides direct navigation to it.
+Follow the [planned SPL interaction](ui-design-guidelines.md#phase-85-transition-controls).
+Provide immediate interactive feedback in Enclosure too. Leave the merge
+method open until independently investigated and validated.
+
+Candidate advanced controls include **Measurement valid from**, blend width,
 automatic level matching and phase alignment, and manual level and delay
 adjustments. Set the measurement validity boundary independently of cabinet
 resonance. For illustration only, use simulation below 200 Hz, a validated

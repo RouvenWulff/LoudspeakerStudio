@@ -1,8 +1,15 @@
 """Screen-aware list popups in Qt logical coordinates."""
 
 from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QGuiApplication
+from PySide6.QtGui import (
+    QGuiApplication,
+    QIcon,
+    QPainter,
+    QPaintEvent,
+    QPalette,
+)
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QProxyStyle,
     QStyle,
@@ -10,6 +17,8 @@ from PySide6.QtWidgets import (
     QStyleOption,
     QWidget,
 )
+
+from .appearance import DARK, LIGHT, Theme, symbol
 
 
 def popup_rect(control: QRect, available: QRect, width: int, height: int) -> QRect:
@@ -61,6 +70,40 @@ class Dropdown(QComboBox):
         self.setStyle(style)
         self.setMaxVisibleItems(12)
         self.view().setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+
+        base = QApplication.palette().color(QPalette.ColorRole.Base)
+        self.apply_theme(DARK if base.lightness() < 128 else LIGHT)
+
+    def apply_theme(self, theme: Theme) -> None:
+        """Share the version selector's disclosure mark, including on macOS."""
+        self.indicator = symbol("down", theme)
+        self.setStyleSheet(
+            f"QComboBox {{background: {theme.canvas}; color: {theme.text};"
+            f"border: 1px solid {theme.border}; padding: 2px 6px; border-radius: 2px;}}"
+            "QComboBox::drop-down {width: 22px; border: none;}"
+            "QComboBox::down-arrow {image: none; width: 0; height: 0;}"
+            f"QComboBox:hover:enabled {{border-color: {theme.accent_hover};}}"
+            f"QComboBox:focus:enabled {{border-color: {theme.accent};}}"
+            f"QComboBox:disabled {{color: {theme.disabled};}}"
+            f"QComboBox QAbstractItemView {{background: {theme.canvas};"
+            f"color: {theme.text}; border: 1px solid {theme.border};"
+            f"selection-background-color: {theme.hover};"
+            f"selection-color: {theme.text};}}"
+        )
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        with QPainter(self) as painter:
+            mode = QIcon.Mode.Normal if self.isEnabled() else QIcon.Mode.Disabled
+            self.indicator.paint(
+                painter,
+                self.width() - 22,
+                (self.height() - 16) // 2,
+                16,
+                16,
+                Qt.AlignmentFlag.AlignCenter,
+                mode,
+            )
 
     def showPopup(self) -> None:
         self.view().setCurrentIndex(self.model().index(self.currentIndex(), 0))

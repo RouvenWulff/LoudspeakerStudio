@@ -182,12 +182,6 @@ class DriverProperties(QScrollArea):
             f"QPushButton:focus {{border-color: {theme.accent};}}"
             f"QPushButton:focus:hover {{border-color: {theme.accent_hover};}}"
         )
-        self.classification.setStyleSheet(
-            f"QComboBox {{background: {theme.canvas}; color: {theme.text};"
-            f"border: 1px solid {theme.border}; padding: 0 5px;}}"
-            f"QComboBox:hover {{border-color: {theme.accent_hover};}}"
-            f"QComboBox:focus {{border-color: {theme.accent};}}"
-        )
 
     def _numeric(self, field: NumericField) -> tuple[QLabel, QLineEdit, QLabel]:
         line = self._line(field.key, f"{field.label} {field.unit}".strip())

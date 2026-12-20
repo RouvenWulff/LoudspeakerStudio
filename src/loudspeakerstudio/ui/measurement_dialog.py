@@ -209,7 +209,7 @@ class MeasurementDialog(QDialog):
                         item.setForeground(color)
         self.setStyleSheet(
             f"QDialog {{background:{theme.background};}}"
-            f"QTableWidget, QPlainTextEdit, QLineEdit, QComboBox "
+            f"QTableWidget, QPlainTextEdit, QLineEdit "
             f"{{background:{theme.canvas};"
             f"border: 1px solid {theme.border}; color:{theme.text};}}"
             f"QTableWidget {{alternate-background-color:{theme.background};"
@@ -224,7 +224,7 @@ class MeasurementDialog(QDialog):
             f"QPushButton:hover:enabled {{background:{theme.hover};}}"
             f"QPushButton#submit:enabled {{border-color:{theme.accent};}}"
             f"QPushButton:disabled,QLineEdit:disabled {{color:{theme.disabled};}}"
-            f"QLineEdit:focus,QComboBox:focus,QPushButton:focus,QTableWidget:focus "
+            f"QLineEdit:focus,QPushButton:focus,QTableWidget:focus "
             f"{{border:1px solid {theme.accent};}}"
         )
 

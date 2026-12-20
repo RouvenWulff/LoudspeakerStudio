@@ -128,7 +128,7 @@ class _Inventory(QWidget):
         if group is Group.HORIZONTAL:
             row = QHBoxLayout()
             row.setContentsMargins(6, 0, 6, 2)
-            label = QLabel("Horizontal Symmetry")
+            label = self.mirror_label = QLabel("Mirror Horizontal Measurements")
             label.setWordWrap(True)
             self.symmetry = Dropdown()
             self.symmetry.setAccessibleName(label.text())
@@ -137,8 +137,11 @@ class _Inventory(QWidget):
             row.addWidget(label, 1)
             row.addWidget(self.symmetry)
             layout.addLayout(row)
-            explanation = "Negative angles are mirrored from positive measurements."
-            self.assumption = QLabel("ⓘ Horizontal symmetry assumed")
+            explanation = (
+                "Negative horizontal angles are mirrored from the corresponding "
+                "positive measurements. Original measurement data remains unchanged."
+            )
+            self.assumption = QLabel("ⓘ Negative angles are mirrored.")
             self.assumption.setToolTip(explanation)
             self.assumption.setAccessibleDescription(explanation)
             self.assumption.setFont(secondary_font())
@@ -189,11 +192,18 @@ class _Inventory(QWidget):
             )
             self.symmetry.setEnabled(target is not None)
             self.symmetry.setCurrentText((mode or HorizontalSymmetry.DISABLED).value)
-            self.symmetry.setToolTip(
-                "Legacy input. System symmetry applies separately."
-                if mode is None
-                else "Automatic reflects positive angles when no negatives exist."
-            )
+            explanation = {
+                None: "Legacy input. System symmetry applies separately.",
+                HorizontalSymmetry.AUTOMATIC: (
+                    "Mirror positive angles when no negative angles are present."
+                ),
+                HorizontalSymmetry.ENABLED: (
+                    "Fill missing opposite angles. Recorded measurements take priority."
+                ),
+                HorizontalSymmetry.DISABLED: "Use recorded directions only.",
+            }[mode]
+            self.symmetry.setToolTip(explanation)
+            self.symmetry.setAccessibleDescription(explanation)
             self.assumption.setVisible(
                 bool(
                     target

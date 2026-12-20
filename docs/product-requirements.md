@@ -1509,6 +1509,14 @@ complete Thiele-Small data. Retain one Crossover workspace with optional
 and version, disabled by default. These features require separate development
 and scientific validation under [8.1–8.5](product-vision.md#enclosure-after-publication).
 
+For Phase 8.5, keep enclosure geometry and configuration exclusively
+in Enclosure. Crossover links an existing variant with direct navigation
+to it. Keep transition start and end in the selected driver's Component
+Properties, synchronized with two movable boundaries on SPL. Preserve
+original measurements and require immediate interactive feedback in both
+workspaces. Follow the [transition controls](ui-design-guidelines.md#phase-85-transition-controls)
+and validate the scientific merge method independently before implementation.
+
 ## Deferred features
 
 - Longer-term research into horns beyond the [approved enclosure models](enclosure.md#drivers-and-model-scope).

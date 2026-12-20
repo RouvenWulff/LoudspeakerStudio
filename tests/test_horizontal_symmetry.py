@@ -246,8 +246,11 @@ def test_compact_assumption_coverage(qtbot: QtBot, tmp_path: Path) -> None:
         w.drivers.refresh(uid)
 
     import_angle(15)
-    explanation = "Negative angles are mirrored from positive measurements."
-    assert hint.text() == "ⓘ Horizontal symmetry assumed"
+    explanation = (
+        "Negative horizontal angles are mirrored from the corresponding "
+        "positive measurements. Original measurement data remains unchanged."
+    )
+    assert hint.text() == "ⓘ Negative angles are mirrored."
     assert hint.toolTip() == explanation
     interface = QAccessible.queryAccessibleInterface(hint)
     assert interface and interface.text(QAccessible.Text.Description) == explanation
@@ -257,6 +260,22 @@ def test_compact_assumption_coverage(qtbot: QtBot, tmp_path: Path) -> None:
         w.apply_theme(theme)
         qtbot.wait(30)
         assert hint.isVisible()
+        label = page.mirror_label
+        control = page.symmetry
+        assert (
+            label.text() == control.accessibleName() == "Mirror Horizontal Measurements"
+        )
+        assert label.buddy() is control
+        assert label.geometry().right() < control.geometry().left()
+        assert label.geometry().intersects(control.geometry()) is False
+        assert abs(label.geometry().center().y() - control.geometry().center().y()) <= 1
+        assert label.contentsRect().width() >= label.fontMetrics().horizontalAdvance(
+            label.text()
+        )
+        assert not control.indicator.isNull()
+        assert control.styleSheet() == w.crossover.versions.styleSheet()
+        assert theme.canvas in control.styleSheet()
+        assert theme.disabled in control.styleSheet()
         assert hint.palette().color(hint.foregroundRole()) == QColor(theme.muted)
         # The information glyph can use a taller fallback font on Windows.
         # Measure the complete label at a width that cannot force a wrap.
@@ -270,9 +289,7 @@ def test_compact_assumption_coverage(qtbot: QtBot, tmp_path: Path) -> None:
         )
         assert hint.grab().devicePixelRatio() == hint.devicePixelRatioF()
     # Force the label narrower than a single line even on a large desktop.
-    hint.setFixedWidth(
-        hint.fontMetrics().horizontalAdvance("ⓘ Horizontal symmetry") + 12
-    )
+    hint.setFixedWidth(hint.fontMetrics().horizontalAdvance("ⓘ Negative angles") + 12)
     qtbot.wait(30)
     assert hint.contentsRect().width() < text_width
     assert hint.heightForWidth(hint.width()) > single_line

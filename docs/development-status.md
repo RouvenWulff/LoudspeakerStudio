@@ -1,5 +1,13 @@
 # Development status
 
+## 7.8-D · Drivers and shared dropdowns
+
+[Mirror Horizontal Measurements](measurement-import.md#horizontal-symmetry)
+uses the existing policy and an accessible compact note. The shared combo
+box paints the version selector arrow throughout the application.
+[Phase 8.5](ui-design-guidelines.md#phase-85-transition-controls) remains
+a product and UI decision only.
+
 ## 7.8-C · Wheel input and visibility
 
 [Measured wheel results](performance-wheel.md) show faster conventional

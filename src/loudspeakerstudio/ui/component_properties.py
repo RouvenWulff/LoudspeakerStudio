@@ -407,7 +407,7 @@ class ComponentProperties(QWidget):
         self.setAutoFillBackground(True)
         self.setStyleSheet(
             theme.button_style() + f"QLabel {{color: {theme.muted};}}"
-            f"QLineEdit, QComboBox {{color: {theme.text};background: {theme.canvas};"
+            f"QLineEdit {{color: {theme.text};background: {theme.canvas};"
             f"border: 1px solid {theme.border};padding: 3px 4px;}}"
-            f"QLineEdit:focus,QComboBox:focus {{border-color: {theme.accent};}}"
+            f"QLineEdit:focus {{border-color: {theme.accent};}}"
         )

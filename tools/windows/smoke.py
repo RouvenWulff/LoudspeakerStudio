@@ -117,9 +117,12 @@ def exercise(root: Path) -> None:
         hint = window.drivers.measurements.pages[0].assumption
         if (
             not hint.isVisible()
-            or hint.text() != "ⓘ Horizontal symmetry assumed"
+            or hint.text() != "ⓘ Negative angles are mirrored."
             or hint.toolTip()
-            != "Negative angles are mirrored from positive measurements."
+            != (
+                "Negative horizontal angles are mirrored from the corresponding "
+                "positive measurements. Original measurement data remains unchanged."
+            )
             or hint.accessibleDescription() != hint.toolTip()
         ):
             raise RuntimeError("Horizontal symmetry information")
