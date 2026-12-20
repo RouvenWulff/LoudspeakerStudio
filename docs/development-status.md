@@ -1,5 +1,22 @@
 # Development status
 
+## Alpha 1 handover · icon and planning reference
+
+Start with [AGENTS.md](../AGENTS.md) and [project context](project-context.md)
+for the specification and decision index. Icon commit `a0ddc57` is on
+main. The [native checklist](ersttest-de.md) covers A–F including the
+macOS–Windows round trip. Build and verify this documentation revision
+before owner acceptance. Windows 10, the private C5 regression, independent
+scientific comparisons and native long-session observation remain open.
+The freeze continues. Publication requires separate owner authorization.
+
+The [V3 study](design-studies/enclosure/README.md) is documentation only.
+A local Chromium interaction check covered all four views, geometry,
+IHA, diagram selection, enclosure types and 45 mm inset in print preview.
+No scientific or manufacturing validation is implied. [Enclosure](enclosure.md)
+remains future work after external publication. Internal navigation,
+library details and the proposed 8.6 and 8.7 assignments remain open.
+
 ## Alpha 1 application icon · Variant 03 “Frequenzweiche”
 
 This presentation-only freeze exception starts from `d2e5cfd`. The
@@ -22,9 +39,8 @@ branding and export checks passed at 150%. All eleven files matched
 the supplied archive byte for byte. Ruff lint and format, strict mypy,
 dependency checks, documentation links and whitespace checks passed.
 
-The package for `d2e5cfd` predates the icon. Keep it intact. No Windows
-build or distribution package was created for this change. A future
-authorized build must pass the executable checks before the owner can
+The package for `d2e5cfd` predates the icon. Keep it intact. The new
+Windows build must pass the executable checks before the owner can
 complete [native acceptance, section F](ersttest-de.md). The earlier
 Windows test results apply only to the earlier revision.
 

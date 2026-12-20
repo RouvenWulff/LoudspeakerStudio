@@ -6,7 +6,7 @@ The current application supports [manual driver parameters](architecture.md#manu
 and measurement-based crossover design. No cabinet model is required for
 that workflow, now or in the future.
 
-## One project and three views
+## One project and four conceptual views
 
 Use **Drivers | Enclosure | Crossover** in one application. Keep a single
 main Crossover workspace. A project may have no enclosure or several
@@ -21,7 +21,17 @@ a future extension of [version comparison and temporary references](product-requ
 | --- | --- |
 | Design | Edit geometry, inspect the volume balance and position parts |
 | Simulation | Select responses, contributions and limits for a variant |
-| Modes & IHA | Explore internal modes, size an absorber and eventually evaluate coupling |
+| Resonances | Explore internal modes, size an absorber and eventually evaluate coupling |
+| Driver Library | Maintain and compare personal drivers, including without an active project |
+
+These are the internal views of the [V3 study](design-studies/enclosure/README.md).
+Resonances covers the full earlier **Modes & IHA** scope. Confirm the final
+internal labels, navigation and project-free library entry point with the
+owner before implementation. The main workspace order above is approved
+even though the study shows a different order in its static header.
+Keep Driver Library inside Enclosure as the primary entry point. Its
+[offline library](product-requirements.md#user-driver-library) remains
+reusable from other contexts without a permanent fourth workspace.
 
 Allow roughly 30–35% of the width for contextual editing and 65–70% for
 drawings, diagrams and analysis. Expand less frequent properties on demand.
@@ -80,7 +90,12 @@ research in [deferred features](product-requirements.md#deferred-features).
 ## Cabinet design and volume balance
 
 Enter external width, height and depth. Apply a common material thickness
-with per-panel overrides, including the front baffle and rear panel.
+with independent overrides for the front baffle, rear, each side, top and
+bottom. Model configurable panel joints. Derive and display internal
+dimensions for each chamber. Measure **bottom recess** from the lower
+cabinet edge to the underside of the bottom panel. Moving this floor
+updates clear dimensions, usable volume, affected component positions,
+clearances and dependent calculations.
 
 - Given the external dimensions, calculate gross internal volume and usable
   net acoustic volume.
@@ -97,17 +112,33 @@ shared boundaries and nested chambers. Show unknown optional displacements
 and their impact while allowing calculations where justified. Propagate
 every relevant edit to dependent geometry, volumes, tuning and results.
 
-Provide front, side or sectional, and rotatable 3D views with optional
-transparency. Show panel thickness, partitions, bracing, chambers and
-absorbers. Support interactive driver placement, exact millimetre entry and
-port opening placement. Check installation depth, collisions, clearances
-and construction feasibility. Later construction tools should generate
-panel cutting lists, dimensioned drawings, documentation and exports.
+Place dimensionally accurate front, side, sectional and top drawings beside
+the inputs. Include a lid view, bottom detail and rotatable 3D view with
+optional transparency. Show panel thickness, partitions, bracing, chambers
+and internal components. Support direct manipulation of drivers, ports,
+partitions, the floor and absorber lid where applicable, alongside exact
+millimetre entry with NumericEdit. Check installation depth, collisions,
+clearances and construction feasibility.
+
+### Construction plans
+
+Generate the dynamic print preview and PDF from the same geometry used
+by the editor. Dimension the front, side, section, absorber lid and
+enlarged bottom detail. Locate driver and port openings. Derive a cutting
+list with individual panel dimensions, thicknesses, surface areas and
+material requirements from the selected joints and construction.
+Validate cutouts, material allowances, joints and fabrication constraints
+before offering manufacturing dimensions. A conceptual drawing cannot
+establish buildability. Construction plans are approved future scope.
+DXF and CNC output remain unapproved proposals.
 
 ### Bass reflex tuning
 
-Support round, rectangular and multiple ports. For a chosen cross-section
-and port arrangement, solve for physical length at a target tuning or for
+Support round, rectangular and multiple ports with front and rear placement.
+Investigate how position, internal wall proximity and cabinet geometry
+affect end corrections. The study's wall approximation has no scientific
+approval. For a chosen cross-section and port arrangement, solve for
+physical length at a target tuning or for
 tuning at a given length. Preserve all [port end correction requirements](product-requirements.md#bass-reflex-port-end-corrections),
 including standard, geometry-corrected and manual modes. Validate against
 real cabinets. Distinguish effective acoustic and physical lengths.
@@ -115,6 +146,13 @@ Resolve length, port displacement, net volume and tuning together. Check
 installation constraints and report port air velocity.
 
 ## Simulation
+
+Independently validate each principle, its assumptions and applicability
+before relying on its predictions. Include passive radiator excursion and
+contribution where applicable. Compare different cabinets with one driver,
+different drivers in the same cabinet, tunings, port geometries and variants
+with and without an absorber. Extend temporary references to keep the
+baseline stable while editing the comparison.
 
 Reuse independent diagram selection and the common inspection and future
 comparison tools where appropriate. Provide acoustic frequency response
@@ -172,8 +210,11 @@ Neither frequency is a fixed rule.
 7. Sum the resulting acoustic contributions coherently.
 8. Derive only supported spatial and other analysis results.
 
-Independently validate complex merging, phase continuity, relative timing
-between drivers, level matching and interference. A visually smooth trace
+Investigate measurement distance, near-field and far-field relationships,
+timing references and which enclosure effects are already measured.
+The merge method remains open. Independently validate complex merging,
+phase continuity, relative timing between drivers, level matching and
+interference. A visually smooth trace
 cannot establish these properties. Diagnose incompatible references or
 insufficient overlap. Avoid arbitrary extrapolation, unjustified absolute
 calibration, repeated baffle diffraction or crossover filtering, and double
@@ -255,12 +296,21 @@ physically infeasible results. Investigate multiple openings separately.
 
 ### Installation and coupling
 
-Position the absorber in the cabinet. Reconcile cavity volume, partition
+Use the full available internal width and depth at the base. The inner
+faces of the left and right sides, front, rear and floor form five sides.
+A separate horizontal lid carries the opening and port. Adjust clear
+height, lid thickness, port diameter and length, opening position in the
+top view of the lid, target mode, losses and damping. Moving the lid and
+moving the floor are distinct operations. Use actual clear dimensions
+for cavity volume. Account for the chamber, lid and neck exactly once
+in the main volume balance. Reconcile cavity volume, partition
 displacement and opening geometry with main chamber dimensions, remaining
 volume, internal modes and bass reflex tuning. Re-evaluate the target when
 the partition changes the chamber dimensions. Resolve that dependency
 before presenting the design as tuned.
 
+Sizing establishes a resonance estimate only. Distinguish coupling to a
+mode, attenuation of that mode and the response of the complete system.
 Predicting effectiveness requires a separate coupled cavity-resonator
 model. Investigate coupling to individual and multiple modes, opening
 location, driver excitation and observation positions, acoustic resistance,

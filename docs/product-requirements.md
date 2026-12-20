@@ -145,12 +145,19 @@ the same data.
 ### User Driver Library
 
 The User Driver Library is optional, initially empty, local and maintained by
-the user. All library functions must work offline. Support the following tasks.
+the user. Plan primary access in [Enclosure](enclosure.md#one-project-and-four-conceptual-views).
+Allow maintenance offline without opening a project. Support these tasks.
 
 - Create, edit, duplicate, delete, search and filter personal driver entries.
 - Enter Thiele-Small parameters manually and associate their own frequency
   response and impedance measurements with an entry.
-- Import and export individual entries and the personal library.
+- Identify manufacturer, model and category. Support sorting, favorites,
+  personal notes and user-supplied photographs or illustrations.
+- Record mechanical dimensions, installation depth, displacement and
+  parameter provenance. Check parameter consistency. Distinguish standard
+  test-baffle measurements from actual installed responses.
+- Compare multiple drivers, including in otherwise identical enclosures.
+- Import and export individual entries and the complete personal library.
 - Reuse entries across multiple projects.
 
 Adding a library driver copies its definition and required measurement data
@@ -164,9 +171,9 @@ maintained online database, scrape manufacturer websites automatically or
 require cloud services. The project assumes no responsibility for maintaining
 manufacturers' driver specifications.
 
-Library storage belongs to `persistence`. Driver models remain independent of
-storage, UI and simulation algorithms. **Open decisions** include the library
-schema, exact storage format and user interface.
+Plan local SQLite storage in `persistence`. Driver models remain independent
+of storage, UI and simulation algorithms. **Open decisions** include the
+schema, exchange format and detailed library interface.
 
 During development of the personal driver library, revisit classification-specific
 driver icons with the project owner. They remain an optional, undecided design idea.

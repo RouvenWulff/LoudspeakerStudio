@@ -189,9 +189,11 @@ displays **No component selected**.
 
 ### Future Enclosure workspace
 
-When [Enclosure](enclosure.md#one-project-and-three-views) is introduced,
-insert it between Drivers and Crossover. Use contextual editing and a
-larger analysis area across Design, Simulation and Modes & IHA. Preserve
+When [Enclosure](enclosure.md#one-project-and-four-conceptual-views) is
+introduced, insert it between Drivers and Crossover. Follow the
+[V3 concept](design-studies/enclosure/README.md) for contextual editing
+and a larger analysis area. Design, Simulation, Resonances (formerly
+Modes & IHA) and Driver Library are internal views. Preserve
 navigation, focus, theme and scaling conventions across all workspaces.
 
 ### Drivers workspace

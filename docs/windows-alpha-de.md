@@ -4,7 +4,8 @@
 
 Die Alpha richtet sich an erfahrene Lautsprecherentwickler mit Windows 10
 x64 ab Version 1809 oder Windows 11 x64. Das sind die vorgesehenen
-Zielsysteme. Einzelne Windows-Versionen und Grafiktreiber können sich
+Zielsysteme. Die native Prüfung unter Windows 10 steht noch aus.
+Einzelne Windows-Versionen und Grafiktreiber können sich
 unterschiedlich verhalten. **Arbeite mit Kopien und sichere deine
 Messdateien und Projekte regelmäßig separat.**
 

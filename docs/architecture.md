@@ -297,6 +297,14 @@ publication, replacement, menus, pixels and repeated layout changes.
 
 ### Future Enclosure integration
 
+Keep the [personal library](product-requirements.md#user-driver-library)
+independent of Enclosure and the active project. Isolate local SQLite
+access in `persistence`. Copy definitions and associated measurements into
+a project on selection. Preserve independent edits on either side.
+
+Use one cabinet geometry for editing, displacement, clearance checks,
+acoustic inputs and [construction plans](enclosure.md#construction-plans).
+
 Follow the [Enclosure requirements](enclosure.md). Keep driver parameters
 on project definitions, cabinet variants in the same project and optional
 extension settings on the associated driver and crossover version. Future

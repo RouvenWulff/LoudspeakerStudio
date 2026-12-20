@@ -1,0 +1,328 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>LoudspeakerStudio · Enclosure</title>
+<style>
+*{box-sizing:border-box}body{margin:0;--bg:#1b222a;--bar:#232c36;--input:#131a21;--line:#364352;--grid:#25303b;--fg:#e6edf4;--dim:#a1b1c2;--blue:#77aaff;--sel:#263e59;--green:#62d5a5;--red:#f23d47;--orange:#ffaf55;background:var(--bg);color:var(--fg);font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}body.light{--bg:#eef3f7;--bar:#e5ecf2;--input:#fff;--line:#c5d0dc;--grid:#e8eef5;--fg:#202d39;--dim:#51667c;--blue:#245bcd;--sel:#d4e5fd;--green:#00724e;--red:#ce0016;--orange:#b65800}
+header,footer,.row,h3,nav,.tools,.entry{display:flex;align-items:center;gap:10px}header,footer,h3{background:var(--bar);padding:0 13px}header{height:48px;gap:18px;border-bottom:1px solid var(--line)}.brand{font-size:17px;font-weight:800;letter-spacing:-.7px}.brand span{color:var(--red)}i{width:1px;height:22px;background:var(--line)}nav{height:100%;gap:0}nav>*{height:100%;display:flex;align-items:center;padding:0 16px}nav b{border-bottom:3px solid var(--red);background:var(--bg)}.push{margin-left:auto}button,input,select,textarea{font:inherit;color:inherit;background:var(--input);border:1px solid var(--line);border-radius:4px;padding:7px 10px;min-width:0}button,select{cursor:pointer}button{background:var(--bar);display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap}button:hover,.entry:hover{background:var(--sel)}button.on{color:var(--blue);background:var(--sel);border-color:var(--blue)}button:disabled{opacity:.45;cursor:default}.bare{background:none;border-color:transparent;padding:5px}.star{font-size:20px;color:var(--dim)}.gold{color:var(--orange)}.primary{background:#275fc1;border-color:#487bcf;color:white;font-weight:600;padding:9px 16px}.primary:hover{background:#3877dd}.muted,small,footer,nav span{color:var(--dim)}small,footer{font-size:12px}.ok{color:var(--green)}.tools{padding:9px 12px;border-bottom:1px solid var(--line)}.switch{display:flex}.switch button{border-radius:0;font-size:12px}.switch button:first-child{border-radius:4px 0 0 4px}.switch button:last-child{border-radius:0 4px 4px 0}.switch button+button{margin-left:-1px}.switch .on{z-index:1}
+main{display:grid;grid-template-columns:minmax(265px,24%) minmax(290px,26%) 1fr;height:calc(100vh - 128px);min-height:685px;gap:4px;background:var(--line)}section{background:var(--bg);min-width:0;display:flex;flex-direction:column;overflow:auto}h3{margin:0;height:35px;flex-shrink:0;font-size:13px;border-bottom:1px solid var(--line)}.filter{padding:11px;display:grid;gap:8px}.filter select{flex:1;font-size:12px;padding:6px}.row{gap:7px}.entry{text-align:left;white-space:normal;width:100%;background:transparent;border:0;border-radius:0;border-bottom:1px solid var(--grid);padding:11px 9px;border-left:3px solid transparent;cursor:pointer}.entry.active{background:var(--sel);border-left-color:var(--blue)}.entry b{font-size:13px;overflow-wrap:anywhere}.entry small{display:block;line-height:1.55;font-size:11.5px}.entry .star{align-self:flex-start}.entry img{width:49px}.entry>div{flex:1}.list{overflow:auto;flex:1;scrollbar-width:thin;scrollbar-color:var(--line) transparent}.label{border-block:1px solid var(--line);padding:5px 12px;font-size:11px;color:var(--dim)}.label select{background:var(--bg);border:0;font-size:11px;padding:2px}.portrait{text-align:center;padding:14px 8px 13px;background:radial-gradient(ellipse at 50% 40%,var(--line),transparent 68%)}img{filter:drop-shadow(0 3px 4px #0005)}.portrait img{width:clamp(128px,18vh,194px)}h2{font-size:19px;margin:6px 0 4px;letter-spacing:-.4px;overflow-wrap:anywhere}.portrait small{display:block;margin:7px 0}.tabs{display:flex;justify-content:center;border-block:1px solid var(--line);background:var(--bar)}.tabs button{border:0;border-radius:0;padding:10px 12px;color:var(--dim);font-size:12px}.tabs .chosen{border-bottom:2px solid var(--red);color:var(--fg);font-weight:bold}.param{display:grid;grid-template-columns:45px 1fr auto;align-items:center;gap:5px;padding:8px 14px;border-bottom:1px solid var(--grid);font-variant-numeric:tabular-nums}.param small{font-size:11.5px}.param b{font-weight:550}.action{padding:13px;display:grid;gap:9px;margin-top:auto;border-top:1px solid var(--line)}.action small{font-size:11.5px;line-height:1.45;text-align:center}.plots{overflow:hidden}.plots .tools{flex-wrap:wrap}.plots select{font-size:12px;flex:1}.chart{flex:1;min-height:120px;background:var(--input);position:relative}canvas{width:100%;height:100%;position:absolute;inset:0;cursor:crosshair}.plots button{font-size:12px;padding:5px 9px}.legend{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;padding:6px 4px 12px;background:var(--input);font-size:11px}.legend span{display:inline-flex;align-items:center;gap:4px}.legend em{width:16px;height:2px}.empty{padding:30px;text-align:center;margin:auto;color:var(--dim);line-height:1.7}.pad{padding:14px;line-height:1.6}textarea{width:100%;min-height:132px}footer{height:30px;border-top:1px solid var(--line);font-size:11px}.footbar{border-top:1px solid var(--line);padding:7px 11px}.footbar button{font-size:12px}dialog{border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--fg);max-width:94vw;width:450px;box-shadow:0 15px 65px #0008;padding:22px}dialog::backdrop{background:#060a1099}dialog p{line-height:1.6}dialog label{display:grid;gap:5px;color:var(--dim);font-size:12px}dialog input,dialog select{color:var(--fg);width:100%}.form{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}.dialogfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}.toast{pointer-events:none;position:fixed;bottom:40px;left:50%;transform:translateX(-50%);background:var(--bar);box-shadow:0 6px 22px #0006;padding:13px;border:1px solid var(--green);border-radius:5px;z-index:5}
+@media(max-width:1020px){main{grid-template-columns:260px 275px 1fr}.wide{display:none}.entry img{width:40px}.plots .tools{gap:5px}.legend{gap:6px}.tabs button{padding:9px}.tools{gap:7px}.param{padding:8px 10px}}
+@media(max-width:870px){main{grid-template-columns:42% 1fr;height:auto}main>section{height:730px}.plots{grid-column:1/-1;height:640px}header{gap:8px}nav>*{padding:0 8px}}
+@media(max-width:580px){main{display:block}.compact,header i,nav span{display:none}header{padding:0 9px}.tools{flex-wrap:wrap}.tools button{font-size:11px;padding:6px}.brand{font-size:15px}main>section:first-child{height:370px}main>section:nth-child(2){height:auto}.portrait img{width:105px}footer{height:auto;padding:8px;flex-wrap:wrap}.plots{height:610px}}
+[hidden]{display:none!important}body{font-size:13px;font-variant-numeric:tabular-nums}button,select{padding:6px 10px}header{height:45px}#tools{height:48px;display:flex;align-items:center;padding:0 12px;gap:12px;border-bottom:1px solid var(--line)}.screen{display:grid;grid-template-columns:clamp(345px,30%,465px) 1fr;height:calc(100vh - 123px);min-height:690px;gap:4px;background:var(--line)}#library{grid-template-columns:1fr clamp(280px,24%,370px)}.screen section{height:auto;min-width:0}h3{height:32px;font-size:13px}.driverrow{padding:10px 14px;display:flex;align-items:center;gap:11px}.driverrow img{width:63px}.driverrow div{min-width:0;overflow-wrap:anywhere}.driverrow b{font-size:15px;display:block;margin-bottom:5px}.driverrow button{font-size:12px}.summary{display:grid;grid-template-columns:repeat(4,1fr);margin:0 12px 12px}.summary div{border-right:1px solid var(--line);padding-left:12px}.summary div:first-child{padding-left:0}.summary div:last-child{border:0}.summary b{display:block;margin-top:3px;font-size:14px}.inputs{display:grid;gap:7px;padding:12px}.num{display:grid;grid-template-columns:1fr 85px 45px;align-items:center;gap:9px;color:var(--dim)}.num input{text-align:right;color:var(--fg);padding:5px 7px;font:inherit;width:100%;appearance:textfield}.num input::-webkit-inner-spin-button{appearance:none}.num input:invalid{border-color:var(--red)}.geo{display:grid;grid-template-columns:minmax(178px,1fr) 38%;align-items:center}.geo .num{grid-template-columns:1fr 62px 23px}.geo .inputs{padding-right:0}.geo svg{width:100%;max-height:174px}.stats{display:flex;justify-content:space-between;padding:11px 15px;gap:12px;background:var(--input);border-top:1px solid var(--line)}.stats b{font-size:18px;display:block;margin-top:5px}.blue{color:var(--blue)}.row.pad{padding:9px 12px}.boards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:55% 1fr;gap:3px;min-height:0}.board{display:flex;flex-direction:column;background:var(--input);min-height:0;min-width:0}.board:first-child{grid-column:span 2}.boards.single{display:flex}.boards.single .board{flex:1}.boards.four{grid-template-rows:1fr 1fr}.boards.four .board{grid-column:span 1}.board select{font-weight:600;background:var(--bar);border:0;padding:0;max-width:70%}.board h3{padding:0 8px;gap:4px}.board h3 button{padding:1px 5px;font-size:16px}.chart{min-height:0}.legend{min-height:26px;padding:3px 4px 8px;gap:14px}.legend span{font-size:11.5px}.symbol{font-size:17px;line-height:15px}#read{min-width:0}.tablebox{overflow:auto;flex:1}table{border-collapse:collapse;white-space:nowrap;width:100%;text-align:right;font-size:12px}th,td{border-bottom:1px solid var(--line);padding:10px 9px}td{height:49px}th{color:var(--dim);position:sticky;top:0;background:var(--bar);z-index:1;cursor:pointer}tr{cursor:pointer}tr:hover,tr.selected{background:var(--sel)}tr.selected td:first-child{box-shadow:inset 3px 0 var(--blue)}td:nth-child(-n+4),th:nth-child(-n+4){text-align:left}td .star{font-size:17px;padding:1px}td img{width:34px;vertical-align:middle;margin-right:10px}input[type=checkbox]{accent-color:#4385ed}.range{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:12px;border-bottom:1px solid var(--line)}.range label{display:grid;gap:5px;font-size:12px;color:var(--dim)}.range input{width:100%;color:var(--fg)}.tools input{flex:1;min-width:130px}.tools select{max-width:140px}#side .portrait img{width:144px}#side .action{position:sticky;bottom:0;background:var(--bg)}.matrix{padding:16px;flex:1;overflow:auto}.matrix td,.matrix th{text-align:right;white-space:normal}.matrix th:first-child,.matrix td:first-child{text-align:left}.matrix img{width:62px;display:block;margin:4px 0 8px auto}.matrix tr{cursor:default}.matrix button{font-size:12px}.small{font-size:11px}.btns{display:flex;gap:7px;align-items:center;margin-left:auto}dialog{max-height:94vh;overflow:auto}.danger{color:var(--orange)}.footbar{flex-wrap:wrap}
+@media(max-width:980px){.screen{grid-template-columns:320px 1fr}.geo .num{gap:4px;font-size:12px}.geo{grid-template-columns:1fr 34%}.driverrow{padding:9px;gap:7px}.driverrow img{width:49px}.driverrow b{font-size:13px}.tools{flex-wrap:wrap}.board select{font-size:12px}.legend{gap:5px}}
+@media(max-width:770px){.screen,#library{display:flex;flex-direction:column;height:auto}.screen section{overflow:visible}.boards{height:670px;grid-template-columns:1fr;grid-template-rows:repeat(3,1fr)}.boards.four{height:880px;grid-template-rows:repeat(4,1fr)}.boards .board:first-child{grid-column:span 1}.tablebox{max-height:420px}.matrix{max-width:100vw;flex:auto}.compact{display:none}#tools{gap:5px;flex-wrap:wrap;height:auto;min-height:47px;padding:6px}.switch button,#tools button{font-size:11px;padding:6px}.range{grid-template-columns:1fr 1fr}#library section{overflow:hidden}.geo{grid-template-columns:1fr 39%}.screen .portrait img{width:108px}footer{height:auto;min-height:30px}}
+body{--wood:#cda571;--aqua:#63d6cf;--hot:#ffad5c}body.light{--wood:#9c6936;--aqua:#007977;--hot:#a7520b}
+#design{grid-template-columns:clamp(282px,23%,370px) minmax(0,1.08fr) minmax(0,1fr);gap:3px;min-height:685px}#design.sim{grid-template-columns:clamp(282px,23%,370px) 1fr}.sim #draft{display:none}.two{grid-template-columns:1fr;grid-template-rows:1fr 1fr}.two .board:first-child{grid-column:span 1}
+#controls{overflow-y:auto;scrollbar-width:thin}#controls h3{height:31px;font-size:12px}#controls h3 button{padding:3px 6px;font-size:11px}.driverrow{padding:8px 11px}.driverrow img{width:45px}.driverrow b{font-size:13px}.driverrow small{font-size:11px}.inputs{gap:5px;padding:8px 12px}.num{grid-template-columns:1fr 73px 40px;font-size:12px;min-height:26px}.num input{padding:4px 7px}.num select{grid-column:2/4;padding:4px 5px;color:var(--fg)}.line{display:flex;align-items:center;justify-content:space-between;padding:5px 12px;gap:8px;font-size:12px;color:var(--dim)}.line b{font-weight:550;color:var(--fg)}.line select{width:65%;color:var(--fg)}.fill{margin:8px 12px;padding:7px}.line button{font-size:11px}.check{display:flex;gap:8px;align-items:center;padding:5px 10px;font-size:12px}.check input{margin:0}.strip{display:flex;justify-content:space-around;gap:4px;padding:13px 4px;background:var(--input);border-top:1px solid var(--line)}.strip small{font-size:11px}.strip b{font-size:17px;display:block;margin-top:5px}.strip>div{padding:0 6px}.dhead{height:34px}.dhead button{font-size:11px;padding:4px 7px}#drawing{flex:1;min-height:300px;position:relative;background:radial-gradient(var(--line) .75px,transparent 1px) 0 0/18px 18px,var(--input);user-select:none;touch-action:none}#drawing svg{position:absolute;width:100%;height:100%;inset:0}#drawing [data-drag]{cursor:grab}#drawing [data-drag]:hover{filter:brightness(1.3)}#drawing.moving *{cursor:grabbing}.under{font-size:11px;color:var(--dim);padding:8px 12px;text-align:center;background:var(--input)}.results{padding:6px 1px 9px}.modes{display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:8px 11px}.modes button{justify-content:space-between;font-size:11px;padding:7px}.modes button b{font-size:12px}.modebar{height:5px;background:linear-gradient(90deg,#468be9,#334457,#e89b55);margin:7px 14px}.alert{font-size:11px;color:var(--orange);padding:5px 12px;line-height:1.55}.legend{flex-wrap:wrap}.legend span{font-size:11px}.ghead{display:flex;gap:8px;align-items:center}.ghead button{font-size:11px}.sbtn{padding:4px 8px;font-size:12px}#tools .switch button{padding:7px 14px}#tools #extra button{font-size:12px}
+@media(max-width:1020px){#design{grid-template-columns:285px 1fr;height:auto}#controls,#draft{height:745px}#boards{grid-column:1/-1;height:610px}#boards.two{grid-template-columns:1fr 1fr;grid-template-rows:1fr;height:350px}.sim #boards{grid-column:auto;height:745px}.sim #boards .board{grid-column:1/-1}.sim #boards{grid-template-rows:repeat(4,1fr)}#tools .switch button{padding:6px 9px}}
+@media(max-width:770px){#boards.two{display:flex;flex-direction:column;height:610px}.two .board{flex:1}#draft{height:650px}#controls{height:auto}#tools .switch button{padding:6px 7px;font-size:11px}.sim #boards{height:940px}.sim #boards.single{height:420px}.compact{display:none}#extra{flex-wrap:wrap}#design{display:flex}}
+</style>
+<header><div class="brand">Loudspeaker<span>Studio</span></div><i></i><b class="compact">Demo project</b><i></i><nav><span>Drivers</span><span>Crossover</span><b>Enclosure</b></nav><small class="push wide">Design study · Fictional data</small><button class="bare" id="theme" style="font-size:21px" aria-label="Switch theme" onclick="theme()">☼</button></header>
+<div id="tools"><div class="switch" id="nav"></div><small id="hint" class="wide"></small><div class="btns" id="extra"></div></div>
+<div class="screen" id="design"><section id="controls"></section><section id="draft"><h3 class="dhead"><span id="drawname"></span><div class="switch push" id="views"></div></h3><div id="drawing"></div><div class="under" id="dragtip"></div><div id="stats"></div></section><div class="boards" id="boards"></div></div>
+<div class="screen" id="library" hidden><section>
+<div class="tools"><input type="search" id="q" oninput="table()" placeholder="Search manufacturer or model…"><select id="type" onchange="table()"></select><select id="ohm" onchange="table()"><option value="">All Ω</option><option value="4">4 Ω</option><option value="6">6 Ω</option><option value="8">8 Ω</option></select><button id="filter" onclick="filters()">☷ Filters</button><button id="fav" onclick="only=!only;table()">☆</button></div>
+<div class="range" id="range" hidden></div>
+<div class="row label"><span id="count"></span><button class="bare" onclick="clearFilters()">Reset filters</button><button class="push" id="compare" onclick="matrix()">Compare</button></div>
+<div class="tablebox" id="table"></div><div class="row footbar"><small id="checkcount"></small><button class="bare" onclick="checked=[];table()">Clear</button><div class="push"></div><button onclick="transfer()">Import…</button><button onclick="saveFile()">Export…</button></div>
+</section><section id="side"></section></div>
+<footer><span class="ok">●</span><span id="status"></span><span id="read" class="push compact"></span><button class="bare push" onclick="help()">Demo · Notes</button></footer>
+<dialog id="dialog"></dialog><div class="toast" id="toast" hidden></div>
+<script>
+const $=s=>document.getElementById(s),esc=s=>String(s??'').replace(/[<>"'&]/g,k=>({'<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;','&':'&amp;'}[k]));
+// Fictional fixtures for interaction only. No product measurements.
+let raw=[
+['Demo A','Example M1','Midwoofer',168,8,37,.39,29,86,6.4,.42,124,5,5,5,0,1],
+['Demo A','Example T1','Tweeter',28,6,810,.61,null,90,4.6,.06,6,.4,5,0,1,1],
+['Demo B','Example M2','Midwoofer',174,6,36,.4,33,86,4.7,.32,137,6,9,5,0,1],
+['Demo C','Example M3','Midwoofer',178,8,39,.33,27,89,6.3,.46,131,5,5,5,1,0],
+['Demo D','Example M4','Midwoofer',162,4,43,.37,21,85,3.1,.28,116,7,9,9,0,1],
+['Demo E','Example S1','Subwoofer',300,8,27,.44,71,86,6.2,1.1,460,12,0,0,0,0],
+['Demo B','Example R1','Midrange',80,8,240,.48,null,90,6.3,.15,36,2,5,5,0,0],
+['Demo B','Example T2','Tweeter',25,4,920,.58,null,89,3.2,.03,4.7,.4,5,0,0,0],
+['Demo C','Example M5','Midwoofer',172,6,41,.43,23,86,4.6,.4,129,4,0,0,2,0],
+['Demo F','Example W1','Woofer',210,6,33,.42,52,87,4.7,.65,225,7,5,0,1,0],
+['Demo E','Example F1','Fullrange',108,8,94,.54,3,84,6.5,.18,43,3,5,5,1,0],
+['Demo A','Example M6','Midwoofer',142,6,51,.45,12,85,4.6,.34,76,4,5,0,1,0]];
+const keys='brand model type size z fs qts vas sens re le sd xmax h v finish fav'.split(' '),types=[...new Set(raw.map(r=>r[2]))];
+function pic(d){
+let dome=['Tweeter','Midrange'].includes(d.type),key=+dome+'-'+d.finish;if(pics[key])return pics[key];
+let c=document.createElement('canvas');c.width=c.height=420;let g=c.getContext('2d'),img=g.createImageData(420,420);
+for(let y=0;y<420;y++)for(let x=0;x<420;x++){
+let X=(x-210)/2,Y=(y-210)/2,r=Math.hypot(X,Y),l=(-X-Y)/Math.max(1,r)/1.414,k=(y*420+x)*4;if(r>100)continue;
+let t=dome?.5:1,R=r/t,b=26+12*l+Math.random()*9;
+if(r>97)b=47+42*l+17*Math.cos(r*3);else if(r>94)b=13+7*l;else if(R<81){
+if(R>64)b=15+20*Math.sin((R-64)*.18)+18*l*Math.cos((R-64)*.18)+Math.random()*4;
+else if(R<(dome?53:24)){let rad=dome?53:24;b=20+55*Math.exp(-((X/t+rad*.28)**2+(Y/t+rad*.4)**2)/(.45*rad*rad))+Math.random()*9;if(dome&&d.finish===1)b*=3}
+else b=24+25*(R/64)-16*l+Math.random()*13+2*Math.cos(R*2.7)+(d.finish===1?101-27*l:0);
+}else if(dome&&r<67)b=19+7*l+7*Math.cos(r*.17);
+let brown=d.finish===2&&R<64&&R>24;
+img.data.set([b*(brown?1.7:.95),b*(brown?1.4:1),b*(brown?.8:1.06),255],k)
+}g.putImageData(img,0,0);for(let i=0;i<6;i++){let a=Math.PI*i/3;g.beginPath();g.arc(210+175*Math.sin(a),210+175*Math.cos(a),9,0,7);g.fillStyle='#080b0f';g.fill();g.strokeStyle='#68707a';g.lineWidth=2;g.stroke()}return pics[key]=c.toDataURL()}
+function opts(a){return a.map(t=>'<option>'+esc(t)+'</option>').join('')}
+function notify(msg){clearTimeout(timer);$('toast').hidden=false;$('toast').textContent=msg;timer=setTimeout(()=>$('toast').hidden=true,2600)}
+function modal(title,body,ok,fn){$('dialog').innerHTML='<form id="form"><h2>'+title+'</h2>'+body+'<div class="dialogfoot"><button type="button" onclick="document.getElementById(\'dialog\').close()">Cancel</button><button class="primary">'+ok+'</button></div></form>';$('form').onsubmit=e=>{e.preventDefault();fn();$('dialog').close()};$('dialog').showModal()}
+const pics={},fields=[['size','Ø','Diameter','mm'],['z','Zn','Nominal impedance','Ω'],['fs','Fs','Resonance frequency','Hz'],['qts','Qts','Total Q factor',''],['vas','Vas','Equivalent volume','L'],['re','Re','DC resistance','Ω'],['le','Le','Voice coil inductance','mH'],['sd','Sd','Piston area','cm²'],['xmax','Xmax','Linear excursion','mm'],['sens','SPL','Sensitivity','dB']];
+let lib=raw.map((r,id)=>({...Object.fromEntries(keys.map((k,i)=>[k,r[i]])),id,notes:''})),active={...lib[0]},sel=0,checked=[0,3],others=[],seq=50,only=false,sorting='',sign=1,timer,layout=3,max=-1,graphs=[0,1,2,3],tab=0;
+const css=k=>getComputedStyle(document.body).getPropertyValue('--'+k),palette=()=>[css('fg'),css('blue'),css('orange')];
+$('type').innerHTML='<option value="">All types</option>'+opts(types);
+function theme(){document.body.classList.toggle('light');$('theme').textContent=document.body.classList.contains('light')?'☾':'☼';if(!$('design').hidden)draw()}
+function num(k,name,u,min,max,step=1,coarse=10){return `<label class="num">${name}<input aria-label="${name}" type="number" step="any" min="${min}" max="${max}" value="${box[k]}" data-key="${k}" data-step="${step}" data-coarse="${coarse}" required><span>${u}</span></label>`}
+const pi=Math.PI,add=([a,b],[c,d])=>[a+c,b+d],mul=([a,b],[c,d])=>[a*c-b*d,a*d+b*c],inv=([a,b])=>[a/(a*a+b*b),-b/(a*a+b*b)],abs=z=>Math.hypot(...z),scale=(z,s)=>z.map(x=>x*s);
+const driver=()=>lib.find(d=>d.id===sel),defaults={w:235,h:800,d:340,t:19,disp:.7,brace:.35,xo:.18,len:175,dia:54,sw:125,sh:24,u:2.83,power:10,limit:17,alignment:1,wall:true,position:0,portY:553,portX:117,driverY:223,driverX:117,split:49,rearLen:129,rearDia:46,rearY:560,mass:27,addMass:16,area:164,comp:.9,prX:12,prY:530,iha:true,ih:42,lid:15,recess:30,iv:2.5,neck:82,il:18,loss:4,iy:12,ix:50,iz:76,abs:6,lock:true,shape:0,watts:false},box={...defaults};
+const B=box,kinds=['Sealed','Bass Reflex','Passive Radiator','Bandpass · 4th order','Bandpass · 6th order'],names=['Design','Simulation','Resonances','Driver Library'],titles=['Frequency Response','Impedance','Cone Excursion','Port Velocity','Group Delay','Excursion-limited SPL','Acoustic Phase','Passive Radiator Excursion','Driver SPL','Port SPL','Passive Radiator SPL','Modal Response','Mode Coupling','Rear Port Velocity'],units=['dB SPL','Ω','mm peak','m/s peak','ms','dB SPL','°','mm peak','dB SPL','dB SPL','dB SPL','dB rel.','%','m/s peak'];
+let page=0,view=0,modeIndex=0,graphsBy=[[0,1],[0,1,2,3],[11,12]],G,drag=null,drivers=[],plots=[],N=390,ref=false,held=null;
+const ports=()=>[1,3,4].includes(B.alignment),bp=()=>B.alignment>=3,pr=()=>B.alignment===2,fmt=(n,i=1)=>Number.isFinite(n)?n.toFixed(i):'—',clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),V=(k)=>B[k];
+function show(l){page=l===1?3:l===2?2:l===3?1:0;max=-1;render()}
+function render(){
+$('design').hidden=page===3;$('library').hidden=page!==3;$('design').classList.toggle('sim',page===1||max>=0);$('nav').innerHTML=names.map((n,i)=>'<button class="'+(i===page?'on':'')+'" onclick="go('+i+')">'+n+'</button>').join('');
+$('hint').textContent=page===3?'Local collection · Offline':'Cabinet 1   /   '+kinds[B.alignment];$('read').textContent='';
+$('extra').innerHTML=page===3?'<button onclick="edit(1)">＋ New Driver</button><button onclick="go(0)">Back to Design</button>':page===2?'<button onclick="B.iha=!B.iha;render()">'+(B.iha?'Disable':'Enable')+' IHA</button>':'<button onclick="hold()">'+(held?'Clear Reference':'Set Reference')+'</button><button onclick="resetBox()">Reset</button>';
+if(page!==3)$('extra').innerHTML+='<button class="on" onclick="plan()">Construction Plan…</button>';
+if(page===3){table();$('status').textContent='Local library · '+lib.length+' drivers';return}
+controls();board()}
+function go(i){page=i;max=-1;if(i===2){view=0}render()}
+function hold(){if(!held&&!G.ok)return notify('Check dimensions');held=held?null:{b:{...B},d:{...active}};render()}
+function resetBox(){Object.assign(B,defaults);others=[];held=null;view=0;align(1)}
+function align(i){B.alignment=i;B.position=0;B.len=bp()?94:175;B.portY=Math.round(B.h*.69);B.driverY=Math.round(B.h*.28);B.iz=bp()?76:65;graphsBy[0]=[0,pr()?7:1];graphsBy[1]=[0,1,2,pr()?7:ports()?3:4];modeIndex=0;max=-1;render()}
+function row(k,v){return '<div class="line"><span>'+k+'</span><b>'+v+'</b></div>'}
+function menu(k,t,a){return '<label class="num">'+t+'<select onchange="B.'+k+'=this.selectedIndex;render()">'+a.map((z,i)=>'<option '+(B[k]===i?'selected':'')+'>'+z+'</option>').join('')+'</select></label>'}
+function tick(k,t){return '<label class="check"><input type="checkbox" '+(B[k]?'checked':'')+' onchange="B.'+k+'=this.checked;render()">'+t+'</label>'}
+function driverline(){return '<div class="driverrow"><img src="'+pic(active)+'" alt=""><div><b>'+esc(active.model)+'</b><small>'+esc(active.brand)+' · '+active.z+' Ω</small></div><button class="push" onclick="go(3)">Select…</button></div>'}
+function controls(){
+let dims=num('h','Height','mm',200,1800)+num('w','Width','mm',110,950)+num('d','Depth','mm',120,1000)+num('t','Wall thickness','mm',6,45,1,5)+num('recess','Bottom recess','mm',0,300,1,5);
+let chamber='<h3>Internal Helmholtz absorber<button class="push" onclick="go(2)">Modes</button></h3>'+tick('iha','Bottom chamber')+(B.iha?'<div class="inputs">'+num('ih','Clear height','mm',10,500)+num('lid','Lid thickness','mm',5,50)+num('neck','Port bore','mm',5,200,1,5)+tick('lock','Tune to selected mode')+(B.lock?'':num('il','Length incl. lid','mm',1,500))+num('ix','Center from left','%',0,100)+num('iz','Center from front','%',0,100)+(page===2?num('loss','Absorber Q','',1,25):'')+'</div><div id="ihinfo"></div>':'');
+let signal='<h3>Signal <button class="push" onclick="B.watts=!B.watts;render()">'+(B.watts?'Power ⇄':'Voltage ⇄')+'</button></h3><div class="inputs">'+(B.watts?num('power','Nominal power','W',1,2000,1,10):num('u','Input voltage','V RMS',.1,150,.1,1))+(ports()?num('limit','Port peak limit','m/s',1,100):'')+'</div>';
+let portFields=ports()?'<h3>Port '+(bp()?'· Front chamber':'')+'<button class="push" onclick="tune()">Tune to Fb…</button></h3><div class="inputs">'+(!bp()?menu('position','Opening',['Front','Rear']):'')+menu('shape','Cross section',['Circular','Slot'])+(B.shape?num('sw','Slot width','mm',10,500)+num('sh','Slot height','mm',5,200):num('dia','Diameter','mm',10,280,1,5))+num('len','Physical length','mm',5,900)+num('portY','Center from top','mm',0,1800)+num('portX','Center from left','mm',0,950)+'</div>'+tick('wall','Estimate wall proximity effect')+(B.alignment===4?'<h3>Port · Rear chamber</h3><div class="inputs">'+num('rearDia','Diameter','mm',10,280,1,5)+num('rearLen','Length','mm',5,900)+num('rearY','Center from top','mm',0,1800)+'</div>':''):pr()?'<h3>Passive radiator</h3><div class="inputs">'+num('mass','Moving mass','g',1,1000)+num('addMass','Added mass','g',0,1000)+num('area','Piston area','cm²',1,1200)+num('comp','Compliance','mm/N',.01,10,.05,.5)+num('prX','Xmax','mm',1,80)+num('prY','Center from top','mm',0,1800)+'</div>':'';
+let compare=others.length?'<div class="row footbar"><small>Comparing '+(1+others.length)+' drivers</small><button class="push" onclick="others=[];render()">Clear</button></div>':'';
+let html='<h3>Driver<button class="push bare" onclick="edit(2)">T/S Parameters…</button></h3>'+driverline()+compare+'<h3>Cabinet · Outer dimensions</h3><select class="fill" onchange="align(this.selectedIndex)">'+kinds.map((t,i)=>'<option '+(i===B.alignment?'selected':'')+'>'+t+'</option>').join('')+'</select><div class="inputs">'+dims+(bp()?num('split','Front chamber','%',20,80):'')+'</div><details><summary style="cursor:pointer;padding:6px 12px;font-size:12px">Displacement & driver position</summary><div class="inputs">'+num('disp','Chassis','L',0,50,.1,1)+num('brace','Bracing','L',0,50,.1,1)+num('xo','Crossover','L',0,50,.1,1)+num('driverX','Center from left','mm',0,950)+num('driverY','Center from top','mm',0,1800)+'</div></details>'+chamber+portFields+signal;
+if(page===1)html='<h3>Driver</h3>'+driverline()+compare+'<h3>Cabinet</h3><div id="simstats"></div>'+signal+'<h3>Live adjustments</h3><div class="inputs">'+dims+'</div>'+portFields;
+if(page===2)html='<h3>Axial modes · '+(bp()?'Rear chamber':'Cabinet')+'</h3><div class="modes" id="modelist"></div><div class="inputs">'+num('abs','Cabinet Q','',2,40)+'</div>'+chamber+'<h3>Cabinet · Outer dimensions</h3><div class="inputs">'+dims+'</div>';
+$('controls').innerHTML=html+'<div class="alert" id="alerts"></div><div class="under" style="margin-top:auto">Scroll on focused field · Shift for larger steps</div>';
+document.querySelectorAll('[data-key]').forEach(e=>{
+let k=e.dataset.key;function change(){if(e.validity.valid){box[k]=e.valueAsNumber;draw()}}
+function move(ev,s){ev.preventDefault();e.value=Math.min(+e.max,Math.max(+e.min,+(box[k]+s*Number(ev.shiftKey?e.dataset.coarse:e.dataset.step)).toFixed(3)));change()}
+let rest=0;e.oninput=change;e.onblur=()=>{e.value=box[k];rest=0};e.onkeydown=ev=>{if(['ArrowUp','ArrowDown'].includes(ev.key))move(ev,ev.key==='ArrowUp'?1:-1)};e.addEventListener('wheel',ev=>{if(document.activeElement!==e){ev.preventDefault();$('controls').scrollTop+=ev.deltaY;return}ev.preventDefault();if(rest*ev.deltaY<0)rest=0;rest+=ev.deltaY*(ev.deltaMode?20:1);if(Math.abs(rest)>=20){move(ev,-Math.sign(rest));rest=0}},{passive:false})})
+}
+function geo(b=B){
+let {w,h,d,t,split,alignment:a,disp,brace,xo,len,portX,portY}=b,W=w-2*t,H=h-2*t-b.recess-(b.iha?b.ih+b.lid:0),D=d-2*t,band=a>=3,F=band?(D-t)*split/100:D,R=band?D-t-F:D,vent=[1,3,4].includes(a),pw=b.shape?b.sw:b.dia,ph=b.shape?b.sh:b.dia,area=b.shape?pw*ph:pi*pw**2/4,dia=Math.sqrt(4*area/pi),gross=W*H*D/1e6;
+let vol=(z)=>W*H*z/1e6,dis=disp+brace+xo;
+function duct(w,h,A,L,Y,Z,X){let q=Math.sqrt(4*A/pi),gap=Z+t-L,edge=Math.min(X-t-w/2,b.w-X-t-w/2,Y-t-h/2,H+t-Y-h/2),extra=b.wall?.36*q*(Math.exp(-Math.max(0,edge)/q)+Math.exp(-Math.max(0,gap)/q)):0,eff=L+.73*q+extra;
+return {gap,edge,extra,eff,A,L,V:A*Math.max(0,L-t)/1e6,M:1.2*eff*1000/A}}
+let p=duct(pw,ph,area,len,portY,F,portX),r=duct(b.rearDia,b.rearDia,pi*b.rearDia**2/4,b.rearLen,b.rearY,R,w/2),net=vol(R)-dis-(a===4?r.V:!band&&vent?p.V:0),front=vol(F)-p.V;
+function tuning(z,v){return 343/(2*pi)*Math.sqrt(z.A/(v*z.eff))}
+p.fb=tuning(p,front-(band?0:dis));r.fb=tuning(r,net);
+let ok=H>0&&W>0&&R>0&&net>0&&(!vent||(p.gap>0&&p.edge>=0&&front>0))&&(a!==4||r.gap>0&&r.edge>=0);
+return {W,H,D,F,R,front,net,gross,p,r,pw,ph,ok,vol:net+(band?front:0)}}
+function tune(){modal('Target tuning · '+(bp()?'Front chamber':'Bass reflex'),'<p>Find a straight port length with the current cross section and wall setting.</p><label>Target Fb (Hz)<input id="target" type="number" step=".1" min="5" max="300" required value="42"></label>','Apply',()=>{let target=+$('target').value,best,err=Infinity;for(let len=B.t;len<B.t+G.F;len+=.25){let g=geo({...B,len}),e=Math.abs(g.p.fb-target);if(g.ok&&e<err){best=len;err=e}}if(err>.35)return notify('No straight port fits this target. Change the cross section.');B.len=+best.toFixed(2);render()})}
+function model(d,b,g){
+let rho=1.2,S=d.sd/1e4,C=d.vas/1000/(rho*343**2*S*S),ws=2*pi*d.fs,M=1/(C*ws*ws),Bf=Math.sqrt(M*ws*d.re*(1/d.qts-1/5)),a=b.alignment,U=b.watts?Math.sqrt(b.power*d.z):b.u,A=b.area/1e4;
+let data=Array.from({length:N+1},(_,i)=>{
+let f=10*50**(i/N),w=2*pi*f,zero=[0,0],port=p=>inv([2*pi*p.fb*p.M/14,w*p.M]),py=a===2?scale(inv([2,w*(b.mass+b.addMass)/1000-1000/(w*b.comp)]),A*A):a===1?port(g.p):a===4?port(g.r):zero,fy=a>=3?port(g.p):zero;
+let chamber=(l,y)=>inv(add([0,w*l/1000/(rho*343**2)],y)),zb=chamber(g.net,py),zf=a>=3?chamber(g.front,fy):zero,zm=add([ws*M/5,w*M-1/(w*C)],scale(add(zb,zf),S*S)),ze=add([d.re,w*d.le/1000],scale(inv(zm),Bf*Bf)),v=scale(inv(mul(ze,zm)),U*Bf),vp=scale(mul(mul(v,zb),py),-S),vf=a>=3?scale(mul(mul(v,zf),fy),S):scale(v,S),total=add(vp,vf),spl=z=>20*Math.log10(Math.max(1e-10,abs(z)*w*rho/(2*pi*.00002))),x=abs(v)*Math.SQRT2/w*1000,xp=abs(vp)/A*Math.SQRT2/w*1000;
+return [spl(total),abs(ze),x,abs(a>=3?vf:vp)*Math.SQRT2*1e6/g.p.A,0,spl(total)+20*Math.log10(Math.min(d.xmax/x,a===2?b.prX/xp:Infinity)),Math.atan2(total[0],-total[1])*180/pi,xp,spl(vf),spl(a>=3?vf:vp),spl(vp),0,0,abs(vp)*Math.SQRT2*1e6/g.r.A,w]});
+data.forEach((v,i)=>{let l=data[Math.max(0,i-1)],r=data[Math.min(N,i+1)],p=(r[6]-l[6])*pi/180;v[4]=-1000*Math.atan2(Math.sin(p),Math.cos(p))/(r[14]-l[14])});return data}
+function modes(){
+G.modes=Array.from({length:6},(_,i)=>{let axis=i%3,n=i<3?1:2;return {axis,n,f:171500*n/[G.H,G.W,G.R][axis],name:['Height','Width','Depth'][axis]+' '+n}});
+let m=G.modes[modeIndex],e=B.neck*.73,L=343**2*(pi*(B.neck/2000)**2)/((2*pi*m.f)**2*B.iv/1000)*1000-e;G.length=B.lock?Math.max(B.lid,L):B.il;G.impossible=B.lock&&L<B.lid;G.fi=343/(2*pi)*Math.sqrt(pi*B.neck**2/4/(B.iv*(G.length+e)));
+B.iy=100*(1-(G.length-B.lid)/G.H);G.depth=(B.iz*G.D/100-G.D+G.R)*100/G.R;G.couple=Math.cos(pi*m.n*[B.iy,B.ix,G.depth][m.axis]/100)**2;G.m=m;
+let drive=Math.cos(pi*m.n*[(B.driverY-B.t)/G.H,(B.driverX-B.t)/G.W,0][m.axis])**2;
+G.drive=drive;
+G.freq=i=>m.f*(.6+.8*i/N);
+return [0,1].map(en=>Array.from({length:N+1},(_,i)=>{let r=G.freq(i)/m.f,s=G.fi/m.f,z=add([1-r*r,r/B.abs],scale(inv([s*s-r*r,r*s/B.loss]),-en*r*r*s*s*G.couple*B.iv/Math.max(.1,G.net))),a=[];a[11]=20*Math.log10(Math.max(.001,Math.sqrt(drive))/abs(z));a[12]=100*Math.cos(pi*m.n*i/N)**2;return a}))}
+function strip(a){return '<div class="strip">'+a.map(([n,v],i)=>'<div><small>'+n+'</small><b class="'+(i?'blue':'')+'">'+v+'</b></div>').join('')+'</div>'}
+function draw(){
+if(page===3)return;G=geo();B.iv=G.W*G.D*B.ih/1e6;
+let modalCurves=modes(),rim=B.neck/2,zc=B.iz*G.D/100,xc=B.ix*G.W/100;
+G.fault=B.iha&&(G.length<B.lid||G.length-B.lid>=G.H||Math.min(xc,G.W-xc,zc-(bp()?G.F+B.t:0),G.D-zc)<rim);
+if($('ihinfo'))$('ihinfo').innerHTML=row('Chamber · '+fmt(B.iv,2)+' L',G.fault?'Check geometry':fmt(G.fi)+' Hz')+row('Tube above lid',fmt(Math.max(0,G.length-B.lid))+' mm');
+let g=G,b=B,p=g.p,warn=[],di=active.size,fb=pr()?Math.sqrt((1000/b.comp+1.2*343**2*(b.area/1e4)**2/(g.net/1000))/((b.mass+b.addMass)/1000))/(2*pi):ports()?p.fb:active.fs*Math.sqrt(1+active.vas/g.net);
+if(B.iha&&G.impossible)warn.push('Target unreachable · Using lid only. Increase bore or reduce chamber height.');if(g.fault)warn.push('IHA · Check bore location, lid and neck length.');
+if(pr()&&B.prY+Math.sqrt(B.area*100/pi)+14>g.H+b.t)warn.push('Radiator overlaps base.');
+if(!g.ok)warn.push('Check volume, port length and wall clearances.');
+if(b.driverX-di/2<b.t||b.driverX+di/2>b.w-b.t||b.driverY-di/2<b.t||b.driverY+di/2>g.H+b.t)warn.push('Check driver cutout at panel edges.');
+if(ports()&&g.ok&&Math.min(p.gap,p.edge)<g.ph*.45)warn.push('Port close to wall · verify tuning on prototype.');
+if(ports()&&Math.abs(b.portY-b.driverY)<(di+g.ph)/2&&Math.abs(b.portX-b.driverX)<(di+g.pw)/2&&(!b.position||bp()))warn.push('Check driver / duct overlap.');
+let stats=strip([['Gross',fmt(g.gross)+' L'],[bp()?'Rear net':'Net volume',fmt(g.net)+' L'],[bp()?'Front net':ports()?'Tuning · Fb':pr()?'PR tuning':'System · Fc',bp()?fmt(g.front)+' L':fmt(fb)+' Hz']]);
+let info=ports()?row('Physical → effective',fmt(b.len)+' → '+fmt(p.eff)+' mm')+row('Edge / end clearance',fmt(p.edge)+' / '+fmt(p.gap)+' mm')+row('Wall correction · demo','+'+fmt(p.extra)+' mm')+row(bp()?'Front tuning':'Free / corrected Fb',bp()?fmt(fb)+' Hz':fmt(geo({...B,wall:false}).p.fb)+' / '+fmt(fb)+' Hz')+(B.alignment===4?row('Rear tuning',fmt(G.r.fb)+' Hz'):''):pr()?row('Total moving mass',fmt(b.mass+b.addMass)+' g')+row('Passive stroke limit',b.prX+' mm'):row('Closed system Q',fmt(active.qts*Math.sqrt(1+active.vas/g.net),2));
+let specs=stats+'<h3>'+(ports()?'Port analysis':pr()?'Passive radiator':'Closed box')+'</h3><div class="results">'+info+'</div>';
+$('stats').innerHTML=specs;if($('simstats'))$('simstats').innerHTML=specs;
+drivers=[active,...others];plots=g.ok?drivers.map(d=>model(d,B,g)):[];G.labels=drivers.map(d=>d.model);
+if(g.ok&&held&&geo(held.b).ok){plots.push(model(held.d,held.b,geo(held.b)));G.labels.push('Reference')}
+if(g.ok&&ports()&&!others.length&&!held&&B.wall){plots.push(model(active,{...B,wall:false},geo({...B,wall:false})));G.labels.push('Free ends')}
+if(g.ok&&plots[0].some(a=>a[2]>active.xmax))warn.push('Driver exceeds Xmax within 10–500 Hz.');
+if(g.ok&&pr()&&plots[0].some(a=>a[7]>B.prX))warn.push('Radiator exceeds Xmax.');
+if(g.ok&&ports()){let peak=Math.max(...plots[0].map(a=>Math.max(a[3],B.alignment===4?a[13]:0)));if(peak>B.limit)warn.push('Peak port speed '+fmt(peak)+' m/s exceeds limit.')}
+if(page===2){
+let curves=modalCurves;plots=G.ok?(B.iha&&!G.fault?curves:[curves[0]]):[];G.labels=['Without IHA','With IHA'];$('modelist').innerHTML=G.modes.map((m,i)=>'<button class="'+(modeIndex===i?'on':'')+'" onclick="modeIndex='+i+';draw()">'+m.name+'<b>'+fmt(m.f,0)+' Hz</b></button>').join('');
+$('stats').innerHTML='<div class="modebar"></div><div class="row small" style="padding:0 12px 8px"><span>− Pressure</span><span class="push">Node</span><span class="push">+ Pressure</span></div>'+strip([['Mode',fmt(G.m.f)+' Hz'],['IHA tuning',B.iha&&!G.fault?fmt(G.fi)+' Hz':'—'],['Coupling',B.iha&&!G.fault?fmt(G.couple*100,0)+' %':'—']])+row('Neck length',fmt(G.length)+' mm')+row('Driver coupling',fmt(100*G.drive,0)+' %')+row('Net chamber volume',fmt(G.net)+' L');
+}
+$('alerts').innerHTML=warn.join('<br>');$('status').textContent='Illustrative model · '+kinds[B.alignment]+' · '+fmt(g.vol)+' L net';draft();paint()}
+function draft(){
+if(page===1||max>=0)return;
+if(!B.iha&&view===3)view=0;let res=page===2,b=B,{w,h,d,t}=b,{W,H,D,F,R,p,pw,ph}=G,side=res?G.m.axis!==1:view===0,dim=side?d:w,cut=t+F,base=bp()?cut+t:t,wood=css('wood'),blue=css('blue'),gold=css('hot'),text=css('fg'),dimc=css('dim'),ink=css('input'),teal=css('aqua');
+let pad=Math.max(h,dim)/7,font=pad*.212,L=side?base:t,A=side?R:W;
+$('drawname').textContent=res?'Modal pressure · '+G.m.name:'Cabinet drawing';
+$('views').innerHTML=res?'<small>'+ (side?'Side section':'Front section')+'</small>':['Side section','Front','Rear',...(B.iha?['IHA lid']:[])].map((s,i)=>'<button onclick="view='+i+';draft()" class="'+(view===i?'on':'')+'">'+s+'</button>').join('');
+$('dragtip').textContent=view===3?'Drag the bore · Front edge at top':res?'Teal · IHA lid and tube   /   Blue · Bottom panel':side?'Drag lid or floor vertically · Drag tube sideways':'Drag a component to set X and Y · Dimensions in mm';
+const rect=(x,y,w,h,fill,stroke='none',s=1)=>'<rect x="'+x+'" y="'+y+'" width="'+Math.max(0,w)+'" height="'+Math.max(0,h)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+s+'"/>',
+line=(x,y,u,v,c=dimc,s=1,dash='')=>'<path d="M'+x+' '+y+' L'+u+' '+v+'" stroke="'+c+'" stroke-width="'+s+'" stroke-dasharray="'+dash+'"/>',
+label=(x,y,str,c=text,anchor='middle')=>'<text x="'+x+'" y="'+y+'" text-anchor="'+anchor+'" font-size="'+font+'" fill="'+c+'">'+str+'</text>',
+circle=(x,y,r,f,s)=>'<circle cx="'+x+'" cy="'+y+'" r="'+r+'" fill="'+f+'" stroke="'+s+'" stroke-width="2"/>',
+wrap=(k,s)=>'<g data-drag="'+k+'">'+s+'</g>';
+function measure(x,y,u,v,str,c){let a=x===u,dx=a?5:0,dy=a?0:5;return line(x,y,u,v,c)+line(x-dx,y-dy,x+dx,y+dy,c)+line(u-dx,v-dy,u+dx,v+dy,c)+(a?'<g transform="translate('+(x-7)+' '+((y+v)/2)+') rotate(-90)">'+label(0,0,str,c)+'</g>':label((x+u)/2,y-7,str,c))}
+let svg='<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+[-pad,-pad,dim+2*pad,h+2*pad].join(' ')+'"><defs><pattern id="ply" width="7" height="7" patternUnits="userSpaceOnUse"><rect width="7" height="7" fill="'+wood+'" opacity=".22"/><path d="M0 7L7 0" stroke="'+wood+'" opacity=".55"/></pattern></defs>';
+let floor=h-t-b.recess,top=t+H;
+if(view===3&&!res){
+let q=30,cx=W*b.ix/100,cy=D*b.iz/100; font=9;
+$('drawing').innerHTML='<svg xmlns="http://www.w3.org/2000/svg" viewBox="-42 -42 '+(W+84)+' '+(D+84)+'">'+rect(0,0,W,D,ink,teal,1.6)+(bp()?rect(0,F,W,t,wood):'')+line(cx,0,cx,D,dimc,1,'4 4')+line(0,cy,W,cy,dimc,1,'4 4')+wrap('bore',circle(cx,cy,b.neck/2,'#113039',G.fault?'red':teal)+label(cx,cy+3,'Ø '+b.neck,'white'))+measure(-18,0,-18,D,D+' mm')+measure(0,-18,W,-18,W+' mm')+label(W/2,D+19,'X '+fmt(cx)+'   ·   Z '+fmt(cy)+' mm',teal)+'</svg>';return}
+svg+=rect(0,0,dim,h,side||res?'url(#ply)':css('bar'),wood,1.5)+rect(t,t,dim-2*t,floor-t,side||res?ink:'none',wood);
+if(side||res){
+if(b.recess)svg+=rect(t,floor+t,dim-2*t,b.recess,css('bg'))+measure(dim+pad*.23,floor+t,dim+pad*.23,h,fmt(b.recess,0),blue);
+svg+=wrap('floor',rect(t,floor,dim-2*t,t,'url(#ply)',blue,2));
+}
+if(side&&bp())svg+=rect(cut,t,t,H,'url(#ply)',wood)+label(t+F/2,t+font*1.6,'A · '+fmt(G.front)+' L',dimc)+label(base+R/2,t+font*1.6,'B · '+fmt(G.net)+' L',dimc);
+if(res){for(let j=0;j<120;j++){let v=Math.cos((j+.5)/120*pi*G.m.n),horizontal=G.m.axis!==0;svg+='<g opacity="'+(.08+.62*Math.abs(v))+'">'+rect(L+(horizontal?j*A/120:0),t+(horizontal?0:j*H/120),horizontal?A/120+.5:A,horizontal?H:H/120+.5,v<0?'#377dda':'#e98d47')+'</g>'}
+for(let j=0;j<G.m.n;j++){let p=(j+.5)/G.m.n;svg+=G.m.axis===0?line(L,t+p*H,L+A,t+p*H,text,1,'5 4'):line(L+p*A,t,L+p*A,t+H,text,1,'5 4')}}
+function cone(x,y,a,key,passive){
+let r=a/2,z=passive?28:Math.min(89,a*.5);
+return wrap(key,'<g transform="translate('+x+' '+y+')">'+rect(-5,-r,10,a,'#455365',blue,2)+
+'<path d="M5 '+(-r*.9)+' L'+z+' '+(-r*.41)+' V'+(r*.41)+' L5 '+(r*.9)+'Z" fill="#263544" stroke="'+blue+'" stroke-width="2"/><path d="M4 '+(-r*.8)+' Q'+(z*.72)+' 0 4 '+(r*.8)+'" stroke="#a9c5ed" fill="none" stroke-width="3"/>'+
+rect(z*.66,-r*.46,z*.32,r*.92,'#14202b',blue)+rect(z,-r*.38,12,r*.76,'#475563',blue)+line(-20,0,z+23,0,blue,1,'4 4')+circle(0,0,5,blue,ink)+'</g>')}
+let faceX=x=>view===2?w-x:x;
+if(side)svg+=cone(bp()?cut:0,b.driverY,active.size,'driver',false);
+else if(view===1||res){let x=faceX(b.driverX),r=active.size/2;svg+=wrap('driver','<image href="'+pic(active)+'" x="'+(x-r)+'" y="'+(b.driverY-r)+'" width="'+2*r+'" height="'+2*r+'" opacity="'+(res||bp()?.48:1)+'"/>'+circle(x,b.driverY,5,blue,ink))}
+if(pr()){let sz=Math.sqrt(b.area*400/pi)+28;if(side)svg+=cone(0,b.prY,sz,'pr',true);else if(view===1)svg+=wrap('pr',circle(b.w/2,b.prY,sz/2,'#19212b',teal)+circle(b.w/2,b.prY,sz*.4,'#334251',teal)+label(b.w/2,b.prY,'PR',teal))}
+function duct(rear,y,len,hh,ww,x,key){
+if(side){let a=rear?d-len:0,end=rear?a:len;return wrap(key,rect(a,y-hh/2,len,hh,'#32291e',gold,2)+line(a,y,a+len,y,gold,1,'7 5')+label(a+len/2,y-7,fmt(len,0)+' mm',gold))+wrap(key+'len',rect(end-5,y-hh/2-3,10,hh+6,gold))+(key==='port'?measure(rear?t:end,y+hh/2+13,rear?end:(bp()?cut:d-t),y+hh/2+13,fmt(p.gap,0),gold):'')}
+if((view===2)!==!!rear)return '';let xx=faceX(x);return wrap(key,(B.shape&&key==='port'?rect(xx-ww/2,y-hh/2,ww,hh,'#231e1a',gold,2):circle(xx,y,hh/2,'#13181e',gold))+circle(xx,y,4,gold,ink))}
+if(ports())svg+=duct(B.position,b.portY,b.len,ph,pw,b.portX,'port');
+if(B.alignment===4)svg+=duct(true,b.rearY,b.rearLen,b.rearDia,b.rearDia,w/2,'rear');
+if(b.iha&&(side||res)){
+let x=t+(side?D*b.iz:W*b.ix)/100,r=b.neck/2,y=floor-G.length-b.ih,c=G.fault?'#ff6464':teal;
+svg+=rect(t,top+b.lid,dim-2*t,b.ih,'#143a43',c)+label(dim/2,top+b.lid+b.ih/2+font*.33,'IHA   ·   '+fmt(b.iv,2)+' L','#95fff0')
++wrap('lid',rect(t,top,dim-2*t,b.lid,'#207672',c,2))
++wrap('iha',rect(x-r,y,2*r,G.length,'#0d292e')+line(x-r,y,x-r,top+b.lid,c,4)+line(x+r,y,x+r,top+b.lid,c,4)+line(x-r,y,x+r,y,c,1,'5 4')+label(x,y-10,'Ø '+b.neck,c))
++measure(dim+pad*.23,top+b.lid,dim+pad*.23,floor,b.ih,c)}
+svg+=measure(-pad*.48,0,-pad*.48,h,h+' mm',dimc)+measure(0,-pad*.37,dim,-pad*.37,dim+' mm',dimc)+label(dim/2,h+pad*.56,side?'FRONT   ←   SECTION   →   REAR':res?'FRONT SECTION':view===1?'FRONT ELEVATION':'REAR ELEVATION',dimc);
+$('drawing').innerHTML=svg+'</svg>';G.side=side;G.L=L;G.A=A}
+$('drawing').ondragstart=()=>false;
+function point(e){let m=$('drawing').firstChild.getScreenCTM().inverse();return new DOMPoint(e.clientX,e.clientY).matrixTransform(m)}
+$('drawing').onpointerdown=e=>{let k=e.target.closest('[data-drag]')?.dataset.drag;if(!k)return;drag={k,start:point(e),b:{...B}};$('drawing').setPointerCapture(e.pointerId);$('drawing').classList.add('moving')};
+$('drawing').onpointermove=e=>{if(!drag)return;let {k,start,b}=drag,p=point(e),dx=Math.round(p.x-start.x),dy=Math.round(p.y-start.y);
+if(k==='floor')B.recess=clamp(b.recess-dy,0,Math.min(300,b.h-2*b.t-100-(b.iha?b.ih+b.lid:0)));
+else if(k==='lid')B.ih=clamp(b.ih-dy,10,Math.min(500,b.h-2*b.t-b.recess-b.lid-100));
+else if(k==='bore'){B.ix=clamp(b.ix+Math.round(dx/G.W*100),0,100);B.iz=clamp(b.iz+Math.round(dy/G.D*100),0,100)}
+else if(k==='iha'){let a=G.side?'iz':'ix';B[a]=clamp(b[a]+Math.round(dx/(G.side?G.D:G.W)*100),0,100)}
+else if(k.endsWith('len')){let rear=k==='rearlen',a=rear?'rearLen':'len';B[a]=clamp(b[a]+dx*(rear||B.position?-1:1),B.t,Math.floor((rear?G.R:G.F)+B.t-1))}
+else{let a=k+'Y',r=k==='driver'?active.size/2:k==='port'?G.ph/2:k==='rear'?B.rearDia/2:Math.sqrt(B.area*100/pi)+14;B[a]=clamp(b[a]+dy,Math.ceil(B.t+r),Math.floor(G.H+B.t-r));if(!G.side&&['driver','port'].includes(k)){let x=k+'X',rr=k==='driver'?r:G.pw/2;B[x]=clamp(b[x]+dx*(view===2?-1:1),Math.ceil(B.t+rr),Math.floor(B.w-B.t-rr))}}
+document.querySelectorAll('[data-key]').forEach(e=>e.value=B[e.dataset.key]);draw()};
+$('drawing').onlostpointercapture=()=>{drag=null;$('drawing').classList.remove('moving')};
+function valid(k,b=B){return !([3,9].includes(k)&&![1,3,4].includes(b.alignment)||[7,10].includes(k)&&b.alignment!==2||k===8&&b.alignment>=3||k===13&&b.alignment!==4)}
+function board(){graphs=graphsBy[page];$('boards').className='boards '+(max>=0?'single':page===1?'four':'two');
+$('boards').innerHTML=graphs.map((k,i)=>max>=0&&i!==max?'':`<div class="board"><h3><select aria-label="Diagram ${i+1}" onchange="graphs[${i}]=+this.value;board()">${titles.map((t,j)=>page===2&&![11,12].includes(j)||page!==2&&[11,12].includes(j)?'':'<option value="'+j+'" '+(j===k?'selected':'')+' '+(valid(j)?'':'disabled')+'>'+t+'</option>').join('')}</select><small class="push">${units[k]}</small><button class="bare" onclick="zoom(${i})">${max<0?'⛶':'⊟'}</button></h3><div class="chart"><canvas data-idx="${i}" ondblclick="zoom(${i})"></canvas></div><div class="legend"></div></div>`).join('');
+document.querySelectorAll('canvas').forEach(c=>{c.onpointermove=e=>{let p=(e.offsetX-43)/(c.clientWidth-67);if(p>=0&&p<=1)paint(p,+c.dataset.idx)};c.onpointerleave=()=>paint()});draw()}
+function zoom(i){max=max===i?-1:i;render()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&max>=0&&!$('dialog').open){max=-1;render()}});
+function paint(pos,idx){$('read').textContent='';for(let c of document.querySelectorAll('canvas')){
+let k=graphs[c.dataset.idx],w=c.clientWidth,h=c.clientHeight,r=devicePixelRatio||1,g=c.getContext('2d');c.width=w*r;c.height=h*r;g.scale(r,r);g.font='11px Arial';g.textAlign='center';g.textBaseline='middle';g.fillStyle=css('dim');let leg=c.parentElement.nextElementSibling;
+if(!plots.length||!valid(k)){g.fillText(!G.ok?'Check enclosure dimensions':'Choose a compatible chart',w/2,h/2);leg.innerHTML='';continue}
+let colors=page===2?[css('dim'),css('aqua')]:[css('blue'),css('orange'),css('green'),css('fg')],sets=plots.map((a,i)=>({a,i})).filter(({i})=>!(k===12&&i>0||held&&page!==2&&i===plots.length-1&&!valid(k,held.b)));
+if(k===12)colors[0]=css('aqua');let limit=k===2?active.xmax:k===7?B.prX:[3,13].includes(k)?B.limit:null;
+leg.innerHTML=sets.map(({i})=>'<span><em style="background:'+colors[i]+'"></em>'+esc(k===12?'Relative pressure²':G.labels[i])+'</span>').join('')+(limit?'<span class="gold">┄ '+limit+' '+units[k]+'</span>':'');
+let values=sets.flatMap(({a})=>a.map(t=>t[k]));if(limit)values.push(limit);let low=[50,0,0,0,-5,50,-180,0,40,40,40,-20,0,0][k],high=Math.max([100,20,5,5,20,110,180,5,100,100,100,20,100,5][k],...values);if([4,11].includes(k))low=Math.min(low,Math.floor(Math.min(...values)/5)*5);
+let step=k===6?90:[.5,1,2,5,10,20,25,30,50,100,200,500,1000,5000].find(s=>s>=(high-low)/(h>245?9:5))||10000;high=Math.ceil(high/step)*step;low=Math.floor(low/step)*step;
+let X=t=>43+t*(w-67),Y=v=>14+(high-v)/(high-low)*(h-43);
+let line=(a,b,x,y,color,width=.8)=>{g.beginPath();g.moveTo(a,b);g.lineTo(x,y);g.strokeStyle=color;g.lineWidth=width;g.stroke()};
+let F=t=>k===11?G.freq(t*N):k===12?t*100:10*50**t;
+for(let f of (page===2?[0,.125,.25,.375,.5,.625,.75,.875,1]:[10,12,14,16,18,20,25,30,35,40,45,50,60,70,80,90,100,120,150,180,200,250,300,350,400,450,500])){let t=page===2?f:Math.log(f/10)/Math.log(50),x=X(t),major=page===2?f*4%1===0:(w<465?[10,20,50,100,200,500]:[10,20,30,50,70,100,150,200,300,500]).includes(f);line(x,14,x,h-29,css(major?'line':'grid'));if(major)g.fillText(fmt(F(t),0)+(k===12?'%':t===0?' Hz':''),x,h-12)}
+g.textAlign='right';for(let v=low;v<=high;v+=step){line(43,Y(v),w-24,Y(v),css('line'));g.fillText(v,36,Y(v))}
+g.save();g.beginPath();g.rect(43,14,w-67,h-43);g.clip();
+if(limit){g.setLineDash([5,4]);line(43,Y(limit),w-24,Y(limit),css('orange'));g.setLineDash([])}
+sets.forEach(({a,i})=>{g.beginPath();a.forEach((v,j)=>{if(!j||k===6&&Math.abs(v[k]-a[j-1][k])>180)g.moveTo(X(j/N),Y(v[k]));else g.lineTo(X(j/N),Y(v[k]))});g.strokeStyle=colors[i];g.lineWidth=2;g.setLineDash(page===2&&k===11&&i===0||page!==2&&i>=drivers.length?[6,4]:[]);g.stroke();g.setLineDash([])});
+if(k===12){let t=[B.iy,B.ix,G.depth][G.m.axis]/100;line(X(t),14,X(t),h-29,css('orange'));g.fillStyle=css('orange');g.beginPath();g.arc(X(t),Y(G.couple*100),5,0,7);g.fill()}
+if(pos!=null&&idx===+c.dataset.idx){let x=X(pos),j=Math.round(pos*N);line(x,14,x,h-29,css('dim'));let label=fmt(F(pos))+(k===12?'%':' Hz')+'   '+sets.map(({a})=>fmt(a[j][k],2)).join(' / ')+' '+units[k];$('read').textContent=label;let len=g.measureText(label).width+14,xx=Math.min(w-24-len,Math.max(43,x+6));g.fillStyle=css('bar');g.fillRect(xx,17,len,23);g.fillStyle=css('fg');g.textAlign='left';g.fillText(label,xx+7,29)}g.restore()}}
+new ResizeObserver(()=>{if(page!==3&&G)paint()}).observe($('boards'));
+let ranges=[['size','Diameter min · mm',1],['size','Diameter max · mm',-1],['fs','Fs max · Hz',-1],['xmax','Xmax min · mm',1],['qts','Qts min',1],['qts','Qts max',-1],['vas','Vas max · L',-1],['sens','Sensitivity min · dB',1]];
+$('range').innerHTML=ranges.map(([k,t],i)=>'<label>'+t+'<input id="r'+i+'" type="number" step="any" placeholder="Any" oninput="table()"></label>').join('');
+function filters(){$('range').hidden=!$('range').hidden; $('filter').classList.toggle('on',!$('range').hidden)}
+function clearFilters(){only=false;for(let e of document.querySelectorAll('#library input:not([type=checkbox]),#type,#ohm'))e.value='';table()}
+function sortBy(k){sign=k===sorting?-sign:1;sorting=k;table()}
+function check(id){if(checked.includes(id))checked=checked.filter(i=>i!==id);else if(checked.length<3)checked.push(id);else notify('Select up to three drivers');table()}
+function table(){
+let rows=lib.filter(d=>(!only||d.fav)&&(!$('type').value||d.type===$('type').value)&&(!$('ohm').value||d.z==+$('ohm').value)&&(d.brand+' '+d.model).toLowerCase().includes($('q').value.toLowerCase())&&ranges.every(([k,t,s],i)=>{let v=$('r'+i).value;return !v||d[k]!=null&&(d[k]-Number(v))*s>=0}));
+if(sorting)rows.sort((a,b)=>sign*(typeof a[sorting]==='string'?a[sorting].localeCompare(b[sorting]):a[sorting]-b[sorting]));
+if(!rows.some(d=>d.id===sel))sel=rows[0]?.id;
+$('count').textContent=rows.length+' of '+lib.length+' drivers';$('fav').textContent=only?'★':'☆';$('fav').classList.toggle('gold',only);
+$('compare').disabled=checked.length<2;$('compare').textContent='Compare ('+checked.length+')';$('checkcount').textContent=checked.length+' / 3 selected';$('filter').textContent='☷ Filters'+(ranges.some((_,i)=>$('r'+i).value)?' •':'');
+let cols=[['model','Model'],['brand','Manufacturer'],['type','Type'],['size','Ø mm'],['z','Ω'],['fs','Fs Hz'],['qts','Qts'],['vas','Vas L'],['xmax','Xmax mm'],['sens','SPL dB']];
+$('table').innerHTML='<table><thead><tr><th></th>'+cols.map(([k,t])=>'<th onclick="sortBy(\''+k+'\')">'+t+(sorting===k?sign===1?' ↑':' ↓':'')+'</th>').join('')+'<th></th></tr></thead><tbody>'+rows.map(d=>`<tr tabindex="0" onkeydown="if(event.key==='Enter'){sel=${d.id};table()}" class="${sel===d.id?'selected':''}" onclick="sel=${d.id};table()"><td><input aria-label="Compare ${esc(d.model)}" type="checkbox" onclick="event.stopPropagation();check(${d.id})" ${checked.includes(d.id)?'checked':''}></td><td><img alt="" src="${pic(d)}"><b>${esc(d.model)}</b></td>${cols.slice(1).map(([k])=>'<td>'+esc(d[k]??'—')+'</td>').join('')}<td><button class="bare star ${d.fav?'gold':''}" onclick="event.stopPropagation();lib.find(d=>d.id===${d.id}).fav=${!d.fav};table()">${d.fav?'★':'☆'}</button></td></tr>`).join('')+'</tbody></table>';
+detail()}
+function detail(){let d=driver();if(!d){$('side').innerHTML='<div class="empty">No matching drivers.</div>';return}
+$('side').innerHTML=`<h3>Driver Details<button class="push bare" onclick="edit(0)">Edit…</button></h3><div class="portrait"><img src="${pic(d)}" alt=""><small>${esc(d.brand)}</small><h2>${esc(d.model)}</h2><small>${d.type} · ${d.z} Ω</small></div><div class="tabs"><button class="${!tab?'chosen':''}" onclick="tab=0;detail()">T/S Parameters</button><button class="${tab?'chosen':''}" onclick="tab=1;detail()">Notes</button></div>
+${tab?'<div class="pad"><textarea oninput="driver().notes=this.value" placeholder="Your driver notes">'+esc(d.notes)+'</textarea></div>':fields.map(([k,a,b,u])=>'<div class="param"><b>'+a+'</b><small>'+b+'</small><b>'+(d[k]??'—')+' '+(d[k]==null?'':u)+'</b></div>').join('')}
+<div class="action"><small>${d.vas?'Cabinet dimensions will be preserved.':'Vas required for enclosure simulation.'}</small><button class="primary" ${d.vas?'':'disabled'} onclick="use(${d.id})">Use in Design →</button></div>`}
+function use(id){active={...lib.find(d=>d.id===id)};others=[];show(0);notify('✓ Independent copy added to design')}
+function matrix(){let a=checked.map(id=>lib.find(d=>d.id===id));$('dialog').style.width='750px';$('dialog').onclose=()=>{$('dialog').style.width='';$('dialog').onclose=null};
+modal('Compare Drivers','<div class="matrix"><table><tr><th>Parameter</th>'+a.map(d=>'<th><img src="'+pic(d)+'">'+esc(d.model)+'</th>').join('')+'</tr>'+fields.map(([k,s,t,u])=>'<tr><td>'+s+' '+u+'</td>'+a.map(d=>'<td>'+(d[k]??'—')+'</td>').join('')+'</tr>').join('')+'<tr><td></td>'+a.map(d=>'<td><button type="button" '+(!d.vas?'disabled':'')+' onclick="use('+d.id+');document.getElementById(\'dialog\').close()">Use</button></td>').join('')+'</tr></table></div><small>Overlay uses the first selected driver as the primary design copy. Cabinet and signal settings stay unchanged.</small>','Compare in Design',()=>{active={...a[0]};others=a.slice(1).map(d=>({...d}));show(0)});if(a.some(d=>!d.vas)){$('form').querySelector('.primary').disabled=true;notify('Vas required for all selected drivers')}}
+function edit(mode){let d=mode===2?active:mode?{...active,brand:'',model:'',id:seq++,notes:'',fav:false}:driver();
+modal(mode===2?'Project driver · Independent copy':mode?'New driver · Prefilled example':'Edit library entry','<div class="form">'+[['brand','Manufacturer'],['model','Model'],...fields.map(([k,s,t,u])=>[k,s+' '+u])].map(([k,t],i)=>'<label>'+t+'<input id="e'+k+'" '+(i<2?'':'type="number" step="any" min="'+(k==='le'?0:.0001)+'" '+(k==='qts'?'max="4.99"':''))+' value="'+esc(d[k])+'" '+(k==='vas'&&mode!==2?'':'required')+'></label>').join('')+'<label>Type<select id="et">'+opts(types)+'</select></label></div>','Save',()=>{for(let [k] of fields)d[k]=$('e'+k).value?+$('e'+k).value:null;d.brand=$('ebrand').value;d.model=$('emodel').value;d.type=$('et').value;if(mode===2){controls();draw()}else{if(mode)lib.push(d);sel=d.id;clearFilters()}notify('✓ Saved in this demo')});$('et').value=d.type}
+function saveFile(){if(!driver())return;let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({enclosure:1,driver:driver()})],{type:'application/json'}));a.download='Enclosure-Driver.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+function transfer(){modal('Import a demo driver','<p>Choose a JSON file exported from this preview.</p><input type="file" id="file" accept=".json" required>','Import',async()=>{try{let f=$('file').files[0];if(f.size>100000)throw Error();let j=JSON.parse(await f.text()),d=j.driver;if(j.enclosure!==1||!types.includes(d.type)||!['model','brand'].every(k=>typeof d[k]==='string')||!fields.every(([k])=>k==='vas'&&d[k]===null||Number.isFinite(d[k])&&d[k]>=(k==='le'?0:.0001)&&d[k]<1e6)||d.qts>=5)throw Error();d.id=seq++;lib.push(d);sel=d.id;clearFilters()}catch{notify('Invalid demo file')}})}
+function help(){modal('Interactive design study','<p>Fictional data. Do not build from this preview. Reload to reset edits. Main workspace links are illustrative.</p><p>Design · Dimensions in mm. Drag the port end and change heights in section. Move openings horizontally in front or rear view. Net volume uses entered displacements and simplified port volume. Cabinet outline to scale, basket and magnet schematic. Clearance checks are incomplete.</p><p>Simulation · Simplified linear model, half-space at 1 m, Qms 5, idealized losses, no propagation paths. Wall correction is an arbitrary function of end and edge distance. Power uses nominal impedance. Maximum level is excursion-limited only.</p><p>Resonances · First two axial modes per axis of an empty rectangular box. Relative pressure of one mode. Simplified coupled resonators, no validated damping prediction or Timmermanns implementation. The IHA shares walls and has an upward neck. The bass model accounts for chamber and lid but omits additional neck displacement. Move floor and lid separately.</p><p>Driver Library · Demo JSON only. No actual measurements.</p>','OK',()=>{})}
+document.head.insertAdjacentHTML('beforeend',`<style>
+#paper{display:none;background:#fff;color:#152637;font:13px Arial,sans-serif}
+body.preview>#paper{display:block;position:fixed;inset:0;overflow:auto;background:#43505e;z-index:500}
+#paper article{width:1050px;max-width:100%;margin:16px auto;padding:32px;background:white}
+#paper nav{position:sticky;top:0;background:#192532;color:#fff;padding:12px 24px;z-index:2}
+#paper button{color:white;background:#2c4054;border:1px solid #54667a;padding:6px 12px}
+#paper h2{margin:0 0 7px;font:700 22px Arial}#paper h4{margin:15px 0 8px;color:#00746b;text-transform:uppercase;letter-spacing:1px}
+#paper .cuts{display:grid;grid-template-columns:1fr 1fr;gap:32px}
+#paper .part{display:flex;justify-content:space-between;border-bottom:1px solid #d5dfe6;padding:6px 0;gap:8px}
+#paper .part b{text-align:right}#paper p{font-size:12px;line-height:1.4;margin:8px 0}
+#paper svg{display:block;width:100%;margin:15px 0;border-block:1px solid #9faeba}
+@page{size:A4 landscape;margin:9mm}
+@media print{body.preview>*:not(#paper),#paper nav{display:none!important}html,body.preview,body.preview>#paper{overflow:visible!important;position:static!important;height:auto!important;display:block!important;background:white!important;margin:0!important;padding:0!important}
+#paper article{padding:0;margin:0;width:100%}#paper svg{height:83mm;margin:6px 0}#paper .part{padding:3px 0}}
+</style>`)
+document.body.insertAdjacentHTML('beforeend','<div id="paper"></div>')
+function closePlan(){document.body.classList.remove('preview');draw()}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('preview')){e.stopImmediatePropagation();closePlan()}},true)
+function plan(){
+let {h,w,d,t,ih,lid,recess,iha,neck}=B,{W,H,D,F,R,ph,pw}=G;
+if(!G.ok||G.fault)return notify('Check cabinet and IHA dimensions first')
+let a='#213d56',b='#027e77',o='#b86210',f=h-t-recess,y=t+H,k=Math.min(308/h,206/d,190/w),m=Math.min(221/W,245/D),cx=W*B.ix/100,cz=D*B.iz/100;
+let rect=(x,y,w,h,c=a,fill='none')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" stroke="${c}" fill="${fill}" stroke-width="1.25"/>`,
+txt=(x,y,s,c=a)=>`<text x="${x}" y="${y}" text-anchor="middle" fill="${c}" font-family="Arial" font-size="12">${s}</text>`,
+line=(x,y,u,v,c=a)=>`<path d="M${x} ${y} L${u} ${v}" stroke="${c}" stroke-width="1"/>`,
+circ=(x,y,r,c=a)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="none" stroke="${c}" stroke-width="1.6"/>`,
+dim=(x,y,u,s)=>line(x,y,u,y)+line(x,y-4,x,y+4)+line(u,y-4,u,y+4)+txt((x+u)/2,y-6,s),
+p=(n,v)=>'<div class="part"><span>'+n+'</span><b>'+v+'</b></div>',wh=(...l)=>l.map(x=>+fmt(x,1)).join(' × '),
+panel=(n,x,y,z=t)=>p(n,wh(x,y,z)),X=364-d*k/2,Y=42,Z=122-w*k/2;
+let svg=txt(122,18,'01   FRONT')+txt(364,18,'02   SIDE SECTION')+rect(Z,Y,w*k,h*k)+rect(X,Y,d*k,h*k,a,'#e5eaf0')+rect(X+t*k,Y+t*k,D*k,(f-t)*k,a,'white')+rect(X+t*k,Y+(f+t)*k,D*k,recess*k,a,'white')+dim(Z,Y+328,Z+w*k,w)+dim(X,Y+328,X+d*k,d)+`<g transform="translate(${Z-10} ${Y+h*k/2}) rotate(-90)">${txt(0,0,h)}</g>`;
+if(!bp())svg+=circ(Z+B.driverX*k,Y+B.driverY*k,active.size*k/2);
+else svg+=rect(X+(F+t)*k,Y+t*k,t*k,H*k,a,'#ced8e2')
+svg+=rect(X+(bp()?F+t:0)*k,Y+(B.driverY-active.size/2)*k,t*k,active.size*k,a,'#b3c9e2')
+if(ports()){
+svg+=rect(X+(B.position?d-B.len:0)*k,Y+(B.portY-ph/2)*k,B.len*k,ph*k,o);
+if(!B.position)svg+=B.shape?rect(Z+(B.portX-pw/2)*k,Y+(B.portY-ph/2)*k,pw*k,ph*k,o):circ(Z+B.portX*k,Y+B.portY*k,pw*k/2,o)}
+if(B.alignment===4)svg+=rect(X+(d-B.rearLen)*k,Y+(B.rearY-B.rearDia/2)*k,B.rearLen*k,B.rearDia*k,o)
+if(pr())svg+=circ(Z+w*k/2,Y+B.prY*k,(Math.sqrt(B.area*100/pi)+14)*k,o)
+if(iha){
+let U=621-W*m/2,V=68,r=neck/2,j=Math.min(165/(G.length+ih+t+recess),152/neck),T=95+G.length*j;
+svg+=rect(X+t*k,Y+y*k,D*k,lid*k,b,'#9bdbd6')+rect(X+(t+cz-r)*k,Y+(f-ih-G.length)*k,neck*k,G.length*k,b,'white')+
+txt(621,18,'03   IHA LID   /   TOP',b)+rect(U,V,W*m,D*m,b)+dim(U,V-10,U+W*m,W)+txt(621,V+D*m+19,'Depth '+D+'   ·   Ø '+neck,b)+txt(621,V+D*m+39,'X '+fmt(cx)+'   /   Z '+fmt(cz),b)+circ(U+cx*m,V+cz*m,r*m,b)+line(U,V+cz*m,U+W*m,V+cz*m,b)+line(U+cx*m,V,U+cx*m,V+D*m,b)
+if(bp())svg+=rect(U,V+F*m,W*m,t*m,a,'#d7e1eb');
+svg+=txt(864,18,'04   BASE DETAIL',b)+rect(766,T,196,ih*j,b,'#e3f6f3')+rect(766,T-lid*j,196,lid*j,b,'#95d4ce')+rect(864-r*j,95,neck*j,G.length*j,b,'white')+rect(766,T+ih*j,196,t*j,a,'#d9e3ed')+line(766,95,766,T+(ih+t+recess)*j)+line(962,95,962,T+(ih+t+recess)*j)+line(766,T+(ih+t+recess)*j,962,T+(ih+t+recess)*j)+dim(864-r*j,80,864+r*j,'Ø '+neck)+txt(864,298,'Air gap '+ih+'   /   Lid '+lid,b)+txt(864,319,'Port length '+fmt(G.length)+' incl. lid',b)+txt(864,340,'Recess '+recess+'   /   Base '+t)
+}else svg+=txt(723,170,'CLEAR INTERNAL DIMENSIONS')+txt(723,202,wh(W,H,D)+' mm')
+$('paper').innerHTML=`<nav>Construction plan · A4 landscape<button class="push" onclick="closePlan()">Back to Design</button><button onclick="window.print()">Print / Save PDF…</button></nav>
+<article><b style="float:right;font-size:17px">Loudspeaker<span style="color:#ce0016">Studio</span></b><h2>Demo project   /   Cabinet 01</h2>${kinds[B.alignment]} &nbsp; · &nbsp; ${wh(w,h,d)} mm &nbsp; · &nbsp; ${esc(active.model)} &nbsp; · &nbsp; Concept drawing / NTS
+<svg viewBox="0 0 990 385">${svg}</svg>
+<div class="cuts"><div><h4>Panel schedule · mm</h4>${panel('2 × Front / rear',w,h)+panel('2 × Sides',D,h)+panel('2 × Top / bottom',W,D)+(iha?panel('1 × IHA lid',W,D,lid):'')+(bp()?panel('1 × Divider',W,H):'')+p('Bottom inset from underside',recess+' mm')}
+<p>Full front and back. Sides between them. Top flush. Bottom and lid between all four walls. Butt joints, no kerf allowance.</p></div>
+<div><h4>Opening centers · mm</h4>${p(bp()?'Driver on divider · X / Y':'Driver · X / Y',wh(B.driverX,B.driverY))+(ports()?p((B.position?'Rear':'Front')+' port · X / Y',wh(B.portX,B.portY)+' · '+(B.shape?wh(pw,ph):'Ø '+pw)+' · L '+B.len):'')+(pr()?p('Passive radiator · X / Y',wh(w/2,B.prY)):'')+(B.alignment===4?p('Rear · X / Y',wh(w/2,B.rearY)+' · Ø '+B.rearDia+' · L '+B.rearLen):'')+(iha?p('Lid · X / Z',wh(cx,cz)+' · Ø '+neck)+p('IHA · clear height / volume',ih+' mm / '+fmt(B.iv,2)+' L'):'')}
+<p>X from left as viewed from front. Y from top. Lid X / Z from left and front edges of lid. Port diameters are clear bores. Verify cutouts, tube walls and driver templates before machining.</p></div></div>
+<p style="color:#a34810">DESIGN STUDY &nbsp; / &nbsp; Demo data · Check all clearances. Braces and mounting hardware excluded. Not a fabrication release.</p></article>`
+document.body.classList.add('preview')
+}
+
+render()
+</script></html>

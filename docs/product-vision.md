@@ -2,7 +2,8 @@
 
 This is the authoritative roadmap and backlog. The [requirements](product-requirements.md)
 and linked technical guides define behavior and evidence. The [handover](development-status.md)
-records progress. Planning a phase does not start implementation.
+records progress. The [project context](project-context.md) maps decisions
+and specifications. Planning a phase does not start implementation.
 
 LoudspeakerStudio aims to make loudspeaker development scientifically
 transparent and interactive on macOS, Windows and Linux. A designer
@@ -155,6 +156,17 @@ Measured crossover design stays independent of it.
 | 8.3 Simulation | Validate [response and limits](enclosure.md#simulation), including f3, f6, f10, impedance, group delay, excursion, port contribution and air velocity, warnings, maximum SPL, voltage and power modes. Document and independently validate parameter conventions, physical assumptions and limits. |
 | 8.4 Standing waves and IHA | Relate [internal modes](enclosure.md#internal-modes) to dimensions and design and tune the [absorber](enclosure.md#internal-helmholtz-absorber). Investigate and independently verify the Timmermanns-related formula and assumptions. Keep experimental coupling and effectiveness predictions separate from verified results. |
 | 8.5 Crossover integration | Investigate [low-frequency extension](enclosure.md#low-frequency-extension) without changing imported data. Justify overlap, amplitude, phase and reference alignment before merging. Prevent double counting measured enclosure effects. The merge method is unresolved. |
+
+### Proposed phase assignments
+
+The following numbering and scheduling need owner approval. Neither
+changes the Alpha scope or the start conditions for 8.1.
+
+- **8.6** could cover additional [principles](enclosure.md#drivers-and-model-scope),
+  including passive radiators and fourth- and sixth-order bandpass systems.
+- **8.7** could cover [construction plans](enclosure.md#construction-plans)
+  and manufacturing documentation. The functionality is approved. Its
+  implementation phase is open.
 
 ## Deferred areas and research
 
