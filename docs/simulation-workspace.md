@@ -362,7 +362,9 @@ for each input to an index. **Curves → Unavailable** gives a short
 explanation for each missing result. During [live calculation](architecture.md#spatial-integration-in-714-a)
 a [compatible previous plot](live-spatial.md#presentation-during-live-edits)
 can stay visible with numerical inspection and result details suspended.
-A small **Previous result · Updating…** label appears on longer waits.
+A small **Updating…** label appears on pending directional plots,
+Spinorama and sonograms after 500 ms without another edit. Editing again
+hides it immediately. Computation and rendering continue during input.
 Current SPL, impedance, phase and eligible shared 0° remain inspectable.
 Keep optional spatial coverage diagnostics in the curve menu and result details.
 

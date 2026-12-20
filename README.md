@@ -425,9 +425,11 @@ LoudspeakerStudio is currently in early development.
 The owner [accepted 7.5-A and B](docs/phase-75-acceptance.md) on Apple
 Silicon macOS. [Alpha 1](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.1)
 is the first public Windows x64 pre-release. [Alpha 2](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.2)
-introduced **Disconnect on move** by default. [Alpha 3](docs/windows-alpha.md)
+introduced **Disconnect on move** by default. [Alpha 3](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.3)
 improves [live crossover updates](docs/performance-wheel.md) and clarifies
-[horizontal mirroring](docs/measurement-import.md#horizontal-symmetry). See [releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
+[horizontal mirroring](docs/measurement-import.md#horizontal-symmetry).
+The [Alpha 4 acceptance build](docs/windows-alpha.md) delays the diagram
+progress label until 500 ms after the last edit. See [releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
 for available downloads, the [German guide](docs/windows-alpha-de.md) for
 setup and the [roadmap](docs/product-vision.md) for future work.
 

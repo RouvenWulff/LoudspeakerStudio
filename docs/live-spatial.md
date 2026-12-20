@@ -455,11 +455,16 @@ demand. A pending menu offers no previous diagnostics or details. Changes
 to visibility apply on publication. Genuine availability and permissions
 continue to come from current results.
 Inspection drops hit testing, cursor readings, highlights and tips even on
-theme or range changes. Current plots remain interactive. A tooltip and
-accessible description identify the old result immediately. After a nominal
-150 ms a static overlay appears without affecting layout. This is above
-the measured reference P95 of 33.89 ms from edit return to replacement
-and avoids a flash on short edits. Repeated edits do not restart the delay.
+theme or range changes. Current plots remain interactive. The accessible description
+reports the pending state immediately. A static **Updating…** label appears
+only if a replacement is still pending 500 ms after the last relevant edit.
+A new edit hides the label immediately and restarts the delay, even during
+a single event-loop turn. An intermediate directional frame, a deferred
+Spinorama expansion and the sonogram raster stage keep the same deadline.
+Each visible plot clears its own indication when its current result arrives.
+A compatible image can remain visible with inspection and export disabled.
+A new context discards incompatible content. Errors and genuine no-data
+messages bypass the delay. The timer never starts or schedules a calculation.
 Publication, retirement, failure and invalidation end retention. A new
 instance starts without a previous image. Only the worker result accepted
 by the existing scheduler can restore the spatial snapshot. Presentation

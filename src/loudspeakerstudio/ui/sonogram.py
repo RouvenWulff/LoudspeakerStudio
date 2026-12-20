@@ -37,6 +37,7 @@ from .inspection_overlay import number
 from .result_plots import SolvedDiagram
 from .sonogram_raster import CLASSIC, Options, Raster, Size, resolution
 from .sonogram_settings import SonogramSettings, read_options, save_options
+from .update_indicator import UPDATING, UpdateIndicator
 
 
 @lru_cache(maxsize=4)
@@ -112,6 +113,7 @@ class SonogramDiagram(SolvedDiagram):
         super().__init__(title, unit, scale)
         self.defaults = self.state = replace(self.state, angular=True)
         self.primary_phase = False
+        self.pending = UpdateIndicator(self, self.inspection.overlay)
         self.options = Options()
         self.field: Sonogram | None = None
         self.current_field: Sonogram | None = None
@@ -162,6 +164,9 @@ class SonogramDiagram(SolvedDiagram):
         return self.options
 
     def set_mode(self, name: str) -> None:
+        if self.mode != name:
+            self.pending.finish()
+            self.inspection.paused = False
         self.mode = name
         for action in self.mode_group.actions():
             action.setChecked(action.text() == name)
@@ -198,16 +203,18 @@ class SonogramDiagram(SolvedDiagram):
         if self.options == options:
             return
         self.options = options
+        waiting = self.pending.waiting
+        self.pending.finish()
         self.resolution = None
         save_options(self.preferences, options)
         if self.field:
             # Keep the legend column in place during a palette or scale change.
             self.image.setPixmap(QPixmap())
             self.lines.setPath(QPainterPath())
-            self.message = "Preparing…"
+            self.message = ""
             self.update_display()
         else:
-            self.clear_image(self.message)
+            self.clear_image(UPDATING if waiting else self.message)
         if self.changed:
             self.changed()
 
@@ -277,6 +284,11 @@ class SonogramDiagram(SolvedDiagram):
         self.legend.update()
 
     def clear_image(self, message: str) -> None:
+        if message == UPDATING:
+            self.pending.wait()
+            message = ""
+        else:
+            self.pending.finish()
         self.resolution = None
         self.image.setPixmap(QPixmap())
         self.lines.setPath(QPainterPath())
@@ -297,6 +309,7 @@ class SonogramDiagram(SolvedDiagram):
         self.field = None
         self.resolution = None
         if compatible and not self.image.pixmap().isNull():
+            self.pending.wait()
             self.inspection.pause()
         else:
             self.clear_image(message)
@@ -329,9 +342,11 @@ class SonogramDiagram(SolvedDiagram):
         self._show_image()
 
     def _show_image(self) -> None:
+        if not self.pending.intermediate:
+            self.pending.finish()
+            self.inspection.paused = False
         self.legend.show()
         self.message = ""
-        self.inspection.paused = False
         self.update_display()
 
     def apply_theme(self, theme: Theme) -> None:

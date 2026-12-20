@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, replace
 from functools import partial
+from time import monotonic_ns
 from uuid import UUID
 
 import numpy as np
@@ -30,6 +31,7 @@ from loudspeakerstudio.models import (
     CrossoverVersion,
     DriverElement,
     MeasurementPlane,
+    Project,
 )
 from loudspeakerstudio.simulation.quality import Reason
 from loudspeakerstudio.simulation.spatial import Direction as Polar
@@ -66,6 +68,7 @@ from .spatial_details import (
     details,
     unavailable_reason,
 )
+from .update_indicator import UPDATING, UpdateIndicator
 
 PLANES = {
     Kind.HORIZONTAL: MeasurementPlane.HORIZONTAL,
@@ -368,7 +371,7 @@ class TraceMenu[K, P: SolvedDiagram]:
 
     def _entries(self, menu: QMenu) -> None:
         if self._pending:
-            menu.addSection("Updating… · Visibility for next result")
+            menu.addSection("Visibility for next result")
             _show_all(menu, tuple(self._pending), self.hidden, self._selection_changed)
             for key, name in self._pending.items():
                 action = menu.addAction(name.replace("&", "&&"))
@@ -481,6 +484,7 @@ class ResultsController:
         self.active = True
         self.queued = False
         self._coalesced = False
+        self._wheel_project: Project | None = None
         self._turn = QTimer(diagrams)
         self._turn.setSingleShot(True)
         self._turn.timeout.connect(self._finish_turn)
@@ -656,7 +660,7 @@ class ResultsController:
         self.maps.publish(
             self.angular,
             self.snapshot,
-            self._blocked or ("Updating…" if self._working else ""),
+            self._blocked or (UPDATING if self._working else ""),
         )
         for pos in added:
             if pos in self.spin_menus:
@@ -1080,6 +1084,7 @@ class ResultsController:
             self.refresh()
             return
         self.queued = self._coalesced = False
+        self._wheel_project = None
         self._turn.stop()
         self._frame.stop()
         self._aggregate.stop()
@@ -1099,10 +1104,27 @@ class ResultsController:
             panel.inspection.cache.release()
         self.maps.set_reference(False, {}, False)
 
+    def _indicators(self) -> Iterable[UpdateIndicator]:
+        for pos, panel in self.workspace.plots.items():
+            if isinstance(panel, SonogramDiagram):
+                if panel.mode != "Reference":
+                    yield panel.pending
+            elif (
+                isinstance(panel, TraceDiagram)
+                and self.workspace.kinds[pos] != Kind.PHASE
+            ):
+                yield panel.pending
+
     def step(self) -> None:
         """Keep all edits, with at most one waiting request for visible plots."""
         if not self.active or self.live.closed:
             return
+        # Include every step, even one coalesced within this Qt turn or
+        # waiting behind an in-flight directional or image frame.
+        start = monotonic_ns()
+        self._wheel_project = self.session.project
+        for indicator in self._indicators():
+            indicator.restart(start)
         if self._turn.isActive():
             # The editor has already applied each increment. A burst delivered
             # in one Qt turn needs only the first and latest plot publication.
@@ -1135,6 +1157,11 @@ class ResultsController:
         # The last completed frame can paint while the next is being solved.
         # It cannot provide cursor readings for the new component values.
         if self.queued:
+            for spin in self.spin_menus.values():
+                spin.suspend(self.generation)
+            for indicator in self._indicators():
+                indicator.intermediate = True
+                indicator.wait()
             for menu in self.direction_menus.values():
                 menu.suspend(self.generation)
             for panel in self.maps.panels():
@@ -1156,7 +1183,9 @@ class ResultsController:
             self._inputs = ()
             self.refresh()
 
-    def _schedule(self, *, interactive: bool = False) -> None:
+    def _schedule(
+        self, *, interactive: bool = False, started: int | None = None
+    ) -> None:
         if self.live.closed or not self.active:
             return
         if self.queued:
@@ -1194,9 +1223,21 @@ class ResultsController:
                 return
             if planes is not None:
                 planes |= self._planes
-        if interactive and self.spin_menus:
-            for spin in self.spin_menus.values():
-                spin.suspend(self._published)
+        # A flush can submit a queued wheel edit during a layout or menu
+        # change. It still belongs to the original input deadline.
+        renewed = (
+            not expanding
+            and not interactive
+            and (
+                self._wheel_project is not p
+                or self._requested != self.preferences.spatial
+            )
+        )
+        self._wheel_project = None
+        for indicator in self._indicators():
+            indicator.intermediate = False
+            if renewed:
+                indicator.restart(started if started is not None else monotonic_ns())
         demand_changed = planes != self._planes
         self._planes = planes
         # A failed solve carries no new calibration evidence. Retain only
@@ -1236,8 +1277,15 @@ class ResultsController:
             self.generation += 1
         if planes is not None and not planes:
             self.angular = {}
-            self._published = None
             self._working = False
+            # A lone Spinorama waits for its existing aggregate timer.
+            # Keep its compatible generation across repeated wheel steps.
+            if self.spin_menus and interactive and not self._blocked:
+                for spin in self.spin_menus.values():
+                    spin.suspend(self._published)
+            else:
+                self._published = None
+                self._spinorama("No spatial data")
             self.live.release_cache()
             self.maps.suspend(False, "No spatial data")
             return
@@ -1277,8 +1325,7 @@ class ResultsController:
         if not expanding:
             self.maps.suspend(
                 self._published is not None and not self._blocked,
-                self._blocked
-                or ("Updating…" if self._working else "No angles measured"),
+                self._blocked or (UPDATING if self._working else "No angles measured"),
             )
         if self._working:
             self.live.submit(
@@ -1289,7 +1336,7 @@ class ResultsController:
                 planes,
             )
             self.timer.start()
-            self._spinorama("Updating…")
+            self._spinorama("No supported results")
         else:
             self.live.release_cache()
             self._spinorama("No spatial data")
@@ -1357,6 +1404,7 @@ class ResultsController:
 
     def shutdown(self) -> None:
         self.queued = self._coalesced = False
+        self._wheel_project = None
         self._turn.stop()
         self._frame.stop()
         self._aggregate.stop()
@@ -1377,9 +1425,10 @@ class ResultsController:
             panel.inspection.cache.release()
 
     def _details(self, pos: Position | None = None) -> None:
-        if self.snapshot and self.spin_menus:
+        if self.snapshot and self.spin_menus and not self.queued:
             menu = self.spin_menus[pos] if pos else self.spin_menu
-            details(menu.panel, self.snapshot)
+            if not menu.panel.pending.waiting:
+                details(menu.panel, self.snapshot)
 
     def _phase_curves(
         self, result: Results, menu: TraceMenu[UUID | None, TraceDiagram]
@@ -1409,6 +1458,7 @@ class ResultsController:
 
     @sample_batch()
     def refresh(self, *, interactive: bool = False) -> None:
+        started = monotonic_ns()
         self.queued = self._coalesced = False
         if not interactive:
             self._turn.stop()
@@ -1444,7 +1494,7 @@ class ResultsController:
             if not self._frame.isActive():
                 self._frame.start(3)
         else:
-            self._schedule(interactive=interactive)
+            self._schedule(interactive=interactive, started=started)
         result = self.model.current
         key = (
             result,

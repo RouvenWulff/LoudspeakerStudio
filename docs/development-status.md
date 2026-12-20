@@ -1,5 +1,15 @@
 # Development status
 
+## 7.8-F · Alpha 4 native acceptance
+
+[Alpha 3](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.3)
+was published from `d972236`. Alpha 4 (`0.1.0a4`) changes only presentation
+of [pending diagram results](live-spatial.md#presentation-during-live-edits).
+Keep the [Windows acceptance build](windows-alpha.md) unpublished. Preserve
+the verified rehearsal ID and both artifact digests outside this checkout.
+Check the recorded expiration date before any separately authorized
+promotion. No draft or tag before native approval.
+
 ## 7.8-E · Alpha 3 handover
 
 Release identity `0.1.0a3`, Windows resources `0.1.0.3`, public pre-release

@@ -10,9 +10,8 @@ from uuid import UUID
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction, QColor
-from PySide6.QtWidgets import QLabel
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
@@ -21,6 +20,7 @@ from .diagram_legend import PlotLegend, entry
 from .diagram_view import DiagramView, Limits, Samples
 from .interactive_diagram import InteractiveDiagram
 from .spatial_details import AAEA
+from .update_indicator import UpdateIndicator
 
 if TYPE_CHECKING:
     from .axis_links import AxisLinks
@@ -486,14 +486,7 @@ class TraceDiagram(SolvedDiagram):
         super().__init__(title, unit, scale)
         self.automatic = True
         self.retained_generation: int | None = None
-        self.pending = QLabel("Previous result · Updating…", self.inspection.overlay)
-        self.pending.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self.pending.setAutoFillBackground(True)
-        self.pending.move(6, 6)
-        self.pending.hide()
-        self._delay = QTimer(self)
-        self._delay.setSingleShot(True)
-        self._delay.timeout.connect(self.pending.show)
+        self.pending = UpdateIndicator(self, self.inspection.overlay)
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
     @property
@@ -536,35 +529,30 @@ class TraceDiagram(SolvedDiagram):
         if self.automatic:
             self.state = replace(self.state, magnitude=self.defaults.magnitude)
 
-    def _resume(self) -> None:
-        if self.retained_generation is not None:
-            self._delay.stop()
-            self.pending.hide()
-            self.retained_generation = None
-            self.inspection.paused = False
-            self.setAccessibleDescription("")
-            self.setToolTip("")
-
     def release_results(self) -> None:
-        self._resume()
+        self.pending.finish()
+        self.retained_generation = None
+        self.inspection.paused = False
         super().release_results()
 
     def suspend(self, generation: int | None) -> None:
+        self.pending.wait()
         if generation is not None and self.curves:
             if self.retained_generation is None:
                 self.retained_generation = generation
                 self.inspection.pause()
-                self.setAccessibleDescription(self.pending.text())
-                self.setToolTip(self.pending.text())
-                self.pending.adjustSize()
-                self._delay.start(150)
+                self.setToolTip("")
             return
-        self._resume()
+        self.retained_generation = None
+        self.inspection.paused = False
         self.setToolTip("")
-        self._render([], self.unit.text(), "Updating…")
+        self._render([], self.unit.text(), "")
 
     def display(self, curves: list[Curve], message: str, unit: str) -> None:
-        self._resume()
+        self.retained_generation = None
+        if not self.pending.intermediate:
+            self.pending.finish()
+            self.inspection.paused = False
         self._render(curves, unit, message)
 
 

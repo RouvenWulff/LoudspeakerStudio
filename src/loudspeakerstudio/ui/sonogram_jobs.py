@@ -16,6 +16,7 @@ from loudspeakerstudio.simulation.sonogram import Difference, Sonogram
 from .diagram_workspace import DiagramWorkspace
 from .sonogram import SonogramDiagram, palette
 from .sonogram_raster import Grids, Key, Raster, Samples, prepare
+from .update_indicator import UPDATING
 
 
 class SonogramJobs:
@@ -77,7 +78,10 @@ class SonogramJobs:
         for panel in self.panels():
             panel.current_field = None
             if panel.mode != "Reference":
-                panel.suspend(compatible and panel.mode == "Current", message)
+                panel.suspend(
+                    compatible and (panel.mode == "Current" or self.compatible),
+                    message,
+                )
 
     def publish(
         self, sweep: Sweep, snapshot: SpatialSnapshot | None, message: str
@@ -137,12 +141,12 @@ class SonogramJobs:
         # Keep a compatible live image until its replacement is available.
         # Mode switches and incompatible inputs still withdraw it immediately.
         if not (
-            panel.mode == "Current"
+            panel.mode != "Reference"
             and panel.inspection.paused
             and panel.field is None
             and panel.current_field
         ):
-            panel.clear_image("Preparing…")
+            panel.clear_image(UPDATING)
         panel.field = None
         ref = self.reference.get(panel.plane)
         if panel.mode == "Current":
@@ -218,6 +222,7 @@ class SonogramJobs:
                 self._trim()
                 return
         if not panel.resolution:
+            panel.pending.wait()
             panel.inspection.pause()
         self.pending[panel] = field, panel.render_options, size
         self._trim()
