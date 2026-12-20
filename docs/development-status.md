@@ -10,6 +10,12 @@ requires a publication-disabled rehearsal before promoting its artifacts.
 Native Windows 10/11 startup, physical scroll and display checks remain
 separate from hosted validation.
 
+The first rehearsal at `dced0cf` blocked packaging. Project replacement
+must withdraw inactive references, delay samples, menu actions and
+diagnostics. Recovery must restore its conventional result even when
+opened in Drivers. Check wheel steps separately from coalesced solves
+and verify the final submission against the current project.
+
 ## 7.8-D · Drivers and shared dropdowns
 
 [Mirror Horizontal Measurements](measurement-import.md#horizontal-symmetry)

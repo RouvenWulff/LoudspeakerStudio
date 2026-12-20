@@ -160,7 +160,11 @@ class ProjectSession:
 
     def recover(self, state: State) -> None:
         """A recovery starts an unsaved session without an overwrite target."""
-        self._replace(state.project, state.workspace(), None, recovered=True)
+        # A recovered session must have a valid conventional result even
+        # when opened in Drivers without any active Crossover consumers.
+        simulation = state.workspace()
+        simulation.refresh(state.project)
+        self._replace(state.project, simulation, None, recovered=True)
 
     def gesture_boundary(self, begin: bool) -> None:
         self.history.gesture = None

@@ -493,33 +493,34 @@ def test_live_publication(qtbot: QtBot, tmp_path: Path) -> None:
     QTest.mouseClick(n, LEFT)
     with (
         patch.object(s, "_apply", wraps=s._apply) as applied,
+        patch.object(w.results, "step", wraps=w.results.step) as steps,
         patch.object(w.results, "refresh", wraps=w.results.refresh) as updates,
         patch.object(w.results.live, "submit", wraps=w.results.live.submit) as submit,
         patch.object(simulation, "solve_network", wraps=solve_network) as solve,
-        delayed() as started,
     ):
-        scroll(n, 120, SHIFT)
-        assert started.wait(5)
-        assert number(n) == "1.8" and s.modified and w.isWindowModified()
-        assert (
-            applied.call_count
-            == updates.call_count
-            == submit.call_count
-            == solve.call_count
-            == 1
-        )
-        for _ in range(6):
-            scroll(n, -120)
-        assert number(n) == "0.56"
-        assert (
-            applied.call_count
-            == updates.call_count
-            == submit.call_count
-            == solve.call_count
-            == 7
-        )
-        assert w.results.live.pending and w.results.live.pending.project is s.project
-    qtbot.waitUntil(lambda: not w.results.busy)
+        with delayed() as started:
+            scroll(n, 120, SHIFT)
+            assert started.wait(5)
+            assert number(n) == "1.8" and s.modified and w.isWindowModified()
+            assert (
+                applied.call_count
+                == updates.call_count
+                == submit.call_count
+                == solve.call_count
+                == 1
+            )
+            for _ in range(6):
+                scroll(n, -120)
+            assert number(n) == "0.56"
+            assert applied.call_count == steps.call_count == 7
+            assert updates.call_count == submit.call_count == solve.call_count == 1
+            assert w.results.queued and not w.results.live.pending
+            qtbot.waitUntil(lambda: updates.call_count == 2)
+            assert s.simulation.current is not before
+            assert solve.call_count == 2 and submit.call_count == 1
+        qtbot.waitUntil(lambda: not w.results.busy)
+        assert submit.call_count >= 2
+        assert all(call.args[1] is s.project for call in submit.call_args_list[1:])
     assert not w.results.live.pending
     model = simulation.WorkspaceSimulation()
     model.refresh(s.project)
@@ -638,6 +639,8 @@ def test_equal_trackpad_distance(
             scroll(
                 n, dy * 2, pixel=dy, phase=PHASE.ScrollUpdate, timestamp=i * interval
             )
+            # Deliver distinct trackpad samples in separate Qt turns.
+            QApplication.processEvents()
             distance += dy
             assert number(n) == ("0.68", "0.82", "1", "1.2")[distance // 20]
             assert n.hasFocus()

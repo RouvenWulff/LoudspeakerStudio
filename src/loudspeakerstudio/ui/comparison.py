@@ -272,14 +272,15 @@ class Overlays:
         self.refresh()
 
     def refresh(self) -> None:
-        if self.closed or not self.controller.active:
+        if self.closed:
             return
         c = self.controller
         s = c.session
         if self.owner is not c.model:
             self.jobs.clear()
             self.reference = None
-            self.display()
+            if c.active:
+                self.display()
             self.owner = c.model
             self.driver = None
             self.angles = (0.0,)
@@ -287,6 +288,8 @@ class Overlays:
         if self.reference is not s.reference:
             self.reference = s.reference
             self.settings = c.preferences.spatial
+        if not c.active:
+            return
         if self.driver and not any(
             d.driver_id == self.driver for d in s.project.drivers
         ):

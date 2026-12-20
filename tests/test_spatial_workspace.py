@@ -556,6 +556,9 @@ def test_horizontal_only_explanation_and_curve_choices(qtbot: QtBot) -> None:
         submit.assert_not_called()
     session.new_project()
     session._apply(p)
+    assert w.pages.currentWidget() is w.drivers
+    assert not c.busy and c.snapshot is None and not panel.curves
+    w.workspace.click()
     ready(qtbot, w)
     assert not any(line.name == AA for line in panel.curves)
     restored = show(qtbot, ProjectSession(p))

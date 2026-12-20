@@ -35,7 +35,7 @@ class DelayResults:
     def panels(self) -> list[DelayDiagram]:
         return [p for p in self.workspace.panels if isinstance(p, DelayDiagram)]
 
-    def _clear(self) -> None:
+    def clear(self) -> None:
         self.record = None
         self.sources.clear()
         self.cache.clear()
@@ -50,12 +50,12 @@ class DelayResults:
     ) -> None:
         panels = self.panels()
         if not panels or self.closed:
-            self._clear()
+            self.clear()
             return
         self.error = reason
         new = result.acoustic is not self.record or self.record is None
         if new:
-            self._clear()
+            self.clear()
             self.sources = inputs(project, result)
             self.record = result.acoustic
         labels: dict[Path, tuple[str, int]] = {None: ("System", 0)}
@@ -81,7 +81,7 @@ class DelayResults:
             return
         panels = self.panels()
         if not panels:
-            self._clear()
+            self.clear()
             return
         problems: dict[Path, str] = {}
         reports: dict[Path, str] = {}
@@ -129,4 +129,4 @@ class DelayResults:
 
     def shutdown(self) -> None:
         self.closed = True
-        self._clear()
+        self.clear()

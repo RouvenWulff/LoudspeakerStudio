@@ -324,6 +324,7 @@ class TraceMenu[K, P: SolvedDiagram]:
         self.panel.suspend(None)
 
     def clear(self) -> None:
+        self.button.setEnabled(False)
         self.button.menu().close()
         self._clear_menu()
         self.available.clear()
@@ -1088,11 +1089,15 @@ class ResultsController:
         self._inputs = self._shown = ()
         self._published = self.snapshot = None
         self.angular = {}
+        self.curves.clear()
+        self.delays.clear()
         self.overlays.jobs.clear()
         self.maps.suspend(False, "No data")
         for pos, panel in self.workspace.plots.items():
             self._active[pos].clear()
             panel.release_results()
+            panel.inspection.cache.release()
+        self.maps.set_reference(False, {}, False)
 
     def step(self) -> None:
         """Keep all edits, with at most one waiting request for visible plots."""
@@ -1409,14 +1414,23 @@ class ResultsController:
             self._turn.stop()
             self._frame.stop()
         self._aggregate.stop()
-        if not self.active:
-            self.model = self.session.simulation
-            return
         p = self.session.project
         if self.model is not self.session.simulation:
             self.model = self.session.simulation
             self._shown = ()
             self.ranks.clear()
+            if not self.active:
+                self._reference_context = ()
+                self._context = None
+                if self.canvas:
+                    self.canvas.hint.clear()
+                    self.canvas.hint.hide()
+                for menu in self.spl_menus.values():
+                    menu.panel.unit.setText("dB")
+                    menu.panel.level_group = "empty"
+        if not self.active:
+            self.overlays.refresh()
+            return
         active = effective_project(p)
         self.model.direction = reference_axis(active)
         self.model.refresh(p)
