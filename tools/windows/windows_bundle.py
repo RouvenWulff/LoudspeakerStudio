@@ -66,6 +66,7 @@ def identity() -> tuple[str, str]:
  flags=2, OS=0x40004, fileType=1, subtype=0, date=(0,0)),
  kids=[StringFileInfo([StringTable('040904B0', [
  StringStruct('ProductName','{APP}'),
+ StringStruct('CompanyName','RouvenWulff'),
  StringStruct('FileDescription','{APP} {display}'),
  StringStruct('FileVersion','{display}'),
  StringStruct('ProductVersion','{display}'),

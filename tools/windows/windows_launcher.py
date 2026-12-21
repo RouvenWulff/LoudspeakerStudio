@@ -37,6 +37,7 @@ BEGIN
   BLOCK "040904B0"
   BEGIN
    VALUE "ProductName", "LoudspeakerStudio"
+   VALUE "CompanyName", "RouvenWulff"
    VALUE "FileDescription", "LoudspeakerStudio {display}"
    VALUE "FileVersion", "{display}"
    VALUE "ProductVersion", "{display}"

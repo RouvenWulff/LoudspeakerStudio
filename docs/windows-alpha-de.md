@@ -17,6 +17,35 @@ das offizielle Microsoft-Paket. Die einmalige Installation oder Reparatur
 kann Administratorrechte erfordern. Lade keine einzelnen DLLs herunter.
 Bei einer weiterhin angezeigten Fehlermeldung notiere bitte ihren Wortlaut.
 
+### Installation oder portable ZIP
+
+Die veröffentlichte Alpha 4 enthält nur die ZIP-Datei. Die folgenden
+Setup-Schritte gelten für Pakete, die zusätzlich eine Datei mit der
+Endung `-Setup.exe` enthalten.
+
+Speichere deine Arbeit, sichere Projekte und Bibliothek und schließe alle
+Instanzen. Vergleiche in PowerShell mit `Get-FileHash` die Prüfsumme des
+gewählten Downloads mit der zugehörigen Datei `.sha256`. Die Pakete sind
+unsigniert. Lass SmartScreen und Virenschutz eingeschaltet.
+
+**Setup** installiert für dein Benutzerkonto. Der Eintrag im Startmenü
+startet das Programm. Eine Desktopverknüpfung ist optional. Bei einem
+Upgrade kannst du direkt das neue vollständige Setup starten. Scheitert
+der Starttest, prüfe die Microsoft-Runtime und wiederhole das Setup.
+Über die Windows-Einstellungen unter **Apps** kannst du das Programm
+entfernen. Projekte, persönliche Bibliothek, Sicherungen und Einstellungen
+bleiben erhalten. Die portable Ausgabe nutzt dasselbe Benutzerprofil.
+Ältere Ausgaben können neuere Datenformate möglicherweise nicht öffnen.
+
+Für **Öffnen mit** kannst du LoudspeakerStudio auswählen. Vorhandene
+Standardprogramme bleiben erhalten. Eine `.lss` öffnet ein Projekt in
+einem eigenen Fenster. Bei `.lssd` bestätigst du den Treiberimport.
+Bei `.lssl` fügt **Merge** die Einträge hinzu. **Replace** ersetzt nach
+Rückfrage und geprüfter Sicherung die gesamte persönliche Bibliothek.
+Vermeide paralleles Speichern desselben Projekts in mehreren Fenstern.
+
+**Portable ZIP**
+
 1. Vergleiche die SHA-256-Prüfsumme der ZIP-Datei mit der vom Herausgeber.
    In PowerShell im Downloadordner genügt dafür
    `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.4-Windows-x64.zip`.

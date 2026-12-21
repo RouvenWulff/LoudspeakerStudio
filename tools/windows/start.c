@@ -155,6 +155,23 @@ static DWORD run(void) {
 void WINAPI start(void) {
     SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
     SetDllDirectoryW(L"");
+    /* A presence marker, not a single-instance lock. Windows closes the handle
+       when this process exits, after the child has finished. Only the installer's
+       non-interactive Qt probe may run while the install tree is changing. */
+    int argc = 0;
+    LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
+    if (!argv) ExitProcess(ERROR_INVALID_PARAMETER);
+    BOOL probe = argc == 2 && !lstrcmpW(argv[1], L"--internal-setup-check");
+    LocalFree(argv);
+    if (!probe) {
+        HANDLE marker = CreateMutexW(NULL, FALSE, L"Global\\LoudspeakerStudio.Running");
+        HANDLE maintenance = OpenMutexW(SYNCHRONIZE, FALSE, L"Global\\LoudspeakerStudio.Maintenance");
+        if (!marker || maintenance || GetLastError() != ERROR_FILE_NOT_FOUND) {
+            MessageBoxW(NULL, L"Cannot start safely. Finish installation or removal and try again.",
+                        title, MB_ICONWARNING | MB_OK);
+            ExitProcess(ERROR_BUSY);
+        }
+    }
     WCHAR test[2];
     BOOL unattended = GetEnvironmentVariableW(L"LSS_BUILD_TEST", test, 2) == 1 && test[0] == L'1';
     Package package = reconcile(read_view(KEY_WOW64_32KEY), read_view(KEY_WOW64_64KEY));

@@ -94,6 +94,19 @@ a stale editor could neither overwrite nor delete a replaced entry.
 The final focused run passed 175 cases across both phases, including
 legacy archives, recovery, draft preservation and existing schematics.
 
+## Windows installer and file integration
+
+The [installer implementation](../development/windows-installer.md)
+uses Inno Setup 7.1.1 and a single portable payload. Explorer opens files
+in separate processes through the checked launcher. The three document
+icons retain the approved small sizes. Setup, ZIP and companion have a
+shared verification and promotion path. The Q02 inventory check now
+requires nine additional driver SVGs and the two CPython SQLite binaries.
+The owner approved integration and an internal Windows acceptance build.
+Keep per-run inventory, checksums and installation results with the
+revision-specific package. Native Windows 10 and 11 acceptance remains
+open. No version change, publication, signing or update mechanism.
+
 ## Open work
 
 Triage data loss, incorrect results and crashes first. The approved

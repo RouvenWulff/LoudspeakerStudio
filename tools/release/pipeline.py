@@ -98,9 +98,7 @@ def artifact(run: str, t: Target, prefix: str, dest: Path) -> None:
     )
     with ZipFile(path) as z:
         names = inventory(z)
-        expected = (
-            t.files if dest == OUT else {t.binary, t.binary + ".sha256", "build.json"}
-        )
+        expected = t.files if dest == OUT else t.windows_files
         require(names == expected, "Incomplete artifact or unexpected files")
         dest.mkdir()
         for name in names:
@@ -114,7 +112,12 @@ def notes(t: Target) -> str:
         (HERE / "notes.md")
         .read_text()
         .format(
-            repo=REPO, tag=t.tag, revision=t.revision, windows=t.binary, source=t.source
+            repo=REPO,
+            tag=t.tag,
+            revision=t.revision,
+            windows=t.binary,
+            setup=t.setup,
+            source=t.source,
         )
         .strip()
     )
@@ -172,7 +175,9 @@ def publish(t: Target, assets: dict[str, tuple[int, str]]) -> None:
         uploaded = {a["name"] for a in current["assets"]}
         for name in sorted(t.files - uploaded):
             url = f"https://uploads.github.com/{API}releases/{rid}/assets?name={name}"
-            mime = "application/zip" if name.endswith(".zip") else "text/plain"
+            mime = {".zip": "application/zip", ".exe": "application/octet-stream"}.get(
+                Path(name).suffix, "text/plain"
+            )
             subprocess.run(
                 [
                     "gh",

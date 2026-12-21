@@ -65,3 +65,16 @@ are external prerequisites.
 * Use the licenses and build instructions in each upstream archive.
   The notices here supplement the license texts inside the Windows ZIP
   and original sources. Keep both archives available together.
+
+## Optional Windows installer
+
+installer.json binds the portable ZIP and Setup hashes to the revision,
+build run and Inno Setup tool pin. The application bytes come from the
+verified ZIP. Use the bootstrapper, checksum and publisher checks from
+the Windows workflow and tools/release/inputs.json. From the project root
+run `python -m tools.release.installer C:\path\to\ISCC.exe` after the
+portable builder. See tools/windows/setup.iss, assets/icons/files and
+docs/development/windows-installer.md. The unmodified compiler is a build
+tool from https://github.com/jrsoftware/issrc/releases/tag/is-7_1_1.
+Keep the original notices in the installer engine. The hosted installation
+test is reserved for a disposable runner.

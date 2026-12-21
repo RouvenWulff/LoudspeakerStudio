@@ -1,4 +1,9 @@
 {
+  "inno": {
+    "url": "https://github.com/jrsoftware/issrc/releases/download/is-7_1_1/innosetup-7.1.1-x64.exe",
+    "sha256": "8a5a6711c3766a6e5fb74f280ba0e3551e719ce94538d901fdbd1f8f9920b3f0",
+    "publisher": "Pyrsys B.V."
+  },
   "url": "https://github.com/RouvenWulff/LoudspeakerStudio/releases/download/v0.1.0-alpha.2/LoudspeakerStudio-Sources-aa1df3e1fc7f.zip",
   "sha256": "cab5ee0fabc3b9dee0a37b4814888dd9d03b6eff0391afc27648b630f1d89b20",
   "python": "3.13.17",
@@ -33,6 +38,17 @@
       "colorama==0.4.6"
     ]
   },
-  "paths": "ac07dd339d773c31391f833337525abb38674c56852205320ff6bb3d40d59f83",
-  "native_and_licenses": "5e398f1c2a07ec334a8e3ae851b0de03b47cd844248ad318dc89bf3fcb08f2c1"
+  "driver_artwork": {
+    "assets/icons/drivers/Coaxial.svg": "814ad6baa1d7b0ff18135a9d7858e7e2ea08da4a502ed56b9d1d08f6601323b2",
+    "assets/icons/drivers/Full-Range.svg": "05cfcc339f172beb409d3e177a0acc9e944e13ed9e6a370b089e7348cc1793ba",
+    "assets/icons/drivers/Midrange.svg": "0d02b0834b4d03066b67dcae5090f1ebd17d6f5836506a5298b788e858d3da05",
+    "assets/icons/drivers/Midwoofer.svg": "e379634f4f927c17f3949426aa38686f7e20267cecabe4535d4d4666fd220b4a",
+    "assets/icons/drivers/Passive-Radiator.svg": "0bcc380a6eeead99124ad4b2702a9b57249b39946f6fac61edb117ada4aeef60",
+    "assets/icons/drivers/Subwoofer.svg": "4bd77f3f2e6aa28102f6333873fda6a7d37300e5619de7f6e5df4e1bd3b67e2a",
+    "assets/icons/drivers/Tweeter.svg": "437707fe2c1a0dcf4747eb1f67b0ade54539ee6e4fbf3b00b164b02a695ca2bb",
+    "assets/icons/drivers/Unclassified.svg": "c06451cc5652360ef15c3d92dffe3ecdde1f1e37437d783c77df05ae65a0cb52",
+    "assets/icons/drivers/Woofer.svg": "aa11cd145b73b703f63154b534f896deb818a4d61b3ad951e41312a31557ae4c"
+  },
+  "paths": "37a15c05a101581a95127628ae57ebc20468605f4321f35eaf87a71e423f4216",
+  "native_and_licenses": "89dea22d550ff444093adc3d6908e3feb9237dd4e19673e7576425592f06bc52"
 }

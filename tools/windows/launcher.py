@@ -33,4 +33,14 @@ if __name__ == "__main__":
         sys.exit(run())
     from loudspeakerstudio.__main__ import main
 
-    sys.exit(main())
+    if sys.argv[1:] == ["--internal-setup-check"]:
+        # Exercise the native Qt plugin before activation, without opening user data.
+        from loudspeakerstudio.__main__ import application
+
+        app = application()
+        sys.exit(
+            0
+            if app.platformName() == "windows" and not app.windowIcon().isNull()
+            else 1
+        )
+    sys.exit(main(arguments=sys.argv[1:]))

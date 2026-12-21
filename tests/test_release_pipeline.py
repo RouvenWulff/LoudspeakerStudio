@@ -65,7 +65,7 @@ def test_incomplete(target: Target, tmp_path: Path) -> None:
         archive.writestr("SHA256SUMS", "")
         with pytest.raises(ValueError, match="manifest"):
             reusable(archive)
-    with pytest.raises(ValueError, match="five assets"):
+    with pytest.raises(ValueError, match="seven assets"):
         target.verify(tmp_path, "1")
     for n in target.files:
         (tmp_path / n).write_bytes(b"bad")
@@ -125,3 +125,62 @@ def test_conflict_and_recovery(target: Target) -> None:
             pytest.raises(ValueError, match="Conflicting"),
         ):
             pipe.existing(target, expected)
+
+
+def test_installer_promotion_requires_original_pair(
+    target: Target, tmp_path: Path
+) -> None:
+    raw = b'{"run":"12.1"}'
+    guide = b"German guide"
+    (tmp_path / "README-DE.md").write_bytes(guide)
+
+    def put(name: str, data: bytes) -> str:
+        path = tmp_path / name
+        path.write_bytes(data)
+        checksum = digest(path)
+        (tmp_path / (name + ".sha256")).write_text(f"{checksum}  {name}\n")
+        return checksum
+
+    portable = put(target.binary, b"portable")
+    setup = put(target.setup, b"installer")
+    with ZipFile(tmp_path / target.source, "w") as z:
+        z.writestr("build.json", raw)
+        z.writestr("installer.json", target.receipt(raw, portable, setup))
+        z.writestr("README.md", portable + " " + setup)
+    put(target.source, (tmp_path / target.source).read_bytes())
+    assert len(target.files) == 7 and target.setup in pipe.notes(target)
+    with patch.object(target, "windows", return_value=(raw, guide)):
+        assert target.verify(tmp_path, "12").keys() == target.files
+        (tmp_path / target.setup).write_bytes(b"changed")
+        with pytest.raises(ValueError, match="checksum"):
+            target.verify(tmp_path, "12")
+        put(target.setup, b"changed")
+        with pytest.raises(ValueError, match="companion"):
+            target.verify(tmp_path, "12")
+
+
+def test_exact_additions_to_portable_inventory(target: Target, tmp_path: Path) -> None:
+    from release.package import INTERNAL, LOCK, fingerprint
+
+    art = {INTERNAL + p: Path(p).read_bytes() for p in LOCK["driver_artwork"]}
+    assert len(art) == 9
+    first = next(iter(art))
+    for case in ("match", "missing", "changed", "extra"):
+        zpath = tmp_path / (case + ".zip")
+        with ZipFile(zpath, "w") as z:
+            for name, data in art.items():
+                if case == "missing" and name == first:
+                    continue
+                z.writestr(
+                    name, b"changed" if case == "changed" and name == first else data
+                )
+            if case == "extra":
+                z.writestr(INTERNAL + "assets/icons/drivers/Other.svg", b"unknown")
+        reason = {"match": "native dependencies", "extra": "file inventory"}.get(
+            case, "driver artwork"
+        )
+        with (
+            patch.dict(LOCK, paths=fingerprint([])),
+            pytest.raises(ValueError, match=reason),
+        ):
+            target.windows(zpath, "12")

@@ -553,6 +553,26 @@ class MainWindow(QMainWindow):
                 )
         self._navigate(self.library)
 
+    def import_document(self, path: Path) -> None:
+        """Use the ordinary import safeguards for an explicitly opened document."""
+        whole = path.suffix.lower() == ".lssl"
+        if not whole:
+            button = QMessageBox.StandardButton
+            if (
+                QMessageBox.question(
+                    self,
+                    "Import Driver",
+                    f"<p>Add “{escape(path.name)}” to your personal library?</p>",
+                    button.Yes | button.Cancel,
+                    button.Cancel,
+                )
+                != button.Yes
+            ):
+                return
+        self._library()
+        if self.library is not None:
+            self.library.exchange(True, whole, selected=path)
+
     def _from_library(self, definition: DriverDefinition) -> None:
         uid = self.session.add_from_library(definition)
         self.drivers.refresh(uid)

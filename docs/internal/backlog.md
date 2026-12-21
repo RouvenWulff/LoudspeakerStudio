@@ -11,8 +11,9 @@ Manual acceptance is complete for 7.9-B1/B2 and
 Driver Library feature work is closed for this milestone.
 Defer 7.9-B3 through B8. Verify archive transfer between machines separately.
 Verify database backup and restore, PDF opening with the installed viewer
-and the project format prompt on each target platform. Resolve installer
-tooling and signing during the [distribution milestone](roadmap.md#approved-sequence).
+and the project format prompt on each target platform. Run the [installer checks](../development/windows-installer.md#native-acceptance)
+on both desktop targets. Retain the Q02 inventory with the acceptance build.
+Signing remains open for the [distribution milestone](roadmap.md#approved-sequence).
 
 Manual [library backups](../user-guide/driver-library.md#back-up-and-restore-a-library)
 use `.lssl`. Consider optional, configurable scheduled backups when the

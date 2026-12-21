@@ -13,8 +13,13 @@ with publish enabled can create a public pre-release. Never publish from a PR.
 
 Keep acceptance and publication separate. Submit `publish=false` with an
 empty `rehearsal` first. Record the CI and run IDs, attempt, artifact IDs,
-digests and actual expiry. Verify the Windows ZIP against the five-file
-inventory. Stop for native acceptance and explicit publication authorization.
+digests and actual expiry. Verify Setup and the portable ZIP against the seven-file
+inventory. Use the [native checklist](windows-installer.md#native-acceptance).
+Stop for native acceptance and explicit publication authorization.
+
+While the version still matches published Alpha 4, use only a separately
+authorized standalone Windows job for installer assessment. The release
+workflow rejects a conflicting release identity even for a rehearsal.
 
 To promote, keep `main` at the accepted revision. Check the release name,
 tag, existing releases and artifact availability. Set `publish=true` and
@@ -22,7 +27,7 @@ tag, existing releases and artifact availability. Set `publish=true` and
 expires (seven days). This skips Windows build and assembly. Leaving the
 ID empty would start a fresh build. Never use that as a fallback for an
 accepted artifact. After publication check the tag commit, pre-release flag,
-all five public downloads, digests and previous releases. See the
+all seven public downloads, digests and previous releases. See the
 [Alpha 4 record](../internal/history/releases.md). Let Actions finish
 independently unless monitoring was requested.
 The release concurrency group serializes preparation and publication.
@@ -37,12 +42,22 @@ embedded run, packages, version, native files, licenses, exact path inventory
 and README before building the source ZIP. The lock in tools/release pins
 the public Alpha 2 companion and fingerprints of the complete reviewed list of
 Windows paths (normalizing the application version) and hashes of every DLL,
-PYD and license under licenses/. Review any differences before updating it.
+PYD and license under licenses/. The nine additional driver SVGs each
+have a separate mandatory path and digest, normalizing CRLF. For Q02 the
+expected inventory is the public Alpha 4 ZIP (324 files), these nine SVGs
+and two SQLite files under app/_internal. The reviewed _sqlite3.pyd and
+sqlite3.dll come from the [CPython 3.13.17 x64 embeddable distribution](https://www.python.org/downloads/release/python-31317/)
+with SHA-256 `9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38`.
+Verify all 335 paths and native and license fingerprints against the actual
+ZIP before acceptance. Review any differences before changing the lock.
 
 Only upstream inputs, notices and provenance pass through the pinned source
 archive. Verify its digest on cache hits and cold downloads. Reconstruct the
 application from Git blobs, regenerate build records and check every companion
-member. Keep the two ZIPs, two checksums and installation guide together.
+member. Keep both ZIPs, Setup, three checksums and the guide together.
+The [installer receipt](../../tools/release/package.py) in the source ZIP
+binds both downloads to one run and compiler pin. Verify it again before
+promotion. Existing five-file Alpha releases remain historical records.
 Source archive creation and uploads run on GitHub servers. No local archives,
 acceptance notes or credentials are required.
 

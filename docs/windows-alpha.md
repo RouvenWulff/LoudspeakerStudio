@@ -11,7 +11,7 @@ at `29eeae8` uses `0.1.0a4`, display version `0.1.0 Alpha 4`
 and Windows version `0.1.0.4` in both executables.
 
 For subsequent builds run the [rehearsal](development/alpha-release.md) on the exact revision with
-`publish=false`. Keep both archives, their SHA-256 files and README-DE.md
+`publish=false`. Keep Setup, both archives, all three SHA-256 files and README-DE.md
 together in the verified artifact. Record the run, attempt, artifact IDs,
 digests and expiration for later promotion. Stop for native acceptance
 before creating any draft, release or tag. Keep internal records separate.
@@ -67,8 +67,8 @@ repair. This is a prerequisite check, not an integrity scan of every byte.
 On success launch `app/LoudspeakerStudio.exe` by absolute Unicode path,
 preserve the command line and wait for its exit code. The launcher
 uses system DLL search paths and removes the current directory from
-DLL search. There is no resident service, installer, retry, telemetry or
-elevation. A failed process creation or nonzero exit reports a separate
+DLL search. The launcher uses no resident service, retry, telemetry or elevation.
+The [optional installer](development/windows-installer.md) uses the same launcher. A failed process creation or nonzero exit reports a separate
 code. Diagnostics can exist only after the application has initialized them.
 
 The [policy test](../tools/windows/test_runtime.c) injects package and
@@ -227,7 +227,7 @@ job can write a release. Keep native acceptance notes private.
 
 1. For a separately authorized standalone build, use the reviewed revision
    on the default branch. [Manual dispatch](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
-   requires it there. Choose **Actions → Windows Alpha (portable x64) →
+   requires it there. Choose **Actions → Windows Alpha (installer and portable x64) →
    Run workflow** on the approved revision of main.
 2. The [workflow](../.github/workflows/windows-alpha.yml) uses a clean
    [Windows Server 2025 x64 runner](https://github.com/actions/runner-images/blob/main/images/windows/Windows2025-Readme.md)
@@ -251,10 +251,12 @@ job can write a release. Keep native acceptance notes private.
    PNG, PDF and BOM, then
    closes. Require exit zero and the expected frozen identity and platform.
    Then require successful visible startup through the same outer executable.
-5. Download the outer windows-alpha-build artifact. Extract its inner
-   `LoudspeakerStudio-0.1.0-alpha.4-Windows-x64.zip`, adjacent .sha256
-   and build.json. Match the revision to the approved commit and compare
-   the checksum before desktop tests. A checksum alone cannot authenticate
+5. The [installer step](development/windows-installer.md#one-payload)
+   verifies the compiler, packages the extracted ZIP and runs a disposable
+   install, reinstall and uninstall check. Download the windows-alpha-build
+   artifact containing the ZIP, Setup, both checksums, build.json and
+   installer.json. Compare revision and hashes before the
+   [native tests](development/windows-installer.md#native-acceptance). A checksum alone cannot authenticate
    an unsigned build.
 
 ## Distribution gates
@@ -293,7 +295,7 @@ job can write a release. Keep native acceptance notes private.
 ## Desktop redistribution build
 
 Keep the original Alpha archive. Use a new directory per revision. Deliver
-the tested Windows ZIP with its checksum, the matching
+the tested Windows ZIP and installer with their checksums, the matching
 `LoudspeakerStudio-Sources-<first 12 revision characters>.zip` with its
 checksum and the German tester materials. Provide equivalent access
 from the same download location without an extra fee under GPLv3 section

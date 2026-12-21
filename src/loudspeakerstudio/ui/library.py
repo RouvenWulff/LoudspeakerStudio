@@ -917,14 +917,21 @@ class DriverLibrary(QSplitter):
         )
         QMessageBox.information(self, "Driver Library", message)
 
-    def exchange(self, importing: bool, whole: bool) -> None:
+    def exchange(
+        self, importing: bool, whole: bool, *, selected: Path | None = None
+    ) -> None:
         if self.busy:
             return
         what = "Library (*.lssl)" if whole else "Driver (*.lssd)"
         choose = (
             QFileDialog.getOpenFileName if importing else QFileDialog.getSaveFileName
         )
-        path, _ = choose(self, ("Import " if importing else "Export ") + what, "", what)
+        if importing and selected is not None:
+            path = str(selected)
+        else:
+            path, _ = choose(
+                self, ("Import " if importing else "Export ") + what, "", what
+            )
         if not path:
             return
         prior_backup = self.store.last_backup

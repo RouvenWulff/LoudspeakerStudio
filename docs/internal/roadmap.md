@@ -34,7 +34,7 @@ mandatory manufacturer database, online service or cloud account.
 5. **7.9-B.** Electrical reuse and incremental schematic updates (B1 and B2)
    passed local manual acceptance. B3 through B8 are postponed.
 6. **Driver preparation.** The [personal Driver Library](../user-guide/driver-library.md)
-   passed manual functional and visual acceptance for 8.1 through 8.1.4.
+   passed manual functional and visual acceptance for 8.1 through 8.1.6. Feature work is closed for this milestone.
 7. **Windows distribution and updates.** After 8.1 acceptance, prepare the
    installer and GitHub update workflow for the next public Windows alpha.
 8. **Enclosure.** Develop the optional workspace within the boundaries below.
@@ -44,7 +44,7 @@ Alpha maintenance. No feedback quota is required. The earlier [Alpha plan](histo
 records the original scope. Keep independent scientific comparisons open.
 The [backlog](backlog.md) separates future capabilities from research and exclusions.
 
-## Windows distribution and updates — planned after 8.1
+## Windows distribution and updates
 
 Schedule this work after Driver Library acceptance and before 8.2, targeting
 the next public Windows alpha. Keep it separate from the 8.1 implementation.
@@ -72,8 +72,9 @@ The existing enclosure phase numbers remain unchanged.
 Validate direct upgrades from older supported versions, including skipped
 schema versions. Back up the library before migrations, test recovery from
 interrupted migrations, reject incompatible downgrades safely and check
-older project files. Installer tooling and signing infrastructure remain
-open decisions.
+older project files. The [Inno Setup implementation](../development/windows-installer.md)
+awaits native Windows acceptance. Signing infrastructure remains
+undecided. Update discovery and download are separate future work.
 
 ## Enclosure after publication
 

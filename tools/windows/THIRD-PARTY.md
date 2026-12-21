@@ -41,3 +41,12 @@ There is no application signature check on replacement libraries.
 - Windows supplies the Universal CRT. Install the current Microsoft
   Visual C++ v14 x64 Redistributable separately as described in README-DE.md.
   The application ZIP does not supply Microsoft runtime installers or DLLs.
+
+## Installer
+
+The optional installer uses [Inno Setup](https://jrsoftware.org/).
+Copyright (C) 1997-2026 Jordan Russell. All rights reserved.
+Portions Copyright (C) 2000-2026 Martijn Laan. All rights reserved.
+Keep the original engine notices and website addresses. See the
+[Inno Setup license](https://github.com/jrsoftware/issrc/blob/is-7_1_1/license.txt).
+The portable application does not require the installer.

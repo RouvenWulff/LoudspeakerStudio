@@ -126,24 +126,60 @@ class Target:
         self.display = version.replace("a", " Alpha ")
         self.tag = "v" + version.replace("a", "-alpha.")
         self.binary = f"{APP}-{self.tag[1:]}-Windows-x64.zip"
+        self.setup = self.binary.removesuffix(".zip") + "-Setup.exe"
         self.source = f"{APP}-Sources-{revision[:12]}.zip"
+        self.windows_files = {
+            self.binary,
+            self.setup,
+            self.binary + ".sha256",
+            self.setup + ".sha256",
+            "build.json",
+            "installer.json",
+        }
         self.files = {
             README,
             self.binary,
+            self.setup,
+            self.setup + ".sha256",
             self.source,
             self.binary + ".sha256",
             self.source + ".sha256",
         }
 
+    def receipt(self, raw: bytes, portable: str, setup: str) -> bytes:
+        """Bind both downloads to the same build and reviewed compiler."""
+        return json.dumps(
+            {
+                "revision": self.revision,
+                "version": self.version,
+                "run": json.loads(raw)["run"],
+                "compiler": LOCK["inno"],
+                "signed": False,
+                "sha256": {self.binary: portable, self.setup: setup},
+            },
+            sort_keys=True,
+            indent=2,
+        ).encode()
+
     def windows(self, path: Path, run: str) -> tuple[bytes, bytes]:
         with ZipFile(path) as z:
             names = inventory(z)
+            # The post-Alpha 4 driver art is an exact addition to the reviewed
+            # baseline. Neither an omitted file nor any other extra path passes.
+            artwork = {INTERNAL + p: h for p, h in LOCK["driver_artwork"].items()}
+            for name, expected in artwork.items():
+                require(
+                    name in names
+                    and hashlib.sha256(z.read(name).replace(b"\r\n", b"\n")).hexdigest()
+                    == expected,
+                    f"Missing or changed driver artwork {name}",
+                )
             normalized = sorted(
                 n.replace(
                     f"loudspeakerstudio-{self.version}.dist-info",
                     "loudspeakerstudio.dist-info",
                 )
-                for n in names
+                for n in names - artwork.keys()
             )
             require(
                 fingerprint(normalized) == LOCK["paths"],
@@ -217,8 +253,7 @@ class Target:
 
     def prepare(self, build: Path, out: Path, cache: Path, run: str) -> None:
         require(
-            {p.name for p in build.iterdir()}
-            == {self.binary, self.binary + ".sha256", "build.json"},
+            {p.name for p in build.iterdir()} == self.windows_files,
             "Incomplete Windows artifact",
         )
         binary = build / self.binary
@@ -230,17 +265,29 @@ class Target:
         )
         raw, guide = self.windows(binary, run)
         require((build / "build.json").read_bytes() == raw, "Mismatched build manifest")
+        setup = build / self.setup
+        setup_hash = digest(setup)
+        receipt = self.receipt(raw, checksum, setup_hash)
+        require(
+            (build / (self.setup + ".sha256")).read_text().split()
+            == [setup_hash, self.setup]
+            and (build / "installer.json").read_bytes() == receipt,
+            "Mismatched installer checksum or build receipt",
+        )
         dependencies(cache)
         out.mkdir()
         shutil.copyfile(binary, out / self.binary)
+        shutil.copyfile(setup, out / self.setup)
         (out / README).write_bytes(guide)
         readme = (
             f"# {APP} {self.display} source companion\n\nCommit {self.revision}\n\n"
             f"Windows build {json.loads(raw)['run']}\n\n"
             f"Windows ZIP SHA-256 {checksum}\n\n"
+            f"Windows installer SHA-256 {setup_hash}\n\n"
         )
         files = self.project() | {
             "build.json": raw,
+            "installer.json": receipt,
             "README.md": readme.encode() + (HERE / "source-guide.md").read_bytes(),
         }
         with (
@@ -272,18 +319,22 @@ class Target:
             for n, h in hashes.items():
                 require(member(z, n) == h, f"Corrupt member {n}")
             print("Verified corresponding sources", len(hashes))
-        for n, h in [(self.binary, checksum), (self.source, digest(out / self.source))]:
+        for n, h in [
+            (self.binary, checksum),
+            (self.setup, setup_hash),
+            (self.source, digest(out / self.source)),
+        ]:
             (out / (n + ".sha256")).write_text(f"{h}  {n}\n")
 
     def verify(self, out: Path, run: str) -> dict[str, tuple[int, str]]:
         require(
             {p.name for p in out.iterdir()} == self.files,
-            "Expected exactly five assets",
+            "Expected exactly seven assets",
         )
         assets = {
             p.name: (p.stat().st_size, "sha256:" + digest(p)) for p in out.iterdir()
         }
-        for name in (self.binary, self.source):
+        for name in (self.binary, self.source, self.setup):
             require(
                 (out / (name + ".sha256")).read_text()
                 == f"{assets[name][1][7:]}  {name}\n",
@@ -292,8 +343,12 @@ class Target:
         raw, guide = self.windows(out / self.binary, run)
         require((out / README).read_bytes() == guide, "Installation guide mismatch")
         with ZipFile(out / self.source) as z:
+            installer_hash = assets[self.setup][1][7:]
             require(
                 z.read("build.json") == raw
+                and z.read("installer.json")
+                == self.receipt(raw, assets[self.binary][1][7:], installer_hash)
+                and installer_hash.encode() in z.read("README.md")
                 and assets[self.binary][1][7:].encode() in z.read("README.md"),
                 "Mismatched source companion",
             )

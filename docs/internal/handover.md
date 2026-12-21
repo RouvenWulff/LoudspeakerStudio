@@ -59,9 +59,14 @@ Use [isolated data for regression checks](../user-guide/driver-library.md#manual
 Opening a version 1 or 2 collection creates a verified sibling backup
 before [migration to version 3](../development/driver-library.md#personal-store).
 Close all instances before restoring a copy. Use Save As for legacy projects.
-The approved
-[Windows distribution and update milestone](roadmap.md#approved-sequence)
-is still planned before Enclosure 8.2. It requires a separate assignment.
+The [Windows installer and file integration](../development/windows-installer.md)
+are approved for integration and a non-publishing standalone Windows
+acceptance build at 0.1.0a4. Keep evidence separate from public Alpha 4.
+Use the [desktop checklist](../development/windows-installer.md#native-acceptance)
+on Windows 10 22H2 and Windows 11. Check the actual inventory against
+the source lock before acceptance. The published Alpha 4 has no installer.
+Keep the [optional update milestone](roadmap.md#approved-sequence) before
+Enclosure 8.2. Neither is authorized by installer work.
 
 Check the [backlog](backlog.md) for unresolved phase comparisons, cross-machine
 portability, Windows 10, resource use and deferred interactions. The

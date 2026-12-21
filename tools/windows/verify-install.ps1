@@ -1,0 +1,154 @@
+# Disposable hosted Windows builder only. Never run against a personal profile.
+$ErrorActionPreference = 'Stop'
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:LSS_RUNNER_KIND -ne 'github-hosted') {
+    throw 'A disposable hosted runner is required'
+}
+$base = Join-Path $env:LOCALAPPDATA 'Programs\LoudspeakerStudio'
+$state = 'HKCU:\Software\LoudspeakerStudio.Windows.x64'
+$classes = 'HKCU:\Software\Classes'
+$uninstall = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LoudspeakerStudio.Windows.x64_is1'
+$start = Join-Path ([Environment]::GetFolderPath('Programs')) 'LoudspeakerStudio.lnk'
+$desktop = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'LoudspeakerStudio.lnk'
+$types = @{lss='Project'; lssd='Driver'; lssl='Library'}
+foreach ($path in @($base, $state, $uninstall, $start, $desktop)) {
+    if (Test-Path -LiteralPath $path) { throw "Non-empty test profile at $path" }
+}
+foreach ($kind in $types.Values) {
+    if (Test-Path "$classes\LoudspeakerStudio.$kind") { throw 'Existing file handler' }
+}
+$setup = (Get-Item dist/alpha/*-Setup.exe).FullName
+if ((Get-FileHash $setup).Hash -ne (Get-Content "$setup.sha256").Split(' ')[0]) {
+    throw 'Installer checksum mismatch'
+}
+function Invoke-VerifiedSetup([string]$File, [string[]]$Options) {
+    $proc = Start-Process -FilePath $File -ArgumentList $Options -Wait -PassThru
+    if ($proc.ExitCode -ne 0) { throw "Setup failed with exit code $($proc.ExitCode)" }
+}
+function Test-Installation {
+    python -m tools.release.installed_check @args
+    if ($LASTEXITCODE -ne 0) { throw "Installation check failed ($args)" }
+}
+function Assert-SetupBlocked {
+    $slot = Get-ItemPropertyValue $state Slot
+    $proc = Start-Process -FilePath $setup -ArgumentList $flags -PassThru
+    if (!$proc.WaitForExit(90000) -or $proc.ExitCode -eq 0 -or
+        $slot -ne (Get-ItemPropertyValue $state Slot)) { throw 'Unsafe replacement' }
+    Write-Host "Setup blocked, unchanged slot $slot, exit code $($proc.ExitCode)"
+}
+function Test-Document([string]$Extension) {
+    $file = Get-Item "$fixtures\*.$Extension"
+    $launch = [Diagnostics.ProcessStartInfo]::new($exe)
+    $launch.UseShellExecute = $false
+    $launch.ArgumentList.Add($file.FullName)
+    $outer = [Diagnostics.Process]::Start($launch)
+    $limit = [DateTime]::UtcNow.AddSeconds(90)
+    $prompt = @{lssd='Import Driver'; lssl='Import Library'}[$Extension]
+    do {
+        Start-Sleep -Milliseconds 250
+        if ($outer.HasExited -or [DateTime]::UtcNow -gt $limit) {
+            throw "No expected application window for $Extension"
+        }
+        $gui = Get-Process -Name LoudspeakerStudio -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -eq "$next\app\LoudspeakerStudio.exe" }
+        if (!$gui) { continue }
+        if ($prompt) {
+            Test-Installation dismiss $prompt $gui.Id
+            $prompt = $null
+            continue
+        }
+        if ($gui.MainWindowTitle -notlike '*LoudspeakerStudio*') { continue }
+        if ($Extension -eq 'lss') {
+            if (!$gui.MainWindowTitle.Contains($file.Name)) { continue }
+            Assert-SetupBlocked
+        }
+        if ($gui.CloseMainWindow()) { break }
+    } while ($true)
+    if (!$outer.WaitForExit(30000) -or $outer.ExitCode -ne 0) {
+        throw "Failed to close $Extension"
+    }
+    Write-Host "Opened $Extension from Unicode path, closed cleanly"
+}
+$flags = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART')
+$fixtures = Join-Path $env:RUNNER_TEMP 'Projekte Ü'
+Test-Installation seed $fixtures
+$foreign = "$classes\.lss\OpenWithProgids"
+if (!(Test-Path $foreign)) { New-Item $foreign -Force | Out-Null }
+New-ItemProperty $foreign -Name 'Example.Other' -Value '' | Out-Null
+Invoke-VerifiedSetup $setup $flags
+$first = Join-Path "$base\versions" (Get-ItemPropertyValue $state Slot)
+if (!(Test-Path $start) -or (Test-Path $desktop)) { throw 'Unexpected shortcuts' }
+Test-Installation installed $first
+$numeric = 'Inno Setup CodeFile: NumericVersion'
+$current = Get-ItemPropertyValue $uninstall $numeric
+$display = (Get-Content -Raw dist/alpha/build.json | ConvertFrom-Json).version
+if ((Get-ItemPropertyValue $uninstall Publisher) -ne 'RouvenWulff' -or
+    (Get-ItemPropertyValue $uninstall DisplayVersion) -ne $display.Replace('a',' Alpha ') -or
+    $current -ne $display.Replace('a','.')) { throw 'Unexpected Apps entry' }
+Write-Host "Fresh per-user install at $first, Apps registration and default shortcuts verified"
+$kept = Join-Path $first 'User project.lss'
+Set-Content -LiteralPath $kept -Value 'User content'
+Set-ItemProperty $uninstall -Name $numeric -Value '1.0.0.0'
+Assert-SetupBlocked
+Set-ItemProperty $uninstall -Name $numeric -Value '0.0.0.1'
+Invoke-VerifiedSetup $setup $flags
+$upgraded = Join-Path "$base\versions" (Get-ItemPropertyValue $state Slot)
+if ($first -eq $upgraded -or (Test-Path "$first\LoudspeakerStudio.exe") -or
+    (Get-ItemPropertyValue $uninstall $numeric) -ne $current -or
+    (Get-Content $kept) -ne 'User content') { throw 'Upgrade failed' }
+Test-Installation check $fixtures
+Test-Installation installed $upgraded
+Write-Host 'Older and newer version metadata fixtures verified'
+# A missing file should be restored by a full same-version reinstall.
+Remove-Item -LiteralPath "$upgraded\FileIcons\LSS.ico"
+Invoke-VerifiedSetup $setup ($flags + '/TASKS=desktopicon')
+$next = Join-Path "$base\versions" (Get-ItemPropertyValue $state Slot)
+$exe = Join-Path $next 'LoudspeakerStudio.exe'
+if ($upgraded -eq $next -or (Test-Path "$upgraded\LoudspeakerStudio.exe") -or !(Test-Path $exe)) {
+    throw 'Full replacement failed'
+}
+Test-Installation installed $next
+Test-Installation check $fixtures
+$unrelated = Join-Path $next 'Other.txt'
+Set-Content -LiteralPath $unrelated -Value 'Keep'
+$registered = 'HKCU:\Software\RegisteredApplications'
+if ((Get-ItemPropertyValue $registered LoudspeakerStudio) -ne
+    'Software\LoudspeakerStudio.Windows.x64\Capabilities') { throw 'Missing capabilities' }
+$shell = New-Object -ComObject WScript.Shell
+foreach ($link in @($start,$desktop)) {
+    if ($shell.CreateShortcut($link).TargetPath -ne $exe) { throw "Wrong target $link" }
+}
+foreach ($ext in $types.Keys) {
+    $prog = 'LoudspeakerStudio.' + $types[$ext]
+    $key = "$classes\$prog"
+    $cmd = (Get-Item "$key\shell\open\command").GetValue('')
+    $icon = (Get-Item "$key\DefaultIcon").GetValue('')
+    if ($cmd -ne ('"' + $exe + '" "%1"') -or
+        $icon -ne ('"' + $next + '\FileIcons\' + $ext + '.ico",0') -or
+        $prog -notin (Get-Item "$classes\.$ext\OpenWithProgids").Property -or
+        (Get-ItemPropertyValue "$state\Capabilities\FileAssociations" ".$ext") -ne $prog) {
+        throw "Shell registration mismatch for $ext"
+    }
+    Test-Document $ext
+}
+Write-Host 'Reinstallation, repair, shortcut targets and all three file handlers verified'
+$remove = (Get-ItemPropertyValue $uninstall UninstallString).Trim('"')
+if ($remove -ne "$base\unins000.exe") { throw 'Unexpected uninstaller' }
+Invoke-VerifiedSetup $remove $flags
+foreach ($path in @($start,$desktop,$exe,$uninstall,$state)) {
+    if (Test-Path $path) { throw "Installation left behind $path" }
+}
+foreach ($ext in $types.Keys) {
+    $prog = 'LoudspeakerStudio.' + $types[$ext]
+    $open = "$classes\.$ext\OpenWithProgids"
+    if ((Test-Path "$classes\$prog") -or
+        ((Test-Path $open) -and $prog -in (Get-Item $open).Property)) {
+        throw 'Handler left behind'
+    }
+}
+if ('LoudspeakerStudio' -in (Get-Item $registered).Property -or
+    (Get-Content $unrelated) -ne 'Keep' -or (Get-Content $kept) -ne 'User content' -or
+    'Example.Other' -notin (Get-Item $foreign).Property) {
+    throw 'Uninstall affected user data or another registration'
+}
+Test-Installation check $fixtures
+Write-Host 'Uninstalled, owned registrations removed, unrelated files and handler preserved'

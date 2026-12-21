@@ -1,0 +1,138 @@
+# Windows installer and file integration
+
+This is the development contract for the next Windows x64 package. Public
+Alpha 4 remains portable only. The standalone acceptance build uses the
+same version and requires separate native acceptance. No update service, discovery or application download is included.
+
+## One payload
+
+The [Windows workflow](../../.github/workflows/windows-alpha.yml) freezes
+once. After the extracted portable ZIP passes both launch checks, the
+[installer builder](../../tools/release/installer.py) verifies the ZIP hash,
+identity, file layout and embedded build record. It stages the same bytes,
+including notices, source reference, outer launcher and private app folder.
+Only the three document icons and a SHA-256 inventory are added at installation.
+The application icon remains unchanged.
+
+[Inno Setup 7.1.1 x64](https://github.com/jrsoftware/issrc/releases/tag/is-7_1_1)
+supports a [non-elevated installation](https://jrsoftware.org/ishelp/topic_setup_privilegesrequired.htm),
+shortcuts, uninstall logging and an x64 setup engine for this directory layout.
+The workflow downloads the pinned bootstrapper from the publisher's repository,
+checks the [locked SHA-256 and signer](../../tools/release/inputs.json) using
+Authenticode before running it and uses a private compiler directory. The hash
+also appears in the [WinGet manifest](https://github.com/microsoft/winget-pkgs/blob/master/manifests/j/JRSoftware/InnoSetup/7/7.1.1/JRSoftware.InnoSetup.7.installer.yaml).
+Recheck provenance, [license](https://github.com/jrsoftware/issrc/blob/is-7_1_1/license.txt)
+and signature on any pin change. These controls cover compiler acquisition.
+LoudspeakerStudio and its installer remain unsigned. A checksum detects
+changed bytes but cannot identify a publisher. Keep SmartScreen enabled.
+[Reputation warnings](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
+may occur even for a newly signed file.
+
+Future signing would require authorized key custody, signing and timestamping
+both launchers before ZIP verification, signing the uninstaller and Setup,
+verifying all signatures, and changing the identity checks before hashing
+final artifacts. Never sign or repackage an approved rehearsal in place.
+Keep GPL sources, Qt replacement instructions and the Inno Setup notices
+with the [corresponding source](alpha-release.md#evidence-and-recovery).
+
+## Install and replace
+
+The [script](../../tools/windows/setup.iss) uses a fixed per-user AppId
+of LoudspeakerStudio.Windows.x64 under the current user's local Programs
+folder. The publisher label is the repository owner's public handle.
+Each full installer supplies all files in a fresh numbered versions folder.
+The four numeric alpha version fields are compared before replacement.
+Equal versions permit repair. Skipped releases require no patch chain.
+Do not infer binary identity from the display version alone.
+
+The outer launcher holds a [running marker](https://jrsoftware.org/ishelp/topic_setup_appmutex.htm)
+for the lifetime of the child. Multiple launches are intentional. Setup
+and uninstall check the marker and acquire a maintenance marker that blocks
+new launches. Neither asks Windows to terminate processes. Older ZIPs and
+direct launches of the private executable may lack the marker. Close all
+instances first. A global marker can also block maintenance in another session.
+
+Setup verifies the staged inventory and launches the outer executable with
+the internal setup check before creating shortcuts and registrations. This
+exercises the normal VC++ prerequisite check and native Qt plugin without
+opening projects, recovery or a library. Missing prerequisites can lead to
+a separate Microsoft download only with consent. Repair and rerun Setup.
+After a successful switch, retire the previous known inventory. Removal
+requires a matching manifest and unchanged file hashes. Leave extra files,
+modified files, redirected paths and unverifiable leftovers alone. Only
+remove empty directories. Uninstall applies the same policy to the active
+folder and checks shortcut targets and handler commands before removal.
+
+Normal cancellation or failure uses Setup rollback. An unexpected power
+loss can leave an inactive directory or incomplete shortcuts. Keep the old
+payload and user data, rerun the same verified installer and check the new
+registration. Do not delete the whole installation tree. Binaries and data
+have separate recovery procedures. Installed and portable copies share the
+same Qt identity and personal storage. Schema migration happens when the
+library opens, with a [verified database backup](driver-library.md#personal-store).
+Reinstalling binaries does not revert a database or project format.
+
+## Explorer
+
+Register per-user ProgIDs, [OpenWithProgids](https://learn.microsoft.com/en-us/windows/win32/shell/fa-file-types)
+and [capabilities](https://learn.microsoft.com/en-us/windows/win32/shell/default-programs).
+Leave extension defaults and UserChoice to Windows. If necessary use Open
+with and select LoudspeakerStudio. Explorer may retain the existing default
+application's icon until the user chooses a new default.
+
+| Extension | Description | Explicit open |
+| --- | --- | --- |
+| .lss | LoudspeakerStudio Project | Normal project reader and recent-file handling |
+| .lssd | LoudspeakerStudio Driver | Confirm before importing an independent entry |
+| .lssl | LoudspeakerStudio Driver Library | Validate, then offer Merge by default or separately confirmed Replace with backup |
+
+Each invocation passes one quoted absolute path to the outer executable.
+The new process owns its window. Earlier sessions and unsaved drafts remain
+open. Pending recovery prompts wait for the next start without a file.
+Avoid editing the same project in two windows. The library's revision and
+generation checks do not provide project file locking.
+
+[Document artwork](../../assets/icons/files) includes the approved SVG
+masters and transparent PNG variants. The [ICO packer](../../tools/windows/file_icons.py)
+uses the original 16, 24, 32 and 256 pixel PNGs unchanged. Intermediate
+48, 64 and 128 pixel frames use proportional downsampling of the 256 image.
+
+## Native acceptance
+
+Use separate disposable standard-user profiles on **Windows 10 22H2 x64**
+and **Windows 11 x64**. Record OS build, run, revision, hashes, scaling and
+results separately. The [hosted check](../../tools/windows/verify-install.ps1)
+uses a disposable Windows Server profile and synthetic data. It compares
+installed files with the portable archive and all three ICOs, exercises
+reinstallation with a missing file and simulates older and newer version
+metadata with the same installer. It launches the verified commands with
+Unicode paths, checks the project title, cancels both import dialogs and
+tests replacement while running. It checks user files, a setting, shortcuts
+and registry ownership across removal. This does not certify Explorer,
+real cross-version upgrades, missing runtime dialogs or either desktop OS.
+
+- [ ] Verify Setup, portable ZIP, guide and corresponding source against the
+      rehearsal. Review the Windows path and native-library inventories.
+      Stop on any mismatch. Leave security protections enabled.
+- [ ] Try missing, outdated and working VC++ runtimes. Decline the download
+      first. Verify retry after repair, offline startup, no application UAC
+      prompt and correct Apps, Start menu and optional desktop entries.
+- [ ] Start portable and installed copies. Verify matching projects and data
+      paths, then test upgrade and uninstall with unsaved edits open.
+      Both must stop without forcing a close. Check a second session.
+- [ ] Exercise all three extensions via Open with and double-click at 100%,
+      150% and 200%. Check descriptions, small and large icons, another
+      default handler, Unicode, spaces, ampersands, percent signs, removed
+      files, denied access, corrupt archives and unsupported versions.
+- [ ] Cancel driver import and both library prompts. Verify Merge duplicates,
+      confirmed Replace, rollback backup, stale editor conflicts, project
+      independence and recovery on the next ordinary launch.
+- [ ] Try repair, a skipped-version upgrade and a downgrade. Check retained
+      settings, shortcuts, foreign files, absence of stale program files,
+      and migration from the Alpha 4 portable profile using disposable data.
+- [ ] On VM snapshots interrupt copying and activation, deny writes and
+      exhaust disk space. Verify the previous payload survives, check repair,
+      and confirm that a partial new payload is never selected.
+- [ ] Uninstall. Check other associations, user files in the program folder,
+      projects, database, sidecars, recovery backups, settings and the
+      separate ZIP copy. Reinstall and verify the same user data.
