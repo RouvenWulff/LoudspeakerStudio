@@ -8,11 +8,14 @@ from pathlib import Path
 from unittest.mock import patch
 from zipfile import ZipFile
 
+import numpy as np
 import pytest
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtSvg import QSvgRenderer
 from release.installed_check import import_caption
 from release.installer import ICONS, TOOLS, stage
+from release.installer_art import render_banner
 from release.package import APP, INTERNAL, LOCK, ROOT, Target, digest
 
 SCRIPT = (TOOLS / "setup.iss").read_text()
@@ -154,6 +157,12 @@ def test_stage_exact_payload(tmp_path: Path) -> None:
     listing = work / "payload.sha256"
     assert digest(listing) == manifest
     assert (work / "app.ico").read_bytes() == (ICONS / "app.ico").read_bytes()
+    for script in ("setup.iss", "wizard.iss"):
+        assert (work / script).read_bytes() == (TOOLS / script).read_bytes()
+    assert QImage(str(work / "banner.bmp")).size() == QSize(2160, 416)
+    wizard = (work / "wizard.iss").read_text()
+    assert t.display not in wizard
+    assert f"TextOut(88, 253, '{t.display}')" in wizard.replace("{#Display}", t.display)
     for name, data in inputs.items():
         assert (work / name).read_bytes() == data
     hashes = {
@@ -173,3 +182,65 @@ def test_stage_exact_payload(tmp_path: Path) -> None:
     checksum()
     with pytest.raises(ValueError, match="Unsafe ZIP"):
         stage(t, tmp_path, work)
+
+
+def test_wizard_controls_and_silent_policy() -> None:
+    """Static contracts only. Desktop focus and task execution need Windows."""
+    assert "WizardStyle=modern dynamic" in SCRIPT
+    for kind in ("WizardImageFile", "WizardSmallImageFile"):
+        for suffix in ("", "DynamicDark"):
+            assert f"\n{kind}{suffix}=\n" in SCRIPT
+    assert '#include "wizard.iss"' in SCRIPT
+    assert 'Source: "banner.bmp"; Flags: dontcopy' in SCRIPT
+    assert "DisableDirPage=yes" in SCRIPT and "UsePreviousAppDir=no" in SCRIPT
+    assert (
+        r"CompareText(ExpandConstant('{app}'), ExpandConstant('{localappdata}" in SCRIPT
+    )
+    assert "Flags: postinstall nowait skipifsilent; Check: LaunchAfterInstall" in SCRIPT
+    wizard = (TOOLS / "wizard.iss").read_text()
+    for part in (
+        "Result := PageID = wpSelectTasks;",
+        "Destination.Text := WizardDirValue;",
+        "Destination.ReadOnly := True;",
+        "Destination.TabStop := True;",
+        "Prompt.FocusControl := Destination;",
+        "DesktopCheck.Checked := WizardIsTaskSelected('desktopicon');",
+        "if (CurPageID = wpReady) and not WizardSilent then begin",
+        "WizardSelectTasks('desktopicon')",
+        "WizardSelectTasks('!desktopicon')",
+        "Result := not WizardSilent and LaunchCheck.Checked;",
+    ):
+        assert part in wizard
+    assert "DirEdit.Text :=" not in wizard
+    assert "NextButton.OnClick" not in wizard
+    assert "CancelButton.OnClick" not in wizard
+
+
+def test_installer_banner(tmp_path: Path) -> None:
+    source = ICONS.parent / "installer/banner.svg"
+    art = QSvgRenderer(str(source))
+    assert art.isValid() and art.defaultSize() == QSize(1080, 208)
+    assert "<text" not in source.read_text()
+    output = tmp_path / "banner.bmp"
+    render_banner(ICONS.parent, output)
+    banner = QImage(str(output))
+    assert banner.size() == QSize(2160, 416)
+    # Approximate wizard widths for the four acceptance scales. Inno scales
+    # dialog units from the system font, so the exact pixels vary by machine.
+    for width in (715, 954, 1191, 1526):
+        scaled = banner.scaledToWidth(width, Qt.TransformationMode.SmoothTransformation)
+        image = scaled.convertToFormat(QImage.Format.Format_RGBA8888)
+        pixels = np.frombuffer(image.constBits(), dtype=np.uint8)
+        rgb = pixels.reshape(scaled.height(), width, 4)[:, :, :3]
+        assert np.all(rgb[-1, :, 0] > 230) and np.all(rgb[-1, :, 1] < 40)
+        # Both halves of the original wordmark, the woofer and clear space
+        # for the subtitle and runtime version below the wordmark.
+        h = scaled.height()
+        words = rgb[h // 5 : h * 2 // 5]
+        assert np.count_nonzero(words[:, : width // 4, 1] > 215) > width
+        assert (
+            np.count_nonzero(words[:, width // 4 : width * 43 // 100, 0] > 215)
+            > width // 2
+        )
+        assert np.count_nonzero(rgb[: -h // 20, width * 2 // 3 :, 1] > 145) > width
+        assert rgb[h // 2 : h * 4 // 5, : width // 4].max() < 65

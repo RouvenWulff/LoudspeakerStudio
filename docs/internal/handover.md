@@ -60,8 +60,9 @@ Opening a version 1 or 2 collection creates a verified sibling backup
 before [migration to version 3](../development/driver-library.md#personal-store).
 Close all instances before restoring a copy. Use Save As for legacy projects.
 The [Windows installer and file integration](../development/windows-installer.md)
-are approved for integration and a non-publishing standalone Windows
-acceptance build at 0.1.0a4. Keep evidence separate from public Alpha 4.
+include the approved branded wizard for a non-publishing standalone
+Windows acceptance build at 0.1.0a4. Native design acceptance is pending.
+Keep evidence separate from public Alpha 4.
 Use the [desktop checklist](../development/windows-installer.md#native-acceptance)
 on Windows 10 22H2 and Windows 11. Check the actual inventory against
 the source lock before acceptance. The published Alpha 4 has no installer.

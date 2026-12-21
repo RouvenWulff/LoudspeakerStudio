@@ -2,6 +2,11 @@ name: Windows Alpha (installer and portable x64)
 
 on:
   workflow_dispatch:
+    inputs:
+      capture_wizard:
+        description: Capture the native installer options in both Windows themes
+        type: boolean
+        default: false
   workflow_call:
 
 permissions:
@@ -100,3 +105,15 @@ jobs:
           path: dist/alpha/
           if-no-files-found: error
           compression-level: 0
+      - name: Capture the native setup wizard on the disposable runner
+        if: github.event_name == 'workflow_dispatch' && inputs.capture_wizard
+        env:
+          LSS_RUNNER_KIND: ${{ runner.environment }}
+        run: python -m tools.release.capture_wizard
+      - name: Upload separate wizard screenshots
+        if: github.event_name == 'workflow_dispatch' && inputs.capture_wizard
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wizard-${{ github.run_id }}-${{ github.run_attempt }}
+          path: build/wizard/*.png
+          if-no-files-found: error

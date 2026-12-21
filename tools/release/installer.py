@@ -10,6 +10,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+from .installer_art import render_banner
 from .package import APP, HERE, INTERNAL, ROOT, Target, digest, inventory, require
 
 TOOLS = HERE.parent / "windows"
@@ -53,6 +54,8 @@ def stage(target: Target, build: Path, work: Path) -> str:
         shutil.copyfile(ICONS / "files" / (ext + ".ico"), icons / (ext + ".ico"))
     shutil.copyfile(ICONS / "app.ico", work / "app.ico")
     shutil.copyfile(TOOLS / "setup.iss", work / "setup.iss")
+    shutil.copyfile(TOOLS / "wizard.iss", work / "wizard.iss")
+    render_banner(ICONS.parent, work / "banner.bmp")
     manifest = work / "payload.sha256"
     files = sorted(p for p in payload.rglob("*") if p.is_file())
     manifest.write_text(

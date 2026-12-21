@@ -29,14 +29,35 @@ AppMutex=Global\LoudspeakerStudio.Running
 SetupMutex=Global\LoudspeakerStudio.Setup
 CloseApplications=no
 RestartApplications=no
-WizardStyle=modern
+WizardStyle=modern dynamic
+WizardBackColorDynamicDark=#1C242E
+WizardSizePercent=117,100
+WizardKeepAspectRatio=yes
+WizardImageFile=
+WizardSmallImageFile=
+WizardImageFileDynamicDark=
+WizardSmallImageFileDynamicDark=
+DisableWelcomePage=yes
 Compression=lzma2
 SolidCompression=yes
+
+[Messages]
+SetupWindowTitle=%1 Setup
+WizardReady=Installation options
+ReadyLabel1=Install [name] for your Windows account.
+WizardPreparing=Preparing installation
+PreparingDesc=Setup is checking your installation.
+WizardInstalling=Installing LoudspeakerStudio
+InstallingLabel=Please wait while Setup installs [name].
+FinishedHeadingLabel=Installation complete
+FinishedLabel=[name] has been installed for your Windows account.
+FinishedLabelNoIcons=[name] has been installed for your Windows account.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
+Source: "banner.bmp"; Flags: dontcopy
 Source: "LoudspeakerStudio\*"; DestDir: "{#Base}"; Flags: ignoreversion recursesubdirs uninsneveruninstall
 Source: "payload.sha256"; DestDir: "{#Base}"; Flags: ignoreversion uninsneveruninstall; AfterInstall: VerifyPayload
 
@@ -73,7 +94,7 @@ Root: HKCU; Subkey: "{#Capabilities}\FileAssociations"; ValueType: string; Value
 #expr Document
 
 [Run]
-Filename: "{#Launcher}"; WorkingDir: "{#Base}"; Description: "Launch LoudspeakerStudio"; Flags: postinstall nowait skipifsilent
+Filename: "{#Launcher}"; WorkingDir: "{#Base}"; Description: "Launch LoudspeakerStudio"; Flags: postinstall nowait skipifsilent; Check: LaunchAfterInstall
 
 [Code]
 var
@@ -310,3 +331,5 @@ begin
     RemoveDir(ExpandConstant('{app}\versions'));
   end;
 end;
+
+#include "wizard.iss"

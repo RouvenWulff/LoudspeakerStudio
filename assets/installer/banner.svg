@@ -1,0 +1,125 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="208" viewBox="0 0 1080 208">
+  <title>LoudspeakerStudio installer artwork</title>
+  <desc>Logarithmic grid, illustrative crossover curves and a section of a woofer in oblique projection.</desc>
+  <defs>
+    <linearGradient id="background" x2="0.2" y2="1">
+      <stop stop-color="#14202d"/>
+      <stop offset="1" stop-color="#0d1621"/>
+    </linearGradient>
+    <linearGradient id="grid" gradientUnits="userSpaceOnUse" x1="295" x2="839" y1="0" y2="0">
+      <stop stop-color="#adbfcc" stop-opacity="0"/>
+      <stop offset=".23" stop-color="#adbfcc" stop-opacity=".23"/>
+      <stop offset=".50" stop-color="#adbfcc"/>
+      <stop offset=".87" stop-color="#adbfcc" stop-opacity=".72"/>
+      <stop offset="1" stop-color="#adbfcc" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="low">
+      <stop stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset=".19" stop-color="#ffffff"/>
+      <stop offset=".75" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="high">
+      <stop stop-color="#ff172d" stop-opacity="0"/>
+      <stop offset=".3" stop-color="#ff172d"/>
+      <stop offset="1" stop-color="#ff172d"/>
+    </linearGradient>
+    <radialGradient id="cap" cx=".62" cy=".72" r=".75">
+      <stop stop-color="#0b121c"/>
+      <stop offset=".72" stop-color="#172432"/>
+      <stop offset="1" stop-color="#647181"/>
+    </radialGradient>
+  </defs>
+  <rect width="1080" height="208" fill="url(#background)"/>
+  <g fill="none" stroke="url(#grid)" stroke-width=".8" opacity=".44">
+    <path d="M316.0 0v208 M389.5 0v208 M432.4 0v208 M462.9 0v208 M486.5 0v208 M505.9 0v208 M522.2 0v208 M536.4 0v208 M548.8 0v208"/>
+    <path d="M560.0 0v208 M633.5 0v208 M676.4 0v208 M706.9 0v208 M730.5 0v208 M749.9 0v208 M766.2 0v208 M780.4 0v208 M792.8 0v208"/>
+    <path d="M804.0 0v208"/>
+    <path d="M296 28h548 M296 58h548 M296 89h548 M296 120h548 M296 151h548 M296 184h548"/>
+  </g>
+  <g fill="none" stroke-width="2.4">
+    <path stroke="url(#low)" d="M460 66H516 C555 66 574 71 595 92 S639 168 693 166"/>
+    <path stroke="url(#high)" d="M303 184H448 C523 184 540 164 576 121 S629 65 689 65H805"/>
+  </g>
+  <g transform="translate(855 93) rotate(-27)" fill="#0d1621" stroke="#eef3fa"
+     stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+    <!-- Rear flange, motor and basket -->
+    <ellipse cy="111" rx="151" ry="60"/>
+    <path d="M-151 110v32a151 60 0 0 0 302 0v-32a151 60 0 0 1-302 0Z"/>
+    <path fill="none" stroke-width=".8" d="M-151 116a151 60 0 0 0 302 0 M-151 139a151 60 0 0 0 302 0"/>
+    <ellipse cy="104" rx="144" ry="55"/>
+    <path d="M-133 96v9a133 50 0 0 0 266 0v-9Z"/>
+    <ellipse cy="96" rx="133" ry="50"/>
+    <path d="M-155 6l51 92a104 40 0 0 0 208 0l51-92Z"/>
+    <path fill="none" stroke-width="1" d="M-110 87a110 41 0 0 0 220 0 M-114 80a114 43 0 0 0 228 0"/>
+    <path d="M162 18h18l-37 84-13 12 3-18Z M112 48h23l-25 79-19 9Z M18 67h24l-8 80-21 2Z M-102 52h24l11 82-20-4Z"/>
+    <path fill="none" stroke-width=".9" d="M176 23l-36 79-7 6 M116 57l-20 76 M129 53l-22 75 M25 72l-7 72 M36 70l-6 73"/>
+    <!-- Terminal block -->
+    <path d="M45 99h44v26H45Z M49 109h9v23h-9Z M75 109h9v23h-9Z"/>
+    <circle cx="53.5" cy="114" r="2.3"/><circle cx="79.5" cy="114" r="2.3"/>
+    <!-- Machined rim and fixing holes -->
+    <path d="M-187 0v12a187 71 0 0 0 374 0V0Z"/>
+    <path stroke-width=".8" d="M-187 9a187 71 0 0 0 374 0"/>
+    <ellipse rx="187" ry="71"/>
+    <ellipse rx="184" ry="69" stroke-width=".8"/>
+    <g transform="translate(171.3 9.0)"><ellipse rx="9" ry="3.6"/><ellipse cy="1" rx="5" ry="2" stroke-width="1"/></g>
+    <g transform="translate(104.1 51.9)"><ellipse rx="9" ry="3.6"/><ellipse cy="1" rx="5" ry="2" stroke-width="1"/></g>
+    <g transform="translate(-24.1 64.4)"><ellipse rx="9" ry="3.6"/><ellipse cy="1" rx="5" ry="2" stroke-width="1"/></g>
+    <g transform="translate(-138.2 39.1)"><ellipse rx="9" ry="3.6"/><ellipse cy="1" rx="5" ry="2" stroke-width="1"/></g>
+    <g transform="translate(-171.3 -9.0)"><ellipse rx="9" ry="3.6"/><ellipse cy="1" rx="5" ry="2" stroke-width="1"/></g>
+    <g transform="translate(-104.1 -51.9)"><ellipse rx="9" ry="3.6"/><ellipse cy="1" rx="5" ry="2" stroke-width="1"/></g>
+    <g transform="translate(24.1 -64.4)"><ellipse rx="9" ry="3.6"/><ellipse cy="1" rx="5" ry="2" stroke-width="1"/></g>
+    <g transform="translate(138.2 -39.1)"><ellipse rx="9" ry="3.6"/><ellipse cy="1" rx="5" ry="2" stroke-width="1"/></g>
+    <!-- Surround and ribbed cone -->
+    <ellipse rx="161" ry="60"/>
+    <ellipse rx="156" ry="58" stroke-width=".8"/>
+    <ellipse cy="-3" rx="150" ry="56"/>
+    <ellipse cy="-3" rx="147" ry="55" stroke-width=".8"/>
+    <ellipse rx="137" ry="51"/>
+    <ellipse cy="1" rx="133" ry="49" stroke-width=".9"/>
+    <g fill="none" stroke="#9eafbf" stroke-width=".74">
+      <ellipse cy="1.8" rx="129.9" ry="47.9" opacity="0.90"/>
+      <ellipse cy="2.6" rx="126.8" ry="46.7" opacity="0.88"/>
+      <ellipse cy="3.5" rx="123.7" ry="45.6" opacity="0.85"/>
+      <ellipse cy="4.3" rx="120.6" ry="44.4" opacity="0.83"/>
+      <ellipse cy="5.1" rx="117.5" ry="43.3" opacity="0.81"/>
+      <ellipse cy="5.9" rx="114.4" ry="42.2" opacity="0.79"/>
+      <ellipse cy="6.7" rx="111.3" ry="41.0" opacity="0.77"/>
+      <ellipse cy="7.6" rx="108.2" ry="39.9" opacity="0.74"/>
+      <ellipse cy="8.4" rx="105.1" ry="38.7" opacity="0.72"/>
+      <ellipse cy="9.2" rx="102.0" ry="37.6" opacity="0.70"/>
+      <ellipse cy="10.0" rx="98.9" ry="36.5" opacity="0.68"/>
+      <ellipse cy="10.8" rx="95.8" ry="35.3" opacity="0.66"/>
+      <ellipse cy="11.7" rx="92.7" ry="34.2" opacity="0.63"/>
+      <ellipse cy="12.5" rx="89.6" ry="33.0" opacity="0.61"/>
+      <ellipse cy="13.3" rx="86.5" ry="31.9" opacity="0.59"/>
+      <ellipse cy="14.1" rx="83.4" ry="30.8" opacity="0.57"/>
+      <ellipse cy="14.9" rx="80.3" ry="29.6" opacity="0.55"/>
+      <ellipse cy="15.8" rx="77.2" ry="28.5" opacity="0.52"/>
+      <ellipse cy="16.6" rx="74.1" ry="27.3" opacity="0.50"/>
+      <ellipse cy="17.4" rx="71.0" ry="26.2" opacity="0.48"/>
+      <ellipse cy="18.2" rx="67.9" ry="25.1" opacity="0.46"/>
+      <ellipse cy="19.0" rx="64.8" ry="23.9" opacity="0.44"/>
+      <ellipse cy="19.9" rx="61.7" ry="22.8" opacity="0.41"/>
+      <ellipse cy="20.7" rx="58.6" ry="21.6" opacity="0.39"/>
+    </g>
+    <ellipse cy="26" rx="62" ry="22" fill="url(#cap)"/>
+    <g fill="none" stroke="#bac8d7" stroke-width=".6">
+      <ellipse cy="26.3" rx="58.7" ry="20.8" opacity="0.65"/>
+      <ellipse cy="26.6" rx="55.4" ry="19.6" opacity="0.61"/>
+      <ellipse cy="26.9" rx="52.1" ry="18.4" opacity="0.57"/>
+      <ellipse cy="27.2" rx="48.8" ry="17.2" opacity="0.53"/>
+      <ellipse cy="27.4" rx="45.5" ry="16.0" opacity="0.49"/>
+      <ellipse cy="27.7" rx="42.2" ry="14.8" opacity="0.45"/>
+      <ellipse cy="28.0" rx="38.9" ry="13.6" opacity="0.41"/>
+      <ellipse cy="28.3" rx="35.6" ry="12.4" opacity="0.37"/>
+      <ellipse cy="28.6" rx="32.3" ry="11.2" opacity="0.33"/>
+      <ellipse cy="28.9" rx="29.0" ry="10.0" opacity="0.29"/>
+      <ellipse cy="29.2" rx="25.7" ry="8.8" opacity="0.25"/>
+      <ellipse cy="29.5" rx="22.4" ry="7.6" opacity="0.21"/>
+      <ellipse cy="29.8" rx="19.1" ry="6.4" opacity="0.17"/>
+      <ellipse cy="30.1" rx="15.8" ry="5.2" opacity="0.13"/>
+    </g>
+  </g>
+  <rect y="203" width="1080" height="5" fill="#ff1026"/>
+</svg>

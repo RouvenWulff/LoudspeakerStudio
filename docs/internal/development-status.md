@@ -102,7 +102,9 @@ in separate processes through the checked launcher. The three document
 icons retain the approved small sizes. Setup, ZIP and companion have a
 shared verification and promotion path. The Q02 inventory check now
 requires nine additional driver SVGs and the two CPython SQLite binaries.
-The owner approved integration and an internal Windows acceptance build.
+The maintainer approved the [branded installer design](../development/windows-installer.md#setup-appearance-and-options)
+for native testing. The standalone workflow can capture both appearances
+on the hosted runner. Keep the installer and portable ZIP on one revision.
 Keep per-run inventory, checksums and installation results with the
 revision-specific package. Native Windows 10 and 11 acceptance remains
 open. No version change, publication, signing or update mechanism.
