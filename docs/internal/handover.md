@@ -29,11 +29,15 @@ defaults, faster interaction and stable live plots. See the [operating guide](..
 for implemented behavior and the [history index](history/README.md) for prior evidence.
 
 External testing continues. The 7.9-A audit led to local electrical reuse
-and incremental schematic updates in 7.9-B1/B2. Preserve these changes
-pending manual acceptance. Check sustained wheel edits, reversals, live
-plots, comparisons and exports on the target desktop. Keep the 500 ms
-indicator delay separate from input handling. A commit and any 7.9-B3
-work require separate approval. See the [roadmap](roadmap.md) for later plans.
+and incremental schematic updates in 7.9-B1/B2. Both passed manual
+acceptance. Preserve these changes including the new tests. Keep the 500 ms
+indicator delay separate from input handling. Postpone 7.9-B3 through B8.
+
+Phase 8.1 adds the [Driver Library](../user-guide/driver-library.md) locally.
+Review the [acceptance checklist](../user-guide/driver-library.md#manual-acceptance)
+using isolated data. Preserve older projects with Save As when trying
+extended data. Maintain separate change sets for performance and Library work.
+Manual acceptance and any commit or distribution approval remain outstanding.
 
 Check the [backlog](backlog.md) for unresolved phase comparisons, cross-machine
 portability, Windows 10, resource use and deferred interactions. The

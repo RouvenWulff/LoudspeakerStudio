@@ -6,6 +6,10 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
+Check [Phase 8.1](../user-guide/driver-library.md#manual-acceptance) on the
+target desktop. Verify archive transfer between machines separately. Keep
+the accepted local B1/B2 changes intact and defer 7.9-B3 through B8.
+
 Prioritize data loss and incorrect results, then crashes, project corruption
 and reliability, then reproducible usability or presentation defects. Review
 convenience requests and new features separately. Preserve the released

@@ -27,10 +27,14 @@ session and the [roadmap](roadmap.md) for what follows.
 
 Triage data loss, incorrect results and crashes first. The 7.9-A audit
 is complete. Local 7.9-B1 [electrical reuse](../science/live-spatial.md#cache-ownership)
-and 7.9-B2 [schematic updates](../development/architecture.md) await
-manual acceptance. The public Alpha 4 build is unchanged. Detailed
-measurements remain in the separate research archive. Input scheduling
-and computational decoupling are outside this change.
+and 7.9-B2 [schematic updates](../development/architecture.md) passed
+manual acceptance. Preserve both changes and their tests. Phases 7.9-B3
+through B8 are postponed. Detailed evidence stays in the research archive.
+
+The local 8.1 [Driver Library](../user-guide/driver-library.md) awaits
+manual acceptance. It adds [portable exchange](../development/driver-library.md)
+and [project schema 6](../development/project-format.md#schema-6) for extended
+driver data. The public Alpha 4 build and application version are unchanged.
 
 Windows 10 remains unverified. Linux CI is paused. Native checks on other
 systems, transfer of real projects between machines, long-session memory

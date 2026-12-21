@@ -19,6 +19,7 @@ from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.ui import support
 from loudspeakerstudio.ui.about import AboutDialog
 from loudspeakerstudio.ui.appearance import APP_ICONS, LOGO
+from loudspeakerstudio.ui.driver_images import ICONS
 
 
 def test_build_identity(tmp_path: Path, qtbot: QtBot) -> None:
@@ -206,10 +207,11 @@ def test_windows_icon_resources(tmp_path: Path) -> None:
     args = build["artwork_arguments"](tmp_path)
     assert args[:2] == ["--icon", str(tmp_path / "app.ico")]
     assert '1 ICON "app.ico"' in launcher["resources"](diag.VERSION)
-    assert args[2::2] == ["--add-data"] * 9
+    assert args[2::2] == ["--add-data"] * 18
     assert set(args[3::2]) == {
         f"{LOGO}:assets",
         *(f"{p}:assets/icons" for p in APP_ICONS.values()),
+        *(f"{p}:assets/icons/drivers" for p in ICONS.values()),
     }
     ico = (tmp_path / "app.ico").read_bytes()
     assert ico == (root / "assets/icons/app.ico").read_bytes()
@@ -316,7 +318,7 @@ def test_windows_package_artwork(tmp_path: Path) -> None:
     tools = Path(__file__).resolve().parents[1] / "tools/windows"
     build = runpy.run_path(str(tools / "windows_bundle.py"))
     root = tmp_path / "app" / "_internal"
-    for src in (LOGO, *APP_ICONS.values()):
+    for src in (LOGO, *APP_ICONS.values(), *ICONS.values()):
         dst = root / src.relative_to(tools.parents[1])
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(src, dst)

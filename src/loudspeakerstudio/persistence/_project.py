@@ -1,11 +1,21 @@
 """Versioned project graph. UUIDs are explicit, table indices preserve sharing."""
 
+from dataclasses import asdict
+from dataclasses import fields as attributes
 from typing import Any
 from uuid import UUID
 
 from loudspeakerstudio import models as m
+from loudspeakerstudio.models.specifications import (
+    DATASETS,
+    MeasurementDetails,
+    Origin,
+    Setup,
+    Source,
+    Specifications,
+)
 
-from ._archive import Object, check, fields, scalar, sequence, uid
+from ._archive import Archive, Object, check, fields, scalar, sequence, uid
 from ._schematic import decode_layout, encode_layout
 
 type Measurement = m.AcousticMeasurement | m.ImpedanceMeasurement
@@ -140,7 +150,12 @@ def _read_version(data: Any, schema: int) -> m.CrossoverVersion:
     )
 
 
-def project_data(project: m.Project, records: dict[Measurement, int]) -> Object:
+def project_data(
+    project: m.Project,
+    records: dict[Measurement, int],
+    archive: Archive,
+    extended: bool,
+) -> Object:
     definitions: list[Object] = []
     indices: dict[int, int] = {}
     drivers = []
@@ -150,19 +165,10 @@ def project_data(project: m.Project, records: dict[Measurement, int]) -> Object:
         key = id(definition)
         if key not in indices:
             indices[key] = len(definitions)
-            z = definition.impedance_measurement
-            ts = definition.thiele_small
             definitions.append(
-                {
-                    "id": str(definition.definition_id),
-                    **_values(definition, _TEXT),
-                    "thiele_small": _values(ts, _TS) if ts else None,
-                    "acoustic": [
-                        records.setdefault(r, len(records))
-                        for r in definition.acoustic_measurements
-                    ],
-                    "impedance": records.setdefault(z, len(records)) if z else None,
-                }
+                definition_data(
+                    archive, definition, records, len(definitions), extended
+                )
             )
         drivers.append(
             {
@@ -190,34 +196,15 @@ def project_data(project: m.Project, records: dict[Measurement, int]) -> Object:
     }
 
 
-def read_project(data: Object, records: list[Measurement], schema: int) -> m.Project:
+def read_project(
+    data: Object, records: list[Measurement], schema: int, archive: Archive
+) -> m.Project:
     p = fields(data, "id name notes drivers definitions versions active next_number")
-    definitions = []
+    definitions = read_definitions(
+        archive, sequence(p["definitions"], 512), records, schema >= 6
+    )
     used: set[int] = set()
-    for item in sequence(p["definitions"], 512):
-        row = fields(item, "id thiele_small acoustic impedance " + _TEXT)
-        indices = sequence(row["acoustic"])
-        acoustic = [lookup(records, i) for i in indices]
-        used.update(indices)
-        impedance = None
-        if row["impedance"] is not None:
-            impedance = lookup(records, row["impedance"])
-            used.add(row["impedance"])
-        ts = row["thiele_small"]
-        values = {key: row[key] for key in _TEXT.split()}
-        values.update(acoustic_measurements=acoustic, impedance_measurement=impedance)
-        definitions.append(
-            m.DriverDefinition(
-                definition_id=uid(row["id"]),
-                thiele_small=m.ThieleSmallParameters(**_numbers(ts, _TS))
-                if ts is not None
-                else None,
-                **values,
-            )
-        )
-    check(len(used) == len(records), "Orphan measurement", "reference")
     drivers = []
-    used.clear()
     for item in sequence(p["drivers"], 512):
         names = "id name definition settings"
         if schema >= 5 and isinstance(item, dict) and "horizontal_symmetry" in item:
@@ -249,3 +236,85 @@ def read_project(data: Object, records: list[Measurement], schema: int) -> m.Pro
             next_number=p["next_number"],
         ),
     )
+
+
+def definition_data(
+    archive: Archive,
+    definition: m.DriverDefinition,
+    records: dict[Measurement, int],
+    number: int,
+    extended: bool,
+) -> Object:
+    """Shared driver graph for projects, exchange and SQLite payloads."""
+    z = definition.impedance_measurement
+    ts = definition.thiele_small
+    row: Object = {
+        "id": str(definition.definition_id),
+        **_values(definition, _TEXT),
+        "thiele_small": _values(ts, _TS) if ts else None,
+        "acoustic": [
+            records.setdefault(r, len(records))
+            for r in definition.acoustic_measurements
+        ],
+        "impedance": records.setdefault(z, len(records)) if z else None,
+    }
+    if extended:
+        spec = definition.specifications
+        info = asdict(spec)
+        if spec.photo is not None:
+            info["photo"] = archive.put(f"photos/{number}.bin", spec.photo)
+        row["specifications"] = info
+    return row
+
+
+def _specs(archive: Archive, number: int, data: Any) -> Specifications:
+    info = fields(data, " ".join(f.name for f in attributes(Specifications)))
+    info["origin"] = Origin(info["origin"])
+    for key in DATASETS:
+        details = fields(
+            info[key], " ".join(f.name for f in attributes(MeasurementDetails))
+        )
+        details["setup"] = Setup(details["setup"])
+        details["source"] = Source(details["source"])
+        info[key] = MeasurementDetails(**details)
+    if info["photo"] is not None:
+        info["photo"] = archive.read(f"photos/{number}.bin", info["photo"])
+    return Specifications(**info)
+
+
+def read_definitions(
+    archive: Archive, rows: list[Any], records: list[Measurement], extended: bool
+) -> list[m.DriverDefinition]:
+    definitions = []
+    used: set[int] = set()
+    for number, item in enumerate(rows):
+        row = fields(
+            item,
+            "id thiele_small acoustic impedance "
+            + _TEXT
+            + (" specifications" if extended else ""),
+        )
+        indices = sequence(row["acoustic"])
+        acoustic = [lookup(records, i) for i in indices]
+        used.update(indices)
+        impedance = None
+        if row["impedance"] is not None:
+            impedance = lookup(records, row["impedance"])
+            used.add(row["impedance"])
+        ts = row["thiele_small"]
+        values = {key: row[key] for key in _TEXT.split()}
+        values.update(acoustic_measurements=acoustic, impedance_measurement=impedance)
+        definitions.append(
+            m.DriverDefinition(
+                definition_id=uid(row["id"]),
+                specifications=_specs(archive, number, row["specifications"])
+                if extended
+                else Specifications(),
+                thiele_small=m.ThieleSmallParameters(**_numbers(ts, _TS))
+                if ts is not None
+                else None,
+                **values,
+            )
+        )
+    check(len(used) == len(records), "Orphan measurement", "reference")
+    return definitions

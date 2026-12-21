@@ -164,6 +164,18 @@ class DriversWorkspace(QSplitter):
             bar.addWidget(button)
             self.buttons[icon] = button
         bar.addStretch()
+        self.from_library = QToolButton()
+        self.to_library = QToolButton()
+        for control, caption in (
+            (self.from_library, "Add from Library"),
+            (self.to_library, "Save to Library"),
+        ):
+            control.setToolTip(caption)
+            control.setAccessibleName(caption)
+            control.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
+            control.setFixedSize(header_height(), header_height())
+            control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            bar.addWidget(control)
         layout.addLayout(bar)
         self.list = QListWidget()
         self.delegate = _DriverDelegate(self.list)
@@ -218,6 +230,7 @@ class DriversWorkspace(QSplitter):
             )
         for icon, button in self.buttons.items():
             button.setEnabled(icon == "new" or driver is not None)
+        self.to_library.setEnabled(driver is not None)
         self.editor.show_driver(driver)
         self.properties.setCurrentIndex(int(driver is not None))
         self.measurements.show_driver(driver)
@@ -296,26 +309,32 @@ class DriversWorkspace(QSplitter):
 
     def apply_theme(self, theme: Theme) -> None:
         """Apply local control colors without rebuilding the list or editor."""
+        self.from_library.setIcon(symbol("library", theme))
+        self.to_library.setIcon(symbol("store", theme))
         self.delegate.theme = theme
         for icon, button in self.buttons.items():
             button.setIcon(symbol(icon, theme))
-        self.setStyleSheet(
-            theme.button_style() + f"QSplitter::handle {{background: {theme.border};}}"
-            f"QSplitter::handle:hover {{background: {theme.accent_hover};}}"
-            f"QLabel#driverHeader {{background: {theme.header}; padding-left: 10px;"
-            f"border-bottom: 1px solid {theme.border};}}"
-            "QLabel#driverSection {padding: 6px 0 4px;"
-            f"border-bottom: 1px solid {theme.border};}}"
-            f"QLabel#driverUnit, QLabel#driverHint {{color: {theme.muted};}}"
-            f"QListWidget, QLineEdit, QPlainTextEdit {{background: {theme.canvas};"
-            f"border: 1px solid {theme.border};}}"
-            "QLineEdit, QPlainTextEdit {padding: 2px 5px;}"
-            "QLineEdit:focus, QPlainTextEdit:focus, QListWidget:focus {"
-            f"border-color: {theme.accent};}}"
-            "QListWidget::item {padding: 8px 6px; border-left: 3px solid transparent;}"
-            f"QListWidget::item:selected {{background: {theme.hover};"
-            f"color: {theme.text};"
-            f"border-left-color: {theme.accent};}}"
-        )
+        self.setStyleSheet(driver_style(theme))
         self.editor.apply_theme(theme)
         self.measurements.apply_theme(theme)
+
+
+def driver_style(theme: Theme) -> str:
+    return (
+        theme.button_style() + f"QSplitter::handle {{background: {theme.border};}}"
+        f"QSplitter::handle:hover {{background: {theme.accent_hover};}}"
+        f"QLabel#driverHeader {{background: {theme.header}; padding-left: 10px;"
+        f"border-bottom: 1px solid {theme.border};}}"
+        "QLabel#driverSection {padding: 6px 0 4px;"
+        f"border-bottom: 1px solid {theme.border};}}"
+        f"QLabel#driverUnit, QLabel#driverHint {{color: {theme.muted};}}"
+        f"QListWidget, QLineEdit, QPlainTextEdit {{background: {theme.canvas};"
+        f"border: 1px solid {theme.border};}}"
+        "QLineEdit, QPlainTextEdit {padding: 2px 5px;}"
+        "QLineEdit:focus, QPlainTextEdit:focus, QListWidget:focus {"
+        f"border-color: {theme.accent};}}"
+        "QListWidget::item {padding: 8px 6px; border-left: 3px solid transparent;}"
+        f"QListWidget::item:selected {{background: {theme.hover};"
+        f"color: {theme.text};"
+        f"border-left-color: {theme.accent};}}"
+    )

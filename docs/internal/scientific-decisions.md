@@ -1,5 +1,10 @@
 # Scientific decisions
 
+- **Phase 8.1.** [Library specifications](../development/driver-library.md)
+  retain partial manufacturer data, one-way Xmax and independent measurement
+  provenance. Flag potential inconsistencies for review. Geometry, nominal
+  impedance and ratings remain descriptive. Keep measured arrays, reference
+  declarations and all simulation algorithms unchanged.
 - **Implemented.** Use measured complex impedance to load the
   [passive RLC network](../science/network-solver.md). Preserve measured
   [acoustic phase](../science/acoustic-response.md) and compatible timing

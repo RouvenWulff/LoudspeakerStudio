@@ -16,6 +16,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from loudspeakerstudio.ui.appearance import APP_ICONS, LOGO
+from loudspeakerstudio.ui.driver_images import ICONS
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -24,7 +25,7 @@ VERSION = version(APP)
 RUNTIME = (APP, "PySide6", "numpy", "scipy", "pyqtgraph", "colorama")
 TOOLS = ("pyinstaller", "pyinstaller-hooks-contrib")
 ICO = ROOT / "assets/icons/app.ico"
-ARTWORK = (LOGO, *APP_ICONS.values())
+ARTWORK = (LOGO, *APP_ICONS.values(), *ICONS.values())
 
 
 def artwork_arguments(work: Path) -> list[str]:

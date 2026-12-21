@@ -144,39 +144,27 @@ the same data.
 
 ### User Driver Library
 
-The User Driver Library is optional, initially empty, local and maintained by
-the user. Plan primary access in [Enclosure](enclosure.md#one-project-and-four-conceptual-views).
-Allow maintenance offline without opening a project. Support these tasks.
+The [Driver Library](../user-guide/driver-library.md) starts empty. Maintain
+it offline, independently of any project. Use a separate workspace on the
+right of the navigation bar. Keep the existing three-column Drivers workspace.
 
-- Create, edit, duplicate, delete, search and filter personal driver entries.
-- Enter Thiele-Small parameters manually and associate their own frequency
-  response and impedance measurements with an entry.
-- Identify manufacturer, model and category. Support sorting, favorites,
-  personal notes and user-supplied photographs or illustrations.
-- Record mechanical dimensions, installation depth, displacement and
-  parameter provenance. Check parameter consistency. Distinguish standard
-  test-baffle measurements from actual installed responses.
-- Compare multiple drivers, including in otherwise identical enclosures.
-- Import and export individual entries and the complete personal library.
-- Reuse entries across multiple projects.
-
-Adding a library driver copies its definition and required measurement data
-into the project. Later changes to or deletion of the library entry must
-never affect existing projects. Project adjustments must never change the
-library entry. Thiele-Small data does not enable enclosure simulation in
-this release.
-
-LoudspeakerStudio must not ship a predefined driver database, provide a centrally
-maintained online database, scrape manufacturer websites automatically or
-require cloud services. The project assumes no responsibility for maintaining
-manufacturers' driver specifications.
-
-Plan local SQLite storage in `persistence`. Driver models remain independent
-of storage, UI and simulation algorithms. **Open decisions** include the
-schema, exchange format and detailed library interface.
-
-During development of the personal driver library, revisit classification-specific
-driver icons with the maintainer. They remain an optional, undecided design idea.
+- Create, edit, duplicate and delete entries with explicit save and deletion
+  controls. Search, filter and sort the collection. Exclude favorites.
+- Allow partial specifications, optional measurements, personal notes and
+  optional photos. Default to the approved classification artwork, with
+  Unclassified for empty and unfamiliar classifications.
+- Combine General & TSP. Show Source permanently below Power & Limits.
+  Separate TSP provenance from optional measurement setup and data source
+  per horizontal, vertical and impedance dataset. Preserve original values.
+- Record mechanical dimensions and displacement. Compare two entries using
+  their actual measurements and parameter values. Enclosure comparison
+  remains future work.
+- Use [local SQLite and versioned exchange files](../development/driver-library.md).
+  Import and export individual drivers or the entire library. Keep existing
+  entries on import. Do not ship data, scrape websites or require a network.
+- Copy definitions, measurements and images into projects. Keep project names,
+  adjustments and simulation policies separate. Edits and deletions on either
+  side must leave other copies intact.
 
 ### Measurement assumptions
 

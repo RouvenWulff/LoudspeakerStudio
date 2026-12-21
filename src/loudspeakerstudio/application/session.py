@@ -500,6 +500,23 @@ class ProjectSession:
         self._apply(self.project.add_driver(driver), "Add Driver")
         return driver.driver_id
 
+    def add_from_library(self, definition: DriverDefinition) -> UUID:
+        """Adopt one independent definition with fresh project defaults."""
+        base = (
+            " ".join(filter(None, (definition.manufacturer, definition.model))).strip()
+            or "Driver"
+        )
+        name = (
+            self._available_name(base, 2)
+            if any(d.name == base for d in self.project.drivers)
+            else base
+        )
+        driver = ProjectDriver(
+            name=name, definition=replace(definition, definition_id=uuid4())
+        )
+        self._apply(self.project.add_driver(driver), "Add from Library")
+        return driver.driver_id
+
     def duplicate_driver(self, driver_id: UUID) -> UUID:
         """Copy original data and settings without copying circuit assignments."""
         source = self.project.get_driver(driver_id)

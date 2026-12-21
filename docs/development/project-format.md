@@ -56,9 +56,25 @@ Its `code` distinguishes filesystem errors (`io`, `cleanup`), invalid containers
 identifies an archive member where available. Keep the existing session
 until the entire load succeeds.
 
+## Schema 6
+
+The writer selects schema 6 only when a definition has non-default
+[extended specifications](driver-library.md#scientific-boundaries). Each
+definition then carries a `specifications` object with nominal impedance,
+ratings, Xmech, mechanical dimensions and displacement, TSP origin, datasheet,
+remarks, independent horizontal, vertical and impedance details and a nullable
+`photo` digest. Photo bytes use the zero-based definition index. Xmax stays
+in `thiele_small`. Personal notes remain on the definition. No library
+database, thumbnail, revision or image path is required.
+
+The reader accepts schemas 1 through 6. Earlier definitions receive empty
+specifications in memory. Without extended values, the writer still chooses
+3, 4 or 5 under the rules below. The published Alpha 4 reader rejects 6.
+Use Save As to keep a compatible original before adding extended data.
+
 ## Schema 5
 
-The writer selects 5 when any project driver has a horizontal policy.
+Without extended data, the writer selects 5 when any driver has a horizontal policy.
 Its optional driver field `horizontal_symmetry` is exactly `Automatic`,
 `Enabled` or `Disabled`. It belongs to the project driver, even when two
 assignments share a definition. All measurement descriptors, digests and
@@ -77,11 +93,11 @@ through removal and reimport. See [policy and scope](../user-guide/measurement-i
 A passive component may carry a `state` string. **Active** is the
 default when omitted. The writer emits **Bypassed** or **Open Circuit**
 only for those states, and selects schema 4 when any version needs one
-and no driver requires schema 5.
+and no driver requires schema 5 or 6.
 The reader rejects unknown states and state fields on sources or drivers.
 Schemas 1–3 have no state field. They migrate to Active in memory without
 editing the original file. The writer uses schema 3 when every passive
-is Active and no driver requires schema 5. Older readers reject schema 4, preventing silent loss of
+is Active and no driver requires schema 5 or 6. Older readers reject schema 4, preventing silent loss of
 electrical changes. All existing graph, measurement, polarity and
 reference records keep their encoding. History, comparisons and temporary
 references never enter the archive or [local recovery](../user-guide/crossover-comparison.md#automatic-local-recovery).
@@ -90,7 +106,7 @@ references never enter the archive or [local recovery](../user-guide/crossover-c
 
 The format version is independent of the application release. A file is
 a single uncompressed ZIP with ASCII member names, no archive comment,
-encryption, ZIP64 or extra fields. JSON is UTF-8. Apart from the schema 4 and 5 extensions, all fields are
+encryption, ZIP64 or extra fields. JSON is UTF-8. Apart from the schema 4, 5 and 6 extensions, all fields are
 required, including nullable fields. Use JSON null for missing values.
 Use ordinary UUID strings and the documented enum values. Unknown fields,
 duplicate JSON keys, invalid references, non-finite numbers and unsupported
@@ -98,11 +114,12 @@ versions are errors.
 
 | Member | Contents |
 | --- | --- |
-| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 3, 4 or 5, `project_sha256` and `references_sha256` |
+| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 3, 4, 5 or 6, `project_sha256` and `references_sha256` |
 | `project.json` | Project graph and ordered measurement descriptors |
 | `references.json` | Project digest, recording declarations and confirmed assumptions |
 | `samples/N.f64` | One planar numerical payload for measurement index N |
 | `sources/N.bin` | Exact imported bytes if measurement N has an origin |
+| `photos/N.bin` | Original photograph for definition N in schema 6, if present |
 
 Digests are lowercase SHA-256 hex over member bytes. The manifest checks
 both JSON payloads. Each measurement descriptor checks its sample data
@@ -131,7 +148,7 @@ meaning. Explicit zero persists independently in each field.
 
 A schema 1 version has no layout. Treat it as null without inserting
 components, Ground, junctions or wires. The same rule applies to explicit
-null in schemas 2–5. Show an unrouted inventory in stored order, with component
+null in schemas 2–6. Show an unrouted inventory in stored order, with component
 index i at grid position (9 × ((i mod 3) − 1), 7 × floor(i / 3)) and
 rotation zero. This fallback never changes the circuit or dirty flag.
 Saving preserves null until a real layout is supplied. Older releases

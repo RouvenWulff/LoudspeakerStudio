@@ -13,6 +13,7 @@ from loudspeakerstudio.models import (
     MeasurementPlane,
     Project,
 )
+from loudspeakerstudio.models.specifications import Specifications
 
 from . import _measurements
 from ._archive import (
@@ -32,7 +33,7 @@ from ._archive import (
 )
 from ._project import Measurement, lookup, project_data, read_project
 
-SCHEMA = 5
+SCHEMA = 6
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,11 @@ class Snapshot:
 
 def _write(z: Archive, snapshot: Snapshot) -> None:
     records: dict[Measurement, int] = {}
-    body = project_data(snapshot.project, records)
+    extended = any(
+        d.definition.specifications != Specifications()
+        for d in snapshot.project.drivers
+    )
+    body = project_data(snapshot.project, records, z, extended)
     body["measurements"] = [_measurements.store(z, i, r) for r, i in records.items()]
     digest = z.put("project.json", encode(body))
     refs = {
@@ -97,6 +102,8 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
             {
                 "format": "LoudspeakerStudio",
                 "schema": SCHEMA
+                if extended
+                else 5
                 if any(
                     d.settings.horizontal_symmetry is not None
                     for d in snapshot.project.drivers
@@ -180,8 +187,9 @@ def load(path: Path) -> Snapshot:
         )
         version = manifest.get("schema")
         check(
-            type(version) is int and version in (1, 2, 3, 4, SCHEMA),
-            f"Unsupported project schema {version!r} (expected 1, 2, 3, 4 or {SCHEMA})",
+            type(version) is int and version in (1, 2, 3, 4, 5, SCHEMA),
+            f"Unsupported project schema {version!r} (expected 1, 2, "
+            f"3, 4, 5 or {SCHEMA})",
             "schema",
         )
         assert isinstance(version, int)
@@ -193,7 +201,7 @@ def load(path: Path) -> Snapshot:
         )
         rows = sequence(data.pop("measurements"), 4096)
         records = [_measurements.restore(z, i, r) for i, r in enumerate(rows)]
-        project = read_project(data, records, version)
+        project = read_project(data, records, version, z)
         return _references(refs, project, records, sha256(raw).hexdigest())
 
 

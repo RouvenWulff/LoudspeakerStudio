@@ -192,9 +192,21 @@ displays **No component selected**.
 When [Enclosure](enclosure.md#one-project-and-four-conceptual-views) is
 introduced, insert it between Drivers and Crossover. Follow the
 [V3 concept](../design-studies/enclosure/README.md) for contextual editing
-and a larger analysis area. Design, Simulation, Resonances (formerly
-Modes & IHA) and Driver Library are internal views. Preserve
+and a larger analysis area. Design, Simulation and Resonances (formerly
+Modes & IHA) are internal views. Preserve
 navigation, focus, theme and scaling conventions across all workspaces.
+
+### Driver Library
+
+Use the approved V6 study for workflow, grouping and hierarchy. The native
+Drivers and Crossover workspaces determine type, colors, spacing, controls,
+focus, scrolling and diagram behavior. Place Driver Library separately to
+the right of project navigation. Reserve the existing left side for projects.
+Keep collection actions, search, filters and sorting on the left. Omit
+favorites. Show the selected photo or classification icon above Overview,
+General & TSP, Mechanical, Measurements and Compare on the right. Keep Source
+visible below Power & Limits. Allow Notes and Measurement Details to collapse.
+Use the same draft across tabs. Confirm unsaved changes before leaving.
 
 ### Drivers workspace
 

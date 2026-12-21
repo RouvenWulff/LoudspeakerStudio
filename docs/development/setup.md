@@ -7,7 +7,7 @@
 - NumPy
 - SciPy
 - PyQtGraph
-- SQLite for the planned personal library. Projects use the [project file format](project-format.md).
+- SQLite for the [personal Driver Library](driver-library.md). Projects use the [project file format](project-format.md).
 - pytest
 
 ## Local development

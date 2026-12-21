@@ -30,6 +30,12 @@ Return also completes a single-line edit. Escape cancels the current input. See 
 [Drivers workspace guide](../internal/ui-design-guidelines.md#drivers-workspace)
 for units, validation and removal rules.
 
+## Reuse a driver
+
+The local development version includes a [personal Driver Library](driver-library.md).
+Choose **Add from Library** in Drivers, select an entry and choose **Add to Project**.
+To keep a reusable copy of a project driver, select it and choose **Save to Library**.
+
 ## Import and review measurements
 
 In **Drivers**, select a driver and a measurement tab. Use the toolbar or
@@ -154,7 +160,9 @@ remembers its own output settings.
 
 [Schema 4](../development/project-format.md) preserves electrical state overrides.
 [Schema 5](../development/project-format.md#schema-5) stores individual horizontal
-policies. All-active projects without these policies still use schema 3.
+policies. [Schema 6](../development/project-format.md#schema-6) stores extended
+driver specifications or photos and requires the development version.
+All-active projects without these policies or extended data still use schema 3.
 Schema 1 and 2 files open without topology changes. Use Save As to keep
 a copy for older builds.
 

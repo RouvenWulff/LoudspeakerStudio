@@ -8,6 +8,7 @@ import struct
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from typing import Any, BinaryIO, cast
@@ -21,7 +22,7 @@ MAX_ENTRY = 64 * MIB
 MAX_JSON = 8 * MIB
 MAX_ENTRIES = 8192
 _MEMBER = re.compile(
-    r"(manifest|project|references)\.json|(samples/[0-9]+\.f64|sources/[0-9]+\.bin)"
+    r"(manifest|project|references|drivers)\.json|(samples/[0-9]+\.f64|(sources|photos)/[0-9]+\.bin)"
 )
 
 
@@ -187,9 +188,10 @@ def _preflight(stream: BinaryIO) -> int:
 
 
 @contextmanager
-def reading(path: Path) -> Iterator[Archive]:
+def reading(path: Path | bytes) -> Iterator[Archive]:
     try:
-        with path.open("rb") as stream:
+        stream: BinaryIO
+        with path.open("rb") if isinstance(path, Path) else BytesIO(path) as stream:
             count = _preflight(stream)
             with ZipFile(stream) as z:
                 infos = z.infolist()

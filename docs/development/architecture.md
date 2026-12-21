@@ -294,6 +294,22 @@ densities in one resize. Only changed label sets invalidate additional
 plot caches. [Regression tests](../../tests/test_axis_links.py) exercise
 publication, replacement, menus, pixels and repeated layout changes.
 
+### Personal Driver Library
+
+The main window creates one [Library workspace](../user-guide/driver-library.md)
+on first use. Its entry index, filter state and current draft are independent
+of the project session. Only the Measurements editor needs a private
+single-driver session for existing import and management commands. Overview
+and Compare draw stored samples directly. The workspace does not subscribe
+to simulation updates.
+
+`models.specifications` extends immutable driver definitions. Display units
+and consistency checks live in `application.library_fields`. Only `persistence`
+opens SQLite and serializes [driver archives](driver-library.md). The UI
+supplies the local path and raster thumbnail function. Project transfers use
+`ProjectSession.add_from_library` for one undoable edit. The reverse operation
+saves only a new copy of the definition. Neither operation creates a live link.
+
 ### Future Enclosure integration
 
 Keep the [personal library](../internal/product-requirements.md#user-driver-library)
@@ -893,7 +909,7 @@ and holds the immutable definition directly. Names may repeat. Each new
 instance gets its own `driver_id`. Both identifier fields accept non-nil UUIDs
 and default to newly generated UUIDs. Use `dataclasses.replace` for edits to
 retain identity. Replacing a definition leaves existing references unchanged.
-A future library copy can assign a fresh project definition ID and share
+A library copy assigns a fresh project definition ID and can share
 immutable measurement objects without copying sample buffers or retaining a
 live link to a library entry.
 
@@ -1773,7 +1789,7 @@ with `python -m pytest tests/test_project.py -k test_integration_`.
 The desktop supports import, review and display of original measurements.
 The application invokes the network solver for the active version and
 provides system impedance and supported acoustic curves to the desktop.
-Library integration remains future work.
+The Library shares the measurement review and display path.
 
 1. The UI supplies the file selection and measurement plane. `application`
    asks `io` to parse and validate external data. Present the interpretation

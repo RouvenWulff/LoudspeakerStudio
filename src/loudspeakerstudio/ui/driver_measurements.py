@@ -206,7 +206,8 @@ class _Inventory(QWidget):
             self.symmetry.setAccessibleDescription(explanation)
             self.assumption.setVisible(
                 bool(
-                    target
+                    not self.symmetry.isHidden()
+                    and target
                     and mode is HorizontalSymmetry.AUTOMATIC
                     and horizontal_mirrors(target.driver)
                 )
@@ -320,8 +321,11 @@ class DriverMeasurements(QWidget):
     changed = Signal()
     rejected = Signal(str)
 
-    def __init__(self, session: ProjectSession) -> None:
+    def __init__(
+        self, session: ProjectSession, *, inventory_only: bool = False
+    ) -> None:
         super().__init__()
+        self.inventory_only = inventory_only
         self.session = session
         self.theme = DARK
         outer = QVBoxLayout(self)
@@ -397,6 +401,8 @@ class DriverMeasurements(QWidget):
                     page.populate(target, self.theme)
         self._size_inventory()
         self._display()
+        if self.inventory_only:
+            return
         self.impedance.display(
             Group.IMPEDANCE,
             target.records(Group.IMPEDANCE) if target else {},
@@ -416,6 +422,17 @@ class DriverMeasurements(QWidget):
     def _display(self) -> None:
         """Impedance is independent of the last visible acoustic inventory."""
         current = self.tabs.currentWidget()
+        if self.inventory_only and isinstance(current, _Inventory):
+            electrical = current.group is Group.IMPEDANCE
+            self.response.setVisible(not electrical)
+            self.impedance.setVisible(electrical)
+            if electrical:
+                self.impedance.display(
+                    Group.IMPEDANCE,
+                    current.target.records(Group.IMPEDANCE) if current.target else {},
+                    frozenset(),
+                )
+                return
         if isinstance(current, _Inventory) and current.group is not Group.IMPEDANCE:
             self._acoustic = current
         if self._acoustic.group is Group.UNKNOWN and not self.tabs.isTabVisible(3):
@@ -574,14 +591,18 @@ class DriverMeasurements(QWidget):
                 button.setIcon(symbol(icon, theme))
         self.response.apply_theme(theme)
         self.impedance.apply_theme(theme)
-        self.tabs.setStyleSheet(
-            f"QTabWidget::pane {{border: 0; border-top: 1px solid {theme.border};}}"
-            f"QTabBar {{background: {theme.header}; color: {theme.text};}}"
-            f"QTabBar::tab {{background: {theme.header}; padding: 6px 10px;"
-            "border-bottom: 2px solid transparent;}"
-            f"QTabBar::tab:selected {{border-bottom-color: {theme.accent};}}"
-            f"QTabBar::tab:hover {{background: {theme.hover};}}"
-            f"QTabBar::tab:selected:focus {{background: {theme.hover};}}"
-            f"QHeaderView::section {{background: {theme.background}; padding: 5px;"
-            f"color: {theme.muted}; border: 0;}}"
-        )
+        self.tabs.setStyleSheet(tab_style(theme))
+
+
+def tab_style(theme: Theme, padding: int = 10) -> str:
+    return (
+        f"QTabWidget::pane {{border: 0; border-top: 1px solid {theme.border};}}"
+        f"QTabBar {{background: {theme.header}; color: {theme.text};}}"
+        f"QTabBar::tab {{background: {theme.header}; padding: 6px {padding}px;"
+        "border-bottom: 2px solid transparent;}"
+        f"QTabBar::tab:selected {{border-bottom-color: {theme.accent};}}"
+        f"QTabBar::tab:hover {{background: {theme.hover};}}"
+        f"QTabBar::tab:selected:focus {{background: {theme.hover};}}"
+        f"QHeaderView::section {{background: {theme.background}; padding: 5px;"
+        f"color: {theme.muted}; border: 0;}}"
+    )

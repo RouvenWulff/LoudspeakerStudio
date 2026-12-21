@@ -24,14 +24,11 @@ a future extension of [version comparison and temporary references](product-requ
 | Resonances | Explore internal modes, size an absorber and eventually evaluate coupling |
 | Driver Library | Maintain and compare personal drivers, including without an active project |
 
-These are the internal views of the [V3 study](../design-studies/enclosure/README.md).
-Resonances covers the full earlier **Modes & IHA** scope. Confirm the final
-internal labels, navigation and project-free library entry point with the
-maintainer before implementation. The main workspace order above is approved
-even though the study shows a different order in its static header.
-Keep Driver Library inside Enclosure as the primary entry point. Its
-[offline library](product-requirements.md#user-driver-library) remains
-reusable from other contexts without a permanent fourth workspace.
+These four views describe the [V3 study](../design-studies/enclosure/README.md).
+Resonances covers the full earlier **Modes & IHA** scope. Phase 8.1 supersedes
+the fourth row for implementation. Open the [Driver Library](product-requirements.md#user-driver-library)
+independently from the right of the main navigation. Keep the three project
+workspaces in the order above.
 
 Allow roughly 30–35% of the width for contextual editing and 65–70% for
 drawings, diagrams and analysis. Expand less frequent properties on demand.

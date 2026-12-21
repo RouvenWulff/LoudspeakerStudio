@@ -7,6 +7,7 @@
 
 1. [Install on Windows (Deutsch)](windows-alpha-de.md) or [run from source](development/setup.md).
 2. Follow [From measurements to a crossover](user-guide/getting-started.md).
+   For the development version, see the [Driver Library](user-guide/driver-library.md).
    Review [measurement import, units and mirroring](user-guide/measurement-import.md).
 3. [Edit and wire the circuit](user-guide/schematic-editor.md), then
    [read and inspect results](user-guide/simulation-workspace.md).

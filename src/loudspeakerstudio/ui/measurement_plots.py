@@ -55,9 +55,13 @@ class _Trace:
     phase_item: pg.PlotDataItem | None = None
     phase_points: bool = False
 
-    def style(self, theme: Theme, ratio: float) -> None:
+    def style(self, theme: Theme, ratio: float, comparison: bool = False) -> None:
         zero = _on_axis(self.record)
-        color = _color(self.record, self.rank, theme)
+        color = (
+            driver(self.rank, theme)
+            if comparison
+            else _color(self.record, self.rank, theme)
+        )
         pen = (
             None
             if self.points_only
@@ -108,6 +112,7 @@ class MeasurementDiagram(InteractiveDiagram):
 
     def __init__(self, title: str, unit: str, scale: tuple[int, int, int]) -> None:
         super().__init__(title, unit, scale)
+        self.comparison: dict[int, str] = {}
         self._traces: dict[int, _Trace] = {}
         self._theme = DARK
         self._group = Group.HORIZONTAL
@@ -149,6 +154,8 @@ class MeasurementDiagram(InteractiveDiagram):
             yield trace.item, trace.phase_item
 
     def identification(self, index: int, name: str) -> str:
+        if self.comparison:
+            return self.comparison[tuple(self._traces)[index]]
         if self._group == Group.IMPEDANCE:
             return "Impedance"
         trace = tuple(self._traces.values())[index]
@@ -163,8 +170,11 @@ class MeasurementDiagram(InteractiveDiagram):
         return f"{self._group.value} · {sign}{name}".replace("-", "−")
 
     def inspection_keys(self) -> Iterator[tuple[str, QColor, bool]]:
-        for trace in self._traces.values():
+        for slot, trace in self._traces.items():
             record = trace.record
+            if self.comparison:
+                yield self.comparison[slot], driver(slot, self._theme), False
+                continue
             label = "Unknown angle"
             if isinstance(record, AcousticMeasurement) and record.angle_deg is not None:
                 label = f"{number(record.angle_deg, significant=6)}°"
@@ -217,6 +227,8 @@ class MeasurementDiagram(InteractiveDiagram):
         for rank, (slot, record) in enumerate(records.items()):
             if selected and slot not in selected:
                 continue
+            if self.comparison:
+                rank = slot
             if slot not in self._traces:
                 self._traces[slot] = self._add(record, rank)
             elif self._traces[slot].rank != rank:
@@ -247,7 +259,7 @@ class MeasurementDiagram(InteractiveDiagram):
                 phase_visible |= visible
             else:
                 self._remove_phase(trace)
-            trace.style(self._theme, self.devicePixelRatioF())
+            trace.style(self._theme, self.devicePixelRatioF(), bool(self.comparison))
         count = len(self._traces)
         outside = sum(not t.visible_sample for t in self._traces.values())
         message = (
@@ -286,4 +298,4 @@ class MeasurementDiagram(InteractiveDiagram):
 
     def style_curves(self) -> None:
         for trace in self._traces.values():
-            trace.style(self._theme, self.devicePixelRatioF())
+            trace.style(self._theme, self.devicePixelRatioF(), bool(self.comparison))

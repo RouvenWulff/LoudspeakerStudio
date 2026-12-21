@@ -8,6 +8,7 @@ from uuid import UUID, uuid4
 from ._identity import validate_id
 from ._numeric import Scalar, finite_scalar
 from .measurements import AcousticMeasurement, ImpedanceMeasurement, MeasurementPlane
+from .specifications import Specifications
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -109,11 +110,14 @@ class DriverDefinition:
     classification: str | None = None
     notes: str | None = None
     thiele_small: ThieleSmallParameters | None = None
+    specifications: Specifications = Specifications()
     acoustic_measurements: Sequence[AcousticMeasurement] = ()
     impedance_measurement: ImpedanceMeasurement | None = None
 
     def __post_init__(self) -> None:
         validate_id("definition_id", self.definition_id)
+        if not isinstance(self.specifications, Specifications):
+            raise TypeError("Expected Specifications")
         for name in ("manufacturer", "model", "classification", "notes"):
             value = getattr(self, name)
             if value is not None and not isinstance(value, str):

@@ -29,13 +29,12 @@ mandatory manufacturer database, online service or cloud account.
 2. **Ongoing.** Collect feedback on real designs and reproduce problems with
    shareable inputs. Use the [backlog](backlog.md) for triage.
 3. **7.8-H.** Repository documentation and project knowledge consolidated.
-4. **Next engineering task.** Audit performance and source code comprehensively.
-   Distinguish input delivery, calculation, presentation and resource lifetime.
-   Compare against the [historical evidence](history/README.md#performance-and-rendering).
-5. **After measurement.** Select optimizations on evidence, preserve numerical
-   behavior and verify responsiveness. The implementation technology is open.
-6. **Driver preparation.** Review Thiele–Small parameters (TSP) and prepare
-   the personal driver library before cabinet work.
+4. **7.9-A.** Completed the audit of performance, architecture and source.
+   Keep the [historical evidence](history/README.md#performance-and-rendering).
+5. **7.9-B.** Electrical reuse and incremental schematic updates (B1 and B2)
+   passed local manual acceptance. B3 through B8 are postponed.
+6. **Driver preparation.** The [personal Driver Library](../user-guide/driver-library.md)
+   is implemented locally for 8.1 and awaits manual acceptance.
 7. **Enclosure.** Develop the optional workspace within the boundaries below.
 
 This order supersedes the earlier idea of starting 8.1 immediately alongside
@@ -51,7 +50,7 @@ Measured crossover design stays independent of it.
 
 | Phase | Approved scope and boundaries |
 | --- | --- |
-| 8.1 Driver preparation | Manual [Thiele-Small fields](../development/architecture.md#manual-thiele-small-data), input validation, saved project drivers and embedded measurements exist. Review parameter completeness, units, consistency and provenance. Complete the [personal offline driver library](product-requirements.md#user-driver-library), including user import and export. The reusable library is still future work. Copy drivers and measurements into projects so library edits or deletion cannot affect them. |
+| 8.1 Driver preparation | Local [offline Driver Library](product-requirements.md#user-driver-library) with optional TSP, provenance, measurements, photos, mechanical data, direct comparison, portable exchange and independent project copies. Manual acceptance pending. |
 | 8.2 Design | Build the integrated [geometry and volume editor](enclosure.md#cabinet-design-and-volume-balance) for sealed and bass-reflex designs. Cover internal and external dimensions, thickness, gross and net volume, driver, port and bracing displacement, port length and diameter. Apply the [approved regular and Shift increments](enclosure.md#interactive-numeric-input-fields) with NumericEdit and immediate dependent updates. |
 | 8.3 Simulation | Validate [response and limits](enclosure.md#simulation), including f3, f6, f10, impedance, group delay, excursion, port contribution and air velocity, warnings, maximum SPL, voltage and power modes. Document and independently validate parameter conventions, physical assumptions and limits. |
 | 8.4 Standing waves and IHA | Relate [internal modes](enclosure.md#internal-modes) to dimensions and design and tune the [absorber](enclosure.md#internal-helmholtz-absorber). Investigate and independently verify the Timmermanns-related formula and assumptions. Keep experimental coupling and effectiveness predictions separate from verified results. |
