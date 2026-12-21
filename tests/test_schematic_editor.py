@@ -38,7 +38,12 @@ def test_toolbar(window: MainWindow, theme: Theme) -> None:
     canvas = window.crossover.canvas
     buttons = canvas.tools.buttons
     view = canvas.view
-    assert len(canvas.tools.findChildren(QToolButton)) == 11
+    assert len(canvas.tools.findChildren(QToolButton)) == 12
+    assert (
+        canvas.tools.guides.isChecked()
+        and canvas.tools.guides.toolTip() == "Smart-Guides"
+    )
+    assert canvas.tools.rect().contains(canvas.tools.guides.geometry())
     assert [b.accessibleName() for b in canvas.tools.modes.values()] == [
         "Keep connections",
         "Disconnect on move",

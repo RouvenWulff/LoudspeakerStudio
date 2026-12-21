@@ -64,7 +64,7 @@ def test_toolbar_geometry_and_limits(window: MainWindow, theme: Theme) -> None:
     ]
     assert bar.width() == 280 and bar.height() == 31
     assert not bar.fit.icon().isNull()
-    controls = [*bar.buttons.values(), *group, *bar.modes.values()]
+    controls = [*bar.buttons.values(), *group, bar.guides, *bar.modes.values()]
     positions = [b.geometry() for b in controls]
     assert all(b.isVisible() and bar.rect().contains(b.geometry()) for b in controls)
     assert all(

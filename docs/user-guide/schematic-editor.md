@@ -43,6 +43,18 @@ four capacitors, four inductors and two drivers give **Drivers 2 · Components 1
 The [shopping list](export.md#export-bill-of-materials)
 can consolidate purchases separately.
 
+## Smart-Guides
+
+When you place or move a part or driver, thin dashed lines and small rings
+show the nearest aligned terminals. A horizontal and a vertical guide can
+appear together. When drawing a wire, the guides follow its proposed end.
+Move one grid step off the shared row or column to clear that guide.
+They add no extra snapping and make no electrical connections.
+
+Use **Smart-Guides** beside the zoom controls to hide them. The editor
+starts with guides enabled and remembers your choice independently of
+**Keep connections**. Guides are absent from saved projects and exports.
+
 ## Draw and correct a wire
 
 | Gesture | Result |
@@ -58,9 +70,20 @@ can consolidate purchases separately.
 
 No Wire tool or shortcut is needed. Each leg goes horizontally first, then
 vertically if needed. Steer around obstacles with waypoints. If a leg would
-immediately reverse, choose a different waypoint. An intersection alone has
-no electrical effect. At an ambiguous crossing, choose a clear point along
-one wire. To draw a connected crossing, start at a branch dot and extend
+immediately reverse, choose a different waypoint.
+
+A new wire connects every terminal, Ground, free wire end and existing
+branch dot exactly on its path, including bends. Larger preview rings mark
+intermediate contacts even with Smart-Guides off. For example, draw from
+an open wire end across the upper pins of L1, C1 and R1 to D1. All four
+pins join the same node in one edit. Undo removes the entire edit. Opening
+an older drawing leaves its original connections intact.
+
+A red warning indicates an invalid route. Use waypoints to avoid a source
+short, an unintended bypass or a segment already occupied by a wire.
+Separate ambiguous overlapping terminals first. Crossing another wire
+between contacts leaves the two wires independent. At an ambiguous
+crossing, choose a clear point along one wire. To draw a connected crossing, start at a branch dot and extend
 the branch through the point in the opposite direction.
 
 An **amber ring** marks an open component pin, a free wire end or a

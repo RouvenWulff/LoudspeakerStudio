@@ -109,7 +109,7 @@ def test_delete_shared_pins_on_branch(legs: int) -> None:
     s = ProjectSession()
     a = s.place_symbol(Tool.R, (10, 8))
     b = s.place_symbol(Tool.C, (12, 10), 90, direct=True)
-    s.connect_wire(pin(a, True), (7, 8), open_end=True)
+    s.connect_wire(pin(a, True), (9, 8), open_end=True)
     s.connect_wire(pin(b), (12, 4), open_end=True)
     if legs == 3:
         s.connect_wire(pin(b), (17, 8), open_end=True)
@@ -117,7 +117,7 @@ def test_delete_shared_pins_on_branch(legs: int) -> None:
     s.delete_selection({a, b}, set())
     layout = drawing(s)
     if legs == 2:
-        assert paths(s) == [((7, 8), (12, 8), (12, 4))]
+        assert paths(s) == [((9, 8), (12, 8), (12, 4))]
         assert len(layout.junctions) == 2
     else:
         assert paths(s) == original

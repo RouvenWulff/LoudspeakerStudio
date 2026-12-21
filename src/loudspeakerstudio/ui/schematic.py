@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from loudspeakerstudio.application.component_fields import FIELDS, PASSIVES
 from loudspeakerstudio.application.contacts import degrees, locally_open
+from loudspeakerstudio.application.route_contacts import Grid
 from loudspeakerstudio.models import ACVoltageSource, Circuit, Component, Project
 from loudspeakerstudio.models.schematic import Anchors, Layout, Point, Target
 
@@ -60,7 +61,14 @@ class SchematicCanvas(QWidget):
             mode = settings.value(_MOVEMENT_MODE)
             if isinstance(mode, str) and mode in ("keep", "disconnect"):
                 self.view.disconnect_mode = mode == "disconnect"
+        self.grid = Grid({}, Layout(), Circuit())
         self.tools = ComponentBar(self.view)
+        guides = self.tools.guides
+        if settings is not None:
+            guides.setChecked(
+                settings.value("schematic/smartGuides") not in (False, "false")
+            )
+        guides.clicked.connect(self._remember_guides)
         # A click also records an explicit choice of the already active default.
         for button in self.tools.modes.values():
             button.clicked.connect(self._remember_mode)
@@ -85,6 +93,11 @@ class SchematicCanvas(QWidget):
         self._project: Project | None = None
         self._key: tuple[object, ...] = ()
         self.view.scene().selectionChanged.connect(self._selection)
+
+    def _remember_guides(self, enabled: bool) -> None:
+        if self.settings is not None:
+            self.settings.setValue("schematic/smartGuides", enabled)
+        self.view.viewport().update()
 
     def _remember_mode(self) -> None:
         # A modifier only changes the current drag, never this toolbar choice.
@@ -142,10 +155,15 @@ class SchematicCanvas(QWidget):
 
     def targets_at(self, position: QPoint) -> tuple[Target, ...]:
         """Return all nearby candidates, including distinct overlapping terminals."""
+        x, y = self.snapped(position)
+        radius = 1 + int(11 / (GRID * self.view.transform().m11()))
         return tuple(
             t
-            for t, p in self.targets.items()
-            if (self.view.mapFromScene(p) - position).manhattanLength() <= 10
+            for i in range(x - radius, x + radius + 1)
+            for j in range(y - radius, y + radius + 1)
+            for t in self.grid.at.get((i, j), ())
+            if (self.view.mapFromScene(self.targets[t]) - position).manhattanLength()
+            <= 10
         )
 
     def snapped(self, position: QPoint) -> Point:
@@ -271,6 +289,7 @@ class SchematicCanvas(QWidget):
         self.view.wires.intersection_update(r.route_id for r in layout.routes)
         self.layout_data = layout
         self.anchors = anchors
+        self.grid = Grid(anchors, layout, v.circuit)
         self.targets = {t: scene_point(p) for t, (p, _) in anchors.items()}
         for route in layout.routes:
             path = QPainterPath(self.targets[route.start])

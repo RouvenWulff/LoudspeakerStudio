@@ -145,11 +145,11 @@ def test_bend_and_vertical_reverse_insertion() -> None:
 
 def test_alternate_paths() -> None:
     s, a, b = line_session()
-    s.connect_wire(a, b, ((3, 8), (19, 8)))
+    s.connect_wire(a, b, ((3, 1), (19, 1)))
     old = s.project.active_version.circuit
     s.delete_wire(drawing(s).routes[-1].route_id)
     assert s.project.active_version.circuit is old
-    s.connect_wire(a, b, ((3, 8), (19, 8)))
+    s.connect_wire(a, b, ((3, 1), (19, 1)))
     r = s.place_symbol(Tool.R, (10, 3), series=True)
     assert node(s, a) == node(s, b) == node(s, pin(r)) == node(s, pin(r, True))
     s.delete_wire(drawing(s).routes[-1].route_id)
@@ -157,9 +157,15 @@ def test_alternate_paths() -> None:
 
 
 def test_ground_reference_paths() -> None:
-    s, a, b = line_session()
+    # Two independent returns on a passive branch. Grounding the original
+    # source positive is now a rejected short, covered by test_wire_contacts.
+    s = routing_session()
+    a = pin(s.place_symbol(Tool.C, (9, 1), 270))
+    b = pin(s.place_symbol(Tool.R, (19, 1), 270))
+    s.place_symbol(Tool.G, (9, -1), direct=True)
+    s.connect_wire(a, b)
     g = Target(s.place_symbol(Tool.G, (19, 12)), "ground")
-    h = Target(s.place_symbol(Tool.G, (3, 12)), "ground")
+    h = Target(s.place_symbol(Tool.G, (9, 12)), "ground")
     s.connect_wire(g, b)
     s.connect_wire(a, h)
     ground = s.project.active_version.circuit.ground_node_id
@@ -199,7 +205,7 @@ def test_unrouted_legacy_ambiguity() -> None:
     c = p.active_version.circuit
     a = pin(c.components[0].component_id)
     b = pin(next(part.component_id for part in c.components if part.reference == "L"))
-    s.connect_wire(a, b)
+    s.connect_wire(a, b, ((-11, 4), (-2, 4)))
     before = s.project
     with pytest.raises(ValueError, match="unrouted"):
         s.delete_wire(drawing(s).routes[0].route_id)
@@ -390,7 +396,7 @@ def test_wired_filter_reference(kind: str) -> None:
             "notch": [Tool.R, Tool.L, Tool.C],
             "zobel": [Tool.R, Tool.C],
         }[kind]
-        previous = pin(first, True)
+        previous: Target | tuple[int, int] = (15, 3)
         for i, tool in enumerate(sequence):
             part = s.place_symbol(tool, (15, 8 + 6 * i), 90)
             s.connect_wire(previous, pin(part))
@@ -407,11 +413,13 @@ def test_wired_filter_reference(kind: str) -> None:
         second = s.place_symbol(Tool.L, (10, 18))
         other = s.place_symbol(Tool.R, (20, 24), 90)
         bridge = s.place_symbol(Tool.R, (24, 12), 90)
-        s.connect_wire(source, pin(second))
+        s.connect_wire(pin(second), (5, 3))
         s.connect_wire(pin(second, True), pin(other))
-        s.connect_wire(pin(other, True), ground)
+        s.connect_wire(
+            pin(other, True), Target(s.place_symbol(Tool.G, (20, 28)), "ground")
+        )
         s.connect_wire(pin(load), pin(bridge))
-        s.connect_wire(pin(bridge, True), pin(other))
+        s.connect_wire(pin(bridge, True), pin(other), ((24, 22),))
     result = solve_network(s.project.active_version.circuit, freq)
     expected = (series + shunt) / (2 if kind == "bridge" else 1)
     assert_allclose(
@@ -431,7 +439,7 @@ def test_wired_filter_reference(kind: str) -> None:
 def test_connected_move_does_not_splice() -> None:
     s, a, b = line_session()
     other = s.place_symbol(Tool.R, (10, 12))
-    s.connect_wire(pin(other), pin(b.owner, True))
+    s.connect_wire(pin(other), pin(b.owner, True), ((8, 8), (19, 8)))
     old = s.project.active_version
     s.move_symbols({other}, (0, -9), series=True)
     assert s.project.active_version.circuit is old.circuit
@@ -444,7 +452,12 @@ def test_detach_at_shared_junction() -> None:
     two = pin(s.place_symbol(Tool.C, (15, 10), 90))
     s.connect_wire(one, (10, 3))
     j = Target(drawing(s).junctions[0].owner, "junction")
-    s.connect_wire(two, j, ((15, 5), (10, 5)))
+    # Restore a legacy drawing where two legs partly overlap. New strokes
+    # must leave via the clear side of the junction.
+    s.connect_wire(two, j, ((15, 1), (10, 1)))
+    layout = drawing(s)
+    legacy = replace(layout.routes[-1], bends=((15, 5), (10, 5)))
+    s.set_layout(replace(layout, routes=(*layout.routes[:-1], legacy)))
     common = node(s, a)
     s.move_symbols({one.owner, two.owner}, (1, 5), disconnect=True)
     assert node(s, a) == node(s, b) == common

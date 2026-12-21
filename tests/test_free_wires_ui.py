@@ -139,6 +139,9 @@ def test_free_start_to_target(window: MainWindow, target: str) -> None:
     pos = {"pin": (3, 3), "end": (15, 3), "branch": (9, 3), "ground": (3, 7)}[target]
     double(port, grid(16, 11))
     assert v.open_start
+    if target == "pin":
+        # Approach horizontally without traversing the source return.
+        QTest.mouseClick(port, LEFT, pos=grid(16, 3))
     hover(port, grid(*pos))
     assert v.destination()[1] is not None
     double(port, grid(*pos))

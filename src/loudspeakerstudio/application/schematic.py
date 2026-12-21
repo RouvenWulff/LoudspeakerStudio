@@ -248,6 +248,7 @@ def _internal(layout: Layout, owners: set[UUID], c: m.Circuit) -> set[UUID]:
 class MoveFeedback:
     """Grid positions from the movement transaction for transient painting."""
 
+    moved: dict[Target, Point] = field(default_factory=dict)
     cuts: set[Point] = field(default_factory=set)
     contacts: tuple[Point, ...] = ()
     insertion: wiring.Insertion | None = None
@@ -325,6 +326,9 @@ def move(
                 return _checked_contact(wiring.attach(translated, owner, hits), owner)
     original = {t: p for t, (p, _) in layout.anchors(v.circuit).items()}
     moved = {t: _translate(p, delta) for t, p in original.items() if t.owner in moving}
+
+    if feedback is not None:
+        feedback.moved = moved
 
     def shift(p: Placement) -> Placement:
         return (

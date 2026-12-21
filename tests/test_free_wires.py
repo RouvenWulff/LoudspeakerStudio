@@ -72,7 +72,9 @@ def test_finish_free_wire(target: str) -> None:
             s.connect_wire((10, 3), (10, 1), open_end=True)
             dest = endpoint(s, (10, 3))
     prior = node(s, a)
-    s.connect_wire((18, 10), dest, open_start=True)
+    # Approach the source from the side to avoid its grounded lower pin.
+    via = ((18, 3),) if target == "pin" else ()
+    s.connect_wire((18, 10), dest, via, open_start=True)
     first = endpoint(s, (18, 10))
     if target == "ground":
         assert node(s, first) == s.project.active_version.circuit.ground_node_id

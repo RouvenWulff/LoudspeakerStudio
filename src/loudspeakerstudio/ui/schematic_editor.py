@@ -174,7 +174,7 @@ class ComponentBar(QWidget):
     def _size(button: QToolButton, width: int = 28) -> None:
         button.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         button.setFixedHeight(28)
-        button.setMinimumWidth(19)
+        button.setMinimumWidth(16)
         button.setMaximumWidth(width)
 
     def __init__(self, view: "EditorView") -> None:
@@ -222,6 +222,15 @@ class ComponentBar(QWidget):
         view.scale_changed.connect(self._show_scale)
         self._show_scale(view.transform().m11())
         row.addSpacing(4)
+        self.guides = QToolButton()
+        self.guides.setCheckable(True)
+        self.guides.setChecked(True)
+        self.guides.setAccessibleName("Smart-Guides")
+        self.guides.setToolTip("Smart-Guides")
+        self.guides.setFixedSize(24, 28)
+        self.guides.setIconSize(QSize(18, 18))
+        self.guides.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        row.addWidget(self.guides)
         self.modes: dict[bool, QToolButton] = {}
         group = QButtonGroup(self)
         for detach, label in (
@@ -289,6 +298,18 @@ class ComponentBar(QWidget):
                 painter.drawLine(-6, -6, -6, -3)
                 painter.rotate(90)
         self.fit.setIcon(QIcon(fit))
+        mark = QPixmap(54, 54)
+        mark.setDevicePixelRatio(3)
+        mark.fill(Qt.GlobalColor.transparent)
+        with QPainter(mark) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.setPen(QPen(QColor(theme.symbol_accent), 1.3, Qt.PenStyle.DashLine))
+            painter.drawLine(1, 11, 17, 11)
+            painter.drawLine(7, 1, 7, 17)
+            painter.setPen(QPen(QColor(theme.text), 1.4))
+            painter.setBrush(QColor(theme.header))
+            painter.drawEllipse(QPointF(7, 11), 2.6, 2.6)
+        self.guides.setIcon(QIcon(mark))
         for broken, mode in self.modes.items():
             pix = QPixmap(66, 66)
             pix.setDevicePixelRatio(3)
@@ -602,7 +623,7 @@ class EditorView(SchematicView):
         p = self.canvas.anchors[nearest[0]][0]
         if any(
             r.start not in nearest and r.end not in nearest
-            for r, _ in wiring.segments(self.canvas.layout_data, self.canvas.anchors, p)
+            for r, _ in self.canvas.grid.hits(p)
         ):
             raise ValueError("Overlapping connections. Choose a separate point.")
         if len(nearest) > 1:
@@ -615,7 +636,7 @@ class EditorView(SchematicView):
         return nearest[0]
 
     def _wire(self, point: Point) -> UUID | None:
-        hits = wiring.segments(self.canvas.layout_data, self.canvas.anchors, point)
+        hits = self.canvas.grid.hits(point)
         if len(hits) > 1:
             raise ValueError("Choose one wire away from the crossing.")
         if hits:

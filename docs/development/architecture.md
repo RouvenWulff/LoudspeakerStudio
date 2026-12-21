@@ -1170,6 +1170,24 @@ creating the junction, continuation and branch together. Joining existing
 nodes rewrites all affected terminal and junction assignments. Ground wins
 a merge. The electrical solver continues to read only the circuit.
 
+Only a new wire gesture invokes `application.wiring.wire_plan`. Preview
+and commit resolve the same orthogonal grid path against
+`application.route_contacts.Grid`. Split the proposed path in travel
+order at explicit terminal, Ground and junction anchors, counting each
+bend once. Keep perpendicular crossings without anchors independent.
+Reject ambiguous overlaps, duplicate spans, source loops and inferred
+component shunts, including those through ideal bypass links. Allow
+explicit connections between separate nodes when they do not traverse
+both pins of one part or short a source. Normalize only touched contacts
+after the merge. Loading a drawing never invokes this operation.
+
+Smart-Guides query the nearest stationary pins in indexed rows and
+columns. The canvas refreshes the index with its layout and topology.
+Movement feedback supplies the translated anchors. Exclude moving owners
+and limit the overlay to twelve lines. Only the view paints guides, behind
+connection feedback. The local `schematic/smartGuides` preference defaults
+to enabled. Only an explicit toggle writes it.
+
 Double-clicking a clear wire or empty space records the snapped origin
 and whether it is a free start in the view. Commit the tap or free anchor
 only with a complete nonzero route. Discard the provisional waypoint from

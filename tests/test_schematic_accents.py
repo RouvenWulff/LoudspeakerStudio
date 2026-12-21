@@ -66,6 +66,8 @@ def test_marquee_and_live_route(
                 )
 
             QTest.mouseClick(port, LEFT, pos=pt(6, 3))
+            # Leave the branch on its free side before crossing the bus.
+            QTest.mouseClick(port, LEFT, pos=pt(6, 1))
             QTest.mouseClick(port, LEFT, pos=pt(7, 6))
             hover(port, pt(19, 3))
             assert v.start and v.via

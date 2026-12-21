@@ -10,7 +10,7 @@ from loudspeakerstudio import models as m
 from loudspeakerstudio.application import component_fields, wiring
 from loudspeakerstudio.application.contacts import degrees, locally_open
 from loudspeakerstudio.application.schematic import MoveFeedback, move, proposed_part
-from loudspeakerstudio.models.schematic import Layout, Point, Target
+from loudspeakerstudio.models.schematic import Layout, Placement, Point, Target
 
 from .driver_assignment import driver_names
 from .schematic_symbols import GRID, SymbolItem, oriented_path
@@ -72,6 +72,29 @@ class Preview:
         p.drawText(bounds, Qt.AlignmentFlag.AlignCenter, message)
         p.restore()
 
+    def guides(self, positions: list[Point], exclude: set[UUID]) -> None:
+        if not self.canvas.tools.guides.isChecked():
+            return
+        lines = self.canvas.grid.aligned(positions, exclude)
+        if not lines:
+            return
+        p = self.paint
+        p.save()
+        ink = QColor(self.theme.symbol_accent)
+        ink.setAlpha(155)
+        pen = QPen(ink, 1.15 / self.scale)
+        pen.setDashPattern([4.0, 4.0])
+        p.setPen(pen)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        for a, b in lines:
+            p.drawLine(scene_point(a), scene_point(b))
+        ink.setAlpha(190)
+        p.setPen(QPen(ink, 1.15 / self.scale))
+        radius = max(4.5, 4 / self.scale)
+        for point in {pos for pair in lines for pos in pair}:
+            p.drawEllipse(scene_point(point), radius, radius)
+        p.restore()
+
     def place(
         self,
         kind: type[m.Component] | None,
@@ -79,6 +102,18 @@ class Preview:
         angle: int,
         slot: wiring.Insertion | None,
     ) -> None:
+        if self.view.session and self.canvas.tools.guides.isChecked():
+            owner = (
+                self.view.moving or self.view.session.project.active_version.version_id
+            )
+            if max(map(abs, point)) <= 90000:
+                part_preview = Placement(owner, point, slot.rotation if slot else angle)
+                positions = (
+                    [point]
+                    if kind is None
+                    else [part_preview.anchor(True), part_preview.anchor(False)]
+                )
+                self.guides(positions, {owner} if self.view.moving else set())
         self.pen()
         prefix = "Keep connections · " if self.view.moving else ""
         if kind is m.DriverElement and self.view.tool and self.view.session:
@@ -152,6 +187,11 @@ class Preview:
         original = self.canvas.layout_data
         anchors = layout.anchors(version.circuit)
         previous = self.canvas.anchors
+        if self.canvas.tools.guides.isChecked() and feedback.moved:
+            self.guides(
+                list(feedback.moved.values()),
+                owners | {t.owner for t in feedback.moved},
+            )
         routes = {r.route_id: r for r in layout.routes}
         self.pen(dashed=True)
         old = {r.route_id: r for r in original.routes}
@@ -247,21 +287,47 @@ class Preview:
                     self.movement(candidate, v.selected(), v.detaching, feedback)
         elif v.start:
             start = v.origin_point()
+            point = self.canvas.snapped(v.pointer)
+            path: tuple[Point, ...] = ()
+            try:
+                point, end = v.destination()
+                self.guides([point], {end.owner} if isinstance(end, Target) else set())
+                path = wiring.orthogonal((start, *v.via, point))
+                if len(path) == 1:
+                    self.ring(start)
+                    return
+                plan = wiring.wire_plan(
+                    self.canvas.grid,
+                    v.start,
+                    end if end is not None else point,
+                    v.via,
+                    open_start=v.open_start,
+                    open_end=end is None,
+                )
+            except ValueError as exc:
+                self.color = QColor(self.theme.accent)
+                self.pen(dashed=True)
+                if path:
+                    line(self.paint, path)
+                self.pen()
+                self.ring(point)
+                self.badge(str(exc), error=True)
+                return
+            self.pen(dashed=True)
+            line(self.paint, path)
+            self.pen()
+            for target in plan.intermediate:
+                contact = self.canvas.anchors[target][0]
+                radius = max(6.0, 6.0 / self.scale)
+                self.paint.drawEllipse(scene_point(contact), radius, radius)
+                self.paint.drawPoint(scene_point(contact))
+            if end is not None:
+                self.ring(point)
             if v.open_start:
                 self.paint.setPen(
                     QPen(QColor(self.theme.open_pin), max(1.8, 1.6 / self.scale))
                 )
             self.ring(start)
-            self.pen()
-            try:
-                point, end = v.destination()
-                path = wiring.orthogonal((start, *v.via, point))
-                if end is not None and end != v.start:
-                    self.ring(point)
-                self.pen(dashed=True)
-                line(self.paint, path)
-            except ValueError as exc:
-                self.badge(str(exc), error=True)
         elif isinstance(v.hover, Target):
             self.pen(1.8)
             self.ring(self.canvas.anchors[v.hover][0])

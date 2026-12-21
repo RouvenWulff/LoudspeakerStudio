@@ -123,7 +123,7 @@ def test_actual_wire_endpoint_deletion_and_reactivation() -> None:
     model = s.simulation
     initial = model.refresh(s.project)
     x = s.place_symbol(Tool.C, (10, 9))
-    s.connect_wire(pin(x), pin(drawing(s).parts[0].owner))
+    s.connect_wire(pin(x), pin(drawing(s).parts[0].owner), ((7, 9), (7, 1)))
     before = drawing(s)
     opened = model.refresh(s.project)
     s.connect_wire(pin(x, True), (16, 9), open_end=True)
@@ -146,7 +146,7 @@ def test_actual_wire_endpoint_deletion_and_reactivation() -> None:
             result.electrical.input_impedance_ohm,
             initial.electrical.input_impedance_ohm,
         )
-    s.connect_wire(pin(x, True), pin(before.parts[0].owner, True))
+    s.connect_wire(pin(x, True), pin(before.parts[0].owner, True), ((12, 7),))
     live = model.refresh(s.project)
     assert not live.inactive and live.electrical and initial.electrical
     assert not np.array_equal(

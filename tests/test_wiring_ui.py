@@ -125,6 +125,7 @@ def test_branch_and_junction(window: MainWindow) -> None:
     assert node(s, c) == node(s, a) == node(s, j) is not None
     QTest.mouseClick(port, LEFT, pos=QPoint(135, 45))
     assert v.start == j
+    QTest.mouseClick(port, LEFT, pos=QPoint(135, 15))
     QTest.mouseClick(port, LEFT, pos=QPoint(195, 135))
     assert node(s, d) == node(s, a)
     QTest.mouseClick(port, RIGHT, pos=QPoint(195, 90))

@@ -18,6 +18,7 @@ from loudspeakerstudio.models.schematic import (
 )
 
 from .contacts import contacts, degrees, locally_open, normalize
+from .route_contacts import Grid, Plan
 
 
 def points(route: Route, anchors: Anchors) -> tuple[Point, ...]:
@@ -134,23 +135,33 @@ def _tap(
 
 
 def _merge(
-    v: m.CrossoverVersion, layout: Layout, anchors: Anchors, start: Target, end: Target
+    v: m.CrossoverVersion,
+    layout: Layout,
+    anchors: Anchors,
+    start: Target,
+    end: Target,
+    middle: tuple[Target, ...] = (),
 ) -> m.CrossoverVersion:
     nodes = {t: n for t, (_, n) in anchors.items()}
-    joined = {n for n in (nodes[start], nodes[end]) if n is not None}
-    keep = nodes[start] or nodes[end] or uuid4()
-    # Extending a live node with a floating stroke must keep the live ID.
+    ordered = (start, end, *middle)
+    targets = set(ordered)
+    joined = {nodes[t] for t in targets if nodes[t] is not None}
     live = {n for t, n in nodes.items() if t.role in ("positive", "negative")}
-    other = nodes[end]
-    if keep not in live and other is not None and other in live:
-        keep = other
+    # Preserve the reference first, then an existing live node in endpoint order.
     ground = v.circuit.ground_node_id
-    if ground is not None and ground in joined:
-        keep = ground
+    keep = (
+        ground
+        if ground is not None and ground in joined
+        else next(
+            (nodes[t] for t in ordered if nodes[t] is not None and nodes[t] in live),
+            next((nodes[t] for t in ordered if nodes[t] is not None), None),
+        )
+    )
+    keep = keep or uuid4()
     for t, n in nodes.items():
-        if n in joined or t in (start, end):
+        if n in joined or t in targets:
             nodes[t] = keep
-    return _apply(v, layout, nodes, joined - {keep})
+    return _apply(v, layout, nodes, {n for n in joined if n is not None and n != keep})
 
 
 def empty_point(layout: Layout, anchors: Anchors, point: Point) -> bool:
@@ -171,6 +182,41 @@ def _free_end(
     return replace(layout, junctions=(*layout.junctions, j)), t
 
 
+def wire_plan(
+    grid: Grid,
+    start: Target | Point,
+    end: Target | Point,
+    via: tuple[Point, ...],
+    *,
+    open_start: bool = False,
+    open_end: bool = False,
+) -> Plan:
+    """Resolve existing nodes for both explicit taps and terminal clicks."""
+    keys: list[UUID | Target] = []
+
+    def endpoint(target: Target | Point, free: bool) -> Point:
+        if isinstance(target, Target):
+            if free or target not in grid.anchors:
+                raise ValueError("Unknown wire terminal.")
+            keys.append(grid.key(target))
+            return grid.anchors[target][0]
+        if free:
+            if target in grid.at or grid.hits(target):
+                raise ValueError("Choose an empty grid point.")
+        else:
+            hits = grid.hits(target)
+            if len(hits) != 1 or target in grid.at:
+                raise ValueError(
+                    "Choose a single wire away from crossings and terminals."
+                )
+            keys.append(grid.key(hits[0][0].start))
+        return target
+
+    a = endpoint(start, open_start)
+    b = endpoint(end, open_end)
+    return grid.plan(orthogonal((a, *via, b)), keys)
+
+
 def connect(
     v: m.CrossoverVersion,
     start: Target | Point,
@@ -183,6 +229,8 @@ def connect(
     """Commit both temporary taps, the new route and any continuation together."""
     layout = v.layout or Layout.inventory(v.circuit)
     anchors = layout.anchors(v.circuit)
+    grid = Grid(anchors, layout, v.circuit)
+    plan = wire_plan(grid, start, end, via, open_start=open_start, open_end=open_end)
     if open_start:
         layout, start = _free_end(layout, anchors, start, None)
     elif not isinstance(start, Target):
@@ -195,20 +243,20 @@ def connect(
         layout, end = _tap(layout, anchors, end)
     if end not in anchors or start == end or anchors[start][0] == anchors[end][0]:
         raise ValueError("Choose a distinct destination.")
-    path = orthogonal((anchors[start][0], *via, anchors[end][0]))
-    new = Route(start, end, path[1:-1])
-    for r in layout.routes:
-        if (
-            (r.start, r.end) == (start, end)
-            and r.bends == new.bends
-            or (r.end, r.start) == (start, end)
-            and r.bends[::-1] == new.bends
-        ):
-            raise ValueError("This wire already exists.")
-    merged = _merge(
-        v, replace(layout, routes=(*layout.routes, new)), anchors, start, end
+    ordered = (start, *plan.intermediate, end)
+    additions = tuple(
+        Route(a, b, bends)
+        for (a, b), bends in zip(pairwise(ordered), plan.bends, strict=True)
     )
-    return normalize(merged, {start, end})
+    merged = _merge(
+        v,
+        replace(layout, routes=(*layout.routes, *additions)),
+        anchors,
+        start,
+        end,
+        plan.intermediate,
+    )
+    return normalize(merged, set(ordered))
 
 
 @dataclass(frozen=True)
