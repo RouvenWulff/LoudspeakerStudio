@@ -545,6 +545,12 @@ class MainWindow(QMainWindow):
             self.measurement_rows.share(self.library.measurements.splitter)
             self.library.requested.connect(self._from_library)
             self.pages.addWidget(self.library)
+            if store.last_backup:
+                QMessageBox.information(
+                    self,
+                    "Driver Library",
+                    f"Your library was upgraded. Recovery backup:\n{store.last_backup}",
+                )
         self._navigate(self.library)
 
     def _from_library(self, definition: DriverDefinition) -> None:

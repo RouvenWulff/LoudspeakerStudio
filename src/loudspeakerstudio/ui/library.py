@@ -4,6 +4,7 @@ from dataclasses import replace
 from functools import partial
 from html import escape
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from uuid import UUID, uuid4
 
 from PySide6.QtCore import (
@@ -44,7 +45,6 @@ from loudspeakerstudio.persistence import PersistenceError
 from loudspeakerstudio.persistence.datasheets import Datasheet
 from loudspeakerstudio.persistence.library import (
     DRIVER,
-    LIBRARY,
     Attachment,
     Entry,
     EntryKey,
@@ -52,6 +52,7 @@ from loudspeakerstudio.persistence.library import (
     LibraryConflict,
 )
 
+from . import library_exchange as exchange
 from .appearance import (
     HANDLE_WIDTH,
     Theme,
@@ -186,6 +187,7 @@ class DriverLibrary(QSplitter):
         self.columns = columns
         self.setChildrenCollapsible(False)
         self.setHandleWidth(HANDLE_WIDTH)
+        self.busy = False
         self.entry: Entry | None = None
         self.original_pdf: Datasheet | None = None
         self.previous: UUID | None = None
@@ -273,7 +275,7 @@ class DriverLibrary(QSplitter):
             self.buttons[key] = button
             if slot is None:
                 menu = QMenu(button)
-                for whole, caption in ((False, "Driver"), (True, "Complete Library")):
+                for whole, caption in ((False, "Driver"), (True, "Library")):
                     action = menu.addAction(f"{text} {caption}…")
                     action.triggered.connect(
                         partial(self.exchange, key == "files", whole)
@@ -453,6 +455,7 @@ class DriverLibrary(QSplitter):
         selected: UUID | None = None,
         *,
         expected: EntryKey | None = None,
+        keep_draft: bool = False,
     ) -> None:
         selected = selected or (self.entry.id if self.entry else None)
         try:
@@ -461,7 +464,9 @@ class DriverLibrary(QSplitter):
             # Never fall back to another row during recovery or after a save.
             if expected and (not current or current.key != expected):
                 raise LibraryConflict()
-            snapshot = self.store.record(current) if current else None
+            snapshot = (
+                self.store.record(current) if current and not keep_draft else None
+            )
         except PersistenceError as exc:
             self._error(str(exc))
             return
@@ -486,6 +491,9 @@ class DriverLibrary(QSplitter):
                 box.addItems([first, *sorted(options, key=str.casefold)])
                 box.setCurrentText(previous)
         available = self._rows() or entries
+        if keep_draft:
+            self._select_displayed()
+            return
         if current and snapshot:
             self._show_record(current, *snapshot)
         else:
@@ -804,6 +812,8 @@ class DriverLibrary(QSplitter):
         self.reload(self.previous)
 
     def approve(self) -> bool:
+        if self.busy:
+            return False
         if not self.dirty:
             return True
         b = QMessageBox.StandardButton
@@ -865,8 +875,48 @@ class DriverLibrary(QSplitter):
         if self.entry:
             self.requested.emit(self.draft)
 
+    def _import_library(self, path: Path) -> None:
+        # A concurrent edit can keep the count unchanged while the file is checked.
+        displayed = frozenset(e.key for e in self.entries)
+        with TemporaryDirectory(dir=self.store.path.parent) as folder:
+            staged = exchange.run(
+                self, lambda report: self.store.stage(path, Path(folder), report)
+            )
+            existing = self.store.inventory()
+            incoming = len(staged.inventory())
+            mode = exchange.ImportMode(self, len(existing), incoming)
+            accepted = mode.exec()
+            replacing = mode.replace.isChecked()
+            mode.deleteLater()
+            if not accepted:
+                return
+            if replacing and existing != displayed:
+                raise PersistenceError(
+                    "conflict",
+                    "The library changed. Reload and review it before replacing.",
+                )
+            if replacing and not exchange.confirm_replace(
+                self, len(existing), incoming, self.dirty
+            ):
+                return
+            keys = exchange.run(
+                self,
+                lambda report: self.store.apply_library(
+                    staged,
+                    replace_existing=existing if replacing else None,
+                    progress=report,
+                ),
+            )
+        self.reload(keys[0] if keys else None, keep_draft=self.dirty and not replacing)
+        message = (
+            f"Restored {len(keys):,} drivers.\nBackup: {self.store.last_backup}"
+            if replacing
+            else f"Added {len(keys):,} drivers. Existing entries were preserved."
+        )
+        QMessageBox.information(self, "Driver Library", message)
+
     def exchange(self, importing: bool, whole: bool) -> None:
-        if not self.approve():
+        if self.busy:
             return
         what = "Library (*.lssl)" if whole else "Driver (*.lssd)"
         choose = (
@@ -875,28 +925,59 @@ class DriverLibrary(QSplitter):
         path, _ = choose(self, ("Import " if importing else "Export ") + what, "", what)
         if not path:
             return
+        prior_backup = self.store.last_backup
         try:
+            if not whole and not self.approve():
+                return
+            self.busy = True
             if importing:
-                keys = self.store.import_file(Path(path), LIBRARY if whole else DRIVER)
-                self.reload(keys[0] if keys else None)
-                QMessageBox.information(
-                    self,
-                    "Driver Library",
-                    f"Added {len(keys)} drivers. Existing entries were preserved.",
+                if whole:
+                    self._import_library(Path(path))
+                else:
+                    keys = self.store.import_file(Path(path), DRIVER)
+                    self.reload(keys[0])
+                    QMessageBox.information(
+                        self,
+                        "Driver Library",
+                        "Added one driver. Existing entries were preserved.",
+                    )
+                return
+            suffix = ".lssl" if whole else ".lssd"
+            if not path.lower().endswith(suffix):
+                path += suffix
+                if Path(path).exists():
+                    raise ValueError(
+                        "File already exists. Choose the exact filename to replace it."
+                    )
+            if whole:
+                b = QMessageBox.StandardButton
+                if (
+                    self.dirty
+                    and QMessageBox.question(
+                        self,
+                        "Export Library",
+                        "Export saved entries only? Your unsaved edits will stay open.",
+                        b.Yes | b.Cancel,
+                        b.Cancel,
+                    )
+                    != b.Yes
+                ):
+                    return
+                exchange.run(
+                    self, lambda report: self.store.export(Path(path), progress=report)
                 )
+            elif self.entry:
+                self.store.export(Path(path), self.entry)
             else:
-                suffix = ".lssl" if whole else ".lssd"
-                if not path.lower().endswith(suffix):
-                    path += suffix
-                    if Path(path).exists():
-                        raise ValueError(
-                            "File already exists. Choose the exact "
-                            "filename to replace it."
-                        )
-                if not whole and not self.entry:
-                    raise ValueError("Select a saved driver.")
-                self.store.export(Path(path), None if whole else self.entry)
+                raise ValueError("Select a saved driver.")
+        except exchange.Cancelled:
+            return
         except LibraryConflict:
             self._conflict()
-        except (ValueError, PersistenceError) as exc:
-            self._error(str(exc))
+        except (ValueError, PersistenceError, OSError) as exc:
+            message = str(exc)
+            if self.store.last_backup != prior_backup:
+                message += f"\nRecovery backup: {self.store.last_backup}"
+            self._error(message)
+        finally:
+            self.busy = False

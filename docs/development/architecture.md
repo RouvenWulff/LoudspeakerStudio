@@ -350,6 +350,16 @@ belong to the definition. The platform handles viewing on request. The
 project save dialog consults the destination manifest and the writer's
 [extended-data rule](project-format.md#schema-6) before replacing older files.
 
+The [whole-library transport](driver-library.md#whole-library-exchange-version-3)
+is a user-requested job. Each worker opens and closes its own SQLite
+connections. Thumbnail generation uses image data in the worker. Widgets,
+list updates, prompts and progress belong to the GUI thread. While the
+worker runs, a local event loop keeps the UI responsive and prevents
+competing edits in that window. Long jobs show cancellable progress
+after half a second. Staging and final application are separate jobs so
+no live write transaction spans the import mode or confirmation dialogs.
+The persistent library remains on SQLite version 3.
+
 ### Future Enclosure integration
 
 Keep the [personal library](../internal/product-requirements.md#user-driver-library)

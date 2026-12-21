@@ -154,12 +154,9 @@ phase where present and frequency samples. Measurements remain optional.
   project. Source text and URLs transfer with the definition. PDFs stay in
   the Library. Saving a project copy back creates a separate entry without
   changing the original attachment. Duplicating a Library entry copies its PDF.
-- Use the Import and Export menus for one driver (`.lssd`) or the complete
-  collection (`.lssl`). Import appends entries. Reimporting creates copies.
-  Files can include PDFs, personal notes, original measurement files and photo
-  metadata. Review them before sharing. Keep regular backups. The
-  [archive limits](../development/driver-library.md#capacity-and-transfer)
-  apply to complete exports as well as individual entries.
+- Use **Export Driver…** and **Import Driver…** for one driver (`.lssd`).
+  Importing it again adds an independent copy. Use the same toolbar menus
+  for a complete library.
 
 Projects embed the data needed on other computers. Extended specifications
 or a photograph require [project schema 6](../development/project-format.md#schema-6).
@@ -168,7 +165,50 @@ project, choose **Save As…** to keep it, **Upgrade and Save** to replace it
 or **Cancel** to return to editing. An already upgraded file needs no repeat
 confirmation. Opening a project alone never upgrades it.
 
+## Back up and restore a library
+
+1. Save your changes. Choose **Export Library…** and select a safe location
+   for the `.lssl` file. The export includes every saved driver regardless
+   of search or filters. If you have an open draft you can explicitly export
+   the saved state and leave the draft open.
+2. Keep a second copy on another device. The archive includes measurements,
+   original files, photos, PDFs and personal notes. Review privacy and
+   redistribution rights before sharing it. New library backups require a
+   reader supporting version 3. You can still import older library archives.
+3. Choose **Import Library…**. The application checks the entire file first.
+   Review the existing and incoming driver counts before continuing.
+4. Choose **Merge** (the default) to append all incoming drivers. Existing
+   entries and unsaved edits stay intact. Duplicates become separate copies.
+   Choose **Replace** to restore the saved collection exactly. Confirm
+   **Replace Library** only if you intend to remove every current library
+   entry and discard any unsaved library edits. Project copies stay intact.
+
+Cancel either dialog to keep the current library and draft. Long operations
+show progress and allow cancellation before the final commit. Insufficient
+disk space can prevent a transfer. Allow space for temporary files,
+a recovery copy and the database journal. The
+[limits](../development/driver-library.md#capacity-and-transfer) include
+10,000 drivers and a maximum 64 GiB library file. If another window edits
+the library during replacement confirmation, reload and review the counts
+again.
+
+Before replacement or a database upgrade, the application creates and
+verifies a recovery copy beside `drivers.sqlite3`. The completion message
+shows its location. If verification fails, the operation stops. To undo
+a completed replacement, close all instances, preserve the current database
+and any sidecar files separately, then copy the verified snapshot into
+the clean original folder as `drivers.sqlite3`. Keep the backup itself.
+See [recovery details](../development/driver-library.md#personal-store).
+These recovery copies are local. Regular portable backups are manual.
+
 ## Manual acceptance
+
+- [ ] Export a disposable collection with active filters. Check the incoming
+      count in **Import Library…**. Cancel both prompts with a draft open.
+- [ ] Merge the file and verify independent duplicates. Replace with the
+      original file and check the recovery path, PDFs and project copies.
+- [ ] Cancel a long transfer. Check that the previous destination and
+      current personal library are intact.
 
 - [ ] Use a disposable library in an isolated user profile. Open the same
       driver in two instances. Edit remarks in the first. In the second,

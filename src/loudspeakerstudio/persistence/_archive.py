@@ -262,7 +262,11 @@ def _opening(path: Path | bytes) -> Iterator[Archive]:
 
 
 def install(
-    path: Path, write: Callable[[Archive], None], validate: Callable[[Path], object]
+    path: Path,
+    write: Callable[[Archive], None],
+    validate: Callable[[Path], object],
+    *,
+    large_library: bool = False,
 ) -> None:
     """Finish, flush, close and independently reopen before replacing the target."""
     tmp = None
@@ -271,7 +275,9 @@ def install(
             dir=path.parent, prefix=".lss-", delete=False
         ) as stream:
             tmp = Path(stream.name)
-            with ZipFile(stream, "w", compression=ZIP_STORED, allowZip64=False) as z:
+            with ZipFile(
+                stream, "w", compression=ZIP_STORED, allowZip64=large_library
+            ) as z:
                 write(Archive(z))
             stream.flush()
             os.fsync(stream.fileno())

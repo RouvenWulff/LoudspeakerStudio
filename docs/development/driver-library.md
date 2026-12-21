@@ -19,8 +19,8 @@ again after acquiring the lock and can be retried if the library is busy.
 For versions 1 and 2, use a separate read-only connection and SQLite's
 backup API to create a sibling `drivers.sqlite3.v1-*.bak` or
 `drivers.sqlite3.v2-*.bak`. Check the backup's version and run
-`PRAGMA quick_check` before changing the schema. Allow space for the backup
-and transaction journal.
+`PRAGMA integrity_check` and `PRAGMA foreign_key_check` before changing the
+schema. Allow space for the backup and transaction journal.
 
 Create the attachment table for version 1. Add a local generation to each
 row, create a unique index and set version 3 in the same transaction.
@@ -33,8 +33,8 @@ and any SQLite sidecar files together in a separate location. Copy a verified
 backup to the original database name in a clean directory at the original
 location. Keep the backup itself intact. Reopening an older copy with the
 current application performs the upgrade again. For an older build use a
-backup matching its supported schema.
-Changes made since that backup require a newer backup or portable export.
+backup matching its supported schema. Changes made since that backup
+require a newer backup or portable export.
 
 Each `drivers` row stores a UUID primary key, revision, generation,
 manufacturer, model, classification, nominal impedance, optional raster
@@ -137,26 +137,87 @@ the expected members, directly from the container. Reject unsupported
 versions, compression, unsafe paths, duplicates, unknown fields, unresolved
 references, orphan members, invalid numbers and mismatched hashes.
 
-Read version 1 from Phase 8.1. Write version 2 for a PDF or a URL stored
+Read both versions from earlier builds. Individual driver exports still
+write version 2 for a PDF or a URL stored
 alongside a legacy reference. Otherwise keep version 1. Version 2 adds an
 `attachments` array to `drivers.json`. Each object has a unique zero-based
 driver `index`, display `name` and `sha256` for `datasheets/N.pdf`. Read
 and verify the indexed member without extracting user-supplied paths.
 The SQLite payload contains the definition archive without the PDF.
 
+## Whole-library exchange version 3
+
+Use **Export Library…** for both exchange and [manual backup](../user-guide/driver-library.md#back-up-and-restore-a-library).
+New `.lssl` files require a version 3 reader. This version number is
+independent of SQLite schema 3. Individual `.lssd` and project `.lss`
+formats retain their own versions and validation rules.
+
+The outer ZIP stores uncompressed members. It never needs a database,
+project or file referenced by path. Its inventory uses zero-based indices.
+
+| Member | Required content |
+| --- | --- |
+| `manifest.json` | `format` = `LoudspeakerStudio Library`, `schema` = 3, `count` and ordered array `blocks` of SHA-256 digests |
+| `index/B.json` | Object with a `drivers` array for the next 500 drivers or the remaining final group |
+| `drivers/N.lssd` | One verified definition archive from the store, including embedded measurements, originals and photograph |
+| `datasheets/N.pdf` | Original PDF bytes when the index declares an attachment |
+
+Each index entry has `sha256` for the driver bytes and `pdf`, either null
+or an object with the original `name` and a separate `sha256`. Driver N
+is row N modulo 500 of block floor(N/500). An empty library has zero
+blocks. Each payload retains its UUID. Reject embedded PDFs inside these
+payloads, repeated UUIDs, unexpected members and incomplete blocks.
+Never extract a filename from the archive to the filesystem.
+
 ### Capacity and transfer
 
-The store allows 10,000 entries. Every exchange file is subject to the
-archive limits of 256 MiB overall, 64 MiB per member, 8 MiB per JSON file,
-8,192 members and 4,096 measurement records. Each photograph is limited to
-8 MiB, 16 million pixels and 10,000 pixels per edge in the UI. A collection
-may exceed one portable archive. A failed export preserves the destination.
-Use individual driver exports in that case. Large transfers run synchronously.
-Sixteen 16 MiB documents alone fill the entire byte budget before container
-overhead, measurements or photos. Keep the existing limit to bound memory
-and validation costs. For larger collections a future multipart format
-could use independently bounded volumes with one verified inventory and
-all-or-nothing import. Its compatibility and recovery policy remain open.
+The collection holds up to 10,000 drivers. The version 3 transport caps
+the outer file at 64 GiB, the directory at 2 MiB and the entry count at
+20,021. Allow ZIP64 offsets for large collections. Restrict each member
+to 256 MiB or less. Check sizes and the directory before constructing the
+ZIP entry list. The export preflight reserves a conservative 4 KiB per
+driver plus 4 KiB for overhead when comparing data sizes with the limit
+and free space.
+
+Apply the original archive limits independently to each driver and to
+legacy whole files. They include 256 MiB per archive, 64 MiB per member,
+8 MiB per JSON file, 250,000 counted delimiters, 8,192 members and 4,096
+measurement records. Each photograph is limited to 8 MiB, 16 million
+pixels and 10,000 pixels per edge in the UI. Each PDF is limited to 16 MiB.
+A library within the row limit can still exceed the byte or disk limits.
+
+The writer holds a consistent SQLite read snapshot, processes one driver
+and its attachment at a time and builds only one index block at a time.
+Write a sibling temporary file, flush and sync it, then independently read
+all records before atomic installation. A failure leaves the destination
+intact. Index metadata and ZIP directory storage scale with driver count.
+
+### Import and recovery
+
+Validate a selected file into a fresh temporary SQLite store before
+presenting counts and import modes. Use the validated snapshot even if
+the selected file changes afterwards. Recheck the staged inventory before
+transfer. Use one reserved write transaction on the personal store.
+
+- **Merge** checks capacity against the current collection, appends all
+  entries and assigns a new UUID on collision. Any error rolls back all
+  additions.
+- **Replace** first checks that the displayed index is still current after
+  staging. Require a second confirmation and recheck the exact set of
+  UUIDs, revisions and local generations under the writer lock. Abort on
+  any change, including a same-count replacement. First create one verified
+  sibling `drivers.sqlite3.v3-*.bak` using the migration backup procedure.
+  Only then delete the old rows and insert the validated records. Retain
+  the recovery copy if a later step fails. A failed transaction restores
+  the previous database. Follow [personal store recovery](#personal-store)
+  to recover a prior snapshot after a successful replacement.
+
+Every insertion gets a new generation and revision 1. This invalidates
+previously open editors even when the UUID and revision match. Project
+copies are independent. The disk estimate includes staging, the replacement
+backup and journal space. Concurrent disk use can still cause a write to
+fail. Cancellation is cooperative between records and backup batches.
+A completed commit or atomic file installation cannot be cancelled.
 
 ## Scientific boundaries
 

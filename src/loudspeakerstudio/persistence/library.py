@@ -1,5 +1,7 @@
 """Personal SQLite store and portable, explicitly versioned driver archives."""
 
+from __future__ import annotations
+
 import sqlite3
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import closing, contextmanager
@@ -7,12 +9,13 @@ from dataclasses import dataclass, replace
 from enum import Enum
 from io import BytesIO
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 from uuid import UUID, uuid4
 from zipfile import ZipFile
 
 from loudspeakerstudio.models import DriverDefinition
 
+from . import _library_archive as collection
 from . import _measurements
 from ._archive import (
     MAX_FILE,
@@ -26,12 +29,13 @@ from ._archive import (
     reading,
     sequence,
 )
+from ._library_archive import LIBRARY as LIBRARY
+from ._library_archive import LIMIT as LIMIT
+from ._library_archive import Progress, quiet
 from ._project import Measurement, definition_data, read_definitions
 from .datasheets import Datasheet, validate_filename
 
-LIMIT = 10000
 DRIVER = "LoudspeakerStudio Driver"
-LIBRARY = "LoudspeakerStudio Library"
 
 
 class LibraryConflict(PersistenceError):
@@ -80,7 +84,31 @@ def _write(z: Archive, items: Iterable[Record], kind: str) -> None:
     )
 
 
-def _records(path: Path | bytes, kind: str) -> Iterator[Record]:
+def _records(
+    path: Path | bytes, kind: str, progress: Progress = quiet
+) -> Iterator[Record]:
+    if kind == LIBRARY:
+        with collection.archive(path) as (a, count, blocks):
+            if count >= 0:
+                seen: set[UUID] = set()
+                for raw, pdf in collection.payloads(a, count, blocks, progress):
+                    driver = _stored_driver(raw)
+                    check(
+                        driver.definition_id not in seen, "Duplicate driver identifier."
+                    )
+                    seen.add(driver.definition_id)
+                    yield driver, pdf
+                return
+    yield from _legacy(path, kind, progress)
+
+
+def _stored_driver(raw: bytes) -> DriverDefinition:
+    ((driver, embedded),) = _legacy(raw, DRIVER, quiet)
+    check(embedded is None, "Unexpected embedded PDF in a library record.")
+    return driver
+
+
+def _legacy(path: Path | bytes, kind: str, progress: Progress) -> Iterator[Record]:
     """Consume to exhaustion within the import transaction, one PDF at a time."""
     with reading(path) as z:
         manifest = fields(
@@ -120,6 +148,7 @@ def _records(path: Path | bytes, kind: str) -> Iterator[Record]:
             )
             attachments[idx] = a
         for i, driver in enumerate(items):
+            progress("Checking drivers", i, len(items))
             if i in attachments:
                 a = attachments[i]
                 yield (
@@ -173,6 +202,8 @@ class Library:
     def __init__(
         self, path: Path, thumbnail: Callable[[bytes], bytes] | None = None
     ) -> None:
+        self.last_backup: Path | None = None
+        self._validated: frozenset[EntryKey] | None = None
         self.path = path
         self.thumbnail = thumbnail
         try:
@@ -196,14 +227,15 @@ class Library:
                 "classification,nominal,thumbnail,payload FROM drivers LIMIT 0"
             )
             if version in (1, 2):
-                self._backup(version)
+                self.last_backup = self._backup(version)
             if version < 3:
                 self._migrate(db)
             db.execute("SELECT generation FROM drivers LIMIT 0")
             db.execute("SELECT id,name,digest,content FROM datasheets LIMIT 0")
 
-    def _backup(self, version: int) -> None:
+    def _backup(self, version: int, progress: Progress = quiet) -> Path:
         """A separate reader sees the last commit under our reserved write lock."""
+        collection.space(self.path.parent, self.path.stat().st_size)
         with NamedTemporaryFile(
             dir=self.path.parent,
             prefix=self.path.name + f".v{version}-",
@@ -218,12 +250,21 @@ class Library:
                 ) as source,
                 closing(sqlite3.connect(backup)) as target,
             ):
-                source.backup(target)
-                check(
-                    target.execute("PRAGMA quick_check").fetchall() == [("ok",)]
-                    and target.execute("PRAGMA user_version").fetchone() == (version,),
-                    "The pre-migration backup could not be verified.",
+                source.backup(
+                    target,
+                    pages=256,
+                    progress=lambda _, left, total: progress(
+                        "Creating recovery backup", total - left, total
+                    ),
                 )
+                progress("Verifying recovery backup", 0, 0)
+                check(
+                    target.execute("PRAGMA integrity_check").fetchall() == [("ok",)]
+                    and not target.execute("PRAGMA foreign_key_check").fetchone()
+                    and target.execute("PRAGMA user_version").fetchone() == (version,),
+                    "The recovery backup could not be verified.",
+                )
+            return backup
         except (sqlite3.Error, PersistenceError, OSError):
             backup.unlink(missing_ok=True)
             raise
@@ -453,47 +494,160 @@ class Library:
             if result.rowcount != 1:
                 raise LibraryConflict()
 
-    def export(self, path: Path, entry: Entry | None = None) -> None:
-        """A consistent read snapshot, verified before atomic replacement."""
+    def export(
+        self, path: Path, entry: Entry | None = None, *, progress: Progress = quiet
+    ) -> None:
+        """Read a consistent snapshot and verify the closed temporary output."""
         check(
             path.resolve() != self.path.resolve(),
             "Cannot overwrite the library database.",
         )
-        kind = DRIVER if entry else LIBRARY
         with self._connection() as db:
-
-            def items() -> Iterator[Record]:
-                if entry:
-                    yield self._record(db, entry)
-                else:
-                    for key, data in db.execute(
-                        "SELECT id,payload FROM drivers ORDER BY id"
-                    ):
-                        driver = read_drivers(data, DRIVER)[0]
-                        check(
-                            str(driver.definition_id) == key, "Driver index mismatch."
-                        )
-                        yield driver, self._pdf(db, key)
-
-            install(
-                path,
-                lambda z: _write(z, items(), kind),
-                lambda temp: read_drivers(temp, kind),
+            if entry:
+                install(
+                    path,
+                    lambda z: _write(z, [self._record(db, entry)], DRIVER),
+                    lambda temp: read_drivers(temp, DRIVER),
+                )
+                return
+            count, size = db.execute(
+                "SELECT count(*),coalesce(sum(length(payload)+"
+                "coalesce(length(content),0)),0) "
+                "FROM drivers LEFT JOIN datasheets USING(id)"
+            ).fetchone()
+            check(
+                not db.execute("PRAGMA foreign_key_check").fetchone(),
+                "Orphaned library attachment.",
             )
 
-    def import_file(self, path: Path, kind: str) -> list[UUID]:
+            def items() -> Iterator[collection.Payload]:
+                for key, raw in db.execute(
+                    "SELECT id,payload FROM drivers ORDER BY id"
+                ):
+                    check(
+                        str(_stored_driver(raw).definition_id) == key,
+                        "Driver index mismatch.",
+                    )
+                    yield raw, self._pdf(db, key)
+
+            def verify(temp: Path) -> None:
+                actual = sum(1 for _ in _records(temp, LIBRARY, progress))
+                check(actual == count, "Incomplete library export.")
+                progress("Installing library", count, count)
+
+            collection.write_library(path, count, size, items(), verify, progress)
+
+    def import_file(
+        self, path: Path, kind: str, *, progress: Progress = quiet
+    ) -> list[UUID]:
         """Append only. Colliding identities receive a new UUID."""
-        items = _records(path, kind)
+        if kind == LIBRARY:
+            with TemporaryDirectory(dir=self.path.parent) as folder:
+                staged = self.stage(path, Path(folder), progress)
+                return self.apply_library(staged, progress=progress)
+        return self._append(path, kind, progress)
+
+    def _append(self, path: Path, kind: str, progress: Progress) -> list[UUID]:
         keys = []
         with self._connection(write=True) as db:
-            for driver, pdf in items:
+            for driver, pdf in _records(path, kind, progress):
                 if db.execute(
                     "SELECT 1 FROM drivers WHERE id=?", (str(driver.definition_id),)
                 ).fetchone():
-                    driver = replace(
-                        driver,
-                        definition_id=uuid4(),
-                    )
+                    driver = replace(driver, definition_id=uuid4())
                 self._save(db, driver, None, pdf)
                 keys.append(driver.definition_id)
+        return keys
+
+    def stage(self, path: Path, folder: Path, progress: Progress = quiet) -> Library:
+        """Validate every record in a fresh private directory before the mode prompt."""
+        try:
+            collection.space(folder, path.stat().st_size)
+        except OSError as exc:
+            raise PersistenceError("io", str(exc)) from exc
+        target = folder / "staging.sqlite3"
+        check(not target.exists(), "Use an empty staging directory.")
+        staged = Library(target, self.thumbnail)
+        staged._append(path, LIBRARY, progress)
+        staged._validated = staged.inventory()
+        return staged
+
+    def inventory(self) -> frozenset[EntryKey]:
+        with self._connection() as db:
+            return self._inventory(db)
+
+    @staticmethod
+    def _inventory(db: sqlite3.Connection) -> frozenset[EntryKey]:
+        return frozenset(db.execute("SELECT id,revision,generation FROM drivers"))
+
+    def apply_library(
+        self,
+        staged: Library,
+        *,
+        replace_existing: frozenset[EntryKey] | None = None,
+        progress: Progress = quiet,
+    ) -> list[UUID]:
+        """Publish staged rows atomically against the confirmed inventory."""
+        keys: list[UUID] = []
+        with staged._connection() as source, self._connection(write=True) as db:
+            checked = staged._validated
+            check(
+                checked is not None and checked == staged._inventory(source),
+                "The staged library changed. Import the original file again.",
+            )
+            count = source.execute("SELECT count(*) FROM drivers").fetchone()[0]
+            current = self._inventory(db)
+            progress("Preparing import", 0, count)
+            needed = staged.path.stat().st_size
+            if replace_existing is None:
+                check(
+                    len(current) + count <= LIMIT,
+                    "Merge would exceed 10,000 drivers. Remove entries first.",
+                )
+                collection.space(self.path.parent, needed)
+            else:
+                check(
+                    current == replace_existing,
+                    "The library changed. Reload and review the counts again.",
+                )
+                collection.space(
+                    self.path.parent, needed + 2 * self.path.stat().st_size
+                )
+                self.last_backup = self._backup(3, progress)
+                progress("Replacing drivers", 0, count)
+                db.execute("DELETE FROM drivers")
+
+            existing = (
+                {key for key, _, _ in current} if replace_existing is None else set()
+            )
+            for row in source.execute(
+                "SELECT id,manufacturer,model,classification,nominal,thumbnail,"
+                "payload FROM drivers ORDER BY rowid"
+            ):
+                progress("Importing drivers", len(keys), count)
+                key = row[0]
+                if key in existing:
+                    driver = replace(_stored_driver(row[-1]), definition_id=uuid4())
+                    self._save(db, driver, None, self._pdf(source, key))
+                    keys.append(driver.definition_id)
+                else:
+                    db.execute(
+                        "INSERT INTO drivers(id,manufacturer,model,classification,"
+                        "nominal,thumbnail,payload,revision,generation) "
+                        "VALUES(?,?,?,?,?,?,?,1,randomblob(16))",
+                        row,
+                    )
+                    attachment = source.execute(
+                        "SELECT id,name,digest,content FROM datasheets WHERE id=?",
+                        (key,),
+                    ).fetchone()
+                    if attachment:
+                        db.execute(
+                            "INSERT INTO datasheets(id,name,digest,content) "
+                            "VALUES(?,?,?,?)",
+                            attachment,
+                        )
+                    keys.append(UUID(key))
+            check(len(keys) == count, "Incomplete library import.")
+            progress("Finishing import", count, count)
         return keys
