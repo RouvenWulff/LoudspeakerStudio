@@ -69,12 +69,22 @@ class Preview:
         p.save()
         p.setWorldTransform(self.view.viewportTransform().inverted()[0], True)
         area = QRectF(self.view.viewport().rect()).adjusted(12, 9, -12, -9)
-        flags = int(Qt.TextFlag.TextWrapAnywhere | Qt.TextFlag.TextWordWrap)
-        bounds = p.boundingRect(area, flags, self.message)
+        text = self.view.feedback
+        # Cache just the current label. Constrain its width only when wrapping.
+        key = (self.message, area.width(), p.font(), self.view.logicalDpiY())
+        if key != self.view.feedback_key:
+            self.view.feedback_key = key
+            text.setText(self.message)
+            text.setTextWidth(-1)
+            text.prepare(p.worldTransform(), p.font())
+            if text.size().width() > area.width():
+                text.setTextWidth(area.width())
+                text.prepare(p.worldTransform(), p.font())
+        bounds = QRectF(QPointF(), text.size())
         bounds.moveBottomLeft(area.bottomLeft())
         p.fillRect(bounds.adjusted(-6, -3, 6, 3), QColor(self.theme.header))
         p.setPen(QColor(self.ink))
-        p.drawText(bounds, flags, self.message)
+        p.drawStaticText(bounds.topLeft(), text)
         p.restore()
 
     def guides(self, positions: list[Point], exclude: set[UUID]) -> None:
@@ -121,8 +131,10 @@ class Preview:
                 self.guides(positions, {owner} if self.view.moving else set())
         self.pen()
         prefix = "Keep connections · " if self.view.moving else ""
+        needs_driver = False
         if kind is m.DriverElement and self.view.tool and self.view.session:
             driver = component_fields.proposal(self.view.session.project)
+            needs_driver = driver is None
             name = (
                 driver_names(self.view.session.project, electrical=True)[
                     driver.driver_id
@@ -166,7 +178,7 @@ class Preview:
             if kind is None:
                 self.badge(prefix + "Place ground")
             elif kind is m.DriverElement:
-                self.badge(prefix + "Place driver")
+                self.badge(prefix + "Place driver", warning=needs_driver)
             else:
                 self.badge(prefix + "Place open · Right-click to rotate")
         transform = QTransform.fromTranslate(point[0] * GRID, point[1] * GRID)
@@ -266,6 +278,7 @@ class Preview:
 
     def draw(self) -> None:
         self.message = ""
+        self.view.offered = None
         self._draw()
         if self.view.failure:
             self.badge(self.view.failure, error=True)
@@ -317,13 +330,18 @@ class Preview:
                     self.ring(start)
                     self.badge("Move to draw a wire · Esc to cancel")
                     return
-                plan = wiring.wire_plan(
-                    self.canvas.grid,
-                    v.start,
-                    end if end is not None else point,
-                    v.via,
-                    open_start=v.open_start,
-                    open_end=end is None,
+                offer = v.suggestion(path) if end is None else None
+                plan = (
+                    offer.plan
+                    if offer
+                    else wiring.wire_plan(
+                        self.canvas.grid,
+                        v.start,
+                        end if end is not None else point,
+                        v.via,
+                        open_start=v.open_start,
+                        open_end=end is None,
+                    )
                 )
             except ValueError as exc:
                 self.color = QColor(self.theme.accent)
@@ -337,12 +355,24 @@ class Preview:
             self.pen(dashed=True)
             line(self.paint, path)
             self.pen()
+            if offer:
+                v.offered = offer
+                goal = self.canvas.anchors[offer.end][0]
+                self.pen(1.7)
+                line(self.paint, (point, goal))
+                self.ring(point)
+                self.pen(2.4)
+                radius = max(6.5, 6.5 / self.scale)
+                self.paint.drawEllipse(scene_point(goal), radius, radius)
+                self.pen()
             for target in plan.intermediate:
                 contact = self.canvas.anchors[target][0]
                 radius = max(6.0, 6.0 / self.scale)
                 self.paint.drawEllipse(scene_point(contact), radius, radius)
                 self.paint.drawPoint(scene_point(contact))
-            if end is not None:
+            if offer:
+                self.badge("Right-click or press Enter to complete connection")
+            elif end is not None:
                 self.ring(point)
                 self.badge("Click to connect · Esc to cancel")
             else:

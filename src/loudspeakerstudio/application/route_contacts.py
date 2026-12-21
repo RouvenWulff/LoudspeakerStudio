@@ -41,6 +41,9 @@ class Grid:
 
     def __init__(self, anchors: Anchors, layout: Layout, circuit: m.Circuit) -> None:
         self.anchors = anchors
+        self.route_count = len(layout.routes)
+        self.junction_count = len(layout.junctions)
+        self.node_count = len(circuit.nodes)
         self.at: dict[Point, list[Target]] = defaultdict(list)
         self.rows: dict[int, list[int]] = defaultdict(list)
         self.columns: dict[int, list[int]] = defaultdict(list)
@@ -131,7 +134,29 @@ class Grid:
                             break
         return tuple(result.values())
 
-    def _single(self, p: Point) -> Target:
+    def continuations(
+        self, previous: Point, point: Point
+    ) -> Iterable[tuple[Point, ...]]:
+        """Look ahead and to both sides. A second viable stop proves ambiguity."""
+        for axis, values in enumerate(
+            (self.rows.get(point[1], []), self.columns.get(point[0], []))
+        ):
+            for step in (-1, 1):
+                if (point[axis] - previous[axis]) * step < 0:
+                    continue
+                i = (
+                    bisect_left(values, point[axis]) - 1
+                    if step < 0
+                    else bisect_right(values, point[axis])
+                )
+                if 0 <= i < len(values):
+                    yield tuple(
+                        (values[j], point[1]) if axis == 0 else (point[0], values[j])
+                        for j in (i, i + step)
+                        if 0 <= j < len(values)
+                    )
+
+    def single(self, p: Point) -> Target:
         targets = self.at[p]
         if any(
             not (
@@ -177,7 +202,9 @@ class Grid:
                         f"Wire would bypass {conflicts[other]}. Route around it."
                     )
 
-    def plan(self, path: tuple[Point, ...], ends: Iterable[Key]) -> Plan:
+    def plan(
+        self, path: tuple[Point, ...], ends: Iterable[Key], *, inferred: bool = False
+    ) -> Plan:
         """Walk in drawing order. Count each bend on the incoming leg."""
         if len(path) < 2 or path[0] == path[-1]:
             raise ValueError("Choose a distinct destination.")
@@ -190,7 +217,7 @@ class Grid:
         spans: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
         for endpoint in visited:
             if endpoint in self.at:
-                self._single(endpoint)
+                self.single(endpoint)
 
         for index, (a, b) in enumerate(pairwise(path)):
             vertical = a[0] == b[0]
@@ -214,7 +241,7 @@ class Grid:
                         "Wire returns to a terminal. Choose a simpler route."
                     )
                 visited.add(p)
-                target = self._single(p)
+                target = self.single(p)
                 keys.add(self.key(target))
                 middle.append(target)
                 pieces.append(tuple(bends))
@@ -222,5 +249,6 @@ class Grid:
             if index < len(path) - 2 and b not in self.at:
                 bends.append(b)
         pieces.append(tuple(bends))
-        self._validate(keys, explicit, visited)
+        # A suggested end must never receive the manual shunt exception.
+        self._validate(keys, set() if inferred else explicit, visited)
         return Plan(tuple(middle), tuple(pieces))
