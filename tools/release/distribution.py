@@ -252,6 +252,21 @@ def link(path: Path, target: Path) -> None:
     path.symlink_to(os.path.relpath(target, path.parent), target_is_directory=True)
 
 
+def _switch_latest(temporary: Path, latest: Path) -> None:
+    """Windows cannot replace an existing directory link with MoveFileEx."""
+    if os.name != "nt" or not latest.is_symlink():
+        temporary.replace(latest)
+        return
+    previous = latest.with_name(f".previous-{uuid4().hex}")
+    latest.rename(previous)
+    try:
+        temporary.rename(latest)
+    except OSError:
+        previous.rename(latest)
+        raise
+    previous.unlink()
+
+
 def index(root: Path, bundle: Path, build: Build, status: str) -> Path:
     """Register a verified bundle without moving the acceptance package."""
     for category in (RELEASES, TESTS, EVIDENCE):
@@ -308,7 +323,7 @@ def index(root: Path, bundle: Path, build: Build, status: str) -> Path:
         if not latest.is_symlink() or not latest.samefile(package):
             temporary = root / f".latest-{uuid4().hex}"
             link(temporary, package)
-            temporary.replace(latest)
+            _switch_latest(temporary, latest)
     return folder
 
 

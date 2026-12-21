@@ -284,3 +284,24 @@ def test_original_manifest_and_local_guides(tmp_path: Path, target: Target) -> N
     with pytest.raises(ValueError, match="manifest entry"):
         dist.verify(tmp_path, "Acceptance", False)
     assert manifest.read_text() == original
+
+
+def test_windows_directory_link_rollback(root: Path) -> None:
+    old = root / "original"
+    new = root / "verified"
+    old.mkdir()
+    new.mkdir()
+    latest = root / dist.LATEST
+    dist.link(latest, old)
+    pending = root / ".incoming"
+    with patch.object(dist, "os") as platform:
+        platform.name = "nt"
+        with pytest.raises(FileNotFoundError):
+            dist._switch_latest(pending, latest)
+        assert latest.samefile(old)
+    dist.link(pending, new)
+    with patch.object(dist, "os") as platform:
+        platform.name = "nt"
+        dist._switch_latest(pending, latest)
+    assert latest.samefile(new)
+    assert old.is_dir() and not list(root.glob(".previous-*"))
