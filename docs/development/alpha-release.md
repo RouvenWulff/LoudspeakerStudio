@@ -46,8 +46,11 @@ PYD and license under licenses/. The nine additional driver SVGs each
 have a separate mandatory path and digest, normalizing CRLF. For Q02 the
 expected inventory is the public Alpha 4 ZIP (324 files), these nine SVGs
 and two SQLite files under app/_internal. The reviewed _sqlite3.pyd and
-sqlite3.dll come from the [CPython 3.13.17 x64 embeddable distribution](https://www.python.org/downloads/release/python-31317/)
-with SHA-256 `9e35319bffedab8b36ad44d8f377cb4f1733bcec257a0b6d04d94f01486ddb38`.
+sqlite3.dll match lib.msi in the [CPython 3.13.17 Windows x64 installer](https://www.python.org/downloads/release/python-31317/)
+with installer SHA-256 `5da012101ba2e17113a9a1cd901e9ce1441086f2b7ecb5de06ec94163899a190`.
+The embeddable ZIP has a different SQLite DLL. The [first successful
+installation run](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/50780255172)
+confirmed the paths and the two installed Python binaries.
 Verify all 335 paths and native and license fingerprints against the actual
 ZIP before acceptance. Review any differences before changing the lock.
 
