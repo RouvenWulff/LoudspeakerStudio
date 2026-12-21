@@ -75,6 +75,26 @@ reset write or remove these preferences. This covers Crossover width, all
 three Drivers columns and the Measurements plot/inventory split. The
 expanded properties height remains a separate logical-pixel preference.
 
+`DriverColumns` uses the existing `workspace/drivers` key for both tabs.
+It translates the same three widths to one Project Drivers splitter or
+two nested Library splitters, accounting for both handles. Defaults are
+20%, 35% and 45%. Compare uses the current list width and both remaining
+columns. The compact vertical split is temporary. Neither temporary layout
+writes the three widths. Resetting either Drivers tab resets the shared
+horizontal preference.
+
+`MeasurementRows` shares `workspace/measurements` across both tabs.
+The default plot pair uses 70% of the available height. Respect the
+Project Drivers inventory minimum in both views. The common inventory
+fills the column width. Both tables reserve the native scrollbar width
+even when all rows fit, keeping the trailing columns aligned. Only the
+Library adds a separate scroll area for the permanently open details
+below its shorter list. Changing the measurement origin can change the
+scroll range without moving the plots. In compact mode, align the measurement panel
+with the viewport at the bottom of the outer scroll range. Compare has
+a separate splitter and never writes this preference. Reset in either
+Drivers tab restores both shared preferences.
+
 `ProjectSession.add_driver()` and `duplicate_driver(driver_id)` return the
 new project driver UUID for selection. A duplicate receives a new definition
 UUID and shares immutable measurement objects and initial settings. Its
@@ -300,13 +320,19 @@ Drivers uses one native tab bar over the existing page stack. Project Drivers
 retains its three-column splitter. The [Library view](../user-guide/driver-library.md)
 and its SQLite store are created on first request and reused. Its filters,
 selection, scroll positions and draft are independent of project history.
+The displayed UUID is independent of the filtered row index. Filtering
+updates only the in-memory list under a signal blocker. No matching row
+leaves the list unselected. A deliberate selection still resolves the draft
+before loading a different record.
 The shared `DriverMeasurements` editor uses a private single-driver session
 for Library imports. Both measurement diagrams stay visible. A change to the
-impedance inventory preserves the last acoustic plane and its provenance.
+impedance inventory preserves the last acoustic plane. In the regular
+Library view, origins appear in the open Measurement Details section.
+Only Compare adds per-driver provenance and notices below the plots.
 The Library splits the list from a second splitter containing properties
-and measurements. This splitter turns vertical on narrow windows. Only
-the inventory and details scroll inside Measurements. Compare hides the
-measurement column and fills the available width with two resizable plots
+and measurements. This splitter turns vertical on narrow windows.
+Inside Measurements, the file list and details scroll independently.
+Compare hides the measurement column and uses the full width for two plots
 or the parameter table. It searches the in-memory index and reuses the
 selected second definition until the selection or collection changes.
 These views draw original samples without subscribing to simulation updates.

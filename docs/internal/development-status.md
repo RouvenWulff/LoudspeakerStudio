@@ -23,24 +23,26 @@ session and the [roadmap](roadmap.md) for what follows.
   now includes compatible mirrored and partial results. The 500 ms rule
   affects only the pending label. Inspection and export must use current data.
 
+## Accepted development work
+
+After the 7.9-A audit the maintainer completed manual acceptance of
+7.9-B1 [electrical reuse](../science/live-spatial.md#cache-ownership)
+and 7.9-B2 [incremental schematic updates](../development/architecture.md).
+Phases 7.9-B3 through B8 remain deferred.
+
+The maintainer also completed functional and visual acceptance of the
+[personal Driver Library](../user-guide/driver-library.md) from Phase 8.1
+through 8.1.4. This covers independent project copies, measurement metadata,
+[SQLite migration and PDF exchange](../development/driver-library.md),
+[portable projects](../development/project-format.md#schema-6), comparison
+and the aligned Drivers views. The public Alpha 4 build and application
+version are unchanged.
+
 ## Open work
 
-Triage data loss, incorrect results and crashes first. The 7.9-A audit
-is complete. Local 7.9-B1 [electrical reuse](../science/live-spatial.md#cache-ownership)
-and 7.9-B2 [schematic updates](../development/architecture.md) passed
-manual acceptance. Preserve both changes and their tests. Phases 7.9-B3
-through B8 are postponed. Detailed evidence stays in the research archive.
-
-The maintainer accepted the 8.1 technical foundation. The local
-[Driver Library](../user-guide/driver-library.md) refinements in 8.1.1
-and 8.1.2 await functional and visual acceptance. Check the three columns,
-compact fallback, independent comparison messages, fixed illustration
-and discard confirmation using the [checklist](../user-guide/driver-library.md#manual-acceptance).
-Review the
-[SQLite upgrade and PDF exchange](../development/driver-library.md) and
-[project overwrite warning](../development/project-format.md#schema-6).
-The public Alpha 4 build and application version are unchanged. The installer
-and optional updates are scheduled after acceptance, before 8.2.
+Triage data loss, incorrect results and crashes first. The approved
+[Windows installer and optional updates](roadmap.md#approved-sequence)
+milestone remains scheduled before Enclosure 8.2.
 
 Windows 10 remains unverified. Linux CI is paused. Native checks on other
 systems, transfer of real projects between machines, long-session memory

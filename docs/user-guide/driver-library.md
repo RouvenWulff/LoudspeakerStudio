@@ -6,7 +6,11 @@ underlined. In the Library, search on the left, edit **Driver Properties**
 in the middle and review **Measurements** on the right. Drag the dividers
 to resize the columns. In a narrow window, scroll down beside the list
 to reach Measurements below Driver Properties. Resizing keeps your draft,
-selection and measurement view.
+selection and measurement view. Both Drivers tabs share column widths and
+the divider between the diagrams and file management. Adjust either view
+and the application remembers the proportions on this computer. Compare
+has its own diagram divider. **View → Reset Workspace Layout** restores
+the shared defaults from either Drivers tab.
 You can open the Library before loading a project. It starts empty on each
 computer and works offline. Switching tabs keeps the current project,
 independent selections, search, filters and detail view. Changing tabs
@@ -41,14 +45,20 @@ for use with the earlier build. See [storage and recovery](../development/driver
    **Discard Changes** to restore the saved entry or abandon a new one.
    Cancel, Escape and closing the confirmation keep the entire draft.
    When leaving an edited entry, the Save, Discard or Cancel prompt
-   resolves the draft in one step. Filtering resumes after saving or
-   discarding. The toolbar also offers duplicate, confirmed deletion and
-   reload. Project Undo cannot restore a deleted library entry.
+   resolves the draft in one step. The toolbar also offers duplicate,
+   confirmed deletion and reload. Project Undo cannot restore a deleted
+   library entry.
 
 Search by part of a name, classification or nominal impedance. Combine
 manufacturer and classification filters. Sort by manufacturer, model,
 classification or impedance. Duplicate names have a numbered suffix.
-Switching workspaces keeps your collection view in the running application.
+Search and filters affect only the list. When it shows **No drivers found.**,
+continue typing or use Backspace. Adjust the filters with **All brands**
+and **All categories**. Your current entry stays open and editable even
+when hidden. Save, Discard and Add to Project still refer to that entry.
+List actions such as Duplicate and Delete become available again when
+the saved entry is visible and has no pending changes. Selecting another
+result explicitly opens it after any pending edits are resolved.
 
 ## Datasheets
 
@@ -67,16 +77,21 @@ The application never follows these references automatically.
 
 ## Review and compare
 
-**General & TSP** and **Mechanical** share the same two diagrams.
-Frequency Response and Impedance each show the available measurement
-origin. Scroll the inventory below the diagrams to reach the details.
-
-In **Measurements** select Horizontal, Vertical or Impedance for the usual
+**General & TSP** and **Mechanical** share Frequency Response and Impedance.
+Select Horizontal, Vertical or Impedance for the usual
 [import review](measurement-import.md). Selecting Impedance keeps the last
-acoustic plane visible. Expand **Measurement Details** to edit the active
-dataset. A traced curve can come from a custom baffle. In front view, measure
-X rightwards and Y downwards from the top left. The notes supply no phase,
-calibration or automatic correction.
+acoustic plane visible.
+
+**Measurement Details** stays open below the file list. The list shares
+its space with the details so both plots stay aligned with Project Drivers.
+Scroll within Measurement Details to reach additional fields. Setup and Data
+source are optional for each dataset.
+Horizontal and vertical responses also support distance. Choose **Custom
+Baffle** to enter width, height and driver position. Measure X rightwards
+and Y downwards from the top left in front view. Switching setups keeps
+hidden values. Existing axis and source notes survive edits and exchange.
+**Source remarks** remains available under General & TSP. The diagrams
+use the original samples without applying corrections.
 
 In **Compare**, A is the driver selected in the collection. Search for B
 by manufacturer, model or classification. Open the list with the arrow,
@@ -145,7 +160,24 @@ confirmation. Opening a project alone never upgrades it.
 - [ ] Attach a trusted test PDF and URL, save, move the original file and
       restart. Check external opening, replacement, cancellation and removal.
 - [ ] Import measured curves. Check both diagrams, change planes and switch
-      to Impedance. Verify each provenance line and the last acoustic plane.
+      to Impedance. Check the last acoustic plane and that only Compare
+      shows origin lines below its diagrams. Switch between Custom Baffle
+      and other setups and verify that the hidden dimensions return.
+- [ ] Drag the column dividers and the divider above the measurement
+      files in each Drivers tab. Switch tabs, enter Compare, resize to a
+      narrow window and restart. Check the shared widths and plot heights.
+      In compact mode, scroll down to bring the measurement panel into view.
+      Change setup and scroll Measurement Details. Both plots should stay put.
+- [ ] Switch Drivers tabs in both themes. Check that the square list buttons
+      and keyboard focus outlines align with the adjacent headings. Try a
+      narrow window and open both Library menus.
+- [ ] In the three-column layout compare Horizontal, Vertical and Impedance
+      with empty and populated lists. Check tabs, underline, buttons, status
+      and file columns with and without scrollbars. Drag the dividers and
+      switch views again. Shared controls should stay aligned.
+- [ ] Type until no drivers match. Use Backspace, combine filters and clear
+      them. Check keyboard focus, draft, diagrams and restored list selection.
+      Select another result and cancel the unsaved changes prompt.
 - [ ] Search for a second driver with the keyboard. Check duplicate names,
       missing matches, common and missing angles, units and impedance.
 - [ ] Check search, sorting, filters, keyboard selection and canceling a

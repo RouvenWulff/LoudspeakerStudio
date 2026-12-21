@@ -136,8 +136,11 @@ No missing value is derived. Nominal impedance never supplies a complex load.
 
 TSP origin is independent of the three descriptive measurement records.
 Each can hold setup, source, dimensions, signed X/Y coordinates, distance,
-axis and remarks. Use the front view, top-left origin, positive right and
-down. A standard baffle label implies no dimensions. These annotations do
+axis and remarks. The Library edits each record by replacing only its
+exposed fields. Retain the stored axis, notes and any legacy impedance
+geometry. Show distance for acoustic datasets and expose dimensions and
+coordinates only for Custom Baffle. Keep those drafts when switching
+setups. Use the front view, top-left origin, positive right and down. A standard baffle label implies no dimensions. These annotations do
 not set recording calibration, time reference, phase, level, target distance,
 symmetry or diffraction. Comparison overlays common measured directions on
 each original frequency grid. It neither aligns reference levels nor fills gaps.

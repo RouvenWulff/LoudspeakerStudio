@@ -6,9 +6,9 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
-Check [Phase 8.1.2](../user-guide/driver-library.md#manual-acceptance) on the
-target desktop. Verify archive transfer between machines separately. Keep
-the accepted local B1/B2 changes intact and defer 7.9-B3 through B8.
+Manual acceptance is complete for 7.9-B1/B2 and
+[8.1 through 8.1.4](../user-guide/driver-library.md#manual-acceptance).
+Defer 7.9-B3 through B8. Verify archive transfer between machines separately.
 Verify database backup and restore, PDF opening with the installed viewer
 and the project format prompt on each target platform. Resolve installer
 tooling and signing during the [distribution milestone](roadmap.md#approved-sequence).

@@ -31,7 +31,6 @@ from loudspeakerstudio.application.library_fields import (
 from loudspeakerstudio.models import DriverDefinition, ThieleSmallParameters
 from loudspeakerstudio.models.specifications import (
     DATASETS,
-    MeasurementDetails,
     Origin,
     Setup,
     Source,
@@ -142,42 +141,53 @@ class Form(QWidget):
         self.details = QWidget()
         dl = QVBoxLayout(self.details)
         dl.setContentsMargins(0, 0, 0, 0)
-        self.toggle = QPushButton("Measurement Details")
-        dl.addWidget(self.toggle)
-        self.content = QWidget()
-        dl.addWidget(self.content)
-        self._collapse(self.toggle, self.content)
+        dl.setSpacing(4)
+        dl.addWidget(label("Measurement Details", "driverSection"))
         self.groups: list[QWidget] = []
         self.setups: list[Dropdown] = []
         self.sources: list[Dropdown] = []
-        groups = QVBoxLayout(self.content)
-        groups.setContentsMargins(0, 0, 0, 0)
+        self.baffles: list[QWidget] = []
         for key in DATASETS:
             page = QWidget()
             self.groups.append(page)
-            groups.addWidget(page)
+            dl.addWidget(page)
             grid = QGridLayout(page)
+            grid.setContentsMargins(0, 0, 0, 0)
+            grid.setVerticalSpacing(4)
+            grid.setColumnStretch(1, 1)
+            grid.setColumnStretch(4, 1)
             setup = combo("Measurement setup", list(Setup))
             self.setups.append(setup)
             self._pair(grid, 0, "Setup", setup)
             source_box = combo("Measurement source", list(Source))
             self.sources.append(source_box)
             self._pair(grid, 1, "Data source", source_box)
-            for i, f in enumerate(GEOMETRY, 2):
-                self._number(grid, i, f, key)
-            self._field(grid, 7, key + "axis", "Mic / axis")
-            self._field(grid, 8, key + "notes", "Source notes", wide=True)
-            help_text = label(
-                "Descriptive only · Front view, origin at top left. "
-                "X right, Y down. No automatic corrections.",
-                "driverHint",
-            )
-            help_text.setWordWrap(True)
-            grid.addWidget(help_text, 5, 0, 1, 6)
+            if key == "impedance":
+                continue
+            self._number(grid, 2, GEOMETRY[-1], key)
+            baffle = QWidget()
+            self.baffles.append(baffle)
+            grid.addWidget(baffle, 2, 0, 1, 6)
+            dims = QGridLayout(baffle)
+            dims.setContentsMargins(0, 0, 0, 0)
+            dims.setVerticalSpacing(4)
+            dims.setColumnStretch(1, 1)
+            dims.setColumnStretch(4, 1)
+            for i, field in enumerate(GEOMETRY[:-1]):
+                self._number(dims, i, field, key)
+            baffle.setToolTip("Front view from top left. X right, Y down.")
+            setup.currentTextChanged.connect(self._baffle_visibility)
+        self.unassigned = label("No measurement plane assigned.", "driverHint")
+        dl.addWidget(self.unassigned)
+        self._baffle_visibility()
         self.dataset(0)
 
+    def _baffle_visibility(self) -> None:
+        for index, panel in enumerate(self.baffles):
+            panel.setVisible(self.setups[index].currentText() == Setup.CUSTOM.value)
+
     def dataset(self, index: int) -> None:
-        self.details.setVisible(0 <= index < len(DATASETS))
+        self.unassigned.setVisible(index >= len(DATASETS))
         for i, page in enumerate(self.groups):
             page.setVisible(i == index)
 
@@ -190,18 +200,15 @@ class Form(QWidget):
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
         self.sources_panel.apply_theme(theme)
-        for button in (self.notes_toggle, self.toggle):
-            button.setStyleSheet(
-                f"QPushButton {{text-align:left;background:{theme.header};"
-                " padding:5px;}"
-            )
+        self.notes_toggle.setStyleSheet(
+            f"QPushButton {{text-align:left;background:{theme.header}; padding:5px;}}"
+        )
         self._arrows()
 
     def _arrows(self) -> None:
-        for button in (self.notes_toggle, self.toggle):
-            button.setIcon(
-                symbol("down" if button.isChecked() else "right", self.theme)
-            )
+        self.notes_toggle.setIcon(
+            symbol("down" if self.notes_toggle.isChecked() else "right", self.theme)
+        )
 
     def _section(self, layout: QVBoxLayout, title: str) -> QGridLayout:
         layout.addWidget(label(title, "driverSection"))
@@ -321,10 +328,9 @@ class Form(QWidget):
             details = getattr(s, key)
             self.setups[i].setCurrentText(details.setup.value)
             self.sources[i].setCurrentText(details.source.value)
-            for f in GEOMETRY:
-                self.lines[key + f.key].setText(f.display(getattr(details, f.key)))
-            for name in ("notes", "axis"):
-                self.lines[key + name].setText(getattr(details, name))
+            if key != "impedance":
+                for f in GEOMETRY:
+                    self.lines[key + f.key].setText(f.display(getattr(details, f.key)))
         self.loading = False
 
     def _parse(
@@ -342,12 +348,12 @@ class Form(QWidget):
         ts = self._parse(PARAMETERS)
         spec = self._parse((NOMINAL, *LIMITS[:2], LIMITS[-1], *MECHANICAL))
         for i, key in enumerate(DATASETS):
-            spec[key] = MeasurementDetails(
+            # Preserve legacy axis, notes and any electrical geometry verbatim.
+            spec[key] = replace(
+                getattr(d.specifications, key),
                 setup=Setup(self.setups[i].currentText()),
                 source=Source(self.sources[i].currentText()),
-                axis=self.lines[key + "axis"].text(),
-                notes=self.lines[key + "notes"].text(),
-                **self._parse(GEOMETRY, key),
+                **(self._parse(GEOMETRY, key) if key != "impedance" else {}),
             )
         reference, url = self.sources_panel.references()
         s = replace(

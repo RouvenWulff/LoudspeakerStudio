@@ -7,13 +7,15 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from PySide6.QtCore import (
+    QEvent,
+    QObject,
     QSignalBlocker,
     QSize,
     QStandardPaths,
     Qt,
     Signal,
 )
-from PySide6.QtGui import QIcon, QResizeEvent
+from PySide6.QtGui import QIcon, QResizeEvent, QShowEvent
 from PySide6.QtWidgets import (
     QDialog,
     QFileDialog,
@@ -43,7 +45,6 @@ from loudspeakerstudio.persistence.library import DRIVER, LIBRARY, Entry, Librar
 
 from .appearance import (
     HANDLE_WIDTH,
-    ICON_SIZE,
     Theme,
     header_height,
     symbol,
@@ -51,11 +52,13 @@ from .appearance import (
 )
 from .driver_images import picture
 from .driver_measurements import DriverMeasurements, tab_style
+from .driver_toolbar import DriverToolbar, column_heading
 from .drivers import driver_style
 from .dropdown import Dropdown
-from .library_form import Form, combo, label, scrolling
+from .library_form import Form, combo, label
 from .library_list import Thumbnails, add_row, display_names
 from .library_plots import Comparison, title
+from .workspace_sizes import DriverColumns
 
 
 def database_path() -> Path:
@@ -67,6 +70,26 @@ def database_path() -> Path:
             "library", "No local application data location available."
         )
     return Path(location) / "Driver Library" / "drivers.sqlite3"
+
+
+class MeasurementDetailsScroll(QScrollArea):
+    """Let details take their natural height or scroll below the shared inventory."""
+
+    def __init__(self, details: QWidget) -> None:
+        super().__init__()
+        self.setFrameShape(QFrame.Shape.NoFrame)
+        self.setWidgetResizable(True)
+        self.setMinimumHeight(header_height())
+        self.setWidget(details)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.LayoutRequest and watched is self.widget():
+            self.updateGeometry()
+        return super().eventFilter(watched, event)
+
+    def sizeHint(self) -> QSize:
+        details = self.widget()
+        return details.sizeHint() if details else super().sizeHint()
 
 
 class DetailArea(QScrollArea):
@@ -83,11 +106,10 @@ class DetailArea(QScrollArea):
         self.compact = False
         self.comparing = False
         self.columns.splitterMoved.connect(self._remember)
-        self.wide_sizes: list[int] = []
-        self.stacked_sizes: list[int] = []
+        self.reset_sizes()
 
     def reset_sizes(self) -> None:
-        self.wide_sizes = [700, 860]
+        self.wide_sizes = [700, 900]
         self.stacked_sizes = [430, 560]
         if not self.comparing:
             self.columns.setSizes(
@@ -106,9 +128,11 @@ class DetailArea(QScrollArea):
 
     def arrange(self, comparing: bool) -> None:
         compact = not comparing and self.width() < max(
-            890, 50 * self.fontMetrics().height()
+            2 * DriverColumns.PANEL_MIN + HANDLE_WIDTH, 46 * self.fontMetrics().height()
         )
-        if (compact, comparing) == (self.compact, self.comparing):
+        if (compact, comparing) == (self.compact, self.comparing) and (
+            not compact or self.stacked_sizes[1] == self.viewport().height()
+        ):
             return
         split = self.columns
         self.compact, self.comparing = compact, comparing
@@ -118,9 +142,19 @@ class DetailArea(QScrollArea):
         split.setOrientation(
             Qt.Orientation.Vertical if compact else Qt.Orientation.Horizontal
         )
-        split.setMinimumHeight(
-            max(996, 54 * self.fontMetrics().height()) if compact else 0
-        )
+        # At the bottom of the compact view the measurement panel occupies
+        # the same viewport as Project Drivers, including its heading.
+        if compact:
+            height = self.viewport().height()
+            panel.setMinimumHeight(height)
+            properties = split.widget(0)
+            assert properties
+            top = max(self.stacked_sizes[0], properties.minimumSizeHint().height())
+            self.stacked_sizes = [top, height]
+            split.setMinimumHeight(top + split.handleWidth() + height)
+        else:
+            panel.setMinimumHeight(0)
+            split.setMinimumHeight(0)
         if not comparing:
             split.setSizes(self.stacked_sizes if compact else self.wide_sizes)
 
@@ -131,13 +165,20 @@ class DriverLibrary(QSplitter):
     requested = Signal(object)
 
     def __init__(
-        self, store: Library, theme: Theme, *, project_available: bool = False
+        self,
+        store: Library,
+        theme: Theme,
+        *,
+        project_available: bool = False,
+        columns: DriverColumns | None = None,
     ) -> None:
         super().__init__(Qt.Orientation.Horizontal)
         self.store = store
+        self.columns = columns
         self.setChildrenCollapsible(False)
         self.setHandleWidth(HANDLE_WIDTH)
         self.entry: Entry | None = None
+        self.previous: UUID | None = None
         self.draft = DriverDefinition()
         self.dirty = False
         self.entries: list[Entry] = []
@@ -146,26 +187,69 @@ class DriverLibrary(QSplitter):
         self._detail(project_available)
         self.apply_theme(theme)
         self.reload()
-        self.reset_layout()
+        self.setSizes([400, 1600])
+        self.splitterMoved.connect(self._remember_widths)
+        self.detail.columns.splitterMoved.connect(self._remember_widths)
 
     def reset_layout(self) -> None:
-        self.setSizes([440, 1560])
         self.detail.reset_sizes()
+        if self.columns:
+            self.columns.reset()
+            self._restore_widths()
+        else:
+            self.setSizes([400, 1600])
+
+    def _remember_widths(self) -> None:
+        if not self.columns or self.detail.compact or self.detail.comparing:
+            return
+        left, remaining = self.sizes()
+        if remaining < 2 * DriverColumns.PANEL_MIN + self.handleWidth():
+            return
+        if self.stack.currentIndex():
+            middle, right = self.detail.columns.sizes()
+        else:
+            # The genuine empty library still has a resizable list.
+            _, a, b = self.columns.widths(self.width())
+            span = remaining - self.handleWidth()
+            middle = round(span * a / (a + b))
+            right = span - middle
+        self.detail.wide_sizes = [middle, right]
+        self.columns.remember((left, middle, right))
+
+    def _restore_widths(self) -> None:
+        if not self.columns or self.width() < self.minimumSizeHint().width():
+            return
+        left, middle, right = self.columns.widths(self.width())
+        outer = [left, middle + right + self.handleWidth()]
+        if outer != self.sizes():
+            self.setSizes(outer)
+        detail = self.detail
+        detail.wide_sizes = [middle, right]
+        if (
+            not detail.compact
+            and not detail.comparing
+            and detail.columns.sizes() != detail.wide_sizes
+        ):
+            detail.columns.setSizes(detail.wide_sizes)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if event.size().width() != event.oldSize().width():
+            self._restore_widths()
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        self._restore_widths()
 
     def _collection(self) -> None:
         pane = QWidget()
-        pane.setMinimumWidth(254)
+        pane.setMinimumWidth(DriverToolbar.library_width())
         self.addWidget(pane)
         outer = QVBoxLayout(pane)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
-        self.heading = label("Driver Library", "driverHeader")
-        self.heading.setFixedHeight(header_height())
-        outer.addWidget(self.heading)
-        row = QHBoxLayout()
-        row.setContentsMargins(6, 5, 6, 5)
-        row.setSpacing(2)
-        outer.addLayout(row)
+        toolbar = DriverToolbar("Driver Library toolbar")
+        outer.addWidget(toolbar)
         for key, text, slot in (
             ("new", "New Driver", self.create_driver),
             ("rename", "Edit Driver", self.edit),
@@ -175,16 +259,8 @@ class DriverLibrary(QSplitter):
             ("export", "Export", None),
             ("restore", "Reload Library", self.reload_requested),
         ):
-            button = QToolButton()
-            button.setAccessibleName(text)
-            button.setToolTip(text)
-            button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
-            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-            button.setFixedSize(
-                header_height() + (8 if slot is None else 0), header_height()
-            )
+            button = toolbar.add_button(text, menu=slot is None)
             self.buttons[key] = button
-            row.addWidget(button)
             if slot is None:
                 menu = QMenu(button)
                 for whole, caption in ((False, "Driver"), (True, "Complete Library")):
@@ -198,9 +274,9 @@ class DriverLibrary(QSplitter):
                 button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
             else:
                 button.clicked.connect(slot)
-        row.addStretch()
+        toolbar.row.addStretch()
         filters = QVBoxLayout()
-        filters.setContentsMargins(8, 0, 8, 7)
+        filters.setContentsMargins(8, 5, 8, 7)
         outer.addLayout(filters)
         self.search = QLineEdit()
         self.search.setClearButtonEnabled(True)
@@ -231,8 +307,14 @@ class DriverLibrary(QSplitter):
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setUniformItemSizes(True)
         self.list.setAccessibleName("Library drivers")
+        self.no_matches = label("No drivers found.", "driverHint")
+        self.no_matches.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.no_matches.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        message = QVBoxLayout(self.list.viewport())
+        message.addWidget(self.no_matches, 0, Qt.AlignmentFlag.AlignTop)
+        message.addStretch()
         outer.addWidget(self.list, 1)
-        self.list.currentItemChanged.connect(self._selection)
+        self.list.itemSelectionChanged.connect(self._selection)
         self.list.itemDoubleClicked.connect(self.edit)
         self.search.textChanged.connect(self.filter)
         for box in (self.brand, self.category, self.order):
@@ -251,14 +333,12 @@ class DriverLibrary(QSplitter):
 
         def panel(caption: str) -> QVBoxLayout:
             pane = QWidget()
-            pane.setMinimumWidth(410)
+            pane.setMinimumWidth(DriverColumns.PANEL_MIN)
             self.detail.columns.addWidget(pane)
             column = QVBoxLayout(pane)
             column.setContentsMargins(0, 0, 0, 0)
             column.setSpacing(0)
-            heading = label(caption, "driverHeader")
-            heading.setFixedHeight(header_height())
-            column.addWidget(heading)
+            column.addWidget(column_heading(caption))
             return column
 
         layout = panel("Driver Properties")
@@ -313,14 +393,19 @@ class DriverLibrary(QSplitter):
         measurements.addWidget(self.measurements, 1)
         self.measurements.pages[0].mirror_label.hide()
         self.measurements.pages[0].symmetry.hide()
-        # Scroll only the inventory and details, keeping both plots in view.
-        self.measurement_scroll, box = scrolling()
-        box.setContentsMargins(5, 0, 5, 4)
-        self.measurement_scroll.setMinimumHeight(5 * header_height() + 50)
-        self.measurements.splitter.addWidget(self.measurement_scroll)
+        # Match the project inventory edge to edge. Only the library-specific
+        # details may consume space for their own margins and scroll bar.
+        lower = QWidget()
+        lower.setMinimumHeight(5 * header_height() + 16)
+        box = QVBoxLayout(lower)
+        box.setContentsMargins(0, 0, 0, 0)
+        box.setSpacing(0)
+        self.measurements.splitter.addWidget(lower)
         box.addWidget(self.measurements.tabs, 1)
-        box.addWidget(self.form.details)
-        self.measurements.splitter.setSizes([320, 190])
+        self.form.details.setContentsMargins(5, 6, 5, 4)
+        self.measurement_scroll = MeasurementDetailsScroll(self.form.details)
+        box.addWidget(self.measurement_scroll)
+        self.measurements.splitter.setSizes([700, 300])
         self.measurements.tabs.currentChanged.connect(self._dataset)
         self.measurements.changed.connect(self._measurements_changed)
         self.measurements.rejected.connect(self._error)
@@ -378,20 +463,32 @@ class DriverLibrary(QSplitter):
                 box.clear()
                 box.addItems([first, *sorted(options, key=str.casefold)])
                 box.setCurrentText(previous)
-        # Keep the current view when the saved entry still matches it.
-        if selected and not any(e.id == selected for e in self._filtered()):
-            with (
-                QSignalBlocker(self.search),
-                QSignalBlocker(self.brand),
-                QSignalBlocker(self.category),
-            ):
-                self.search.clear()
-                self.brand.setCurrentIndex(0)
-                self.category.setCurrentIndex(0)
-        self._filter(selected or (self.entry.id if self.entry else None), force=True)
+        selected = selected or (self.entry.id if self.entry else None)
+        current = next((e for e in entries if e.id == selected), None)
+        items = self._rows()
+        available = items or entries
+        self._load(current or (available[0] if available else None))
+        self._select_displayed()
+        if not entries:
+            self.empty.setText(
+                "Your library is empty. Use + to create a driver or "
+                "import a driver file."
+            )
 
     def filter(self) -> None:
-        self._filter(self.entry.id if self.entry else None)
+        self._rows()
+        self._select_displayed()
+
+    def _select_displayed(self) -> None:
+        with QSignalBlocker(self.list):
+            row = self.rows.get(self.entry.id, -1) if self.entry else -1
+            self.list.setCurrentRow(row)
+            if row >= 0 and self.dirty:
+                self.list.item(row).setIcon(self.image.icon())
+        # List commands must never look as though they affect another match.
+        for key in ("duplicate", "delete", "rename"):
+            self.buttons[key].setEnabled(row >= 0 and not self.dirty)
+        self.export_one.setEnabled(row >= 0)
 
     def _filtered(self) -> list[Entry]:
         text = self.search.text().strip().casefold()
@@ -405,7 +502,7 @@ class DriverLibrary(QSplitter):
             and text in f"{e.title} {e.classification} {e.nominal or ''}".casefold()
         ]
 
-    def _filter(self, selected: UUID | None, *, force: bool = False) -> None:
+    def _rows(self) -> list[Entry]:
         items = self._filtered()
         idx = self.order.currentIndex()
         items.sort(
@@ -421,46 +518,30 @@ class DriverLibrary(QSplitter):
         )
         with QSignalBlocker(self.list):
             self.list.clear()
-            row = 0
-            for i, e in enumerate(items):
-                add_row(self.list, e, self.names[e.id])
-                if e.id == selected:
-                    row = i
-            self.list.setCurrentRow(row if items else -1)
-        current = items[row] if items else None
-        if force or (current != self.entry and not self.dirty):
-            self._load(current)
-        if not current:
-            self.empty.setText(
-                "Your library is empty. Use + to create a driver or "
-                "import a driver file."
-                if not self.entries
-                else "No matches. Clear the search or change the filters."
-            )
+            self.rows = {e.id: i for i, e in enumerate(items)}
+            for entry in items:
+                add_row(self.list, entry, self.names[entry.id])
+        empty = bool(self.entries) and not items
+        self.no_matches.setVisible(empty)
+        return items
 
     def _selection(self) -> None:
-        item = self.list.currentItem()
-        if not item:
+        selection = self.list.selectedItems()
+        if not selection:
             return
-        entry = item.data(Qt.ItemDataRole.UserRole)
+        entry = selection[0].data(Qt.ItemDataRole.UserRole)
+        if entry == self.entry:
+            return
         if self.dirty:
             if not self.approve():
-                with QSignalBlocker(self.list):
-                    self.list.setCurrentRow(
-                        next(
-                            (
-                                i
-                                for i in range(self.list.count())
-                                if self.list.item(i).data(Qt.ItemDataRole.UserRole)
-                                == self.entry
-                            ),
-                            -1,
-                        )
-                    )
+                self._select_displayed()
                 return
-            self._filter(entry.id, force=True)
-        else:
-            self._load(entry)
+            # Save or discard may have replaced the index and its list items.
+            entry = next((e for e in self.entries if e.id == entry.id), None)
+            if not entry:
+                return
+        self._load(entry)
+        self._select_displayed()
 
     def _load(self, entry: Entry | None) -> None:
         try:
@@ -473,12 +554,14 @@ class DriverLibrary(QSplitter):
             entry = None
             d = DriverDefinition()
         self.entry = entry
+        self.previous = None
         self._bind(d, entry is not None)
 
     def _bind(self, d: DriverDefinition, show: bool) -> None:
         self.draft = d
         self.stack.setCurrentIndex(int(show))
         self._dirty(False)
+        self.export_one.setEnabled(self.entry is not None)
         self.form.load(d, self.entry)
         self._picture()
         self.measured = False
@@ -488,11 +571,9 @@ class DriverLibrary(QSplitter):
         self.dirty = state
         self.save_button.setEnabled(state)
         self.revert.setEnabled(state)
-        for widget in (self.brand, self.category, self.search, self.order):
-            widget.setEnabled(not state)
-        for key in ("duplicate", "delete", "rename"):
-            self.buttons[key].setEnabled(self.entry is not None and not state)
-        self.export_one.setEnabled(self.entry is not None)
+        if state:
+            for key in ("duplicate", "delete", "rename"):
+                self.buttons[key].setEnabled(False)
         self.add.setEnabled(self.entry is not None or state)
 
     def _changed(self) -> None:
@@ -502,8 +583,6 @@ class DriverLibrary(QSplitter):
     def _header(self) -> None:
         try:
             d = self.form.read(self.draft) if self.dirty else self.draft
-            if self.tabs.currentWidget() is not self.compare:
-                self.measurements.show_sources(d)
             caption = title(d)
             detail = f"{d.classification or 'Unclassified'} · {value(d, NOMINAL)}"
             if d.specifications.diameter_m:
@@ -564,6 +643,7 @@ class DriverLibrary(QSplitter):
         comparing = self.tabs.currentWidget() is self.compare
         self.detail.arrange(comparing)
         self.hero.setVisible(not comparing)
+        self.handle(1).setEnabled(not comparing)
         if not self.stack.currentIndex():
             return
         if comparing:
@@ -587,7 +667,6 @@ class DriverLibrary(QSplitter):
     def _dataset(self) -> None:
         index = self.measurements.tabs.currentIndex()
         self.form.dataset(index)
-        self._header()
 
     def _measurements_changed(self) -> None:
         self.draft = self.measurements.session.project.drivers[0].definition
@@ -603,6 +682,7 @@ class DriverLibrary(QSplitter):
         if self.approve():
             with QSignalBlocker(self.list):
                 self.list.setCurrentRow(-1)
+            self.previous = self.entry.id if self.entry else None
             self.entry = None
             self._bind(DriverDefinition(), True)
             self._changed()
@@ -652,7 +732,7 @@ class DriverLibrary(QSplitter):
         box.deleteLater()
 
     def discard(self) -> None:
-        self.reload()
+        self.reload(self.previous)
 
     def approve(self) -> bool:
         if not self.dirty:
@@ -671,6 +751,8 @@ class DriverLibrary(QSplitter):
         return choice == b.Save and self.save()
 
     def duplicate(self) -> None:
+        if self.dirty or not self.entry or self.entry.id not in self.rows:
+            return
         d = replace(
             self.draft,
             definition_id=uuid4(),
@@ -687,10 +769,12 @@ class DriverLibrary(QSplitter):
     def delete(self) -> None:
         if (
             self.entry
+            and not self.dirty
+            and self.entry.id in self.rows
             and QMessageBox.question(
                 self,
                 "Delete Driver",
-                f"Delete {escape(self.entry.title)} from your library? "
+                f"Delete {escape(self.names[self.entry.id])} from your library? "
                 "Project copies will remain.",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
                 QMessageBox.StandardButton.Cancel,

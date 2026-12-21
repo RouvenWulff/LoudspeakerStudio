@@ -14,7 +14,6 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import (
     QFrame,
-    QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
@@ -36,14 +35,12 @@ from loudspeakerstudio.models import ProjectDriver
 from .appearance import (
     DARK,
     HANDLE_WIDTH,
-    ICON_SIZE,
     Theme,
-    header_height,
     symbol,
-    title_font,
 )
 from .driver_measurements import DriverMeasurements
 from .driver_properties import DriverProperties
+from .driver_toolbar import DriverToolbar, column_heading
 
 
 def _panel(title: str, content: QWidget) -> QWidget:
@@ -51,11 +48,7 @@ def _panel(title: str, content: QWidget) -> QWidget:
     layout = QVBoxLayout(panel)
     layout.setContentsMargins(0, 0, 0, 0)
     layout.setSpacing(0)
-    label = QLabel(title)
-    label.setObjectName("driverHeader")
-    label.setFixedHeight(header_height())
-    label.setFont(title_font())
-    layout.addWidget(label)
+    layout.addWidget(column_heading(title))
     layout.addWidget(content, 1)
     return panel
 
@@ -129,7 +122,7 @@ class DriversWorkspace(QSplitter):
         self.measurements = DriverMeasurements(session)
         self.measurements.changed.connect(self.changed)
         self.measurements.rejected.connect(self.editor.rejected)
-        self.addWidget(_panel("Project Drivers", self._browser()))
+        self.addWidget(self._browser())
         self.properties = QStackedWidget()
         empty = QLabel("No driver selected")
         empty.setObjectName("driverHint")
@@ -145,38 +138,22 @@ class DriversWorkspace(QSplitter):
         layout = QVBoxLayout(browser)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        bar = QHBoxLayout()
-        bar.setContentsMargins(6, 5, 6, 5)
-        bar.setSpacing(2)
+        bar = DriverToolbar("Project Drivers toolbar")
         self.buttons: dict[str, QToolButton] = {}
         for icon, label, slot in (
             ("new", "Add Driver", self._add),
             ("duplicate", "Duplicate Driver", self._duplicate),
             ("delete", "Remove Driver", self._remove),
         ):
-            button = QToolButton()
-            button.setAccessibleName(label)
-            button.setToolTip(label)
-            button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
-            button.setFixedSize(header_height(), header_height())
-            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            if icon == "duplicate":
+                bar.reserve_action()  # Edit is available only in the library.
+            button = bar.add_button(label)
             button.clicked.connect(slot)
-            bar.addWidget(button)
             self.buttons[icon] = button
-        bar.addStretch()
-        self.from_library = QToolButton()
-        self.to_library = QToolButton()
-        for control, caption in (
-            (self.from_library, "Add from Library"),
-            (self.to_library, "Save to Library"),
-        ):
-            control.setToolTip(caption)
-            control.setAccessibleName(caption)
-            control.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
-            control.setFixedSize(header_height(), header_height())
-            control.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-            bar.addWidget(control)
-        layout.addLayout(bar)
+        bar.row.addStretch()
+        self.from_library = bar.add_button("Add from Library")
+        self.to_library = bar.add_button("Save to Library")
+        layout.addWidget(bar)
         self.list = QListWidget()
         self.delegate = _DriverDelegate(self.list)
         self.list.setItemDelegate(self.delegate)
@@ -323,7 +300,8 @@ def driver_style(theme: Theme) -> str:
     return (
         theme.button_style() + f"QSplitter::handle {{background: {theme.border};}}"
         f"QSplitter::handle:hover {{background: {theme.accent_hover};}}"
-        f"QLabel#driverHeader {{background: {theme.header}; padding-left: 10px;"
+        "QLabel#driverHeader {padding-left: 10px;}"
+        f"QFrame#driverHeader {{background: {theme.header};"
         f"border-bottom: 1px solid {theme.border};}}"
         "QLabel#driverSection {padding: 6px 0 4px;"
         f"border-bottom: 1px solid {theme.border};}}"

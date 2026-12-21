@@ -5,7 +5,7 @@
 - **Approved.** One shared project, with Drivers, optional Enclosure and
   Crossover in that order. Existing [measurement-based workflows](enclosure.md)
   remain usable without a cabinet model.
-- **Local implementation, pending final acceptance.** The [offline Driver Library](product-requirements.md#user-driver-library)
+- **Accepted through Phase 8.1.4.** The [offline Driver Library](product-requirements.md#user-driver-library)
   is a tab under Drivers. Keep the data independent of projects. Start empty,
   support photos and classification icons, omit favorites and copy records
   independently in both directions. Use [SQLite and portable archives](../development/driver-library.md)

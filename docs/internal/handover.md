@@ -12,7 +12,7 @@ store private projects, credentials, personal paths or unpublished data here.
    [Alpha 4](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.4)
    is `0.1.0a4` at `29eeae8040474abc77f88cfa368665cff95180d4`. Native
    acceptance and publication are complete. [Release evidence](history/releases.md)
-   identifies the exact artifacts. A later documentation commit is expected.
+   identifies the exact artifacts. Development on main has continued since that release.
 3. Use the clone's own [Python environment](../development/setup.md).
    Review affected specifications and tests before proposing changes.
 
@@ -28,23 +28,23 @@ exports. [Alpha 1–4](../../CHANGELOG.md) added public distribution, movement
 defaults, faster interaction and stable live plots. See the [operating guide](../user-guide/getting-started.md)
 for implemented behavior and the [history index](history/README.md) for prior evidence.
 
-External testing continues. The 7.9-A audit led to local electrical reuse
-and incremental schematic updates in 7.9-B1/B2. Both passed manual
-acceptance. Preserve these changes including the new tests. Keep the 500 ms
-indicator delay separate from input handling. Postpone 7.9-B3 through B8.
+External testing continues. After 7.9-A the maintainer manually accepted
+7.9-B1 electrical reuse and 7.9-B2 incremental schematic updates.
+Keep the 500 ms indicator delay separate from input handling.
+Phases 7.9-B3 through B8 remain deferred.
 
-The maintainer accepted the local 8.1 technical foundation. Phase 8.1.1
-integrates the personal [Driver Library](../user-guide/driver-library.md)
-under Drivers. Local Phase 8.1.2 combines properties and measurements in
-three adjustable columns and stacks the last two at narrow widths. Verify
-Compare across both columns, condition tooltips, fixed mechanical geometry
-and safe cancellation of Discard. Follow the [acceptance checklist](../user-guide/driver-library.md#manual-acceptance)
-with isolated files. First access to a version-1 collection creates a
-verified backup before migration. Use Save As for legacy projects.
-Preserve separate change sets for B1/B2, 8.1, 8.1.1 and 8.1.2.
-Final functional and visual acceptance and any commit or distribution
-authority remain outstanding. The approved [Windows distribution milestone](roadmap.md#approved-sequence)
-follows acceptance and precedes Enclosure 8.2.
+Manual functional and visual acceptance is complete for Phase 8.1,
+including all refinements through 8.1.4. The [Driver Library](../user-guide/driver-library.md)
+and Project Drivers keep independent copies and share column widths,
+plot heights and aligned controls. Filtering preserves the editor.
+Measurement Details scroll separately below the list. Compare retains
+per-driver provenance and its own plot divider.
+
+Use [isolated data for regression checks](../user-guide/driver-library.md#manual-acceptance).
+First access to a version-1 collection creates a verified backup before
+migration. Use Save As for legacy projects. The approved
+[Windows distribution and update milestone](roadmap.md#approved-sequence)
+is still planned before Enclosure 8.2. It requires a separate assignment.
 
 Check the [backlog](backlog.md) for unresolved phase comparisons, cross-machine
 portability, Windows 10, resource use and deferred interactions. The

@@ -28,6 +28,7 @@ from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
 from loudspeakerstudio.ui.driver_drawing import Drawing
 from loudspeakerstudio.ui.library import DriverLibrary
 from loudspeakerstudio.ui.main_window import MainWindow
+from loudspeakerstudio.ui.measurement_info import Provenance
 
 
 def test_driver_tabs(qtbot: QtBot, tmp_path: Path) -> None:
@@ -113,21 +114,33 @@ def test_both_diagrams_and_dimensions(
     c.show()
     m = c.measurements
     assert m.response.isVisible() and m.impedance.isVisible()
-    assert "Left" in m.provenance[0].full and "1 m" in m.provenance[0].full
-    vertical = "Own Measurement · Above"
-    electrical = "Free Air · Manufacturer Data"
-    assert not c.form.toggle.isChecked()
+    assert not m.findChildren(Provenance)
+    plots = m.splitter.widget(0)
+    assert plots
+    layout = plots.layout()
+    assert layout and layout.count() == 2
+    assert layout.indexOf(m.response) == 0 and layout.indexOf(m.impedance) == 1
+    assert c.form.lines["horizontaldistance_m"].text() == "1"
+    assert c.form.read(c.draft).specifications.horizontal.axis == "Left"
+    assert c.form.details.isVisible()
     for i in (0, 1, 2):
         m.tabs.setCurrentIndex(i)
         assert m.response.isVisible() and m.impedance.isVisible()
         assert len(list(m.response.samples())) == len(list(m.impedance.samples())) == 1
-        assert m.provenance[1].full == electrical
-        if i:
-            assert m.provenance[0].full == vertical
-    c.form.toggle.click()
+        assert c.form.groups[i].isVisible()
+        assert (
+            c.form.setups[i].currentText()
+            == (Setup.CUSTOM, Setup.UNKNOWN, Setup.FREE)[i].value
+        )
+        assert (
+            c.form.sources[i].currentText()
+            == (Source.UNKNOWN, Source.OWN, Source.MAKER)[i].value
+        )
+    assert c.form.details.isVisible()
     c.form.setups[2].setCurrentText(Setup.ENCLOSURE.value)
-    assert "Enclosure" in m.provenance[1].full
-    assert m.provenance[0].full == vertical
+    details = c.form.read(c.draft).specifications
+    assert details.impedance.setup == Setup.ENCLOSURE
+    assert details.vertical.axis == "Above" and details.vertical.source == Source.OWN
     c.tabs.setCurrentIndex(1)
     drawing = c.findChild(Drawing)
     assert drawing

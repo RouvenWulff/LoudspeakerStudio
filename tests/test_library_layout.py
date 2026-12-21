@@ -65,7 +65,7 @@ def test_populated_layout(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
         QApplication.processEvents()
         assert {
             w.text() for w in c.findChildren(QLabel, "driverHeader") if w.isVisible()
-        } == {"Driver Library", "Driver Properties", "Measurements"}
+        } == {"Driver Properties", "Measurements"}
         assert [
             c.tabs.tabText(i).replace("&&", "&") for i in range(c.tabs.count())
         ] == ["General & TSP", "Mechanical", "Compare"]
@@ -78,7 +78,7 @@ def test_populated_layout(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
         m = c.measurements
         session = m.session
         m.tabs.setCurrentIndex(2)
-        c.form.toggle.click()
+        assert c.form.details.isVisible()
         QTest.keyClicks(c.form.lines["remarks"], "Draft")
         c.tabs.setCurrentWidget(c.compare)
         compare = c.compare
@@ -103,7 +103,7 @@ def test_populated_layout(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
                 assert (
                     m.session is session
                     and m.tabs.currentIndex() == 2
-                    and c.form.content.isVisible()
+                    and c.form.groups[2].isVisible()
                 )
                 assert (
                     c.entry == initial
@@ -171,6 +171,11 @@ def test_conditions_by_record_and_dataset(qtbot: QtBot, tmp_path: Path) -> None:
     )
     show(replace(b, specifications=replace(spec, horizontal=changed)))
     assert "Different" in sound.full and "Traced" in cmp.legend[1].full
+    for i in range(2):
+        assert cmp.legend[i].isVisible() and cmp.load_labels[i].isVisible()
+        assert "Free Air · Manufacturer Data" in cmp.load_labels[i].toolTip()
+        assert ("Own Measurement", "Traced")[i] in cmp.legend[i].toolTip()
+    assert "Custom Baffle" in cmp.legend[0].full and "2 m" in cmp.legend[1].full
     for field in ("Source", "Setup", "Baffle width", "Distance", "0.5 m", "2.0 m"):
         assert field in sound.toolTip()
     assert not load.full

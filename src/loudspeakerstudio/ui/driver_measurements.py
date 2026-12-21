@@ -30,7 +30,6 @@ from loudspeakerstudio.application.measurement_target import Group, MeasurementT
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import (
     AcousticMeasurement,
-    DriverDefinition,
     HorizontalSymmetry,
     ProjectDriver,
 )
@@ -46,7 +45,6 @@ from .appearance import (
     symbol,
 )
 from .dropdown import Dropdown
-from .measurement_info import Provenance
 from .measurement_plots import MeasurementDiagram, swatch
 
 
@@ -61,6 +59,18 @@ def _local_paths(data: QMimeData) -> list[Path]:
 
 
 class _InventoryTable(QTableWidget):
+    def __init__(self, columns: int) -> None:
+        super().__init__(0, columns)
+        # Keep the native gutter in both views even when only the shorter
+        # library list scrolls. Show the bar itself only for overflowing rows.
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        bar = self.verticalScrollBar()
+        bar.hide()
+        bar.rangeChanged.connect(self._show_scrollbar)
+
+    def _show_scrollbar(self, low: int, high: int) -> None:
+        self.verticalScrollBar().setVisible(high > low)
+
     def keyPressEvent(self, event: QKeyEvent) -> None:
         if event.key() == Qt.Key.Key_Escape:
             self.clearSelection()
@@ -162,7 +172,7 @@ class _Inventory(QWidget):
         labels = ["Source file", "Phase", "Points"]
         if group is not Group.IMPEDANCE:
             labels.insert(0, "Angle")
-        table = self.table = _InventoryTable(0, len(labels))
+        table = self.table = _InventoryTable(len(labels))
         self.stack.addWidget(table)
         table.setAccessibleName(f"{group.value} measurements")
         table.setHorizontalHeaderLabels(labels)
@@ -325,7 +335,6 @@ class DriverMeasurements(QWidget):
 
     def __init__(self, session: ProjectSession, *, library: bool = False) -> None:
         super().__init__()
-        self.provenance: list[Provenance] = []
         self.session = session
         self.theme = DARK
         outer = QVBoxLayout(self)
@@ -357,16 +366,15 @@ class DriverMeasurements(QWidget):
         for diagram in (self.response, self.impedance):
             diagram.plot.setMinimumHeight(max(90, 5 * self.fontMetrics().height()))
             layout.addWidget(diagram, 1)
-            if library:
-                self.provenance.append(Provenance())
-                layout.addWidget(self.provenance[-1])
         self.splitter.addWidget(plots)
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
         # The macOS document base otherwise paints over the themed background.
         self.tabs.tabBar().setDrawBase(False)
         self.tabs.setUsesScrollButtons(True)
-        self.tabs.setMinimumHeight(5 * header_height() + 16)
+        # The library uses the mirroring row for independently scrolling details.
+        self.inventory_minimum = (4 if library else 5) * header_height() + 16
+        self.tabs.setMinimumHeight(self.inventory_minimum)
         self.pages: list[_Inventory] = []
         for group in Group:
             page = _Inventory(group)
@@ -418,7 +426,7 @@ class DriverMeasurements(QWidget):
         # Keep room for exactly the lines needed at the current splitter width.
         hint = self.pages[0].assumption
         extra = 0 if hint.isHidden() else hint.heightForWidth(self.width())
-        self.tabs.setMinimumHeight(5 * header_height() + 16 + extra)
+        self.tabs.setMinimumHeight(self.inventory_minimum + extra)
 
     def _display(self) -> None:
         """Impedance is independent of the last visible acoustic inventory."""
@@ -432,11 +440,6 @@ class DriverMeasurements(QWidget):
         selected = page.selected()
         self.show_all.setEnabled(bool(selected))
         self.response.display(page.group, records, selected)
-
-    def show_sources(self, d: DriverDefinition) -> None:
-        if self.provenance:
-            self.provenance[0].show_source(d, self._acoustic.group)
-            self.provenance[1].show_source(d, Group.IMPEDANCE)
 
     def _active(self, page: _Inventory, target: MeasurementTarget) -> bool:
         return (

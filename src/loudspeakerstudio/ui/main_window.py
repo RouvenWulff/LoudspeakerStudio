@@ -87,7 +87,7 @@ from .preferences import Appearance, restore_window, save_window
 from .project_actions import ProjectActions
 from .recovery import Recovery
 from .results import ResultsController
-from .workspace_sizes import SplitPreference
+from .workspace_sizes import DriverColumns, MeasurementRows, SplitPreference
 
 
 def _text_label() -> QLabel:
@@ -186,11 +186,9 @@ class MainWindow(QMainWindow):
         self.crossover_width = SplitPreference(
             self.splitter, settings, "crossover", (40, 60)
         )
-        self.driver_columns = SplitPreference(
-            self.drivers, settings, "drivers", (20, 35, 45)
-        )
-        self.measurement_rows = SplitPreference(
-            self.drivers.measurements.splitter, settings, "measurements", (70, 30)
+        self.driver_columns = DriverColumns(self.drivers, settings)
+        self.measurement_rows = MeasurementRows(
+            self.drivers.measurements.splitter, settings
         )
         self.results = ResultsController(
             self.session,
@@ -513,10 +511,7 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self, self._initial_split)
 
     def _initial_split(self) -> None:
-        if self.pages.currentWidget() is self.drivers:
-            self.driver_columns.restore()
-            self.measurement_rows.restore()
-        else:
+        if self.pages.currentWidget() is self.splitter:
             self._crossover_initialized = True
             self._restore_split()
 
@@ -536,12 +531,18 @@ class MainWindow(QMainWindow):
         if self.library is None:
             try:
                 store = Library(self.library_path or database_path(), thumbnail)
-                self.library = DriverLibrary(store, self._theme, project_available=True)
+                self.library = DriverLibrary(
+                    store,
+                    self._theme,
+                    project_available=True,
+                    columns=self.driver_columns,
+                )
             except PersistenceError as exc:
                 with QSignalBlocker(self.driver_tabs):
                     self.driver_tabs.setCurrentIndex(0)
                 QMessageBox.warning(self, "Driver Library", str(exc))
                 return
+            self.measurement_rows.share(self.library.measurements.splitter)
             self.library.requested.connect(self._from_library)
             self.pages.addWidget(self.library)
         self._navigate(self.library)
@@ -591,8 +592,6 @@ class MainWindow(QMainWindow):
         if page is self.drivers and not self._drivers_initialized:
             self.drivers.refresh()
             self.pages.setCurrentWidget(page)
-            self.driver_columns.restore()
-            self.measurement_rows.restore()
             self._drivers_initialized = True
         else:
             self.pages.setCurrentWidget(page)
@@ -607,6 +606,7 @@ class MainWindow(QMainWindow):
     def _reset_layout(self) -> None:
         if self.library and self.pages.currentWidget() is self.library:
             self.library.reset_layout()
+            self.measurement_rows.reset()
             return
         if self.pages.currentWidget() is self.drivers:
             self.driver_columns.reset()

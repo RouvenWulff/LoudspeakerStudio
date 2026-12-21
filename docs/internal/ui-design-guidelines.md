@@ -202,20 +202,34 @@ The native Drivers and Crossover workspaces determine type, colors, spacing,
 controls, focus, scrolling and diagram behavior. Phase 8.1.1 supersedes V6
 for navigation. Place **Project Drivers** and **Driver Library** directly
 below the main navigation in Drivers. Keep three columns in Project Drivers.
-In the Library use **Driver Library**, **Driver Properties** and
-**Measurements** with adjustable widths starting near 22%, 35% and 43%.
+Give the Library list, **Driver Properties** and **Measurements** the
+same adjustable widths as Project Drivers. In both views place the list
+toolbar in the first header without repeating the tab title. Center square
+buttons and headings in a common header eight logical pixels taller than
+the buttons. Use the same background and bottom border across the row.
+Keep shared actions aligned by reserving the Library Edit position in
+Project Drivers. Reduce four-pixel gaps to two when space is tight.
+Share the saved proportions and preserve them in compact mode and Compare.
 Stack the last two in a scrollable area at narrow widths. Retain view state
 on navigation and offer Save, Discard and Cancel for drafts. Confirm direct
 Discard separately with Cancel as the default.
 
 Keep collection actions, search, filters and sorting on the left. Omit
-favorites and counts. Place the photo or classification icon and library
+favorites and counts. Filter only the list, retaining the current editor.
+Show only **No drivers found.** inside the list for zero matches. Keep
+keyboard focus in the search field. Place the photo or classification icon and library
 actions above General & TSP, Mechanical and Compare. Keep Source expanded
-with one optional PDF and a separate URL. Allow Notes and Measurement
-Details to collapse. Show five mechanical fields and a fixed illustration
+with one optional PDF and a separate URL. Allow Notes to collapse.
+Use a permanent section heading for Measurement Details below the file
+inventory. Reserve under-plot provenance for Compare. Show five mechanical
+fields and a fixed illustration
 whose labels use the field names. Stack the two views where necessary.
 
-Keep both measurement diagrams above the inventory. Compare spans both
+Keep both measurement diagrams and the inventory divider aligned with
+Project Drivers. Share the saved vertical split across both tabs. Start
+with 70% for the plots. Fit details inside the remaining area by shortening
+the file list. Scroll details separately so the measurement tabs, actions,
+status, file columns and empty message stay aligned. Compare spans both
 detail columns. Use independent search with thumbnails, consistent A/B
 colors, per-plot provenance and compact messages with details on hover.
 Let the user resize the plots and toggle the parameter table.

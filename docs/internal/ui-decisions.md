@@ -1,5 +1,12 @@
 # Interface decisions
 
+- **Phase 8.1.4.** Place both driver list toolbars in the column headers.
+  Align shared actions and measurement controls. Keep the table columns
+  stable when the file list or the separate details area needs to scroll.
+- **Phase 8.1.3.** Share column widths and measurement plot heights across
+  Drivers tabs.
+  Filter the list independently of the displayed entry. Keep Measurement
+  Details open and show per-driver provenance below plots only in Compare.
 - **Phase 8.1.2.** Keep the [Drivers sub-tabs](ui-design-guidelines.md#driver-library).
   The Library now shares the three-column structure of Project Drivers.
   Stack the editors at narrow widths. Compare spans both detail columns.

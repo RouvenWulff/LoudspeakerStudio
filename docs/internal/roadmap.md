@@ -34,8 +34,7 @@ mandatory manufacturer database, online service or cloud account.
 5. **7.9-B.** Electrical reuse and incremental schematic updates (B1 and B2)
    passed local manual acceptance. B3 through B8 are postponed.
 6. **Driver preparation.** The [personal Driver Library](../user-guide/driver-library.md)
-   has an accepted 8.1 technical foundation. The 8.1.1 and 8.1.2 refinements await
-   final functional and visual acceptance.
+   passed manual functional and visual acceptance for 8.1 through 8.1.4.
 7. **Windows distribution and updates.** After 8.1 acceptance, prepare the
    installer and GitHub update workflow for the next public Windows alpha.
 8. **Enclosure.** Develop the optional workspace within the boundaries below.
@@ -84,7 +83,7 @@ Measured crossover design stays independent of it.
 
 | Phase | Approved scope and boundaries |
 | --- | --- |
-| 8.1 Driver preparation | [Offline Driver Library](product-requirements.md#user-driver-library) under Drivers. Phase 8.1.1 refines navigation, mechanical illustrations, both measurement plots, provenance, searchable comparison, PDF exchange and safe project upgrades. Phase 8.1.2 integrates measurement editing, expands comparison and confirms direct Discard. Final acceptance pending. |
+| 8.1 Driver preparation | [Offline Driver Library](product-requirements.md#user-driver-library) under Drivers. Phase 8.1.1 refines navigation, mechanical illustrations, both measurement plots, provenance, searchable comparison, PDF exchange and safe project upgrades. Phase 8.1.2 integrates measurement editing, expands comparison and confirms direct Discard. Phase 8.1.3 shares column widths, simplifies measurement details and keeps drafts visible while filtering. Phase 8.1.4 aligns the list toolbars, headers and measurement controls. Manual acceptance is complete. |
 | 8.2 Design | Build the integrated [geometry and volume editor](enclosure.md#cabinet-design-and-volume-balance) for sealed and bass-reflex designs. Cover internal and external dimensions, thickness, gross and net volume, driver, port and bracing displacement, port length and diameter. Apply the [approved regular and Shift increments](enclosure.md#interactive-numeric-input-fields) with NumericEdit and immediate dependent updates. |
 | 8.3 Simulation | Validate [response and limits](enclosure.md#simulation), including f3, f6, f10, impedance, group delay, excursion, port contribution and air velocity, warnings, maximum SPL, voltage and power modes. Document and independently validate parameter conventions, physical assumptions and limits. |
 | 8.4 Standing waves and IHA | Relate [internal modes](enclosure.md#internal-modes) to dimensions and design and tune the [absorber](enclosure.md#internal-helmholtz-absorber). Investigate and independently verify the Timmermanns-related formula and assumptions. Keep experimental coupling and effectiveness predictions separate from verified results. |

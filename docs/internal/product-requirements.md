@@ -147,12 +147,16 @@ the same data.
 The [Driver Library](../user-guide/driver-library.md) starts empty. Maintain
 it offline, independently of any project. Keep the two Drivers tabs distinct.
 Use adjustable Driver Library, Driver Properties and Measurements columns.
-Stack properties and measurements when space is limited. Retain the selection,
+Share their widths and the plot-to-inventory split with Project Drivers.
+Keep measurement details below that divider. Preserve the regular split
+while stacking the last two columns or comparing. Retain the selection,
 filters, draft and scroll state of each view. Confirm direct Discard with
 Cancel as the default. Keep the single navigation prompt for pending edits.
 
 - Create, edit, duplicate and delete entries with explicit save and deletion
-  controls. Search, filter and sort the collection. Exclude favorites.
+  controls. Search, filter and sort only the list. Keep the displayed
+  entry editable when excluded. Restore its row when it matches again.
+  Exclude favorites.
 - Allow partial specifications, optional measurements, personal notes and
   optional photos. Default to the approved classification artwork, with
   Unclassified for empty and unfamiliar classifications.
@@ -164,7 +168,10 @@ Cancel as the default. Keep the single navigation prompt for pending edits.
 - Show outer and cutout diameter, mounting depth, flange thickness and
   displacement. Preserve previous mounting-hole details on disk. Keep the
   drawing geometry fixed as inputs change.
-- Show both plots with separate provenance beside the property editor.
+- Show both plots beside the property editor. Keep optional provenance
+  in an always-open Measurement Details section. Offer distance for
+  acoustic data and geometry for a custom baffle. Reserve provenance
+  lines beneath diagrams for Compare.
   Retain the last acoustic plane while editing impedance. Compare across
   the two detail columns with an independent searchable second driver,
   adjustable plot heights, per-plot condition messages and an optional
