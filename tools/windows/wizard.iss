@@ -6,12 +6,16 @@ var
 
 function IsUpgrade: Boolean;
 var
+  Old: String;
   OldVersion, NewVersion: Int64;
 begin
   Result := False;
-  if StrToVersion(GetPreviousData('NumericVersion', ''), OldVersion) and
-     StrToVersion('{#Numeric}', NewVersion) then
-    Result := ComparePackedVersion(OldVersion, NewVersion) < 0;
+  Old := GetPreviousData('NumericVersion', '');
+  { No previous registration is a fresh install, never a zero-version upgrade. }
+  if Old = '' then exit;
+  if not StrToVersion(Old, OldVersion) then exit;
+  if not StrToVersion('{#Numeric}', NewVersion) then exit;
+  Result := ComparePackedVersion(OldVersion, NewVersion) < 0;
 end;
 
 procedure CreateBanner;

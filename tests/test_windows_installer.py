@@ -200,6 +200,14 @@ def test_wizard_controls_and_silent_policy() -> None:
     wizard = (TOOLS / "wizard.iss").read_text()
     # This file is included inside [Code], where comments must use Pascal syntax.
     assert not re.search(r"^[ \t]*;", wizard, re.MULTILINE)
+    upgrade = wizard.split("function IsUpgrade: Boolean;", 1)[1].split("end;", 1)[0]
+    assert (
+        upgrade.index("Result := False;")
+        < upgrade.index("Old := GetPreviousData('NumericVersion', '');")
+        < upgrade.index("if Old = '' then exit;")
+        < upgrade.index("StrToVersion(Old, OldVersion)")
+        < upgrade.index("ComparePackedVersion(OldVersion, NewVersion) < 0")
+    )
     for part in (
         "Result := PageID = wpSelectTasks;",
         "Destination.Text := WizardDirValue;",
