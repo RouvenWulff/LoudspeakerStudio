@@ -307,13 +307,21 @@ class Form(QWidget):
         s = d.specifications
         self.photo = s.photo
         self.remove.setEnabled(self.photo is not None)
-        category = d.classification or "Unclassified"
+        # Keep a literal imported label distinct from the first (unset) item.
+        category = d.classification
+        self.category.setItemText(
+            0, "Unclassified (none)" if category == "Unclassified" else "Unclassified"
+        )
         if self.category.count() > len(FILES):
             self.category.removeItem(len(FILES))
-        if self.category.findText(category) < 0:
+        if category and self.category.findText(category) < 0:
             self.category.addItem(category)
-        self.category.setCurrentText(category)
+        self.category.setCurrentIndex(
+            self.category.findText(category) if category else 0
+        )
         self.notes.setPlainText(d.notes or "")
+        # Qt normalizes whitespace and paragraph separators for display.
+        self.displayed_notes = self.notes.document().toRawText()
         self.origin.setCurrentText(s.origin.value)
         self.sources_panel.load(s, entry)
         for key in ("manufacturer", "model", "remarks"):
@@ -365,16 +373,23 @@ class Form(QWidget):
             remarks=self.lines["remarks"].text(),
             **spec,
         )
+
+        def optional(text: str, original: str | None) -> str | None:
+            return original if text == (original or "") else text or None
+
+        category = self.category.currentText() if self.category.currentIndex() else ""
+        notes = self.notes.document().toRawText()
         return replace(
             d,
-            manufacturer=self.lines["manufacturer"].text() or None,
-            model=self.lines["model"].text() or None,
-            classification=self.category.currentText()
-            if self.category.currentIndex()
-            else None,
-            notes=self.notes.toPlainText() or None,
+            manufacturer=optional(self.lines["manufacturer"].text(), d.manufacturer),
+            model=optional(self.lines["model"].text(), d.model),
+            classification=optional(category, d.classification),
+            notes=d.notes
+            if notes == self.displayed_notes
+            else notes.replace("\u2029", "\n") or None,
             specifications=s,
             thiele_small=ThieleSmallParameters(**ts)
             if any(v is not None for v in ts.values())
+            or d.thiele_small == ThieleSmallParameters()
             else None,
         )

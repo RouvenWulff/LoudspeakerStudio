@@ -38,6 +38,29 @@ through 8.1.4. This covers independent project copies, measurement metadata,
 and the aligned Drivers views. The public Alpha 4 build and application
 version are unchanged.
 
+## Accepted Phase 8.1.5
+
+Local verification on Intel macOS resolved three Driver Library findings.
+
+- Q01. A [local generation](../development/driver-library.md#concurrent-editors)
+  protects every insertion. All eight stale save and delete cases after
+  reimport were blocked. Independent processes verified ordinary edits,
+  deletion, identical revisions, PDF ownership and concurrent startup.
+  A verified backup precedes migration from SQLite versions 1 and 2.
+- Q05. A seven-byte PDF write interruption now permits immediate retry.
+  Tests also covered short writes, failed close, busy handles, changed
+  copies, eviction and teardown with viewer calls intercepted.
+- Q06. Unedited notes, empty values and literal classification labels
+  survived unrelated edits, duplication, exchange and project transfer.
+
+One full local run passed 3,004 tests. The one package metadata failure
+passed separately with the normal virtual environment after removing a
+test-only source path that shadowed the installed distribution metadata.
+A subsequent read-only Compare conflict warning passed its new regression
+and two neighboring tests. Automated native checks covered light and dark
+dialogs at 2×. The maintainer manually accepted Phase 8.1.5. Its local
+schema migration left the application version and exchange formats unchanged.
+
 ## Open work
 
 Triage data loss, incorrect results and crashes first. The approved

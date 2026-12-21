@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QHBoxLayout,
     QHeaderView,
+    QMessageBox,
     QPushButton,
     QSplitter,
     QTableWidget,
@@ -21,7 +22,7 @@ from loudspeakerstudio.application.library_fields import (
 from loudspeakerstudio.application.measurement_conditions import conditions
 from loudspeakerstudio.application.measurement_target import Group, Measurement
 from loudspeakerstudio.models import DriverDefinition
-from loudspeakerstudio.persistence.library import Entry, Library
+from loudspeakerstudio.persistence.library import Entry, Library, LibraryConflict
 
 from .appearance import HANDLE_WIDTH, Theme, symbol
 from .curve_styles import driver
@@ -147,6 +148,16 @@ class Comparison(QWidget):
             self.pair = []
             self.info.describe(str(exc))
             self._view()
+            if isinstance(exc, LibraryConflict):
+                # The second driver is read-only. Never resolve a conflict on
+                # that row by replacing the primary editor or its draft.
+                QMessageBox.warning(
+                    self,
+                    "Driver Library",
+                    "Another instance changed, replaced or deleted the comparison "
+                    "driver. Your current driver is unchanged. Choose Reload Library "
+                    "to refresh the comparison.",
+                )
             return
         self.loaded = choice
         self.pair = [self.first, second]

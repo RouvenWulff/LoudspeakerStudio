@@ -157,9 +157,7 @@ def test_conditions_by_record_and_dataset(qtbot: QtBot, tmp_path: Path) -> None:
     spec = b.specifications
 
     def show(other: DriverDefinition) -> None:
-        db.save(
-            other, next(e.revision for e in db.entries() if e.id == b.definition_id)
-        )
+        db.save(other, next(e for e in db.entries() if e.id == b.definition_id))
         c.reload(a.definition_id)
 
     changed = replace(

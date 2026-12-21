@@ -41,7 +41,16 @@ from loudspeakerstudio.application.library_fields import NOMINAL, value, warning
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import DriverDefinition, Project, ProjectDriver
 from loudspeakerstudio.persistence import PersistenceError
-from loudspeakerstudio.persistence.library import DRIVER, LIBRARY, Entry, Library
+from loudspeakerstudio.persistence.datasheets import Datasheet
+from loudspeakerstudio.persistence.library import (
+    DRIVER,
+    LIBRARY,
+    Attachment,
+    Entry,
+    EntryKey,
+    Library,
+    LibraryConflict,
+)
 
 from .appearance import (
     HANDLE_WIDTH,
@@ -178,6 +187,7 @@ class DriverLibrary(QSplitter):
         self.setChildrenCollapsible(False)
         self.setHandleWidth(HANDLE_WIDTH)
         self.entry: Entry | None = None
+        self.original_pdf: Datasheet | None = None
         self.previous: UUID | None = None
         self.draft = DriverDefinition()
         self.dirty = False
@@ -385,6 +395,7 @@ class DriverLibrary(QSplitter):
         self.tabs.setUsesScrollButtons(True)
         layout.addWidget(self.tabs, 1)
         self.form = Form(self.store)
+        self.form.sources_panel.conflict.connect(self._conflict)
         self.form.setParent(self.hero)
         self.form.hide()
         self.form.edited.connect(self._changed)
@@ -437,9 +448,20 @@ class DriverLibrary(QSplitter):
         if self.approve():
             self.reload()
 
-    def reload(self, selected: UUID | None = None) -> None:
+    def reload(
+        self,
+        selected: UUID | None = None,
+        *,
+        expected: EntryKey | None = None,
+    ) -> None:
+        selected = selected or (self.entry.id if self.entry else None)
         try:
             entries = self.store.entries()
+            current = next((e for e in entries if e.id == selected), None)
+            # Never fall back to another row during recovery or after a save.
+            if expected and (not current or current.key != expected):
+                raise LibraryConflict()
+            snapshot = self.store.record(current) if current else None
         except PersistenceError as exc:
             self._error(str(exc))
             return
@@ -463,11 +485,11 @@ class DriverLibrary(QSplitter):
                 box.clear()
                 box.addItems([first, *sorted(options, key=str.casefold)])
                 box.setCurrentText(previous)
-        selected = selected or (self.entry.id if self.entry else None)
-        current = next((e for e in entries if e.id == selected), None)
-        items = self._rows()
-        available = items or entries
-        self._load(current or (available[0] if available else None))
+        available = self._rows() or entries
+        if current and snapshot:
+            self._show_record(current, *snapshot)
+        else:
+            self._load(available[0] if available else None)
         self._select_displayed()
         if not entries:
             self.empty.setText(
@@ -545,15 +567,20 @@ class DriverLibrary(QSplitter):
 
     def _load(self, entry: Entry | None) -> None:
         try:
-            d = self.store.load(entry) if entry else DriverDefinition()
+            d, pdf = self.store.record(entry) if entry else (DriverDefinition(), None)
+        except LibraryConflict:
+            self._conflict(entry)
+            return
         except PersistenceError as exc:
             self._error(str(exc))
-            self.empty.setText(
-                "Entry unavailable. Reload the library or restore a backup."
-            )
-            entry = None
-            d = DriverDefinition()
+            return
+        self._show_record(entry, d, pdf)
+
+    def _show_record(
+        self, entry: Entry | None, d: DriverDefinition, pdf: Datasheet | None
+    ) -> None:
         self.entry = entry
+        self.original_pdf = pdf
         self.previous = None
         self._bind(d, entry is not None)
 
@@ -684,31 +711,73 @@ class DriverLibrary(QSplitter):
                 self.list.setCurrentRow(-1)
             self.previous = self.entry.id if self.entry else None
             self.entry = None
+            self.original_pdf = None
             self._bind(DriverDefinition(), True)
             self._changed()
             self.edit()
 
     def save(self) -> bool:
+        return self._save(new=False)
+
+    def _save(self, *, new: bool) -> bool:
         try:
             d = self.form.read(self.draft)
-            self.store.save(
-                d,
-                self.entry.revision if self.entry else None,
-                pdf=self.form.sources_panel.change,
-            )
+            pdf = self.form.sources_panel.change
+            if new:
+                d = replace(d, definition_id=uuid4())
+                if pdf is Attachment.KEEP:
+                    pdf = self.original_pdf
+            key = self.store.save(d, None if new else self.entry, pdf=pdf)
+        except LibraryConflict:
+            return self._conflict()
         except (ValueError, PersistenceError) as exc:
             self._error(str(exc))
             return False
-        self.reload(d.definition_id)
-        return (
-            not self.dirty
-            and self.entry is not None
-            and self.entry.id == d.definition_id
+        self.reload(d.definition_id, expected=key)
+        return not self.dirty and self.entry is not None and self.entry.key == key
+
+    def _conflict(self, target: Entry | None = None) -> bool:
+        stale = target or self.entry
+        if stale is None:
+            return False
+        try:
+            current = next((e for e in self.store.entries() if e.id == stale.id), None)
+        except PersistenceError as exc:
+            self._error(str(exc))
+            return False
+        reason = "changed or replaced" if current else "deleted"
+        box = QMessageBox(
+            QMessageBox.Icon.Warning,
+            "Driver Library",
+            f"This driver has been {reason} by another instance of LoudspeakerStudio.",
+            QMessageBox.StandardButton.Cancel,
+            self,
         )
+        role = QMessageBox.ButtonRole
+        reload = box.addButton("Reload Driver", role.ActionRole) if current else None
+        copy = None
+        if self.dirty:
+            box.setInformativeText("Your changes have not been saved.")
+            copy = box.addButton("Save as New Driver", role.AcceptRole)
+        box.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        box.setEscapeButton(QMessageBox.StandardButton.Cancel)
+        box.exec()
+        choice = box.clickedButton()
+        box.deleteLater()
+        if copy and choice is copy:
+            return self._save(new=True)
+        if current and choice is reload and self._allow_discard():
+            self.reload(current.id, expected=current.key)
+        # Stop any pending navigation or transfer after Cancel or Reload.
+        return False
 
     def confirm_discard(self) -> None:
+        if self.dirty and self._allow_discard():
+            self.discard()
+
+    def _allow_discard(self) -> bool:
         if not self.dirty:
-            return
+            return True
         box = QMessageBox(
             QMessageBox.Icon.Warning,
             "Discard changes?",
@@ -727,9 +796,9 @@ class DriverLibrary(QSplitter):
         box.setDefaultButton(QMessageBox.StandardButton.Cancel)
         box.setEscapeButton(QMessageBox.StandardButton.Cancel)
         box.exec()
-        if box.clickedButton() is discard:
-            self.discard()
+        confirmed = box.clickedButton() is discard
         box.deleteLater()
+        return confirmed
 
     def discard(self) -> None:
         self.reload(self.previous)
@@ -753,15 +822,16 @@ class DriverLibrary(QSplitter):
     def duplicate(self) -> None:
         if self.dirty or not self.entry or self.entry.id not in self.rows:
             return
-        d = replace(
-            self.draft,
-            definition_id=uuid4(),
-        )
-        self.append(d, source=self.entry)
-
-    def append(self, d: DriverDefinition, *, source: Entry | None = None) -> None:
         try:
-            self.store.save(d, pdf=self.store.attachment(source) if source else None)
+            self.reload(self.store.duplicate(self.entry))
+        except LibraryConflict:
+            self._conflict()
+        except PersistenceError as exc:
+            self._error(str(exc))
+
+    def append(self, d: DriverDefinition) -> None:
+        try:
+            self.store.save(d, pdf=None)
             self.reload(d.definition_id)
         except PersistenceError as exc:
             self._error(str(exc))
@@ -784,6 +854,8 @@ class DriverLibrary(QSplitter):
             try:
                 self.store.delete(self.entry)
                 self.reload()
+            except LibraryConflict:
+                self._conflict()
             except PersistenceError as exc:
                 self._error(str(exc))
 
@@ -824,5 +896,7 @@ class DriverLibrary(QSplitter):
                 if not whole and not self.entry:
                     raise ValueError("Select a saved driver.")
                 self.store.export(Path(path), None if whole else self.entry)
+        except LibraryConflict:
+            self._conflict()
         except (ValueError, PersistenceError) as exc:
             self._error(str(exc))

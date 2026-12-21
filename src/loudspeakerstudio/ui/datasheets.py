@@ -1,8 +1,14 @@
 """Explicit external viewing of optional driver sources."""
 
+import os
+from dataclasses import dataclass
+from hashlib import sha256
 from html import escape
+from io import FileIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from stat import S_ISREG
+from tempfile import mkdtemp
+from weakref import finalize
 
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QResizeEvent
@@ -20,7 +26,12 @@ from PySide6.QtWidgets import (
 from loudspeakerstudio.models.specifications import Specifications
 from loudspeakerstudio.persistence import PersistenceError
 from loudspeakerstudio.persistence.datasheets import Datasheet
-from loudspeakerstudio.persistence.library import Attachment, Entry, Library
+from loudspeakerstudio.persistence.library import (
+    Attachment,
+    Entry,
+    Library,
+    LibraryConflict,
+)
 
 from .appearance import Theme, header_height, symbol
 
@@ -36,10 +47,108 @@ def supported_url(text: str) -> bool:
     )
 
 
+@dataclass(frozen=True)
+class _Copy:
+    owner: os.stat_result
+    digest: str
+    complete: bool
+
+
+class ViewerCopies:
+    """Track only verified, closed files created by this panel."""
+
+    def __init__(self) -> None:
+        self.directory = Path(mkdtemp(prefix="lss-pdf-"))
+        self.files: dict[Path, _Copy] = {}
+
+    @staticmethod
+    def _read(path: Path, owned: os.stat_result) -> bytes:
+        current = path.lstat()
+        if (
+            not S_ISREG(current.st_mode)
+            or not os.path.samestat(owned, current)
+            or current.st_size != owned.st_size
+        ):
+            raise ValueError("The temporary copy changed. Reopen the application.")
+        with path.open("rb") as stream:
+            if not os.path.samestat(owned, os.fstat(stream.fileno())):
+                raise ValueError("The temporary copy changed. Reopen the application.")
+            return stream.read(owned.st_size + 1)
+
+    def _remove(self, path: Path) -> None:
+        copy = self.files[path]
+        try:
+            if sha256(self._read(path, copy.owner)).hexdigest() != copy.digest:
+                raise ValueError("The temporary copy changed. Reopen the application.")
+            if not os.path.samestat(copy.owner, path.lstat()):
+                raise ValueError("The temporary copy changed. Reopen the application.")
+            path.unlink()
+        except FileNotFoundError:
+            pass
+        del self.files[path]
+
+    def prepare(self, pdf: Datasheet) -> Path:
+        path = self.directory / (pdf.digest + ".pdf")
+        if path in self.files:
+            previous = self.files[path]
+            if not previous.complete:
+                # A failed write was still locked on the previous attempt.
+                self._remove(path)
+            else:
+                try:
+                    if self._read(path, previous.owner) != pdf.data:
+                        raise ValueError(
+                            "The temporary copy changed. Reopen the application."
+                        )
+                    return path
+                except FileNotFoundError:
+                    del self.files[path]
+        if len(self.files) >= 8:
+            self._remove(next(iter(self.files)))
+        # Exclusive, unbuffered creation. Remember the opened file, even if a
+        # partial write or the subsequent close raises.
+        owned = None
+        try:
+            with FileIO(path, "x") as stream:
+                try:
+                    if stream.write(pdf.data) != len(pdf.data):
+                        raise OSError("Incomplete temporary PDF write.")
+                finally:
+                    owned = os.fstat(stream.fileno())
+            if self._read(path, owned) != pdf.data:
+                raise ValueError("Could not verify the temporary PDF.")
+        except (OSError, ValueError):
+            if owned is not None:
+                # Remember the expected prefix before cleanup. A busy handle
+                # may prevent even a verification read until the next attempt.
+                digest = sha256(pdf.data[: owned.st_size]).hexdigest()
+                self.files[path] = _Copy(owned, digest, False)
+                try:
+                    self._remove(path)
+                except (OSError, ValueError):
+                    # An external change or busy handle prevents safe removal.
+                    pass
+            raise
+        self.files[path] = _Copy(owned, pdf.digest, True)
+        return path
+
+    def cleanup(self) -> None:
+        for path in list(self.files):
+            try:
+                self._remove(path)
+            except (OSError, ValueError):
+                continue  # Leave changed files and busy handles alone.
+        try:
+            self.directory.rmdir()
+        except OSError:
+            pass  # Never recursively remove unknown files.
+
+
 class Sources(QWidget):
     """Keep edits pending until the parent record is saved."""
 
     edited = Signal()
+    conflict = Signal()
 
     def __init__(self, store: Library) -> None:
         super().__init__()
@@ -47,8 +156,7 @@ class Sources(QWidget):
         self.entry: Entry | None = None
         self.change: Attachment | Datasheet | None = Attachment.KEEP
         self.name = ""
-        self.copies: list[Path] = []
-        self.viewer: TemporaryDirectory[str] | None = None
+        self.viewer: ViewerCopies | None = None
         self.grid = QGridLayout(self)
         self.grid.setContentsMargins(0, 0, 0, 0)
         self.grid.setColumnStretch(1, 1)
@@ -107,6 +215,8 @@ class Sources(QWidget):
         self.change = Attachment.KEEP
         legacy_url = not s.datasheet_url and supported_url(s.datasheet)
         self.url.setText(s.datasheet if legacy_url else s.datasheet_url)
+        self.original = s.datasheet, s.datasheet_url
+        self.displayed_url = self.url.text()
         self.url.setCursorPosition(0)
         self.reference.setText("" if legacy_url else s.datasheet)
         self.reference.setCursorPosition(0)
@@ -118,6 +228,8 @@ class Sources(QWidget):
     def references(self) -> tuple[str, str]:
         legacy = self.reference.text()
         text = self.url.text()
+        if text == self.displayed_url:
+            return self.original
         if text and not supported_url(text):
             raise ValueError("Enter a complete HTTP or HTTPS datasheet URL.")
         return (legacy, text) if legacy else (text, "")
@@ -193,26 +305,14 @@ class Sources(QWidget):
             if not isinstance(pdf, Datasheet):
                 raise ValueError("No PDF is available.")
             if not self.viewer:
-                viewer = self.viewer = TemporaryDirectory(
-                    prefix="lss-pdf-", ignore_cleanup_errors=True
-                )
-                self.destroyed.connect(lambda: viewer.cleanup())
-            # Never use an imported filename as a path or a shell argument.
-            path = Path(self.viewer.name) / (pdf.digest + ".pdf")
-            if not path.exists():
-                if len(self.copies) >= 8:
-                    self.copies[0].unlink(missing_ok=True)
-                    self.copies.pop(0)
-                with path.open("xb") as stream:
-                    stream.write(pdf.data)
-                self.copies.append(path)
-            elif (
-                path.is_symlink()
-                or path.stat().st_size != len(pdf.data)
-                or path.read_bytes() != pdf.data
-            ):
-                raise ValueError("The temporary copy changed. Reopen the application.")
+                viewer = self.viewer = ViewerCopies()
+                # Also run at interpreter exit if the application still owns the panel.
+                cleanup = finalize(self, viewer.cleanup)
+                self.destroyed.connect(lambda: cleanup())
+            path = self.viewer.prepare(pdf)
             if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
                 raise ValueError("Could not open the default PDF viewer.")
+        except LibraryConflict:
+            self.conflict.emit()
         except (ValueError, OSError, PersistenceError) as exc:
             QMessageBox.warning(self, "Datasheet", str(exc))

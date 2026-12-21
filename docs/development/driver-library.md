@@ -9,39 +9,81 @@ no Qt dependency. The solver receives the same measured inputs as before.
 
 Resolve `Driver Library/drivers.sqlite3` relative to Qt's
 `AppLocalDataLocation` for this user and application. Initialize an empty
-database in a transaction on first access. SQLite `user_version` is 2.
+database in a transaction on first access. SQLite `user_version` is 3.
 Initialize only a blank version-0 database. Reject incompatible versions
 and unknown structures. Never rebuild a user's collection automatically.
 
-A version-1 migration reserves a write transaction and uses a separate
-read-only connection for SQLite's backup API. The sibling backup name
-begins with `drivers.sqlite3.v1-` and ends in `.bak`. Verify its version and
-`quick_check` before any schema change. Create the attachment table and bump
-the version within the original transaction. Existing rows need no rewrite.
-An error aborts the transaction. Preserve a verified backup even after failure.
+Reserve the writer lock with `BEGIN IMMEDIATE` before reading the version.
+A concurrent startup waits up to ten seconds, checks the committed version
+again after acquiring the lock and can be retried if the library is busy.
+For versions 1 and 2, use a separate read-only connection and SQLite's
+backup API to create a sibling `drivers.sqlite3.v1-*.bak` or
+`drivers.sqlite3.v2-*.bak`. Check the backup's version and run
+`PRAGMA quick_check` before changing the schema. Allow space for the backup
+and transaction journal.
+
+Create the attachment table for version 1. Add a local generation to each
+row, create a unique index and set version 3 in the same transaction.
+Preserve existing revisions, archive bytes, thumbnails and attached PDFs.
+An error rolls back the database changes. Keep any verified backup even
+if the upgrade fails. Retry after resolving the reported cause.
 
 For recovery close all application instances. Preserve the affected database
 and any SQLite sidecar files together in a separate location. Copy a verified
 backup to the original database name in a clean directory at the original
-location. Keep the backup itself intact. Reopening a version-1 copy performs
-the upgrade again. The old application can only read the pre-upgrade version.
+location. Keep the backup itself intact. Reopening an older copy with the
+current application performs the upgrade again. For an older build use a
+backup matching its supported schema.
 Changes made since that backup require a newer backup or portable export.
 
-Each `drivers` row stores a UUID primary key, revision, manufacturer, model,
-classification, nominal impedance, optional raster thumbnail and a complete
-single-driver archive in `payload`. The index supplies search, sorting and
-filters. Loading a record verifies the payload and its identity. Built-in
-classification assets are shared. The delegate caches up to 128 icons made
-from those assets or 96-pixel thumbnails. A selected draft can preview its
-own image. Selecting a file verifies its raster format and dimensions with
-Qt. Only the first frame is displayed. The original bytes travel with the
-driver. Installed Qt codecs determine which raster formats can be displayed.
+Each `drivers` row stores a UUID primary key, revision, generation,
+manufacturer, model, classification, nominal impedance, optional raster
+thumbnail and a complete single-driver archive in `payload`. The index
+supplies search, sorting and filters. Loading a record verifies the payload
+and its identity. Built-in classification assets are shared. The delegate
+caches up to 128 icons made from those assets or 96-pixel thumbnails.
+A selected draft can preview its own image. Selecting a file verifies its
+raster format and dimensions with Qt. Only the first frame is displayed.
+The original bytes travel with the driver. Installed Qt codecs determine
+which raster formats can be displayed.
 
-Writes acquire a short SQLite transaction with `BEGIN IMMEDIATE`. Updates
-and deletes match both UUID and revision. A stale record must be reloaded.
-A failure rolls back the transaction. Import verifies the definition graph,
-then validates attachments incrementally while appending rows, including
-thumbnails. All rows and the final orphan check share a single transaction.
+### Concurrent editors
+
+A UUID identifies the portable definition. Every insertion starts at
+revision 1 with a fresh 16-byte SQLite random generation, including a
+reimport after deletion. Saving increments the revision within that
+generation. Neither local field travels in a project or exchange archive.
+Two entries with the same UUID and revision can belong to different
+insertions.
+
+Each update or delete matches UUID, revision and generation in the SQL
+statement inside `BEGIN IMMEDIATE`. A zero row count raises a conflict
+before any attachment change. Loading, opening a PDF, duplicating and
+single-driver export check the same key within their respective snapshots.
+Duplication reads both parts and inserts the copy in one write transaction.
+A failed transaction rolls back.
+
+The editor keeps the definition and verified original PDF from one snapshot.
+Cancel preserves the draft. Reload requires confirmation for a dirty draft
+and checks the exact key offered in the dialog before replacing the editor.
+If that entry changes again, keep the draft. Saving as new inserts a fresh
+UUID and the draft's effective attachment, including any pending replacement
+or removal. A successful save also checks its returned key before continuing
+a pending navigation or project transfer. A conflict loading a comparison
+partner leaves the primary draft untouched.
+
+### Text and exchange
+
+Use the original notes when the Qt document still matches its initial
+display representation. Preserve non-breaking spaces, paragraph separators,
+mixed line endings, empty strings, absent values and the original source
+reference and URL fields. The first classification item represents no value.
+An imported literal `Unclassified` gets its own item. Edited numeric fields
+retain the existing unit conversions and validation.
+
+Import verifies the definition graph, then validates attachments
+incrementally while appending rows, including thumbnails. All rows and
+the final orphan check share a single transaction.
 Existing IDs cause a new UUID to be issued for the incoming copy.
 Repeated IDs within the same archive are invalid. Matching model names are
 allowed. Export uses a read snapshot and the same verified temporary-file
@@ -51,11 +93,12 @@ replacement as [project files](project-format.md).
 
 The `datasheets` table uses the owning driver UUID as a foreign key with
 cascading deletion. Store the original filename, SHA-256 digest and bytes.
-Read only the name in the list index. Normal edits retain the existing
-attachment without reading its contents. Opening, duplicating and exporting
-verify the digest and basic PDF structure. Deletion or replacement shares
-the driver's revision check and transaction. A project copy carries the
-URL and reference text only. Saving it back appends a different record.
+Read only the name in the list index. Selecting an editor record, opening,
+duplicating and exporting verify the digest and basic PDF structure.
+Comparison can load a definition without the attachment. Deletion or
+replacement shares the driver's generation and revision check and transaction.
+A project copy carries the URL and reference text only. Saving it back
+appends a different record.
 
 Limit a PDF to 16 MiB. Check the filename, PDF version header, final EOF
 marker, cross-reference offset, table or stream and root reference. These
@@ -63,9 +106,14 @@ are structural checks. They do not authenticate the document or verify
 every page. Some unusual or damaged PDFs can be rejected. Only the user's
 Open PDF action sends a temporary local file to the platform viewer. Use
 a private directory, digest-based names and up to eight temporary copies.
-Clean up on normal teardown. An external viewer retaining an open handle
-may delay or prevent removal. No PDF engine or document scripting runs
-inside LoudspeakerStudio. The external viewer controls its own behavior.
+Create each file exclusively and check the write count, close, file
+identity and contents before dispatching it. On failure, remove only the
+owned file matching the expected prefix. Retry cleanup after a sharing
+violation. Verify ownership and contents again on reuse, eviction and
+teardown. Leave changed or replaced files and unknown directory entries
+alone. A viewer retaining an open handle may delay or prevent removal.
+No PDF engine or document scripting runs inside LoudspeakerStudio.
+The external viewer controls its own behavior.
 
 The browser action accepts explicit HTTP and HTTPS addresses with a host
 and no credentials. Keep other historical references as inert text. Never

@@ -16,9 +16,12 @@ computer and works offline. Switching tabs keeps the current project,
 independent selections, search, filters and detail view. Changing tabs
 never copies a driver. A pending Library draft offers Save, Discard or Cancel.
 
-On first access to an existing Phase 8.1 database the development version
-creates a verified backup and upgrades the local store. Keep that backup
-for use with the earlier build. See [storage and recovery](../development/driver-library.md#personal-store).
+Before first use, close older application instances and allow space for
+a backup. Opening a version 1 or 2 library creates a verified backup next
+to the database and upgrades the local store to version 3. Keep the backup
+for use with the earlier build. If the library is busy, retry after the
+other instance finishes.
+See [storage and recovery](../development/driver-library.md#personal-store).
 
 ## Build a collection
 
@@ -27,7 +30,8 @@ for use with the earlier build. See [storage and recovery](../development/driver
    blank. A dash in a summary means unavailable. Zero is a value.
 2. In **General & TSP**, choose a classification. A photograph takes priority
    over its icon. Click the header image to enlarge it. Removing a photo
-   restores the current classification icon. Unknown classes use Unclassified.
+   restores the current classification icon. Unknown classes use the
+   Unclassified icon.
    Choose a supported raster file such as PNG or JPEG up to 8 MiB and 16 MP.
 3. Enter available Thiele–Small parameters in the displayed units. **Power &
    Limits** includes the single one-way Xmax value. Check the supplier's
@@ -60,6 +64,28 @@ List actions such as Duplicate and Delete become available again when
 the saved entry is visible and has no pending changes. Selecting another
 result explicitly opens it after any pending edits are resolved.
 
+Saving an unrelated change preserves the original notes, including special
+spaces and line endings. An imported classification named **Unclassified**
+remains a real label. In that case select **Unclassified (none)** to clear it.
+
+## Editing in more than one window
+
+If another instance changes, deletes or replaces the selected driver, a
+stale save or delete stops. Even reimporting the same file creates a new
+local entry. When you have unsaved edits, choose how to proceed.
+
+- **Cancel** keeps your entire draft open. This is the default.
+- **Reload Driver** is available while the entry exists. Confirm **Discard
+  Changes** to replace your edits with the stored version. If it changes
+  again during confirmation, your draft stays open.
+- **Save as New Driver** saves an independent copy including measurements,
+  photo and the PDF from your draft. Any pending PDF replacement or removal
+  applies to the copy. The other window's entry stays intact.
+
+If **Compare** cannot load the second driver because it changed, the
+first driver's draft stays open. Use **Reload Library** to refresh the
+available drivers. Save any pending changes you want to keep.
+
 ## Datasheets
 
 In **General & TSP → Source**, choose **Attach PDF** for a local file up to
@@ -69,6 +95,11 @@ be moved or deleted. **Open PDF** opens a temporary copy in your default PDF
 viewer. Only open documents you trust. **Replace PDF** chooses another file.
 **Remove PDF** asks for confirmation. Save to apply either change or discard
 the draft to keep the previous attachment.
+
+If writing the temporary copy fails, correct the cause and choose **Open PDF**
+again. If the viewer holds the file open, close it first. LoudspeakerStudio
+checks the copy before opening it. If another program changed or replaced
+the copy, reopen LoudspeakerStudio to use a fresh temporary directory.
 
 Enter an optional HTTP or HTTPS address in **Datasheet URL**. Its open button
 uses your default browser. A web page may require internet access. Previously
@@ -138,6 +169,17 @@ or **Cancel** to return to editing. An already upgraded file needs no repeat
 confirmation. Opening a project alone never upgrades it.
 
 ## Manual acceptance
+
+- [ ] Use a disposable library in an isolated user profile. Open the same
+      driver in two instances. Edit remarks in the first. In the second,
+      export, delete, reimport and save a new note. Check that the first
+      cannot overwrite the note or delete the replacement.
+- [ ] Try Cancel, cancel a reload, then save as new. Compare both entries,
+      including photos, measurements and PDFs. Repeat with a deleted entry
+      and check that reload is unavailable. Confirm a reload separately.
+- [ ] Edit only a dimension on a driver with international notes and a
+      literal Unclassified label. Check both after reopening. Verify that
+      intentionally clearing the label also works.
 
 - [ ] At 820 × 600, 1440 × 900 and 1920 × 1080, resize the columns and
       switch between light and dark appearance. Check the three headings,

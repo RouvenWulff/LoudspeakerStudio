@@ -63,6 +63,8 @@ def test_migration_and_recovery(tmp_path: Path) -> None:
     with ZipFile(old) as z:
         assert json.loads(z.read("manifest.json"))["schema"] == 1
     with sqlite3.connect(path) as con:
+        con.execute("DROP INDEX driver_generation")
+        con.execute("ALTER TABLE drivers DROP COLUMN generation")
         con.execute("DROP TABLE datasheets")
         con.execute("PRAGMA user_version=1")
     con.close()
@@ -89,7 +91,7 @@ def test_migration_and_recovery(tmp_path: Path) -> None:
     for copy in [path, *tmp_path.glob("*.bak")]:
         with sqlite3.connect(copy) as con:
             assert con.execute("PRAGMA user_version").fetchone() == (
-                2 if copy == path else 1,
+                3 if copy == path else 1,
             )
             assert con.execute("SELECT model FROM drivers").fetchall() == [("One",)]
         con.close()
@@ -106,7 +108,7 @@ def test_pdf_transfer_and_corruption(tmp_path: Path, kind: str) -> None:
     pdf = Datasheet("woof.pdf", sample_pdf())
     d = DriverDefinition(model="A")
     db.save(d, pdf=pdf)
-    db.save(replace(d, model="B"), 1)
+    db.save(replace(d, model="B"), db.entries()[0])
     (entry,) = db.entries()
     with patch.object(Library, "_pdf", side_effect=AssertionError):
         assert db.entries()[0].filename == pdf.name

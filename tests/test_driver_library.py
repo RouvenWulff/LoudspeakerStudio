@@ -112,11 +112,11 @@ def test_restart_exchange_copy_and_portable_project(tmp_path: Path) -> None:
     (entry,) = db.entries()
     assert entry.id == d.definition_id
     same(d, Library(path).load(entry))
-    db.save(replace(d, model="B"), entry.revision)
+    db.save(replace(d, model="B"), entry)
     with pytest.raises(PersistenceError):
         db.delete(entry)
     with pytest.raises(PersistenceError):
-        db.save(d, entry.revision)
+        db.save(d, entry)
     (entry,) = db.entries()
     assert entry.model == "B"
     d = db.load(entry)

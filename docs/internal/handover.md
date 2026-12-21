@@ -40,9 +40,17 @@ plot heights and aligned controls. Filtering preserves the editor.
 Measurement Details scroll separately below the list. Compare retains
 per-driver provenance and its own plot divider.
 
+The maintainer accepted Phase 8.1.5 after local verification of Q01, Q05
+and Q06. Check [concurrent editing](../user-guide/driver-library.md#editing-in-more-than-one-window)
+in separate instances, including reimport at the same revision, cancellation,
+confirmed reload and saving an independent copy with its PDF. Verify untouched
+international text and opening a PDF after a temporary write failure.
+
 Use [isolated data for regression checks](../user-guide/driver-library.md#manual-acceptance).
-First access to a version-1 collection creates a verified backup before
-migration. Use Save As for legacy projects. The approved
+Opening a version 1 or 2 collection creates a verified sibling backup
+before [migration to version 3](../development/driver-library.md#personal-store).
+Close all instances before restoring a copy. Use Save As for legacy projects.
+The approved
 [Windows distribution and update milestone](roadmap.md#approved-sequence)
 is still planned before Enclosure 8.2. It requires a separate assignment.
 
