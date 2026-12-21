@@ -251,9 +251,27 @@ Samples are immutable. Replacements invalidate identity even at an
 unchanged filename. Wiring, active topology, DCR, ESR and nominal values
 participate through the circuit. View state never enters the request.
 
-The calculation shares one electrical response per distinct frequency
-range, including the compatible existing workspace response. Reuse an
+The [workspace](../../src/loudspeakerstudio/application/simulation.py)
+resolves load validity, coverage and direction-specific consent before
+looking for an electrical response. Matching requires the same project
+and version, driven nominal circuit (including source, terminals, losses
+and driver assignments), immutable impedance records and every frequency
+sample. The current result, measured directions and the last spatial
+snapshot can supply a band. The spatial snapshot is checked independently
+because it can outlive a conventional refresh. The existing eight-entry
+history still handles exact repeats. No additional history is retained.
+
+Driver level, timing, acoustic polarity and horizontal mirroring can
+change the acoustic output while leaving this network unchanged. An
+acoustic recording can also change the approved grid. Rebind the exact
+current circuit metadata when reusing electrical arrays and evaluate
+the acoustic request with its own references and permissions. Reuse an
 existing complete sum only for the same selected originals and range.
+Each reference or compared version keeps its own workspace. Pass the
+original project through both refreshes so projecting out inactive
+branches cannot change the request identity between them. See the
+[fresh-solve comparisons](../../tests/test_electrical_reuse.py).
+
 Measurement alignment and driver angular preparation have a separate
 workspace cache keyed by immutable source, reference, grid and actual
 target and policy. A component value change can reuse these inputs.

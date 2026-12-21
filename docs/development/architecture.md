@@ -1005,7 +1005,7 @@ the source by the same signed turn. Loading, duplication, translation and
 saving preserve all four angles. Terminal roles and electrical polarity
 remain fixed. No format migration is required.
 
-`ui.schematic.SchematicCanvas` projects the active version onto a disposable
+`ui.schematic.SchematicCanvas` projects the active version onto a
 Qt graphics scene. `schematic_symbols` draws vector paths and upright labels.
 `schematic_view` handles zoom and pan. The origin, grid and bounds use
 logical coordinates. One stored interval maps to 15 scene units at every zoom. Positive
@@ -1014,6 +1014,21 @@ anchors are two intervals left and right of the centre. Ground and junction
 positions are their anchors. A query returns all interaction targets within
 ten logical pixels by Manhattan distance, independent of zoom. No query
 changes a circuit. Selection, viewport and hit testing bypass the solver.
+
+On a value edit the canvas compares the previous and current immutable
+versions before changing any item. The project, version, layout, theme,
+driver names and polarities must match. So must the ordered component
+identities and types, designations, states, nodes and connections. An
+active editing gesture or open menu takes the full rebuild path. This
+also covers structural changes, explicit resets and version switches.
+
+For compatible edits the existing passive or source caption changes in
+place. Qt updates its text bounds. The symbol centres or aligns the text
+again and retains any ground clearance. The canvas extends the reachable
+area for overhangs. DCR, ESR and tolerance edits leave the displayed
+nominal value alone. A selected part still refreshes the property panel.
+Undo and redo use the same path. The [scene tests](../../tests/test_incremental_schematic.py)
+compare item identity, geometry and rendered pixels against fresh scenes.
 
 Local QSettings associate logical scene coordinates of the upper-left
 viewport corner and scale with the project and version UUIDs. Unsaved

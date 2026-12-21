@@ -28,13 +28,12 @@ exports. [Alpha 1–4](../../CHANGELOG.md) added public distribution, movement
 defaults, faster interaction and stable live plots. See the [operating guide](../user-guide/getting-started.md)
 for implemented behavior and the [history index](history/README.md) for prior evidence.
 
-External testing continues. After 7.8-H documentation cleanup the **next
-planned task is a comprehensive performance and source-code audit**. Review
-[prior measurements](history/README.md#performance-and-rendering), identify
-bottlenecks and evaluate risks before selecting optimizations. No language
-change is prescribed. Then prepare the personal driver library and TSP data,
-followed by optional Enclosure development. The [roadmap](roadmap.md) defines
-order. A planning entry alone gives no authority to implement.
+External testing continues. The 7.9-A audit led to local electrical reuse
+and incremental schematic updates in 7.9-B1/B2. Preserve these changes
+pending manual acceptance. Check sustained wheel edits, reversals, live
+plots, comparisons and exports on the target desktop. Keep the 500 ms
+indicator delay separate from input handling. A commit and any 7.9-B3
+work require separate approval. See the [roadmap](roadmap.md) for later plans.
 
 Check the [backlog](backlog.md) for unresolved phase comparisons, cross-machine
 portability, Windows 10, resource use and deferred interactions. The

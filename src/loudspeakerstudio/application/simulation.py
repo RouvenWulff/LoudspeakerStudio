@@ -5,11 +5,12 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from uuid import UUID
 
+import numpy as np
+
 from loudspeakerstudio.models import (
     AcousticMeasurement,
     Capacitor,
     Circuit,
-    CrossoverVersion,
     DriverElement,
     ImpedanceMeasurement,
     Inductor,
@@ -113,9 +114,9 @@ class Context:
     loads: tuple[ImpedanceMeasurement | None, ...]
 
 
-def _simulation_circuit(version: CrossoverVersion) -> Circuit:
+def _simulation_circuit(circuit: Circuit) -> Circuit:
     """Compare driven nominal inputs without metadata or unused nodes."""
-    circuit = driven_circuit(version.circuit)
+    circuit = driven_circuit(circuit)
     parts = []
     for part in circuit.components:
         if isinstance(part, (Resistor, Inductor, Capacitor)):
@@ -152,7 +153,7 @@ def scope(project: Project, direction: Direction | None) -> Context:
     return Context(
         project.project_id,
         v.version_id,
-        _simulation_circuit(v),
+        _simulation_circuit(v.circuit),
         direction,
         tuple(records.items()),
         loads,
@@ -176,10 +177,13 @@ def calculate(
     distinct: frozenset[UUID] = frozenset(),
     *,
     reduce_range: bool = False,
+    workspace: "WorkspaceSimulation | None" = None,
 ) -> Results:
     """Solve actual loads first. Acoustic gaps cannot invalidate electrical data."""
     active = effective_project(project)
-    solved = _calculate(active, direction, references, distinct, reduce_range)
+    solved = _calculate(
+        active, direction, references, distinct, reduce_range, workspace
+    )
     if active is project:
         return solved
     included = {c.component_id for c in active.active_version.circuit.components}
@@ -210,6 +214,7 @@ def _calculate(
     references: Mapping[AcousticMeasurement, SummationReference],
     distinct: frozenset[UUID],
     reduce_range: bool,
+    workspace: "WorkspaceSimulation | None",
 ) -> Results:
     v = project.active_version
     if not v.circuit.components:
@@ -241,7 +246,9 @@ def _calculate(
             hz = coverage.grid(allow_reduction=True)
         else:
             hz = frequency_grid()
-        e = solve_grid(v.circuit, loads, hz)
+        e = workspace._electrical_for(project, loads, hz) if workspace else None
+        if e is None:
+            e = solve_grid(v.circuit, loads, hz)
     except NetworkError as error:
         return Results(problem=error.code, failure=error, reduction=reduction)
     except ValueError:
@@ -280,7 +287,7 @@ class WorkspaceSimulation:
         self.context_choices: dict[Context, Confirmation] = {}
         self.direction: Direction | None = None
         self.current = Results()
-        self._last: tuple[object, ...] = ()
+        self._last: tuple[Context, *tuple[object, ...]] | None = None
         # A short wheel reversal often revisits the exact solved circuit.
         self._recent: list[tuple[tuple[object, ...], Results]] = []
         self._angular: dict[Direction, tuple[tuple[object, ...], Results]] = {}
@@ -335,6 +342,47 @@ class WorkspaceSimulation:
         ):
             self.on_reference_change()
 
+    def _electrical_for(
+        self, active: Project, loads: Mapping[UUID, ImpedanceMeasurement], hz: Real
+    ) -> ElectricalResponse | None:
+        """Check the previous nominal network after resolving coverage and consent."""
+        if not self._last:
+            return None
+        previous = self._last[0]
+        version = active.active_version
+        # The nominal circuit fixes driver order and assignments. Measurements
+        # are immutable snapshots. No sample arrays need hashing or copying.
+        if (
+            previous.project_id != active.project_id
+            or previous.version_id != version.version_id
+            or previous.loads != tuple(loads.values())
+            or previous.circuit != _simulation_circuit(version.circuit)
+        ):
+            return None
+        # Angular entries have the same electrical scope and are dropped on
+        # every conventional miss. Distinct approved bands can coexist.
+        e = self.current.electrical
+        if e is None or not np.array_equal(e.frequency_hz, hz):
+            for _, result in self._angular.values():
+                e = result.electrical
+                if e is not None and np.array_equal(e.frequency_hz, hz):
+                    break
+            else:
+                # The worker may have solved this band before publishing the
+                # measured sweep. Its cache has an independent lifetime.
+                e = self._spatial.electrical_candidate(active, loads, hz)
+                if (
+                    e is None
+                    or e.circuit is None
+                    or _simulation_circuit(e.circuit) != previous.circuit
+                ):
+                    return None
+        # Acoustic validation requires the exact current circuit, including
+        # symbol polarity and tolerance metadata omitted from nominal inputs.
+        return (
+            e if e.circuit == version.circuit else replace(e, circuit=version.circuit)
+        )
+
     def refresh(self, project: Project) -> Results:
         if self._project_id != project.project_id:
             self._spatial = SpatialCache()
@@ -350,7 +398,7 @@ class WorkspaceSimulation:
         self.metadata = {m: r for m, r in self.metadata.items() if m in valid}
         scoped = {k.version_id for k in self.context_choices}
         versions = {
-            version.version_id: _simulation_circuit(version)
+            version.version_id: _simulation_circuit(version.circuit)
             for version in project.crossover_versions.versions
             if version.version_id in scoped
         }
@@ -405,7 +453,12 @@ class WorkspaceSimulation:
             else frozenset()
         )
         self.current = calculate(
-            project, self.direction, refs, distinct, reduce_range=confirmation.reduced
+            project,
+            self.direction,
+            refs,
+            distinct,
+            reduce_range=confirmation.reduced,
+            workspace=self,
         )
         if self.current.electrical:
             self._recent.append((request, self.current))
@@ -610,7 +663,12 @@ class WorkspaceSimulation:
         )
         if e is None or self.current.reduction or choice.reduced or partial:
             result = calculate(
-                active, direction, refs, distinct, reduce_range=choice.reduced
+                active,
+                direction,
+                refs,
+                distinct,
+                reduce_range=choice.reduced,
+                workspace=self,
             )
         else:
             total = coherent_sum(

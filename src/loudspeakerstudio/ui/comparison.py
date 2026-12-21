@@ -151,8 +151,10 @@ def calculate(state: State, demand: Demand) -> Output:
     spin = Kind.SPINORAMA in demand.kinds
     if not spin and not planes:
         return Output(curves, fields)
+    # Keep the original component identities across both refreshes. The
+    # workspace projects the driven circuit and records inactive branches.
     snapshot, sweep = Request(
-        owner, effective_project(p), demand.settings, None, None if spin else planes
+        owner, p, demand.settings, None, None if spin else planes
     ).calculate()
     if spin:
         metric = demand.metric

@@ -57,6 +57,7 @@ from loudspeakerstudio.simulation.spatial import (
     Direction,
     DirectionalResponse,
     PhysicalKey,
+    Real,
 )
 from loudspeakerstudio.simulation.spinorama import SOUND_POWER_WEIGHTS
 
@@ -213,6 +214,23 @@ class SpatialCache:
         self._snapshot: SpatialSnapshot | None = None
         self._sums: dict[tuple[PhysicalKey, RangeHz], SummationResult] = {}
 
+    def electrical_candidate(
+        self, active: Project, loads: Mapping[UUID, ImpedanceMeasurement], hz: Real
+    ) -> ElectricalResponse | None:
+        """Match scope, loads and grid. The caller must check the nominal circuit."""
+        snapshot = self._snapshot
+        if (
+            snapshot is None
+            or snapshot.project_id != active.project_id
+            or snapshot.version_id != active.active_version.version_id
+            or snapshot.loads != loads
+        ):
+            return None
+        e = snapshot.electrical.get((float(hz[0]), float(hz[-1])))
+        if e is None or not np.array_equal(e.frequency_hz, hz):
+            return None
+        return e
+
     def request(
         self,
         owner: workspace.WorkspaceSimulation,
@@ -293,6 +311,7 @@ class SpatialCache:
             self._prepared = Preparation()
             self._data = data
         run = _Calculation(
+            owner,
             project,
             records,
             loads,
@@ -309,7 +328,7 @@ class SpatialCache:
         if self._snapshot and key[:-2] == self._key[:-2] and allow == self._key[-1]:
             run.electrical.update(self._snapshot.electrical)
             run.sums.update(self._sums)
-        self._snapshot = run.calculate(owner, planes)
+        self._snapshot = run.calculate(planes)
         self._sums = run.sums
         self._key = key
         return self._snapshot
@@ -320,6 +339,7 @@ class _Calculation:
 
     def __init__(
         self,
+        owner: workspace.WorkspaceSimulation,
         project: Project,
         records: dict[UUID, Recordings],
         loads: dict[UUID, ImpedanceMeasurement],
@@ -331,6 +351,7 @@ class _Calculation:
         allow: bool,
         settings: SpatialSettings,
     ) -> None:
+        self.owner = owner
         self.project = project
         self.records = records
         self.loads = loads
@@ -496,7 +517,8 @@ class _Calculation:
                 hz = (
                     frequency_grid(*band) if band[0] != band[1] else np.array([band[0]])
                 )
-                self.electrical[band] = workspace.solve_grid(
+                existing = self.owner._electrical_for(self.project, self.loads, hz)
+                self.electrical[band] = existing or workspace.solve_grid(
                     self.project.active_version.circuit, self.loads, hz
                 )
             except ValueError as exc:
@@ -646,9 +668,9 @@ class _Calculation:
 
     def calculate(
         self,
-        owner: workspace.WorkspaceSimulation,
         planes: frozenset[MeasurementPlane] | None = None,
     ) -> SpatialSnapshot:
+        owner = self.owner
         if planes is not None:
             # Resolve aliases and conflicts over the entire inventory before
             # narrowing the work. Both planes need the forward and rear axes.

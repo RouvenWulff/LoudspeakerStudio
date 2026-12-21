@@ -1,4 +1,4 @@
-"""Project a single immutable version into a disposable graphics scene."""
+"""Project one immutable version into a scene with reusable value captions."""
 
 from uuid import UUID
 
@@ -19,8 +19,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from loudspeakerstudio.application.component_fields import FIELDS, PASSIVES
 from loudspeakerstudio.application.contacts import degrees, locally_open
-from loudspeakerstudio.models import ACVoltageSource, Project
+from loudspeakerstudio.models import ACVoltageSource, Circuit, Component, Project
 from loudspeakerstudio.models.schematic import Anchors, Layout, Point, Target
 
 from .appearance import DARK, Theme
@@ -102,11 +103,14 @@ class SchematicCanvas(QWidget):
         )
 
     def _selection(self) -> None:
+        for uid in self.lines:
+            self.style_wire(uid)
+        self._selection_summary()
+
+    def _selection_summary(self) -> None:
         selected = [
             s for s in self.view.scene().selectedItems() if isinstance(s, SymbolItem)
         ]
-        for uid in self.lines:
-            self.style_wire(uid)
         wires = len(self.view.wires)
         if wires and selected:
             symbols = "1 symbol" if len(selected) == 1 else f"{len(selected)} symbols"
@@ -166,6 +170,51 @@ class SchematicCanvas(QWidget):
                 if name != self._view_key:
                     self.settings.setValue(name, state)
 
+    def _value_edits(
+        self, before: Circuit, after: Circuit
+    ) -> list[tuple[Component, Component]] | None:
+        """Check the whole edit before touching any item, including after undo."""
+        if (
+            before.nodes != after.nodes
+            or before.ground_node_id != after.ground_node_id
+            or len(before.components) != len(after.components)
+            or not self.view._navigation_ready()
+            or self.view.menu.isVisible()
+        ):
+            return None
+        edits: list[tuple[Component, Component]] = []
+        for old, new in zip(before.components, after.components, strict=True):
+            if old == new:
+                continue
+            if (
+                type(old) is not type(new)
+                or not isinstance(new, (*PASSIVES, ACVoltageSource))
+                or old.component_id != new.component_id
+                or new.component_id not in self.symbols
+                or old.reference != new.reference
+                or old.positive_node_id != new.positive_node_id
+                or old.negative_node_id != new.negative_node_id
+                or getattr(old, "state", None) != getattr(new, "state", None)
+            ):
+                return None
+            edits.append((old, new))
+        return edits
+
+    def _update_values(
+        self, project: Project, edits: list[tuple[Component, Component]]
+    ) -> None:
+        selected = False
+        for old, part in edits:
+            item = self.symbols[part.component_id]
+            selected |= item.isSelected()
+            # Loss and tolerance edits affect the property panel alone.
+            nominal = FIELDS[type(part)][0].key
+            if getattr(old, nominal) != getattr(part, nominal):
+                item.update_value(part, project)
+                self._extend_scene(item.captions[-1][0].sceneBoundingRect())
+        if selected:
+            self._selection_summary()
+
     def display(self, project: Project, *, reset: bool = False) -> None:
         v = project.active_version
         key = (
@@ -193,10 +242,18 @@ class SchematicCanvas(QWidget):
                 for obsolete in self._views.keys() - _view_keys(project):
                     del self._views[obsolete]
             self._view_key = name
+        previous = self._project
         self._project = project
         if key == self._key and not reset:
             return
         same = not reset and self._key and self._key[0] == v.version_id
+        if same and previous is not None and self._key[2:] == key[2:]:
+            before = previous.active_version.circuit
+            edits = self._value_edits(before, v.circuit)
+            if edits is not None:
+                self._key = key
+                self._update_values(project, edits)
+                return
         selected = {uid for uid, s in self.symbols.items() if same and s.isSelected()}
         self.view.cancel()
         if not same:
@@ -308,15 +365,16 @@ class SchematicCanvas(QWidget):
             if state:
                 self.view.restore_view(state)
         else:
-            # Edits at the fixed origin can put a rotated lead or caption
-            # beyond it. Make only that excess reachable without recentering.
-            bounds = scene.itemsBoundingRect()
-            area = self.view.sceneRect()
-            if bounds.left() < area.left() or bounds.top() < area.top():
-                area.setLeft(min(area.left(), bounds.left() - GRID))
-                area.setTop(min(area.top(), bounds.top() - GRID))
-                self.view.setSceneRect(area)
+            self._extend_scene(scene.itemsBoundingRect())
         self._selection()
+
+    def _extend_scene(self, bounds: QRectF) -> None:
+        """Make overhanging leads and captions reachable without recentering."""
+        area = self.view.sceneRect()
+        if bounds.left() < area.left() or bounds.top() < area.top():
+            area.setLeft(min(area.left(), bounds.left() - GRID))
+            area.setTop(min(area.top(), bounds.top() - GRID))
+            self.view.setSceneRect(area)
 
     def apply_theme(self, theme: Theme) -> None:
         hovering = self.view.hover is not None

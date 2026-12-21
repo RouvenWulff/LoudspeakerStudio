@@ -25,10 +25,12 @@ session and the [roadmap](roadmap.md) for what follows.
 
 ## Open work
 
-Triage data loss, incorrect results and crashes first. The next planned
-engineering task is the comprehensive performance and source-code audit.
-Keep the audit separate from implementation. Start with the
-[existing measurements](history/README.md#performance-and-rendering).
+Triage data loss, incorrect results and crashes first. The 7.9-A audit
+is complete. Local 7.9-B1 [electrical reuse](../science/live-spatial.md#cache-ownership)
+and 7.9-B2 [schematic updates](../development/architecture.md) await
+manual acceptance. The public Alpha 4 build is unchanged. Detailed
+measurements remain in the separate research archive. Input scheduling
+and computational decoupling are outside this change.
 
 Windows 10 remains unverified. Linux CI is paused. Native checks on other
 systems, transfer of real projects between machines, long-session memory

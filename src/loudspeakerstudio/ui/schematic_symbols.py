@@ -162,12 +162,8 @@ class SymbolItem(QGraphicsPathItem):
         source = isinstance(part, m.ACVoltageSource)
         self.label = "" if source else part.reference if part else "Ground"
         self.value = value_label(part, project) if part else ""
-        self.setToolTip(escape(f"{self.label} {self.value}".strip()))
-        if self.state is not m.ComponentState.ACTIVE:
-            self.setToolTip(self.toolTip() + " · " + self.state.value)
+        self._tooltip()
         if part is not None:
-            vertical = rotation in (90, 270)
-            captions = []
             for i, text in enumerate((self.label, self.value)):
                 if not text:
                     continue
@@ -188,32 +184,54 @@ class SymbolItem(QGraphicsPathItem):
                 caption.setBrush(QColor(ink))
                 self.captions.append((caption, ink))
                 caption.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
-                # Preserve the voltage and unit together between nearby branches.
-                if source:
-                    limit = (6 if vertical else 8) * GRID
-                    if caption.boundingRect().width() > limit:
-                        caption.setScale(limit / caption.boundingRect().width())
                 if source:
                     self.voltage = caption
                     self.position_voltage()
-                else:
-                    captions.append(caption)
-            height = sum(item.boundingRect().height() for item in captions)
-            driver = isinstance(part, m.DriverElement)
-            bounds = self.boundingRect()
-            top = (
-                -height / 2
+            if not source:
+                self._position_captions(isinstance(part, m.DriverElement))
+
+    def _tooltip(self) -> None:
+        self.setToolTip(escape(f"{self.label} {self.value}".strip()))
+        if self.state is not m.ComponentState.ACTIVE:
+            self.setToolTip(self.toolTip() + " · " + self.state.value)
+
+    def _position_captions(self, driver: bool) -> None:
+        vertical = self.orientation in (90, 270)
+        height = sum(item.boundingRect().height() for item, _ in self.captions)
+        bounds = self.boundingRect()
+        top = (
+            -height / 2
+            if vertical
+            else min(bounds.top() - 5, -21 if driver else -18) - height
+        )
+        for item, _ in self.captions:
+            left = (
+                max(bounds.right() + 5, 22 if driver else 18)
                 if vertical
-                else min(bounds.top() - 5, -21 if driver else -18) - height
+                else -item.boundingRect().width() / 2
             )
-            for item in captions:
-                left = (
-                    max(bounds.right() + 5, 22 if driver else 18)
-                    if vertical
-                    else -item.boundingRect().width() / 2
+            item.setPos(left, top)
+            top += item.boundingRect().height()
+
+    def update_value(self, part: m.Component, project: m.Project) -> None:
+        """Relayout an existing passive or source label, preserving its styling."""
+        value = value_label(part, project)
+        if value == self.value:
+            return
+        self.value = value
+        self._tooltip()
+        if self.protected:
+            self.voltage.setText(value)
+            # The vertical clearance already includes any adjacent ground.
+            self._fit_voltage()
+        else:
+            caption, _ = self.captions[-1]
+            caption.setText(
+                QFontMetrics(caption.font()).elidedText(
+                    value, Qt.TextElideMode.ElideRight, 140
                 )
-                item.setPos(left, top)
-                top += item.boundingRect().height()
+            )
+            self._position_captions(False)
 
     def itemChange(
         self, change: QGraphicsItem.GraphicsItemChange, value: object
@@ -250,8 +268,15 @@ class SymbolItem(QGraphicsPathItem):
         bottom = self.boundingRect().bottom()
         if ground_bottom is not None:
             bottom = max(bottom, ground_bottom - self.y())
-        width = self.voltage.boundingRect().width() * self.voltage.scale()
-        self.voltage.setPos(-width / 2, bottom + 6)
+        self.voltage.setY(bottom + 6)
+        self._fit_voltage()
+
+    def _fit_voltage(self) -> None:
+        """Preserve the voltage and unit together between nearby branches."""
+        limit = (6 if self.orientation in (90, 270) else 8) * GRID
+        width = self.voltage.boundingRect().width()
+        self.voltage.setScale(limit / width if width > limit else 1.0)
+        self.voltage.setX(-width * self.voltage.scale() / 2)
 
     def shape(self) -> QPainterPath:
         # Include the interior of hollow symbols for body selection.
