@@ -116,7 +116,9 @@ def target(monkeypatch: pytest.MonkeyPatch) -> Target:
     return Target(REV, version)
 
 
-def stage(bundle: Path, t: Target, release: bool = False) -> Path:
+def stage(
+    bundle: Path, t: Target, release: bool = False, *, windows_eol: bytes = b"\r\n"
+) -> Path:
     evidence = bundle / "Verification"
     evidence.mkdir(parents=True)
     package = bundle / "Ready-for-Testing"
@@ -138,7 +140,9 @@ def stage(bundle: Path, t: Target, release: bool = False) -> Path:
         (package / "ABNAHME-DE.md").write_text("Checklist")
     for n in (t.binary, t.setup, t.source):
         if (package / n).exists():
-            (package / (n + ".sha256")).write_text(f"{digest(package / n)}  {n}\n")
+            (package / (n + ".sha256")).write_text(
+                f"{digest(package / n)}  {n}\n", newline="\n" if release else None
+            )
     repo = dict(id=42, full_name=REPO)
     workflow = "release" if release else "windows-alpha"
     run = dict(
@@ -164,7 +168,14 @@ def stage(bundle: Path, t: Target, release: bool = False) -> Path:
         with ZipFile(path, "w") as z:
             for name in names:
                 src = evidence if name.endswith(".json") else package
-                z.write(src / name, name)
+                if (
+                    release
+                    and prefix == "windows-alpha-build"
+                    and name.endswith(".sha256")
+                ):
+                    z.writestr(name, (src / name).read_bytes()[:-1] + windows_eol)
+                else:
+                    z.write(src / name, name)
         records.append(
             dict(
                 name=f"{prefix}-123-1",
@@ -266,6 +277,15 @@ def test_rehearsal_and_published_assets(tmp_path: Path, target: Target) -> None:
         record.write_text(json.dumps(release))
         with pytest.raises(ValueError, match="Public assets"):
             dist.verify(tmp_path, "Release", True)
+
+
+@pytest.mark.parametrize("suffix", [b" ", b"\nextra", b"\r\r\n"])
+def test_changed_windows_sidecar_fails_before_publication_check(
+    tmp_path: Path, target: Target, suffix: bytes
+) -> None:
+    stage(tmp_path, target, True, windows_eol=suffix)
+    with pytest.raises(ValueError, match="Changed file"):
+        dist.verify(tmp_path, "Release", True)
 
 
 def test_original_manifest_and_local_guides(tmp_path: Path, target: Target) -> None:

@@ -70,6 +70,9 @@ inspection. Keep the existing package and evidence intact.
 Use the [seven-file release inventory](alpha-release.md) in
 `Ready-for-Testing` for both modes. Keep internal guides outside it.
 Use the producing rehearsal's run and attempt even after promotion.
+Windows writes the two binary checksum files with CRLF. Linux assembly
+regenerates them with LF. Verify both original forms against the exact
+payload digest and filename. Never edit either archive or its sidecars.
 
 - For a completed release rehearsal, add `--rehearsal-archive PATH` to
   both commands. Supply the original `verified-<run>-<attempt>` artifact

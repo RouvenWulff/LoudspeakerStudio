@@ -163,6 +163,17 @@ def verify(
             "Incomplete Windows package",
         )
         for name in target.windows_files:
+            if workflow == "release" and name.endswith(".sha256"):
+                # Windows emits CRLF. Assembly recreates the sidecar on Linux.
+                # Independently bind each exact representation to the payload.
+                payload = name.removesuffix(".sha256")
+                line = f"{hashes[payload]}  {payload}".encode("ascii")
+                require(
+                    z.read(name) == line + b"\r\n"
+                    and (package / name).read_bytes() == line + b"\n",
+                    f"Changed file {name}",
+                )
+                continue
             expected = (
                 digest(evidence / name) if name.endswith(".json") else hashes[name]
             )
