@@ -25,9 +25,9 @@ a future extension of [version comparison and temporary references](product-requ
 | Driver Library | Maintain and compare personal drivers, including without an active project |
 
 These four views describe the [V3 study](../design-studies/enclosure/README.md).
-Resonances covers the full earlier **Modes & IHA** scope. Phase 8.1 supersedes
+Resonances covers the full earlier **Modes & IHA** scope. Phase 8.1.1 supersedes
 the fourth row for implementation. Open the [Driver Library](product-requirements.md#user-driver-library)
-independently from the right of the main navigation. Keep the three project
+through its own tab under Drivers, even without loading a project. Keep the three project
 workspaces in the order above.
 
 Allow roughly 30–35% of the width for contextual editing and 65–70% for

@@ -5,7 +5,6 @@ from pathlib import Path
 from typing import Any
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QPainter, QPaintEvent, QPen
 from PySide6.QtWidgets import (
     QFileDialog,
     QFrame,
@@ -37,8 +36,11 @@ from loudspeakerstudio.models.specifications import (
     Setup,
     Source,
 )
+from loudspeakerstudio.persistence.library import Entry, Library
 
 from .appearance import Theme, header_height, symbol, title_font
+from .datasheets import Sources
+from .driver_drawing import Drawing
 from .driver_images import FILES, load_photo
 from .dropdown import Dropdown
 from .numeric_edit import NumericDraft
@@ -76,61 +78,13 @@ def scrolling() -> tuple[QScrollArea, QVBoxLayout]:
     return panel, layout
 
 
-class Drawing(QWidget):
-    """Illustrative circular example. Dimension captions use the current draft."""
-
-    def __init__(self, lines: dict[str, QLineEdit]) -> None:
-        super().__init__()
-        self.lines = lines
-        self.setMinimumHeight(232)
-        self.setAccessibleName("Illustrative mounting dimensions")
-
-    def paintEvent(self, event: QPaintEvent) -> None:
-        with QPainter(self) as p:
-            p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            color = self.palette().windowText().color()
-            p.setPen(QPen(color, 1.3))
-            left = self.width() // 4
-            right = self.width() * 3 // 4
-            p.drawEllipse(left - 78, 20, 156, 156)
-            p.setPen(QPen(color, 1, Qt.PenStyle.DashLine))
-            p.drawEllipse(left - 56, 42, 112, 112)
-            p.drawEllipse(left - 68, 30, 136, 136)
-            p.setPen(QPen(color, 1))
-            for x in (-48, 48):
-                for y in (-48, 48):
-                    p.drawEllipse(left + x - 3, 95 + y, 6, 6)
-
-            def caption(x: int, y: int, text: str) -> None:
-                clean = p.fontMetrics().elidedText(
-                    text, Qt.TextElideMode.ElideRight, 144
-                )
-                p.drawText(x - 76, y, 152, 22, Qt.AlignmentFlag.AlignCenter, clean)
-
-            for radius, y, key in ((78, 91, "diameter_m"), (50, 121, "cutout_m")):
-                p.drawLine(left - radius, y, left + radius, y)
-                for x in (left - radius, left + radius):
-                    p.drawLine(x, y - 4, x, y + 4)
-                caption(left, y - 22, "Ø " + (self.lines[key].text() or "—"))
-            p.drawRect(right - 75, 25, 130, 10)
-            p.drawLine(right - 68, 35, right - 40, 114)
-            p.drawLine(right + 48, 35, right + 20, 114)
-            p.drawRect(right - 40, 114, 60, 44)
-            p.drawLine(right + 68, 25, right + 68, 158)
-            for y in (25, 158):
-                p.drawLine(right + 60, y, right + 76, y)
-            caption(right - 10, 74, self.lines["depth_m"].text() or "—")
-            caption(left, 188, "Front · mm")
-            caption(right, 188, "Side · mm")
-
-
 class Form(QWidget):
     """Keep edits across tabs until a save or explicit discard."""
 
     edited = Signal()
     image_changed = Signal()
 
-    def __init__(self) -> None:
+    def __init__(self, store: Library) -> None:
         super().__init__()
         self.lines: dict[str, QLineEdit] = {}
         self.photo: bytes | None = None
@@ -158,9 +112,11 @@ class Form(QWidget):
         self._numbers(g, "Power & Limits", LIMITS)
         source = self._section(g, "Source")
         self.origin = combo("TSP origin", list(Origin))
-        self._pair(source, 0, "TSP origin", self.origin)
-        self._field(source, 1, "datasheet", "Datasheet")
-        self._field(source, 2, "remarks", "Source remarks", wide=True)
+        self._pair(source, 0, "TSP origin", self.origin, wide=True)
+        self.sources_panel = Sources(store)
+        self.sources_panel.edited.connect(self._changed)
+        source.addWidget(self.sources_panel, 1, 0, 1, 6)
+        self._field(source, 4, "remarks", "Source remarks", wide=True)
         self.notes_toggle = QPushButton("Notes")
         g.addWidget(self.notes_toggle)
         self.notes = QPlainTextEdit()
@@ -172,19 +128,17 @@ class Form(QWidget):
         g.addStretch()
         self.mechanical, m = scrolling()
         self._numbers(m, "Mounting Dimensions", MECHANICAL)
-        m.addWidget(label("Mounting Reference", "driverSection"))
+        m.addWidget(label("Dimensional Drawing", "driverSection"))
         drawing = Drawing(self.lines)
-        m.addWidget(drawing)
+        m.addWidget(drawing, 1)
         for f in MECHANICAL:
             self.lines[f.key].textChanged.connect(drawing.update)
         hint = label(
-            "Circular example only · Not to scale or for "
-            "manufacturing. Leave inapplicable dimensions blank.",
+            "Illustration only · Not to scale",
             "driverHint",
         )
         hint.setWordWrap(True)
         m.addWidget(hint)
-        m.addStretch()
         self.details = QWidget()
         dl = QVBoxLayout(self.details)
         dl.setContentsMargins(0, 0, 0, 0)
@@ -235,6 +189,7 @@ class Form(QWidget):
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
+        self.sources_panel.apply_theme(theme)
         for button in (self.notes_toggle, self.toggle):
             button.setStyleSheet(
                 f"QPushButton {{text-align:left;background:{theme.header};"
@@ -340,7 +295,7 @@ class Form(QWidget):
             except (ValueError, OSError) as exc:
                 QMessageBox.warning(self, "Photograph", str(exc))
 
-    def load(self, d: DriverDefinition) -> None:
+    def load(self, d: DriverDefinition, entry: Entry | None = None) -> None:
         self.loading = True
         s = d.specifications
         self.photo = s.photo
@@ -353,7 +308,8 @@ class Form(QWidget):
         self.category.setCurrentText(category)
         self.notes.setPlainText(d.notes or "")
         self.origin.setCurrentText(s.origin.value)
-        for key in ("manufacturer", "model", "datasheet", "remarks"):
+        self.sources_panel.load(s, entry)
+        for key in ("manufacturer", "model", "remarks"):
             self.lines[key].setText(getattr(d, key, None) or getattr(s, key, ""))
         for f in (*PARAMETERS, NOMINAL, *LIMITS[:2], LIMITS[-1], *MECHANICAL):
             self.lines[f.key].setText(
@@ -377,13 +333,7 @@ class Form(QWidget):
         values: dict[str, Any] = {}
         for f in fields:
             try:
-                n = f.parse(self.lines[prefix + f.key].text())
-                if f.key == "holes" and n is not None:
-                    if not n.is_integer():
-                        raise ValueError("Enter a whole number.")
-                    values[f.key] = int(n)
-                else:
-                    values[f.key] = n
+                values[f.key] = f.parse(self.lines[prefix + f.key].text())
             except ValueError as exc:
                 raise ValueError(f"{prefix} {f.label} · {exc}") from exc
         return values
@@ -399,11 +349,13 @@ class Form(QWidget):
                 notes=self.lines[key + "notes"].text(),
                 **self._parse(GEOMETRY, key),
             )
+        reference, url = self.sources_panel.references()
         s = replace(
             d.specifications,
             photo=self.photo,
             origin=Origin(self.origin.currentText()),
-            datasheet=self.lines["datasheet"].text(),
+            datasheet=reference,
+            datasheet_url=url,
             remarks=self.lines["remarks"].text(),
             **spec,
         )

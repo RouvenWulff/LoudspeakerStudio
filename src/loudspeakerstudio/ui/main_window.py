@@ -7,7 +7,16 @@ from html import escape
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QMetaObject, QObject, QSettings, QSize, Qt, QTimer, Slot
+from PySide6.QtCore import (
+    QMetaObject,
+    QObject,
+    QSettings,
+    QSignalBlocker,
+    QSize,
+    Qt,
+    QTimer,
+    Slot,
+)
 from PySide6.QtGui import (
     QAction,
     QActionGroup,
@@ -28,9 +37,11 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSplitter,
     QStackedWidget,
+    QTabBar,
     QTextEdit,
     QToolBar,
     QToolButton,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -65,6 +76,7 @@ from .comparison_controls import ComparisonControls
 from .crossover import CrossoverWorkspace
 from .diagram_workspace import DiagramWorkspace
 from .driver_images import thumbnail
+from .driver_measurements import tab_style
 from .drivers import DriversWorkspace
 from .dropdown import Dropdown
 from .layout_picker import LayoutPicker
@@ -203,7 +215,21 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.drivers)
         self._drivers_initialized = False
         self._crossover_initialized = False
-        self.setCentralWidget(self.pages)
+        central = QWidget()
+        layout = QVBoxLayout(central)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        self.driver_tabs = QTabBar()
+        self.driver_tabs.setDocumentMode(True)
+        self.driver_tabs.setDrawBase(False)
+        self.driver_tabs.setExpanding(False)
+        self.driver_tabs.addTab("Project Drivers")
+        self.driver_tabs.addTab("Driver Library")
+        self.driver_tabs.currentChanged.connect(self._driver_tab)
+        self.driver_tabs.hide()
+        layout.addWidget(self.driver_tabs)
+        layout.addWidget(self.pages, 1)
+        self.setCentralWidget(central)
 
         self.state = QLabel()
         self.active = _text_label()
@@ -362,7 +388,6 @@ class MainWindow(QMainWindow):
         bar.addSeparator()
         self.workspace = QToolButton()
         self.drivers_button = QToolButton()
-        self.library_button = QToolButton()
         for button, label in (
             (self.drivers_button, "Drivers"),
             (self.workspace, "Crossover"),
@@ -374,19 +399,12 @@ class MainWindow(QMainWindow):
             bar.addWidget(button)
         self.workspace.setChecked(True)
         self.workspace.clicked.connect(lambda: self._navigate(self.splitter))
-        self.drivers_button.clicked.connect(lambda: self._navigate(self.drivers))
+        self.drivers_button.clicked.connect(
+            lambda: self._driver_tab(self.driver_tabs.currentIndex())
+        )
         spacer = QWidget()
         spacer.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         bar.addWidget(spacer)
-        self.library_button.setText("Driver Library")
-        self.library_button.setToolTip("Driver Library")
-        self.library_button.setAccessibleName("Driver Library")
-        self.library_button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
-        self.library_button.setCheckable(True)
-        self.library_button.setFont(title_font())
-        self.library_button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-        self.library_button.clicked.connect(self._library)
-        bar.addWidget(self.library_button)
         new = QToolButton()
         self.new_button = new
         new.setAccessibleName("New Project")
@@ -459,7 +477,6 @@ class MainWindow(QMainWindow):
                 not in [
                     self.compare_controls,
                     self.project_name,
-                    self.library_button,
                     *buttons,
                 ]
             ):
@@ -469,14 +486,6 @@ class MainWindow(QMainWindow):
         free -= sum(
             max(32, b.iconSize().width() + 16) for b in buttons if b is not controls[1]
         )
-        library = self.library_button
-        label_width = library.fontMetrics().horizontalAdvance(library.text()) + 18
-        if label_width <= free:
-            library.setToolButtonStyle(style.ToolButtonTextOnly)
-            free -= label_width
-        else:
-            library.setToolButtonStyle(style.ToolButtonIconOnly)
-            free -= library.iconSize().width() + 18
         for group in (
             [controls[0]],
             controls[1:],
@@ -515,6 +524,12 @@ class MainWindow(QMainWindow):
         self.crossover_width.restore()
         self.crossover.restore_split()
 
+    def _driver_tab(self, index: int) -> None:
+        if index == 1:
+            self._library()
+        else:
+            self._navigate(self.drivers)
+
     def _library(self) -> None:
         """Open the per-user database only on explicit demand."""
         self._finish_edits()
@@ -523,7 +538,8 @@ class MainWindow(QMainWindow):
                 store = Library(self.library_path or database_path(), thumbnail)
                 self.library = DriverLibrary(store, self._theme, project_available=True)
             except PersistenceError as exc:
-                self.library_button.setChecked(False)
+                with QSignalBlocker(self.driver_tabs):
+                    self.driver_tabs.setCurrentIndex(0)
                 QMessageBox.warning(self, "Driver Library", str(exc))
                 return
             self.library.requested.connect(self._from_library)
@@ -552,16 +568,20 @@ class MainWindow(QMainWindow):
             and page is not self.library
             and not self.library.approve()
         ):
-            self.library_button.setChecked(True)
+            with QSignalBlocker(self.driver_tabs):
+                self.driver_tabs.setCurrentIndex(1)
             self.workspace.setChecked(False)
-            self.drivers_button.setChecked(False)
+            self.drivers_button.setChecked(True)
             return
-        self.library_button.setChecked(page is self.library)
+        self.driver_tabs.setVisible(page is not self.splitter)
+        if page is not self.splitter:
+            with QSignalBlocker(self.driver_tabs):
+                self.driver_tabs.setCurrentIndex(int(page is self.library))
         self._finish_edits()
         self.results.set_active(page is self.splitter)
         first = page is self.splitter and not self._crossover_initialized
         self.workspace.setChecked(page is self.splitter)
-        self.drivers_button.setChecked(page is self.drivers)
+        self.drivers_button.setChecked(page is not self.splitter)
         self.group_separator.setVisible(page is self.splitter)
         self.layout_entry.setVisible(page is self.splitter)
         self.compare_entry.setVisible(page is self.splitter)
@@ -638,7 +658,9 @@ class MainWindow(QMainWindow):
         self.theme_action.setIcon(symbol("light" if theme == DARK else "dark", theme))
         self.rename_action.setIcon(symbol("rename", theme))
         self.new_action.setIcon(symbol("project", theme))
-        self.library_button.setIcon(symbol("library", theme))
+        self.driver_tabs.setStyleSheet(
+            tab_style(theme) + f"QTabBar {{background:{theme.header}}}"
+        )
         for action, name in zip(
             self.version_actions, ("new", "duplicate", "rename", "delete"), strict=True
         ):
@@ -652,7 +674,7 @@ class MainWindow(QMainWindow):
             f"QToolBar::separator {{background: {theme.border}; width: 1px;"
             "margin: 6px 3px;}" + theme.button_style()
         )
-        for button in (self.workspace, self.drivers_button, self.library_button):
+        for button in (self.workspace, self.drivers_button):
             button.setStyleSheet(
                 "QToolButton {padding: 6px 7px; border-bottom: 2px solid transparent;}"
                 f"QToolButton:checked {{background: {theme.header};"

@@ -175,7 +175,8 @@ def test_partial_units_and_checks() -> None:
     d = replace(
         d, specifications=spec, thiele_small=m.ThieleSmallParameters(qts=0.42, qes=0.4)
     )
-    assert value(d, MECHANICAL[5]) == "0"
+    assert spec.holes == 0
+    assert value(d, MECHANICAL[-1]) == "—"
     assert "Qts" in warnings(d) and "power" in warnings(d)
     assert d.thiele_small and d.thiele_small.qts == 0.42
 

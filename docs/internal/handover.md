@@ -33,11 +33,15 @@ and incremental schematic updates in 7.9-B1/B2. Both passed manual
 acceptance. Preserve these changes including the new tests. Keep the 500 ms
 indicator delay separate from input handling. Postpone 7.9-B3 through B8.
 
-Phase 8.1 adds the [Driver Library](../user-guide/driver-library.md) locally.
-Review the [acceptance checklist](../user-guide/driver-library.md#manual-acceptance)
-using isolated data. Preserve older projects with Save As when trying
-extended data. Maintain separate change sets for performance and Library work.
-Manual acceptance and any commit or distribution approval remain outstanding.
+The maintainer accepted the local 8.1 technical foundation. Phase 8.1.1
+integrates the personal [Driver Library](../user-guide/driver-library.md)
+under Drivers. Follow the [acceptance checklist](../user-guide/driver-library.md#manual-acceptance)
+with isolated files. First access to a version-1 collection creates a
+verified backup before migration. Use Save As for legacy projects.
+Preserve separate change sets for B1/B2, 8.1 and the 8.1.1 refinements.
+Final functional and visual acceptance and any commit or distribution
+authority remain outstanding. The approved [Windows distribution milestone](roadmap.md#approved-sequence)
+follows acceptance and precedes Enclosure 8.2.
 
 Check the [backlog](backlog.md) for unresolved phase comparisons, cross-machine
 portability, Windows 10, resource use and deferred interactions. The

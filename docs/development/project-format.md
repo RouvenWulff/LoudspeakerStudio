@@ -70,7 +70,19 @@ database, thumbnail, revision or image path is required.
 The reader accepts schemas 1 through 6. Earlier definitions receive empty
 specifications in memory. Without extended values, the writer still chooses
 3, 4 or 5 under the rules below. The published Alpha 4 reader rejects 6.
-Use Save As to keep a compatible original before adding extended data.
+When the desktop would replace a schema 1–5 file with schema 6, it offers
+**Save As…** by default, **Upgrade and Save** or **Cancel**. Choosing another
+existing legacy destination goes through the same check. Opening a file
+does not write it. A new destination, an existing schema 6 file or a save
+that remains compatible needs no upgrade prompt. This is a desktop save
+policy. The lower-level file API has no dialog.
+
+A reference or a single URL uses `datasheet`. If a separate URL accompanies
+legacy text, the optional `datasheet_url` field preserves both in schema 6.
+The earlier local 8.1 reader can reject that additional field. Keep a separate
+copy for testing in that build. The current reader accepts both representations.
+The [Library's PDF](driver-library.md#pdf-attachments) never enters a project.
+An attachment alone cannot change the project's schema.
 
 ## Schema 5
 

@@ -95,7 +95,7 @@ def test_create_edit_filter_restart_and_photograph(
         ("fs_hz", "24,8"),
         ("xmax_m", "0"),
         ("nominal_ohm", "8"),
-        ("holes", "6"),
+        ("displacement_m3", "0.8"),
         ("depth_m", "80"),
     ]:
         line = c.form.lines[key]
@@ -112,7 +112,8 @@ def test_create_edit_filter_restart_and_photograph(
     assert c.draft.specifications.depth_m == 0.08
     assert c.draft.thiele_small and c.draft.thiele_small.fs_hz == 24.8
     assert c.draft.thiele_small.xmax_m == 0
-    assert c.draft.specifications.holes == 6
+    assert c.draft.specifications.displacement_m3 == 0.0008
+    assert "holes" not in c.form.lines
     c.form.photo = photo(0x11BB22)
     c.form._image()
     assert c.save()
@@ -120,7 +121,7 @@ def test_create_edit_filter_restart_and_photograph(
     assert c.list.count() == 2
     c.form.remove.click()
     assert c.save() and c.draft.specifications.photo is None
-    c.form.lines["holes"].setText("1.2")
+    c.form.lines["diameter_m"].setText("-1.2")
     with patch.object(c, "_error") as warning:
         assert not c.save()
         warning.assert_called_once()
@@ -237,7 +238,7 @@ def test_navigation_and_independence(qtbot: QtBot, tmp_path: Path) -> None:
         c.search.setText("d")
         c.search.clear()
         c.tabs.setCurrentIndex(2)
-        w.drivers_button.click()
+        w.driver_tabs.setCurrentIndex(0)
         w.drivers.from_library.click()
         assert w.pages.currentWidget() is c and c.tabs.currentIndex() == 2
         solve.assert_not_called()

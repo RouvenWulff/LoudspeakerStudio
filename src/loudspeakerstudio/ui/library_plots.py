@@ -22,9 +22,11 @@ from loudspeakerstudio.application.measurement_target import Group, Measurement
 from loudspeakerstudio.models import DriverDefinition
 from loudspeakerstudio.persistence.library import Entry, Library
 
-from .appearance import Theme, title_font
+from .appearance import Theme, symbol, title_font
 from .curve_styles import driver
 from .library_form import combo, label
+from .library_search import DriverSearch
+from .measurement_info import Provenance, provenance
 from .measurement_plots import MeasurementDiagram
 
 
@@ -37,7 +39,11 @@ class Overview(QWidget):
         super().__init__()
         body = QVBoxLayout(self)
         grid = QGridLayout()
-        body.addWidget(label("Thiele-Small Parameters", "driverSection"))
+        body.setSpacing(3)
+        body.setContentsMargins(8, 3, 8, 4)
+        header = QHBoxLayout()
+        body.addLayout(header)
+        header.addWidget(label("Thiele-Small Parameters", "driverSection"), 1)
         body.addLayout(grid)
         self.values = []
         for i, field in enumerate(OVERVIEW):
@@ -49,17 +55,22 @@ class Overview(QWidget):
             grid.addWidget(item, row * 2 + 1, col)
         self.plane = combo("Response plane", [])
         self.plane.currentIndexChanged.connect(self._display)
-        body.addWidget(self.plane)
+        header.addWidget(self.plane, 1)
         self.plot = MeasurementDiagram("Frequency Response", "dB SPL", (60, 110, 5))
-        body.addWidget(self.plot, 1)
-        self.info = label("", "driverHint")
-        self.info.setWordWrap(True)
-        body.addWidget(self.info)
+        self.impedance = MeasurementDiagram("Impedance", "Ω", (0, 40, 5))
+        self.plot.inspection.link(self.impedance.inspection)
+        self.info = Provenance()
+        self.load_info = Provenance()
+        for diagram, info in ((self.plot, self.info), (self.impedance, self.load_info)):
+            diagram.plot.setMinimumHeight(78)
+            body.addWidget(diagram, 1)
+            body.addWidget(info)
         self.groups: dict[Group, dict[int, Measurement]] = {}
 
     def show_driver(self, d: DriverDefinition) -> None:
         for field, item in zip(OVERVIEW, self.values, strict=True):
             item.setText(value(d, field))
+        self.driver = d
         self.groups = {}
         for i, r in enumerate(d.acoustic_measurements):
             key = next(
@@ -81,6 +92,12 @@ class Overview(QWidget):
             self.plane.setCurrentText(previous)
             self.plane.setVisible(len(self.groups) > 1)
         self._display()
+        self.impedance.display(
+            Group.IMPEDANCE,
+            {-1: d.impedance_measurement} if d.impedance_measurement else {},
+            frozenset(),
+        )
+        self.load_info.show_source(d, Group.IMPEDANCE)
 
     def _display(self) -> None:
         group = (
@@ -90,11 +107,7 @@ class Overview(QWidget):
         )
         records = self.groups.get(group, {})
         self.plot.display(group, records, frozenset())
-        self.info.setText(
-            f"{group.value} · {len(records)} original measurements"
-            if records
-            else "No frequency response attached. Import files in Measurements."
-        )
+        self.info.show_source(self.driver, group)
 
 
 class Comparison(QWidget):
@@ -107,7 +120,7 @@ class Comparison(QWidget):
         controls = QHBoxLayout()
         body.addLayout(controls)
         controls.addWidget(label("Compare with"))
-        self.other = combo("Compare with", [])
+        self.other = DriverSearch(self)
         self.angle = combo("Measured direction", [])
         controls.addWidget(self.other, 2)
         controls.addWidget(self.angle, 1)
@@ -141,11 +154,11 @@ class Comparison(QWidget):
             body.addWidget(item)
         body.addWidget(self.impedance)
         self.angle.currentIndexChanged.connect(self._draw)
-        self.other.currentIndexChanged.connect(self._load)
+        self.other.chosen.connect(self._load)
         self.pair: list[DriverDefinition] = []
-        self.choices: list[Entry] = []
 
     def apply_theme(self, theme: Theme) -> None:
+        self.other.show_choices.setIcon(symbol("down", theme))
         for i, text in enumerate(self.legend):
             text.setStyleSheet(f"color:{driver(i, theme).name()}")
             self.load_labels[i].setStyleSheet(text.styleSheet())
@@ -153,20 +166,14 @@ class Comparison(QWidget):
             plot.apply_theme(theme)
 
     def bind(self, d: DriverDefinition, entries: list[Entry]) -> None:
-        old = self.other.currentData()
         self.first = d
-        self.choices = [e for e in entries if e.id != d.definition_id]
-        with QSignalBlocker(self.other):
-            self.other.clear()
-            for e in self.choices:
-                self.other.addItem(f"{e.title} · {str(e.id)[:8]}", str(e.id))
-            self.other.setCurrentIndex(max(0, self.other.findData(old)))
+        self.other.bind(entries, d.definition_id)
         self._load()
 
     def _load(self) -> None:
         from loudspeakerstudio.persistence import PersistenceError
 
-        index = self.other.currentIndex()
+        choice = self.other.selected
         self.pair = []
         for w in (
             *self.legend,
@@ -177,11 +184,11 @@ class Comparison(QWidget):
             self.angle,
         ):
             w.hide()
-        if index < 0:
+        if choice is None:
             self.info.setText("Add a second library driver to compare.")
             return
         try:
-            self.pair = [self.first, self.store.load(self.choices[index])]
+            self.pair = [self.first, self.store.load(choice)]
         except PersistenceError as exc:
             self.info.setText(str(exc))
             return
@@ -230,7 +237,10 @@ class Comparison(QWidget):
     def _draw(self) -> None:
         if len(self.pair) != 2:
             return
-        names = {i: f"{'AB'[i]} · {title(d)}" for i, d in enumerate(self.pair)}
+        names = {
+            i: f"{'AB'[i]} · {self.other.names.get(d.definition_id, title(d))}"
+            for i, d in enumerate(self.pair)
+        }
         acoustic: dict[int, Measurement] = {}
         impedance: dict[int, Measurement] = {}
         key = self.axes[self.angle.currentIndex()] if self.axes else None
@@ -239,27 +249,19 @@ class Comparison(QWidget):
             if key:
                 a = self.maps[i][key]
                 acoustic[i] = a
-                setup = getattr(d.specifications, key[0].value.lower())
-                distance = (
-                    a.metadata.distance_m
-                    if a.metadata and a.metadata.distance_m is not None
-                    else setup.distance_m
-                )
                 if a.metadata and a.metadata.reference:
                     notes.append(a.metadata.reference)
-                if setup.axis:
-                    notes.append(setup.axis)
-                notes.append(
-                    f"{a.frequency_hz[0]:g}–{a.frequency_hz[-1]:g} "
-                    f"Hz · {setup.setup} · "
-                    + (f"{distance:g} m" if distance else "Distance unknown")
-                )
+                notes.append(f"{a.frequency_hz[0]:g}–{a.frequency_hz[-1]:g} Hz")
+                if source := provenance(d, Group(key[0].value.title())):
+                    notes.append(source)
             if d.impedance_measurement is not None:
                 z = d.impedance_measurement
                 impedance[i] = z
                 load = f"{z.frequency_hz[0]:g}–{z.frequency_hz[-1]:g} Hz"
                 self.load_labels[i].setText(
-                    f"{names[i]} · {load} · {d.specifications.impedance.setup}"
+                    " · ".join(
+                        filter(None, (names[i], load, provenance(d, Group.IMPEDANCE)))
+                    )
                 )
             else:
                 self.load_labels[i].setText(names[i] + " · No impedance")

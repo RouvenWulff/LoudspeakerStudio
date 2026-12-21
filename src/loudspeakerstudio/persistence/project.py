@@ -26,6 +26,7 @@ from ._archive import (
     encode,
     fields,
     install,
+    manifest_only,
     reading,
     scalar,
     sequence,
@@ -61,12 +62,29 @@ class Snapshot:
     decisions: tuple[Decision, ...] = ()
 
 
+def _extended(project: Project) -> bool:
+    return any(d.definition.specifications != Specifications() for d in project.drivers)
+
+
+def needs_upgrade(path: Path, project: Project) -> bool:
+    """Ask before replacing an Alpha 4 compatible file with an extended one."""
+    if not _extended(project) or not path.exists():
+        return False
+    manifest = manifest_only(path)
+    schema = manifest.get("schema")
+    check(
+        manifest.get("format") == "LoudspeakerStudio"
+        and type(schema) is int
+        and schema in (1, 2, 3, 4, 5, SCHEMA),
+        "Unsupported destination project.",
+        "schema",
+    )
+    return schema != SCHEMA
+
+
 def _write(z: Archive, snapshot: Snapshot) -> None:
     records: dict[Measurement, int] = {}
-    extended = any(
-        d.definition.specifications != Specifications()
-        for d in snapshot.project.drivers
-    )
+    extended = _extended(snapshot.project)
     body = project_data(snapshot.project, records, z, extended)
     body["measurements"] = [_measurements.store(z, i, r) for r, i in records.items()]
     digest = z.put("project.json", encode(body))

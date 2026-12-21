@@ -261,6 +261,8 @@ def definition_data(
     if extended:
         spec = definition.specifications
         info = asdict(spec)
+        if not spec.datasheet_url:
+            del info["datasheet_url"]
         if spec.photo is not None:
             info["photo"] = archive.put(f"photos/{number}.bin", spec.photo)
         row["specifications"] = info
@@ -268,6 +270,8 @@ def definition_data(
 
 
 def _specs(archive: Archive, number: int, data: Any) -> Specifications:
+    if isinstance(data, dict):
+        data.setdefault("datasheet_url", "")
     info = fields(data, " ".join(f.name for f in attributes(Specifications)))
     info["origin"] = Origin(info["origin"])
     for key in DATASETS:

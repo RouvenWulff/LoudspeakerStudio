@@ -22,7 +22,8 @@ MAX_ENTRY = 64 * MIB
 MAX_JSON = 8 * MIB
 MAX_ENTRIES = 8192
 _MEMBER = re.compile(
-    r"(manifest|project|references|drivers)\.json|(samples/[0-9]+\.f64|(sources|photos)/[0-9]+\.bin)"
+    r"(manifest|project|references|drivers)\.json|samples/[0-9]+\.f64|"
+    r"(sources|photos)/[0-9]+\.bin|datasheets/[0-9]+\.pdf"
 )
 
 
@@ -143,6 +144,10 @@ class Archive:
         check(name in self.remaining, "Missing or reused member", "missing", name)
         self.remaining.remove(name)
         info = self.z.getinfo(name)
+        if name.endswith(".pdf"):
+            from .datasheets import MAX_PDF
+
+            check(info.file_size <= MAX_PDF, "PDF too large", "limit", name)
         if name.endswith(".json"):
             check(info.file_size <= MAX_JSON, "JSON too large", "limit", name)
         data = self.z.read(info)
@@ -189,6 +194,19 @@ def _preflight(stream: BinaryIO) -> int:
 
 @contextmanager
 def reading(path: Path | bytes) -> Iterator[Archive]:
+    with _opening(path) as archive:
+        yield archive
+        check(not archive.remaining, "Unreferenced archive members", "archive")
+
+
+def manifest_only(path: Path) -> Object:
+    """Inspect an overwrite destination without decoding its measurements."""
+    with _opening(path) as archive:
+        return decode(archive.read("manifest.json"), "manifest.json")
+
+
+@contextmanager
+def _opening(path: Path | bytes) -> Iterator[Archive]:
     try:
         stream: BinaryIO
         with path.open("rb") if isinstance(path, Path) else BytesIO(path) as stream:
@@ -228,9 +246,7 @@ def reading(path: Path | bytes) -> Iterator[Archive]:
                         "limit",
                         i.filename,
                     )
-                archive = Archive(z)
-                yield archive
-                check(not archive.remaining, "Unreferenced archive members", "archive")
+                yield Archive(z)
     except OSError as exc:
         raise PersistenceError("io", str(exc)) from exc
     except (

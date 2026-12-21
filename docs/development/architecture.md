@@ -296,12 +296,16 @@ publication, replacement, menus, pixels and repeated layout changes.
 
 ### Personal Driver Library
 
-The main window creates one [Library workspace](../user-guide/driver-library.md)
-on first use. Its entry index, filter state and current draft are independent
-of the project session. Only the Measurements editor needs a private
-single-driver session for existing import and management commands. Overview
-and Compare draw stored samples directly. The workspace does not subscribe
-to simulation updates.
+Drivers uses one native tab bar over the existing page stack. Project Drivers
+retains its three-column splitter. The two-column [Library view](../user-guide/driver-library.md)
+and its SQLite store are created on first request and reused. Its filters,
+selection, scroll positions and draft are independent of project history.
+The shared `DriverMeasurements` editor uses a private single-driver session
+for Library imports. Both measurement diagrams stay visible. A change to the
+impedance inventory preserves the last acoustic plane and its provenance.
+The Overview uses the same plot classes. Compare searches the in-memory
+index and loads the selected UUID only when the user confirms a new choice.
+These views draw original samples without subscribing to simulation updates.
 
 `models.specifications` extends immutable driver definitions. Display units
 and consistency checks live in `application.library_fields`. Only `persistence`
@@ -309,6 +313,12 @@ opens SQLite and serializes [driver archives](driver-library.md). The UI
 supplies the local path and raster thumbnail function. Project transfers use
 `ProjectSession.add_from_library` for one undoable edit. The reverse operation
 saves only a new copy of the definition. Neither operation creates a live link.
+
+PDFs use a separate table and a draft with three outcomes. Keep the saved
+document, replace it, or remove it explicitly. Only source text and URL
+belong to the definition. The platform handles viewing on request. The
+project save dialog consults the destination manifest and the writer's
+[extended-data rule](project-format.md#schema-6) before replacing older files.
 
 ### Future Enclosure integration
 

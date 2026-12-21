@@ -1,9 +1,12 @@
 # Interface decisions
 
-- **Phase 8.1.** Follow the [two-column Library workflow](ui-design-guidelines.md#driver-library).
-  V6 defines function and structure. The existing native UI sets the visual
-  standard. Preserve three columns in Drivers and provide both copy actions.
-  Use the nine approved SVGs as automatic fallbacks for optional photographs.
+- **Phase 8.1.1.** Use native [Drivers sub-tabs](ui-design-guidelines.md#driver-library).
+  Retain three columns for Project Drivers and two for Driver Library.
+  V6 remains a reference for grouping. Use the nine approved SVGs as
+  photograph fallbacks, a compact dimensional drawing, two simultaneous
+  measurement plots, searchable comparison and explicit PDF and URL actions.
+  Prefer Save As in the project compatibility dialog.
+
 - **Implemented.** Preserve the [visual language](ui-design-guidelines.md),
   [light and dark appearance](../user-guide/appearance.md) and high-DPI scaling.
   The approved [Variant 03](../../assets/icons/) identifies the application.

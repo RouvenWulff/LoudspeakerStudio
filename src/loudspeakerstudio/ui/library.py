@@ -1,6 +1,5 @@
 """Project-independent personal driver collection and selected draft."""
 
-from collections import Counter
 from dataclasses import replace
 from functools import partial
 from html import escape
@@ -8,8 +7,6 @@ from pathlib import Path
 from uuid import UUID, uuid4
 
 from PySide6.QtCore import (
-    QModelIndex,
-    QPersistentModelIndex,
     QSignalBlocker,
     QSize,
     QStandardPaths,
@@ -24,15 +21,12 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QListWidget,
-    QListWidgetItem,
     QMenu,
     QMessageBox,
     QPushButton,
     QSizePolicy,
     QSplitter,
     QStackedWidget,
-    QStyledItemDelegate,
-    QStyleOptionViewItem,
     QTabWidget,
     QToolButton,
     QVBoxLayout,
@@ -53,11 +47,12 @@ from .appearance import (
     symbol,
     title_font,
 )
-from .driver_images import FILES, picture
+from .driver_images import picture
 from .driver_measurements import DriverMeasurements, tab_style
 from .drivers import driver_style
 from .dropdown import Dropdown
 from .library_form import Form, combo, label, scrolling
+from .library_list import Thumbnails, add_row, display_names
 from .library_plots import Comparison, Overview, title
 
 
@@ -70,36 +65,6 @@ def database_path() -> Path:
             "library", "No local application data location available."
         )
     return Path(location) / "Driver Library" / "drivers.sqlite3"
-
-
-class _Thumbnails(QStyledItemDelegate):
-    """Decode only visible, pre-scaled thumbnails. Retain at most 128 icons."""
-
-    def __init__(self, parent: QListWidget) -> None:
-        super().__init__(parent)
-        self.icons: dict[tuple[str, bytes | None, float], QIcon] = {}
-
-    def initStyleOption(
-        self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
-    ) -> None:
-        super().initStyleOption(option, index)
-        e = index.data(Qt.ItemDataRole.UserRole)
-        if (
-            not option.icon.isNull()
-            or not isinstance(e, Entry)
-            or option.widget is None
-        ):
-            return
-        category = e.classification if e.classification in FILES else ""
-        ratio = option.widget.devicePixelRatioF()
-        key = category, e.thumbnail, ratio
-        if key not in self.icons:
-            if len(self.icons) >= 128:
-                del self.icons[next(iter(self.icons))]
-            self.icons[key] = QIcon(picture(category, e.thumbnail, 48, ratio))
-        option.icon = self.icons[key]
-        option.decorationSize = QSize(48, 48)
-        option.features |= QStyleOptionViewItem.ViewItemFeature.HasDecoration
 
 
 class DriverLibrary(QSplitter):
@@ -201,7 +166,7 @@ class DriverLibrary(QSplitter):
         )
         filters.addWidget(self.order)
         self.list = QListWidget()
-        self.delegate = _Thumbnails(self.list)
+        self.delegate = Thumbnails(self.list)
         self.list.setItemDelegate(self.delegate)
         self.list.setIconSize(QSize(48, 48))
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -261,14 +226,14 @@ class DriverLibrary(QSplitter):
         self.tabs.setUsesScrollButtons(True)
         layout.addWidget(self.tabs, 1)
         self.overview = Overview()
-        self.form = Form()
+        self.form = Form(self.store)
         self.form.setParent(detail)
         self.form.hide()
         self.form.edited.connect(self._changed)
         self.form.image_changed.connect(self._preview)
         measurements, box = scrolling()
-        self.measurements = DriverMeasurements(ProjectSession(), inventory_only=True)
-        self.measurements.setMinimumHeight(438)
+        self.measurements = DriverMeasurements(ProjectSession(), library=True)
+        self.measurements.setMinimumHeight(474)
         self.measurements.splitter.setSizes([280, 190])
         self.measurements.pages[0].mirror_label.hide()
         self.measurements.pages[0].symmetry.hide()
@@ -297,6 +262,7 @@ class DriverLibrary(QSplitter):
         self.tabs.setStyleSheet(tab_style(theme, 6))
         self.form.apply_theme(theme)
         self.overview.plot.apply_theme(theme)
+        self.overview.impedance.apply_theme(theme)
         self.measurements.apply_theme(theme)
         self.compare.apply_theme(theme)
         for box in self.findChildren(Dropdown):
@@ -318,6 +284,7 @@ class DriverLibrary(QSplitter):
             self._error(str(exc))
             return
         self.entries = entries
+        self.names = display_names(entries)
         self.delegate.icons.clear()
         for box, first, options in (
             (
@@ -377,7 +344,6 @@ class DriverLibrary(QSplitter):
                 e.title.casefold(),
             )
         )
-        titles = Counter(e.title for e in self.entries)
         self.heading.setText(
             f"Driver Library   ·   {len(items)} of {len(self.entries)}"
         )
@@ -385,15 +351,7 @@ class DriverLibrary(QSplitter):
             self.list.clear()
             row = 0
             for i, e in enumerate(items):
-                line = f"{e.classification or 'Unclassified'} · " + (
-                    f"{e.nominal:g} Ω" if e.nominal is not None else "—"
-                )
-                name = (
-                    e.title if titles[e.title] == 1 else f"{e.title} · {str(e.id)[:8]}"
-                )
-                item = QListWidgetItem(name.replace("\n", " ") + "\n" + line, self.list)
-                item.setData(Qt.ItemDataRole.UserRole, e)
-                item.setToolTip(escape(f"{e.title} · {str(e.id)[:8]}"))
+                add_row(self.list, e, self.names[e.id])
                 if e.id == selected:
                     row = i
             self.list.setCurrentRow(row if items else -1)
@@ -449,7 +407,7 @@ class DriverLibrary(QSplitter):
         self.draft = d
         self.stack.setCurrentIndex(int(show))
         self._dirty(False)
-        self.form.load(d)
+        self.form.load(d, self.entry)
         self._picture()
         self.measured = False
         self._tab()
@@ -472,6 +430,8 @@ class DriverLibrary(QSplitter):
     def _header(self) -> None:
         try:
             d = self.form.read(self.draft) if self.dirty else self.draft
+            if self.tabs.currentIndex() == 3:
+                self.measurements.show_sources(d)
             caption = title(d)
             detail = f"{d.classification or 'Unclassified'} · {value(d, NOMINAL)}"
             if d.specifications.diameter_m:
@@ -552,6 +512,7 @@ class DriverLibrary(QSplitter):
     def _dataset(self) -> None:
         index = self.measurements.tabs.currentIndex()
         self.form.dataset(index)
+        self._header()
 
     def _measurements_changed(self) -> None:
         self.draft = self.measurements.session.project.drivers[0].definition
@@ -575,12 +536,20 @@ class DriverLibrary(QSplitter):
     def save(self) -> bool:
         try:
             d = self.form.read(self.draft)
-            self.store.save(d, self.entry.revision if self.entry else None)
+            self.store.save(
+                d,
+                self.entry.revision if self.entry else None,
+                pdf=self.form.sources_panel.change,
+            )
         except (ValueError, PersistenceError) as exc:
             self._error(str(exc))
             return False
         self.reload(d.definition_id)
-        return True
+        return (
+            not self.dirty
+            and self.entry is not None
+            and self.entry.id == d.definition_id
+        )
 
     def discard(self) -> None:
         self.reload()
@@ -598,7 +567,7 @@ class DriverLibrary(QSplitter):
         )
         if choice == b.Discard:
             self.discard()
-            return True
+            return not self.dirty
         return choice == b.Save and self.save()
 
     def duplicate(self) -> None:
@@ -606,11 +575,11 @@ class DriverLibrary(QSplitter):
             self.draft,
             definition_id=uuid4(),
         )
-        self.append(d)
+        self.append(d, source=self.entry)
 
-    def append(self, d: DriverDefinition) -> None:
+    def append(self, d: DriverDefinition, *, source: Entry | None = None) -> None:
         try:
-            self.store.save(d)
+            self.store.save(d, pdf=self.store.attachment(source) if source else None)
             self.reload(d.definition_id)
         except PersistenceError as exc:
             self._error(str(exc))

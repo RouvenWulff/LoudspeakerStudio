@@ -100,6 +100,7 @@ class Specifications:
     displacement_m3: float | None = None
     origin: Origin = Origin.UNKNOWN
     datasheet: str = ""
+    datasheet_url: str = ""
     remarks: str = ""
     horizontal: MeasurementDetails = MeasurementDetails()
     vertical: MeasurementDetails = MeasurementDetails()
@@ -111,7 +112,7 @@ class Specifications:
             isinstance(getattr(self, k), MeasurementDetails) for k in DATASETS
         ):
             raise TypeError("Invalid specifications.")
-        _text(self.datasheet, self.remarks)
+        _text(self.datasheet, self.datasheet_url, self.remarks)
         _validate(
             self,
             "nominal_ohm rated_w peak_w diameter_m cutout_m depth_m "

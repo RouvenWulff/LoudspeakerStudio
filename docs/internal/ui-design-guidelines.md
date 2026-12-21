@@ -198,15 +198,21 @@ navigation, focus, theme and scaling conventions across all workspaces.
 
 ### Driver Library
 
-Use the approved V6 study for workflow, grouping and hierarchy. The native
-Drivers and Crossover workspaces determine type, colors, spacing, controls,
-focus, scrolling and diagram behavior. Place Driver Library separately to
-the right of project navigation. Reserve the existing left side for projects.
+The native Drivers and Crossover workspaces determine type, colors, spacing,
+controls, focus, scrolling and diagram behavior. Phase 8.1.1 supersedes V6
+for navigation. Place **Project Drivers** and **Driver Library** directly
+below the main navigation in Drivers. Keep three columns in Project Drivers.
+Use the two-column collection and detail hierarchy in the Library. Retain
+view state on navigation and offer Save, Discard and Cancel for drafts.
+
 Keep collection actions, search, filters and sorting on the left. Omit
 favorites. Show the selected photo or classification icon above Overview,
 General & TSP, Mechanical, Measurements and Compare on the right. Keep Source
-visible below Power & Limits. Allow Notes and Measurement Details to collapse.
-Use the same draft across tabs. Confirm unsaved changes before leaving.
+expanded with one optional PDF and a separate URL. Allow Notes and Measurement
+Details to collapse. Show the five mechanical fields and an illustrative
+front and side view. Stack both measurement diagrams with compact provenance.
+Search for a comparison driver independently of the collection selection.
+Use the shared thumbnails and explicit A/B colors.
 
 ### Drivers workspace
 

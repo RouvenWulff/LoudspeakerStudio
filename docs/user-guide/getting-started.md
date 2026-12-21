@@ -33,7 +33,9 @@ for units, validation and removal rules.
 ## Reuse a driver
 
 The local development version includes a [personal Driver Library](driver-library.md).
-Choose **Add from Library** in Drivers, select an entry and choose **Add to Project**.
+Under **Drivers**, choose **Project Drivers** for project edits or **Driver
+Library** for reusable data and attached PDF files. From Project Drivers use
+**Add from Library**, select an entry and choose **Add to Project**.
 To keep a reusable copy of a project driver, select it and choose **Save to Library**.
 
 ## Import and review measurements
@@ -163,8 +165,8 @@ remembers its own output settings.
 policies. [Schema 6](../development/project-format.md#schema-6) stores extended
 driver specifications or photos and requires the development version.
 All-active projects without these policies or extended data still use schema 3.
-Schema 1 and 2 files open without topology changes. Use Save As to keep
-a copy for older builds.
+Schema 1 and 2 files open without topology changes. If a save would replace
+an older project with schema 6, choose **Save As…** to keep the original.
 
 ## Set up the plots
 

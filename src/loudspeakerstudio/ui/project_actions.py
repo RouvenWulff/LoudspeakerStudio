@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QFileDialog, QMenu, QMessageBox, QWidget
 
 from loudspeakerstudio.application.project_files import PersistenceError
 from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.persistence.project import needs_upgrade
 
 from .appearance import APP_NAME
 
@@ -155,6 +156,30 @@ class ProjectActions:
                 return None
         return path
 
+    def _upgrade(self, path: Path) -> QMessageBox.ButtonRole:
+        box = QMessageBox(self.parent)
+        box.setWindowTitle("Project Compatibility")
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(f"“{path.name}” requires a newer project format.")
+        box.setInformativeText(
+            "Alpha 4 and older versions cannot open the upgraded file. "
+            "Save a separate copy to keep the original."
+        )
+        role = QMessageBox.ButtonRole
+        copy = box.addButton("Save As…", role.AcceptRole)
+        box.addButton("Upgrade and Save", role.DestructiveRole)
+        box.addButton(_BUTTON.Cancel)
+        box.setDefaultButton(copy)
+        box.exec()
+        result = (
+            box.buttonRole(box.clickedButton())
+            if box.clickedButton()
+            else role.RejectRole
+        )
+        box.deleteLater()
+        return result
+
     def save(self, *, choose: bool = False) -> bool:
         self.finish()
         path = (
@@ -165,6 +190,16 @@ class ProjectActions:
         if path is None:
             return False
         try:
+            while needs_upgrade(path, self.session.project):
+                choice = self._upgrade(path)
+                if choice == QMessageBox.ButtonRole.DestructiveRole:
+                    break
+                if choice != QMessageBox.ButtonRole.AcceptRole:
+                    return False
+                other = self.choose_save()
+                if other is None:
+                    return False
+                path = other
             self.session.save(path)
         except PersistenceError as error:
             self._error("Save", path, error)

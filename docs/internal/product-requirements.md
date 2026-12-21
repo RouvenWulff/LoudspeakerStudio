@@ -145,8 +145,9 @@ the same data.
 ### User Driver Library
 
 The [Driver Library](../user-guide/driver-library.md) starts empty. Maintain
-it offline, independently of any project. Use a separate workspace on the
-right of the navigation bar. Keep the existing three-column Drivers workspace.
+it offline, independently of any project. Under Drivers, give Project Drivers
+three columns and Driver Library two columns. Retain the selection, filters
+and scroll state of each view. Resolve outstanding edits explicitly.
 
 - Create, edit, duplicate and delete entries with explicit save and deletion
   controls. Search, filter and sort the collection. Exclude favorites.
@@ -156,15 +157,23 @@ right of the navigation bar. Keep the existing three-column Drivers workspace.
 - Combine General & TSP. Show Source permanently below Power & Limits.
   Separate TSP provenance from optional measurement setup and data source
   per horizontal, vertical and impedance dataset. Preserve original values.
-- Record mechanical dimensions and displacement. Compare two entries using
-  their actual measurements and parameter values. Enclosure comparison
-  remains future work.
+- Keep one optional PDF attachment in the Library and a separate web URL.
+  Preserve existing textual references. Open either resource only on request.
+- Show outer and cutout diameter, mounting depth, flange thickness and
+  displacement. Preserve previous mounting-hole details on disk. Keep the
+  dimensional drawing illustrative.
+- Show acoustic response and impedance with separate provenance in Overview
+  and Measurements. Retain the last acoustic plane while editing impedance.
+  Support searchable, independent selection of a second driver for direct
+  comparison. Enclosure comparison remains future work.
 - Use [local SQLite and versioned exchange files](../development/driver-library.md).
   Import and export individual drivers or the entire library. Keep existing
   entries on import. Do not ship data, scrape websites or require a network.
 - Copy definitions, measurements and images into projects. Keep project names,
   adjustments and simulation policies separate. Edits and deletions on either
-  side must leave other copies intact.
+  side must leave other copies intact. Projects retain source text and URLs.
+  Keep PDF files in the personal collection and its exports. Warn before
+  overwriting a project with an Alpha 4 incompatible format. Default to Save As.
 
 ### Measurement assumptions
 

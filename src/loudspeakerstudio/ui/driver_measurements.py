@@ -30,6 +30,7 @@ from loudspeakerstudio.application.measurement_target import Group, MeasurementT
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import (
     AcousticMeasurement,
+    DriverDefinition,
     HorizontalSymmetry,
     ProjectDriver,
 )
@@ -45,6 +46,7 @@ from .appearance import (
     symbol,
 )
 from .dropdown import Dropdown
+from .measurement_info import Provenance
 from .measurement_plots import MeasurementDiagram, swatch
 
 
@@ -321,11 +323,9 @@ class DriverMeasurements(QWidget):
     changed = Signal()
     rejected = Signal(str)
 
-    def __init__(
-        self, session: ProjectSession, *, inventory_only: bool = False
-    ) -> None:
+    def __init__(self, session: ProjectSession, *, library: bool = False) -> None:
         super().__init__()
-        self.inventory_only = inventory_only
+        self.provenance: list[Provenance] = []
         self.session = session
         self.theme = DARK
         outer = QVBoxLayout(self)
@@ -357,6 +357,9 @@ class DriverMeasurements(QWidget):
         for diagram in (self.response, self.impedance):
             diagram.plot.setMinimumHeight(max(90, 5 * self.fontMetrics().height()))
             layout.addWidget(diagram, 1)
+            if library:
+                self.provenance.append(Provenance())
+                layout.addWidget(self.provenance[-1])
         self.splitter.addWidget(plots)
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
@@ -401,8 +404,6 @@ class DriverMeasurements(QWidget):
                     page.populate(target, self.theme)
         self._size_inventory()
         self._display()
-        if self.inventory_only:
-            return
         self.impedance.display(
             Group.IMPEDANCE,
             target.records(Group.IMPEDANCE) if target else {},
@@ -422,17 +423,6 @@ class DriverMeasurements(QWidget):
     def _display(self) -> None:
         """Impedance is independent of the last visible acoustic inventory."""
         current = self.tabs.currentWidget()
-        if self.inventory_only and isinstance(current, _Inventory):
-            electrical = current.group is Group.IMPEDANCE
-            self.response.setVisible(not electrical)
-            self.impedance.setVisible(electrical)
-            if electrical:
-                self.impedance.display(
-                    Group.IMPEDANCE,
-                    current.target.records(Group.IMPEDANCE) if current.target else {},
-                    frozenset(),
-                )
-                return
         if isinstance(current, _Inventory) and current.group is not Group.IMPEDANCE:
             self._acoustic = current
         if self._acoustic.group is Group.UNKNOWN and not self.tabs.isTabVisible(3):
@@ -442,6 +432,11 @@ class DriverMeasurements(QWidget):
         selected = page.selected()
         self.show_all.setEnabled(bool(selected))
         self.response.display(page.group, records, selected)
+
+    def show_sources(self, d: DriverDefinition) -> None:
+        if self.provenance:
+            self.provenance[0].show_source(d, self._acoustic.group)
+            self.provenance[1].show_source(d, Group.IMPEDANCE)
 
     def _active(self, page: _Inventory, target: MeasurementTarget) -> bool:
         return (

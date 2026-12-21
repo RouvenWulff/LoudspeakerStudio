@@ -31,10 +31,13 @@ and 7.9-B2 [schematic updates](../development/architecture.md) passed
 manual acceptance. Preserve both changes and their tests. Phases 7.9-B3
 through B8 are postponed. Detailed evidence stays in the research archive.
 
-The local 8.1 [Driver Library](../user-guide/driver-library.md) awaits
-manual acceptance. It adds [portable exchange](../development/driver-library.md)
-and [project schema 6](../development/project-format.md#schema-6) for extended
-driver data. The public Alpha 4 build and application version are unchanged.
+The maintainer accepted the 8.1 technical foundation. The local 8.1.1
+[Driver Library](../user-guide/driver-library.md) refinements await final
+functional and visual acceptance. Use Drivers for both tabs. Review the
+[SQLite upgrade and PDF exchange](../development/driver-library.md) and
+[project overwrite warning](../development/project-format.md#schema-6).
+The public Alpha 4 build and application version are unchanged. The installer
+and optional updates are scheduled after acceptance, before 8.2.
 
 Windows 10 remains unverified. Linux CI is paused. Native checks on other
 systems, transfer of real projects between machines, long-session memory

@@ -16,9 +16,6 @@ MECHANICAL = (
     NumericField("cutout_m", "Cutout diameter", "mm", -3),
     NumericField("depth_m", "Mounting depth", "mm", -3),
     NumericField("flange_m", "Flange thickness", "mm", -3),
-    NumericField("bolt_circle_m", "Bolt circle diameter", "mm", -3),
-    NumericField("holes", "Mounting holes", ""),
-    NumericField("hole_m", "Hole diameter", "mm", -3),
     NumericField("displacement_m3", "Displacement", "l", -3),
 )
 GEOMETRY = (
