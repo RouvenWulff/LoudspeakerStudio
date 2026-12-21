@@ -1,5 +1,6 @@
 """Series cuts ending at actual contacts or bends, including exact fits."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -80,7 +81,7 @@ def test_full_segment_between_branches(bypass: bool, tmp_path: Path) -> None:
         s.connect_wire((x, 3), (x, 8), open_end=True)
     left, right = endpoint(s, (8, 3)), endpoint(s, (12, 3))
     if bypass:
-        s.connect_wire(a, b, ((3, 11), (19, 11)))
+        s.connect_wire(a, b, ((3, 1), (19, 1)))
     other = tuple(r for r in drawing(s).routes if {r.start, r.end} != {left, right})
     uid = s.place_symbol(Tool.L, (10, 3), series=True)
     layout = drawing(s)
@@ -137,7 +138,16 @@ def test_blocked_span_is_not_cut(kind: str) -> None:
     s = ProjectSession()
     a = pin(s.place_symbol(Tool.C, (6, 8)), True)
     if kind == "same route":
-        s.connect_wire(a, (8, 12), ((15, 8), (15, 4), (8, 4)), open_end=True)
+        # A legacy drawing can return across its own start. Keep the
+        # original geometry for the insertion test, even though a new
+        # gesture must now reject the repeated terminal.
+        bends = ((15, 8), (15, 4), (8, 4))
+        with pytest.raises(ValueError, match="returns to a terminal"):
+            s.connect_wire(a, (8, 12), bends, open_end=True)
+        s.connect_wire(a, (8, 12), open_end=True)
+        layout = drawing(s)
+        legacy = replace(layout.routes[0], bends=bends)
+        s.set_layout(replace(layout, routes=(legacy,)))
     else:
         s.connect_wire(a, (15, 8), open_end=True)
         if kind == "branch":
@@ -200,6 +210,10 @@ def test_no_residual_lead_between_terminals(ground: bool) -> None:
     start = pin(source.owner)
     row = source.anchor(True)[1]
     if ground:
+        # Use a passive return for the exact four-step Ground span.
+        # Directly grounding the positive source terminal is a short.
+        row = 12
+        start = pin(s.place_symbol(Tool.R, (3, row + 2), 90))
         end = Target(s.place_symbol(Tool.G, (7, row)), "ground")
     else:
         end = pin(s.place_symbol(Tool.C, (9, row)))

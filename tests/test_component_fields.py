@@ -201,7 +201,8 @@ def test_dividers(kind: str) -> None:
         series = 2.7 + 0 * jw
     if kind.endswith("2"):
         second = s.place_symbol(Tool.L if high else Tool.C, (15, 8), 90)
-        s.connect_wire(pin(first, True), pin(second))
+        # Tap the existing lead instead of retracing its first three steps.
+        s.connect_wire((15, 3), pin(second))
         s.connect_wire(
             pin(second, True), Target(s.place_symbol(Tool.G, (15, 15)), "ground")
         )
