@@ -53,6 +53,16 @@ See [storage and recovery](../development/driver-library.md#personal-store).
    confirmed deletion and reload. Project Undo cannot restore a deleted
    library entry.
 
+For **Passive Radiator**, General & TSP shows mechanical parameters,
+including the equivalent compliance volume Vas, and **Excursion Limits**.
+Mechanical dimensions, sources, datasheets, notes and **Add to Project**
+remain available. Electrical ratings, coil parameters, electrical and total
+Q, and measurement controls are hidden. Switching back restores the stored
+values and recordings. A project copy can have a different classification
+from the library entry. When opened from [Enclosure](enclosure.md#assign-drivers),
+the library offers only the chassis allowed in the selected section.
+Choose the enclosure type explicitly in Design or Simulation.
+
 Search by part of a name, classification or nominal impedance. Combine
 manufacturer and classification filters. Sort by manufacturer, model,
 classification or impedance. Duplicate names have a numbered suffix.

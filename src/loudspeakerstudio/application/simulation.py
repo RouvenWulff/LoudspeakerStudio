@@ -180,6 +180,8 @@ def calculate(
     workspace: "WorkspaceSimulation | None" = None,
 ) -> Results:
     """Solve actual loads first. Acoustic gaps cannot invalidate electrical data."""
+    if problem := project.electrical_problem(project.active_version.version_id):
+        return Results(problem=problem)
     active = effective_project(project)
     solved = _calculate(
         active, direction, references, distinct, reduce_range, workspace
@@ -392,6 +394,11 @@ class WorkspaceSimulation:
             self.context_choices.clear()
             self.metadata.clear()
             self._project_id = project.project_id
+        if problem := project.electrical_problem(project.active_version.version_id):
+            self._last = None
+            self._angular.clear()
+            self.current = Results(problem=problem)
+            return self.current
         valid = self._inventory(project)
         self.confirmed = self.confirmed.intersection(valid)
         impedances = {d.definition.impedance_measurement for d in project.drivers}
@@ -533,6 +540,8 @@ class WorkspaceSimulation:
     ) -> SpatialSnapshot:
         """Explicit request. Consent and phase assertions apply to this call only."""
         self.refresh(project)
+        if problem := project.electrical_problem(project.active_version.version_id):
+            raise ValueError(problem)
         return self._spatial.request(
             self,
             effective_project(project),
@@ -550,6 +559,8 @@ class WorkspaceSimulation:
     ) -> SpatialSnapshot:
         """Original and mirrored directions for live plots without Spinorama."""
         self.refresh(project)
+        if problem := project.electrical_problem(project.active_version.version_id):
+            raise ValueError(problem)
         return self._spatial.request(
             self, effective_project(project), settings, planes=planes
         )
@@ -594,6 +605,8 @@ class WorkspaceSimulation:
     ) -> dict[Direction, Results]:
         """Resolve original directions, always including both shared axes."""
         self.refresh(project)
+        if project.electrical_problem(project.active_version.version_id):
+            return {}
         active = effective_project(project)
         base = scope(active, None)
         groups: dict[Direction, dict[UUID, AcousticMeasurement]] = {}
@@ -618,6 +631,8 @@ class WorkspaceSimulation:
     def angular(self, project: Project, direction: Direction) -> Results:
         """Evaluate one measured direction independently of SPL visibility."""
         self.refresh(project)
+        if project.electrical_problem(project.active_version.version_id):
+            return self.current
         active = effective_project(project)
         return self._angular_response(
             active, scope(active, None), direction, recordings(active, direction)

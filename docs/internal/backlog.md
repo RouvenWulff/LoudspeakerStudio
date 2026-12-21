@@ -6,6 +6,21 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
+Review [8.2.7](../user-guide/enclosure.md) in both views. Check shared
+port geometry, read-only target length, automatic displacement, full
+precision on focus, rear orientation and all dimension links. Retain
+the [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
+and Smart-Guides for after Alpha 7. Also check
+the variant toolbar, diagram layout, combined and individual views,
+internal dimension edits, direct volume, port and radiator tuning,
+[Quick Entry](../science/quick-entry.md), replacement, partial displacements, balanced
+wiring after quantity changes and independent chart preferences.
+Check legacy data, assignment filters, Save As, Undo/Redo and a restart.
+Follow the [agreed roadmap](roadmap.md#enclosure-after-publication)
+for future scientific model definition in 8.3.1.
+Keep independent acoustic reference calculations ahead of simulation.
+
+
 Manual acceptance is complete for 7.9-B1/B2 and
 [8.1 through 8.1.6](../user-guide/driver-library.md#manual-acceptance).
 Driver Library feature work is closed for this milestone.

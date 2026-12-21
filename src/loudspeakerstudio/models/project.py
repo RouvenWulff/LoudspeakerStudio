@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from ._identity import validate_id
 from .circuits import Circuit, DriverElement
 from .drivers import DriverSimulationSettings, Polarity, ProjectDriver
+from .enclosure import Enclosures, Role
 from .versions import CrossoverVersion, CrossoverVersions, DriverPolarity
 
 
@@ -39,6 +40,17 @@ class ResolvedDriver:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class AssignmentConflict:
+    """An incompatible historical reference, identified independently of its label."""
+
+    owner: UUID
+    item: UUID | None
+    driver_id: UUID
+    electrical: bool
+    label: str = field(compare=False)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class Project:
     """An editable loudspeaker design, initially empty with Version 1 active.
 
@@ -56,6 +68,13 @@ class Project:
         default_factory=CrossoverVersions.initial
     )
 
+    enclosures: Enclosures = field(default_factory=Enclosures)
+    # Derive diagnostics during the existing integrity pass. Never serialize
+    # them or change the topology of a restored document.
+    assignment_conflicts: tuple[AssignmentConflict, ...] = field(
+        init=False, compare=False, repr=False
+    )
+
     def __post_init__(self) -> None:
         validate_id("project_id", self.project_id)
         if not isinstance(self.name, str):
@@ -71,13 +90,36 @@ class Project:
         ):
             raise TypeError("drivers must be an ordered sequence")
         drivers = tuple(self.drivers)
-        ids: set[UUID] = set()
+        ids: dict[UUID, ProjectDriver] = {}
+        issues: list[AssignmentConflict] = []
         for index, driver in enumerate(drivers):
             if not isinstance(driver, ProjectDriver):
                 raise TypeError(f"drivers[{index}] must be a ProjectDriver")
             if driver.driver_id in ids:
                 raise ValueError(f"Duplicate driver_id {driver.driver_id}")
-            ids.add(driver.driver_id)
+            ids[driver.driver_id] = driver
+
+        if not isinstance(self.enclosures, Enclosures):
+            raise TypeError("Expected Enclosures")
+        for variant in self.enclosures.variants:
+            for position, chamber in enumerate(variant.chambers, 1):
+                for number, instance in enumerate(chamber.instances, 1):
+                    if instance.driver_id not in ids:
+                        raise ValueError(
+                            f"Unknown enclosure driver {instance.driver_id}"
+                        )
+                    driver = ids[instance.driver_id]
+                    if driver.definition.passive != (instance.role == Role.RADIATOR):
+                        issues.append(
+                            AssignmentConflict(
+                                owner=chamber.id,
+                                item=instance.id,
+                                driver_id=driver.driver_id,
+                                electrical=False,
+                                label=f"{variant.name} · Volume {position} "
+                                f"· #{number} · {driver.name}",
+                            )
+                        )
 
         for version in self.crossover_versions.versions:
             for entry in _driver_references(version):
@@ -89,7 +131,75 @@ class Project:
                         f"Version {version.version_id}, {source} references "
                         f"unknown driver_id {entry.driver_id}"
                     )
+                assert entry.driver_id is not None
+                driver = ids[entry.driver_id]
+                if driver.definition.passive:
+                    label = (
+                        entry.reference
+                        if isinstance(entry, DriverElement)
+                        else "polarity"
+                    )
+                    issues.append(
+                        AssignmentConflict(
+                            owner=version.version_id,
+                            item=entry.component_id
+                            if isinstance(entry, DriverElement)
+                            else None,
+                            driver_id=driver.driver_id,
+                            electrical=True,
+                            label=f"{version.name} / {label} · {driver.name}",
+                        )
+                    )
+        object.__setattr__(self, "assignment_conflicts", tuple(issues))
         object.__setattr__(self, "drivers", drivers)
+
+    @property
+    def electrical_drivers(self) -> tuple[ProjectDriver, ...]:
+        """Preserve project order, including unclassified drivers."""
+        return tuple(d for d in self.drivers if not d.definition.passive)
+
+    def chamber_role(self, driver_id: UUID) -> Role:
+        return Role.for_classification(
+            self.get_driver(driver_id).definition.classification
+        )
+
+    def assign_to_chamber(
+        self, driver_id: UUID, *, role: Role | None = None, replace_model: bool = False
+    ) -> "Project":
+        """Add one instance without changing the selected chamber or its principle."""
+        actual = self.chamber_role(driver_id)
+        if role is not None and role is not actual:
+            raise ValueError(
+                "This chassis does not match the selected assignment section."
+            )
+        return replace(
+            self,
+            enclosures=self.enclosures.assign(
+                driver_id, actual, replace_model=replace_model
+            ),
+        )
+
+    def checked_against(self, before: "Project") -> "Project":
+        """Reject new conflicts while allowing one legacy repair at a time."""
+        if self.assignment_conflicts:
+            prior = set(before.assignment_conflicts)
+            added = [i.label for i in self.assignment_conflicts if i not in prior]
+            if added:
+                raise ValueError(
+                    "Passive Radiator classification conflicts with "
+                    + ", ".join(added)
+                    + ". Reassign symbols and clear unused polarity entries. "
+                    "Remove incompatible enclosure instances first. Select Passive "
+                    "Radiator to access inactive instances."
+                )
+        return self
+
+    def electrical_problem(self, version_id: UUID) -> str:
+        """Check the original version before pruning branches or reusing a solve."""
+        for issue in self.assignment_conflicts:
+            if issue.electrical and issue.owner == version_id:
+                return f"Passive Radiator in {issue.label}. Resolve the assignment."
+        return ""
 
     def rename(self, name: str) -> "Project":
         """Preserve the supplied nonblank name verbatim."""
@@ -121,7 +231,10 @@ class Project:
         index = self._driver_index(driver.driver_id)
         drivers = list(self.drivers)
         drivers[index] = driver
-        return replace(self, drivers=drivers)
+        updated = replace(self, drivers=drivers)
+        if self.drivers[index].definition.passive != driver.definition.passive:
+            updated.checked_against(self)
+        return updated
 
     def rename_driver(self, driver_id: UUID, name: str) -> "Project":
         """Change the display name without changing electrical assignments."""
@@ -143,12 +256,24 @@ class Project:
             if any(ref.driver_id == driver_id for ref in _driver_references(version))
         )
 
+    def chambers_using_driver(self, driver_id: UUID) -> tuple[str, ...]:
+        return tuple(
+            f"{v.name} · Volume {v.chambers.index(c) + 1}"
+            if len(v.chambers) > 1
+            else v.name
+            for v in self.enclosures.variants
+            for c in v.chambers
+            if any(i.driver_id == driver_id for i in c.instances)
+        )
+
     def remove_driver(self, driver_id: UUID) -> "Project":
         """Reject removal until all assignments and explicit polarities are gone."""
         references = self.versions_using_driver(driver_id)
         if references:
             ids = ", ".join(str(version.version_id) for version in references)
             raise ValueError(f"Driver {driver_id} is used by versions {ids}")
+        if self.chambers_using_driver(driver_id):
+            raise ValueError("Unassign this driver from its enclosures first.")
         remaining = tuple(d for d in self.drivers if d.driver_id != driver_id)
         return replace(self, drivers=remaining)
 
@@ -156,6 +281,8 @@ class Project:
         """Resolve both IDs explicitly, even for a driver awaiting placement."""
         driver = self.get_driver(driver_id)
         version = self.crossover_versions.get(version_id)
+        if driver.definition.passive:
+            raise ValueError("A Passive Radiator cannot be electrically driven.")
         return ResolvedDriver(driver=driver, polarity=version.polarity_for(driver_id))
 
     @property
@@ -170,7 +297,7 @@ class Project:
     def duplicate_version(self, version_id: UUID) -> "Project":
         """Append and activate an independently editable copy."""
         versions = self.crossover_versions.duplicate(version_id)
-        return replace(self, crossover_versions=versions)
+        return replace(self, crossover_versions=versions).checked_against(self)
 
     def activate_version(self, version_id: UUID) -> "Project":
         """Select an existing version without reordering."""
@@ -190,7 +317,7 @@ class Project:
     def update_version(self, version: CrossoverVersion) -> "Project":
         """Replace one version by UUID and validate all driver references."""
         versions = self.crossover_versions.update(version)
-        return replace(self, crossover_versions=versions)
+        return replace(self, crossover_versions=versions).checked_against(self)
 
     def set_circuit(self, version_id: UUID, circuit: Circuit) -> "Project":
         """Replace a version's circuit, preserving its polarity entries."""
@@ -202,4 +329,4 @@ class Project:
     ) -> "Project":
         """Store an explicit polarity for one driver in one version."""
         versions = self.crossover_versions.set_polarity(version_id, driver_id, polarity)
-        return replace(self, crossover_versions=versions)
+        return replace(self, crossover_versions=versions).checked_against(self)

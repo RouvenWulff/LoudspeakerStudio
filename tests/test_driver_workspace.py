@@ -430,7 +430,18 @@ def test_keyboard_at_minimum_size(window: MainWindow) -> None:
     d.buttons["new"].click()
     QApplication.processEvents()
     d.list.setFocus()
-    fields: list[QWidget] = list(d.editor.fields.values())
+    mechanical = {
+        "diameter_m",
+        "flange_m",
+        "depth_m",
+        "cutout_m",
+    }
+    assert {
+        key for key, field in d.editor.fields.items() if field.isHidden()
+    } == mechanical
+    fields: list[QWidget] = [
+        field for key, field in d.editor.fields.items() if key not in mechanical
+    ]
     fields.insert(3, d.editor.classification)
     for line in [*fields, d.editor.notes_toggle, d.editor.notes]:
         previous = QApplication.focusWidget()

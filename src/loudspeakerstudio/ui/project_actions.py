@@ -163,8 +163,12 @@ class ProjectActions:
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(f"“{path.name}” requires a newer project format.")
         box.setInformativeText(
-            "Alpha 4 and older versions cannot open the upgraded file. "
-            "Save a separate copy to keep the original."
+            (
+                "Alpha 6 and older versions cannot open projects with enclosures. "
+                if self.session.project.enclosures.variants
+                else "Alpha 4 and older versions cannot open the upgraded file. "
+            )
+            + "Save a separate copy to keep the original."
         )
         role = QMessageBox.ButtonRole
         copy = box.addButton("Save As…", role.AcceptRole)

@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from loudspeakerstudio.models.drivers import PASSIVE_RADIATOR, is_radiator
 from loudspeakerstudio.persistence.library import Entry
 
 from .driver_images import FILES, picture
@@ -86,6 +87,8 @@ class DriverRows(QAbstractListModel):
             line = f"{e.classification or 'Unclassified'} · " + (
                 f"{e.nominal:g} Ω" if e.nominal is not None else "—"
             )
+            if is_radiator(e.classification):
+                line = PASSIVE_RADIATOR
             return self.names[e.id].replace("\n", " ") + "\n" + line
         return None
 
@@ -133,6 +136,8 @@ class Thumbnails(QStyledItemDelegate):
         ):
             return
         category = e.classification if e.classification in FILES else ""
+        if is_radiator(e.classification):
+            category = PASSIVE_RADIATOR
         ratio = option.widget.devicePixelRatioF()
         key = category, e.thumbnail, ratio
         if key not in self.icons:

@@ -6,6 +6,7 @@ from PySide6.QtCore import QBuffer, QIODevice, Qt
 from PySide6.QtGui import QImage, QImageReader, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 
+from loudspeakerstudio.models.drivers import PASSIVE_RADIATOR, is_radiator
 from loudspeakerstudio.models.specifications import MAX_PHOTO
 
 from .appearance import ASSETS
@@ -18,7 +19,7 @@ FILES = {
     "Subwoofer": "Subwoofer.svg",
     "Full Range": "Full-Range.svg",
     "Coaxial": "Coaxial.svg",
-    "Passive Radiator": "Passive-Radiator.svg",
+    PASSIVE_RADIATOR: "Passive-Radiator.svg",
     "": "Unclassified.svg",
 }
 ICONS = {key: ASSETS / "icons" / "drivers" / name for key, name in FILES.items()}
@@ -87,6 +88,8 @@ def picture(
         except ValueError:
             # Projects can arrive from a platform with a different Qt codec set.
             pass
+    if is_radiator(category):
+        category = PASSIVE_RADIATOR
     renderer = QSvgRenderer(str(ICONS.get(category or "", ICONS[""])))
     pix = QPixmap(pixels, pixels)
     pix.fill(Qt.GlobalColor.transparent)

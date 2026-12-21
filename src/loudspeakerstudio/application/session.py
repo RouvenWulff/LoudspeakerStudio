@@ -19,6 +19,7 @@ from loudspeakerstudio.models import (
     Project,
     ProjectDriver,
 )
+from loudspeakerstudio.models.enclosure import Enclosures, Role
 from loudspeakerstudio.models.schematic import (
     DEFAULT_SOURCE,
     Layout,
@@ -249,6 +250,11 @@ class ProjectSession:
 
     def set_reference(self) -> None:
         if self.reference is None:
+            problem = self.project.electrical_problem(
+                self.project.active_version.version_id
+            )
+            if problem:
+                raise ValueError(problem)
             self.end_gesture()
             self.reference = self.state()
             self._notify()
@@ -506,12 +512,85 @@ class ProjectSession:
         self._apply(self.project.add_driver(driver), "Add Driver")
         return driver.driver_id
 
-    def add_from_library(self, definition: DriverDefinition) -> UUID:
-        """Adopt one independent definition with fresh project defaults."""
-        base = (
-            " ".join(filter(None, (definition.manufacturer, definition.model))).strip()
-            or "Driver"
+    def edit_enclosure(
+        self, designs: Enclosures, label: str, key: object = None
+    ) -> None:
+        """Record one design command through ordinary project history."""
+        updated = replace(self.project, enclosures=designs).checked_against(
+            self.project
         )
+        self._apply(updated, label, key)
+
+    def assign_to_chamber(
+        self, driver_id: UUID, *, role: Role | None = None, replace_model: bool = False
+    ) -> None:
+        updated = self.project.assign_to_chamber(
+            driver_id, role=role, replace_model=replace_model
+        )
+        self._apply(updated, "Assign Driver")
+
+    def clear_unused_polarities(self, driver_id: UUID) -> None:
+        """Explicitly remove legacy polarity entries only after symbols are resolved."""
+        project = self.project
+        for v in project.versions_using_driver(driver_id):
+            if any(
+                isinstance(c, DriverElement) and c.driver_id == driver_id
+                for c in v.circuit.components
+            ):
+                raise ValueError(f"Reassign the driver in {v.name} first.")
+            project = project.update_version(
+                replace(
+                    v,
+                    driver_polarities=tuple(
+                        p for p in v.driver_polarities if p.driver_id != driver_id
+                    ),
+                )
+            )
+        self._apply(project, "Clear Unused Polarity")
+
+    def select_enclosure(self, uid: UUID, *, chamber: bool = False) -> None:
+        """Remember the selection on save without recording an edit."""
+        designs = self.project.enclosures
+        selected = (
+            designs.select_chamber(uid) if chamber else replace(designs, selected=uid)
+        )
+        if selected != designs:
+            self.end_gesture()
+            self._project = replace(self.project, enclosures=selected)
+            self._notify()
+
+    def add_from_library(
+        self,
+        definition: DriverDefinition,
+        *,
+        to_chamber: bool = False,
+        replace_model: bool = False,
+        role: Role | None = None,
+    ) -> UUID:
+        """Adopt one independent definition with fresh project defaults."""
+        return self.create_driver_copy(
+            definition,
+            "Add from Library",
+            role=role,
+            to_chamber=to_chamber,
+            replace_model=replace_model,
+        )
+
+    def create_driver_copy(
+        self,
+        definition: DriverDefinition,
+        label: str,
+        *,
+        role: Role | None,
+        to_chamber: bool = True,
+        replace_model: bool = False,
+    ) -> UUID:
+        """Publish the new driver only after its intended assignment succeeds."""
+        if role is not None and not to_chamber:
+            raise ValueError("An assignment section requires an enclosure.")
+        base = " ".join(
+            filter(None, (definition.manufacturer, definition.model))
+        ).strip() or ("Passive Radiator" if definition.passive else "Driver")
         name = (
             self._available_name(base, 2)
             if any(d.name == base for d in self.project.drivers)
@@ -520,7 +599,12 @@ class ProjectSession:
         driver = ProjectDriver(
             name=name, definition=replace(definition, definition_id=uuid4())
         )
-        self._apply(self.project.add_driver(driver), "Add from Library")
+        project = self.project.add_driver(driver)
+        if to_chamber:
+            project = project.assign_to_chamber(
+                driver.driver_id, role=role, replace_model=replace_model
+            )
+        self._apply(project, label)
         return driver.driver_id
 
     def duplicate_driver(self, driver_id: UUID) -> UUID:

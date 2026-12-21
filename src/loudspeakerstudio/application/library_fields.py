@@ -2,21 +2,15 @@
 
 from loudspeakerstudio.models import DriverDefinition
 
-from .driver_fields import PARAMETERS, NumericField
+from .driver_fields import ELECTRICAL, PARAMETERS, RATED, XMECH, NumericField
+from .driver_fields import MECHANICAL as MECHANICAL
+from .driver_fields import NOMINAL as NOMINAL
 
-NOMINAL = NumericField("nominal_ohm", "Nominal impedance", "Ω")
 LIMITS = (
-    NumericField("rated_w", "Rated power", "W"),
+    RATED,
     NumericField("peak_w", "Peak power", "W"),
     PARAMETERS[-1],
-    NumericField("xmech_m", "Xmech", "mm", -3),
-)
-MECHANICAL = (
-    NumericField("diameter_m", "Outer diameter", "mm", -3),
-    NumericField("cutout_m", "Cutout diameter", "mm", -3),
-    NumericField("depth_m", "Mounting depth", "mm", -3),
-    NumericField("flange_m", "Flange thickness", "mm", -3),
-    NumericField("displacement_m3", "Displacement", "l", -3),
+    XMECH,
 )
 GEOMETRY = (
     NumericField("width_m", "Baffle width", "mm", -3),
@@ -29,6 +23,8 @@ TECHNICAL = (NOMINAL, *PARAMETERS[:-1], *LIMITS)
 
 
 def value(driver: DriverDefinition, field: NumericField) -> str:
+    if driver.passive and field.key in ELECTRICAL:
+        return "—"
     source = driver.thiele_small if field in PARAMETERS else driver.specifications
     number = field.display(getattr(source, field.key, None))
     return f"{number} {field.unit}".strip() if number else "—"
@@ -39,7 +35,12 @@ def warnings(driver: DriverDefinition) -> str:
     notes = []
     ts = driver.thiele_small
     spec = driver.specifications
-    if ts and ts.qts and any(q and ts.qts > q for q in (ts.qes, ts.qms)):
+    if (
+        not driver.passive
+        and ts
+        and ts.qts
+        and any(q and ts.qts > q for q in (ts.qes, ts.qms))
+    ):
         notes.append("Qts exceeds a component Q. Check rounding and test conditions.")
     if (
         ts
@@ -48,6 +49,11 @@ def warnings(driver: DriverDefinition) -> str:
         and ts.xmax_m > spec.xmech_m
     ):
         notes.append("Xmax exceeds Xmech. Check excursion conventions.")
-    if spec.rated_w and spec.peak_w and spec.peak_w < spec.rated_w:
+    if (
+        not driver.passive
+        and spec.rated_w
+        and spec.peak_w
+        and spec.peak_w < spec.rated_w
+    ):
         notes.append("Peak power is below rated power. Check rating conventions.")
     return " ".join(notes)

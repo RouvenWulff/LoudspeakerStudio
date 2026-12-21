@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
@@ -22,13 +23,18 @@ from PySide6.QtWidgets import (
 
 from loudspeakerstudio.application.driver_fields import (
     ADJUSTMENTS,
+    ELECTRICAL,
     INFORMATION,
+    NOMINAL,
     PARAMETERS,
+    RADIATOR_SPECS,
+    RATED,
     NumericField,
     display_fields,
 )
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import ProjectDriver
+from loudspeakerstudio.models.drivers import PASSIVE_RADIATOR, is_radiator
 
 from .appearance import DARK, Theme, header_height, symbol, title_font
 from .dropdown import Dropdown
@@ -41,7 +47,7 @@ _CLASSIFICATIONS = (
     "Subwoofer",
     "Full Range",
     "Coaxial",
-    "Passive Radiator",
+    PASSIVE_RADIATOR,
 )
 _COLUMN_GAP = 12
 
@@ -68,12 +74,17 @@ class DriverProperties(QScrollArea):
         layout.setContentsMargins(12, 8, 12, 12)
         layout.setSpacing(6)
 
-        def section(title: str) -> QGridLayout:
+        self._settings: list[QWidget] = []
+        self._mechanical: list[QWidget] = []
+
+        def section(title: str, group: list[QWidget] | None = None) -> QGridLayout:
             heading = QLabel(title)
             heading.setObjectName("driverSection")
             heading.setFont(title_font())
             heading.setWordWrap(True)
             layout.addWidget(heading)
+            if group is not None:
+                group.append(heading)
             grid = QGridLayout()
             grid.setHorizontalSpacing(7)
             grid.setVerticalSpacing(4)
@@ -91,13 +102,23 @@ class DriverProperties(QScrollArea):
                 info.addWidget(self._line(key, label), row, 1)
 
         self._grid = section("Thiele-Small Parameters")
+        self._passive = False
         self._columns = 0
-        self._cells = [self._numeric(field) for field in PARAMETERS]
+        self._parameters = (*PARAMETERS, NOMINAL, RATED)
+        self._cells = [self._numeric(field) for field in self._parameters]
         self._arrange(1)
-        settings = section("Project Adjustments")
+        mechanical = section("Mechanical")
+        for row, field in enumerate(RADIATOR_SPECS):
+            for column, widget in enumerate(self._numeric(field)):
+                if field.key not in ("xmech_m", "displacement_m3"):
+                    self._mechanical.append(widget)
+                mechanical.addWidget(widget, row, column)
+        settings = section("Project Adjustments", self._settings)
         for row, field in enumerate(ADJUSTMENTS):
             for column, widget in enumerate(self._numeric(field)):
+                self._settings.append(widget)
                 settings.addWidget(widget, row, column)
+        self._visibility(False)
         distance = self.fields["target_distance_m"]
         distance.setToolTip(
             "Optional target across versions. Original distances stay unchanged."
@@ -190,13 +211,29 @@ class DriverProperties(QScrollArea):
         unit.setObjectName("driverUnit")
         return QLabel(field.label), line, unit
 
+    def _visibility(self, passive: bool) -> None:
+        self._passive = passive
+        for widget in self._settings:
+            widget.setVisible(not passive)
+        for widget in self._mechanical:
+            widget.setVisible(passive)
+        columns, self._columns = self._columns, 0
+        self._arrange(columns)
+
     def _arrange(self, columns: int) -> None:
         if columns == self._columns:
             return
         self._columns = columns
         self._grid.setColumnStretch(4, int(columns == 2))
-        for index, cell in enumerate(self._cells):
+        index = 0
+        for field, cell in zip(self._parameters, self._cells, strict=True):
+            visible = not self._passive or field.key not in ELECTRICAL
+            for control in cell:
+                control.setVisible(visible)
+            if not visible:
+                continue
             row, column = divmod(index, columns)
+            index += 1
             cell[0].setContentsMargins(_COLUMN_GAP if column else 0, 0, 0, 0)
             for offset, widget in enumerate(cell):
                 self._grid.addWidget(widget, row, 3 * column + offset)
@@ -225,7 +262,13 @@ class DriverProperties(QScrollArea):
                 )
                 for before, control, after in (
                     (self.fields["model"], self.classification, self.fields["fs_hz"]),
-                    (self.fields["target_distance_m"], self.notes_toggle, self.notes),
+                    (
+                        self.fields[
+                            "displacement_m3" if self._passive else "target_distance_m"
+                        ],
+                        self.notes_toggle,
+                        self.notes,
+                    ),
                 ):
                     if watched is (after if backwards else before):
                         control.setFocus(
@@ -279,6 +322,7 @@ class DriverProperties(QScrollArea):
                 else:
                     combo.setCurrentIndex(combo.findText(text))
                 combo.setToolTip(f"<p>{escape(text)}</p>" if text else "")
+            self._visibility(is_radiator(text))
         else:
             self.fields[key].setText(text)
             self.fields[key].setCursorPosition(0)
@@ -314,6 +358,8 @@ class DriverProperties(QScrollArea):
             self.session.edit_driver_field(driver_id, key, text)
         except ValueError as error:
             self._set(key, previous)
+            if key == "classification":
+                QMessageBox.warning(self, "Classification unchanged", str(error))
             label = (
                 self.fields[key].accessibleName()
                 if key in self.fields

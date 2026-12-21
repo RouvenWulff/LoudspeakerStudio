@@ -20,7 +20,7 @@ terminal connected to Ground. The positive terminal is open.
 Use **File** to start, open, save or rename a project. Use the version selector and **Version** menu
 to switch, create, duplicate, rename or delete crossover versions. Drag the
 dividers to resize panels. Crossover initially divides the available
-width 40% for editing and 60% for diagrams. Both workspaces remember
+width 40% for editing and 60% for diagrams. All three workspaces remember
 manual divider positions on this computer across projects and restarts.
 **View** controls Crossover's properties area,
 the active workspace's layout reset and **Appearance**. **System Default**
@@ -29,11 +29,19 @@ a preference. Select **Light** or **Dark** to keep a fixed theme across
 restarts. The sun/moon button saves the opposite of the visible theme.
 [Appearance and curve colors](appearance.md) are local to the application.
 
+[Enclosure](enclosure.md) is optional. Skip it when working with
+measurements alone. Keep a separate copy before saving enclosure data
+for the first time if you still need to open a project with Alpha 6 or
+earlier. Start in Design or Simulation and use [Quick Entry](enclosure.md#quick-entry)
+to add a project driver directly.
+
 Open **Drivers** and use **+** to add an empty project driver. Edit its
 name, manufacturer, model, classification, Thiele-Small parameters,
 project adjustments and notes. Choose a classification from the list or use
 **Clear classification**. Existing custom values remain until changed.
-Leave a field to apply an edit in memory.
+Choose **Passive Radiator** to edit a mechanical diaphragm for
+[Enclosure](enclosure.md#assign-drivers). Electrical controls are hidden
+and existing measurements remain stored. Leave a field to apply an edit in memory.
 Return also completes a single-line edit. Escape cancels the current input. See the
 [Drivers workspace guide](../internal/ui-design-guidelines.md#drivers-workspace)
 for units, validation and removal rules.
@@ -123,7 +131,8 @@ or use Tab to focus it. Scroll over that field or press ↑/↓ to adjust.
 Hold Shift for larger steps. Confirm typed values before stepping.
 Tolerances are stored per part. Calculations use nominal values.
 
-Driver placement proposes the first unused project driver in this version.
+Driver placement proposes the first unused electrical driver in this version.
+Passive radiators are skipped. Unclassified entries remain eligible.
 When none remain, create an empty driver or deliberately reuse one. Cancel
 leaves the project unchanged. Manage measurements in **Drivers**. See the
 [editing and assignment guide](schematic-editor.md#edit-component-properties).

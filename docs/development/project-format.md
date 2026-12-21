@@ -56,9 +56,108 @@ Its `code` distinguishes filesystem errors (`io`, `cleanup`), invalid containers
 identifies an archive member where available. Keep the existing session
 until the entire load succeeds.
 
+## Schema 7
+
+Only a project with at least one enclosure variant uses schema 7.
+It includes schema 6 driver specifications and an `enclosures` object
+in `project.json`. Its `selected` UUID refers to one of the ordered
+`variants`. Each variant has an ID, a name, an ordered `chambers` list
+and a selected chamber UUID, null only for an empty list. Each chamber
+stores its ID, name, principle (`closed_box`, `bass_reflex` or
+`passive_radiator`) and ordered `instances`. An instance has its own ID,
+a project driver UUID and a role (`driver` or `passive_radiator`).
+The Passive Radiator principle activates the stored radiator instances.
+Other principles retain them with their original IDs and overrides.
+Use a separate copy for older development readers that reject dormant
+radiators. No new schema or stored flags are needed. Classification and
+assignment conflicts are derived on load across all variants and versions.
+Preserve valid IDs and original topology for explicit repair. Unknown IDs,
+unrecognized roles and malformed records still fail validation.
+
+The 8.2.2 writer adds a required `cabinet` object per chamber and nullable
+`displacement_m3` per instance. The reader also accepts the initial
+unreleased schema 7 representation without either addition. It restores
+unentered dimensions, a flush floor and no overrides in memory. Loading
+does not rewrite a file. The 8.2.1 development reader will reject the new
+fields. Use a separate destination to retain compatibility with that build.
+No prompt distinguishes development revisions of schema 7.
+
+Phase 8.2.3-B adds an optional `volume` object alongside `cabinet`. Omission
+means Dimensions with no prior use of Net Volume. On first entry, store
+exactly `mode` (`dimensions` or `net_volume`) and `manual_m3`. Keep this
+object when returning to Dimensions. Null specifies a blank manual value
+and prevents automatic reseeding. The first visit and subsequent
+manual edits store independent snapshots.
+
+Encode a supplied SI value as canonical Python Decimal text, limited to
+80 characters and 64 coefficient digits. This avoids binary rounding of
+decimal input. Reject nonpositive, nonfinite and out-of-float64-range
+values, noncanonical strings and JSON numbers in that field. Existing
+cabinet and displacement numbers retain their representation. The
+extension requires the cabinet record. Older development builds may
+reject it, so use Save As before editing. Projects without variants
+retain their existing schema selection and public Alpha 6 compatibility.
+
+The 8.2.4 schema 7 writer adds `tuning` alongside `cabinet` and `added_kg`
+on every instance. Require both extensions together. Earlier development
+projects start with one unconfigured circular port, mixed ends, fixed
+length and fixed added mass with no extra weight. A null mass is missing.
+Electrical instances always store zero. Retain the inactive values across
+principle and shape changes. Only inputs are serialized.
+
+- `tuning.port` stores `shape` (circular or rectangular), `ends` (unflanged,
+  mixed, flanged or manual), `mode` (fixed or target), positive integer
+  `count` up to 1,000,000, and nullable SI numbers `diameter_m`, `width_m`,
+  `height_m`, `wall_m`, `length_m`, `correction_m` and `target_hz`.
+- `tuning.radiator_mode` and `tuning.radiator_target_hz` hold the separate
+  fixed or target choice and optional target. The mass is owned by the
+  instance UUID. Derived lengths, mass and tuning values are recomputed.
+- Nonzero tuning quantities use the same numerical bounds as the cabinet.
+  Zero is allowed for wall thickness, manual total correction and added
+  mass. These storage bounds do not certify physical feasibility.
+
+In 8.2.6 the optional `connection` beside `tuning` retains the 8.2.5
+strings `series` and `parallel` across quantity changes. A hybrid stores
+exactly `{"series": 2, "parallel": 3}` for two units in series in each
+of three equal branches. Require integer factors greater than one whose
+product equals the count of active instances of a single model. Reject
+mismatches on load. A population edit that invalidates a hybrid clears
+the choice. Absence means unspecified. No calculated rating, assumed
+displacement or diagram preference is serialized.
+
+A normal new variant has one volume. Keep all earlier
+volumes, selections, instance IDs, mixed models and overrides on load.
+The selected project driver UUID identifies one model. Quantity is the
+number of active driver instances. Replacing a model retains instance
+IDs and clears incompatible overrides. Compatibility is forward only
+within development schema 7. Save a separate copy before editing.
+
+Cabinet lengths in metres are `height`, `width`, `depth` (external),
+`thickness`, `recess`, `front`, `rear`, `left`, `right`, `top` and `bottom`.
+Volumes in cubic metres are `bracing`, `crossover` and `additional`. Every
+key is present. Null means missing or inherited, except that recess is
+always numeric. A zero displacement is explicit. Reject negative, nonfinite
+and nonnumeric entries. Nonzero cabinet values must fall between 1e-15
+and 1e6 in SI units. Preserve incomplete designs and combinations that
+leave no positive space for correction. Recompute all derived quantities
+on load. Never serialize a drawing, rounded readout, inferred driver volume
+or combined cabinet across chambers. See the [conventions](../internal/enclosure.md#cabinet-design-and-volume-balance).
+
+Validate all selections, unique non-nil enclosure identities and every
+project driver reference, including inactive variants. Reject unknown
+fields and invalid roles. Limit each collection to 256 variants, 256
+chambers per variant and 512 instances per chamber, with at most 8,192
+enclosure identities in the project. Reject blank or nonprintable names
+and names longer than 160 characters. Preserve selection on explicit save
+without treating navigation as a content edit.
+
+The desktop warns before overwriting a schema 1–6 file with schema 7.
+Choose **Save As…** by default. Alpha 6 and earlier cannot read schema 7.
+Removing all variants restores the existing schema selection rules.
+
 ## Schema 6
 
-The writer selects schema 6 only when a definition has non-default
+Without variants, the writer selects schema 6 if a definition has non-default
 [extended specifications](driver-library.md#scientific-boundaries). Each
 definition then carries a `specifications` object with nominal impedance,
 ratings, Xmech, mechanical dimensions and displacement, TSP origin, datasheet,
@@ -67,8 +166,8 @@ remarks, independent horizontal, vertical and impedance details and a nullable
 in `thiele_small`. Personal notes remain on the definition. No library
 database, thumbnail, revision or image path is required.
 
-The reader accepts schemas 1 through 6. Earlier definitions receive empty
-specifications in memory. Without extended values, the writer still chooses
+The reader accepts schemas 1 through 7. Earlier definitions receive empty
+specifications in memory. Without variants or extended values, the writer chooses
 3, 4 or 5 under the rules below. The published Alpha 4 reader rejects 6.
 When the desktop would replace a schema 1–5 file with schema 6, it offers
 **Save As…** by default, **Upgrade and Save** or **Cancel**. Choosing another
@@ -86,7 +185,8 @@ An attachment alone cannot change the project's schema.
 
 ## Schema 5
 
-Without extended data, the writer selects 5 when any driver has a horizontal policy.
+Without variants or extended data, the writer selects 5 when any driver
+has a horizontal policy.
 Its optional driver field `horizontal_symmetry` is exactly `Automatic`,
 `Enabled` or `Disabled`. It belongs to the project driver, even when two
 assignments share a definition. All measurement descriptors, digests and
@@ -105,11 +205,12 @@ through removal and reimport. See [policy and scope](../user-guide/measurement-i
 A passive component may carry a `state` string. **Active** is the
 default when omitted. The writer emits **Bypassed** or **Open Circuit**
 only for those states, and selects schema 4 when any version needs one
-and no driver requires schema 5 or 6.
+if there are no variants and no driver requires schema 5 or 6.
 The reader rejects unknown states and state fields on sources or drivers.
 Schemas 1–3 have no state field. They migrate to Active in memory without
 editing the original file. The writer uses schema 3 when every passive
-is Active and no driver requires schema 5 or 6. Older readers reject schema 4, preventing silent loss of
+is Active, there are no variants and no driver requires schema 5 or 6.
+Older readers reject schema 4, preventing silent loss of
 electrical changes. All existing graph, measurement, polarity and
 reference records keep their encoding. History, comparisons and temporary
 references never enter the archive or [local recovery](../user-guide/crossover-comparison.md#automatic-local-recovery).
@@ -118,7 +219,8 @@ references never enter the archive or [local recovery](../user-guide/crossover-c
 
 The format version is independent of the application release. A file is
 a single uncompressed ZIP with ASCII member names, no archive comment,
-encryption, ZIP64 or extra fields. JSON is UTF-8. Apart from the schema 4, 5 and 6 extensions, all fields are
+encryption, ZIP64 or extra fields. JSON is UTF-8. Apart from the extensions
+in schemas 4–7, all fields are
 required, including nullable fields. Use JSON null for missing values.
 Use ordinary UUID strings and the documented enum values. Unknown fields,
 duplicate JSON keys, invalid references, non-finite numbers and unsupported
@@ -126,12 +228,12 @@ versions are errors.
 
 | Member | Contents |
 | --- | --- |
-| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 3, 4, 5 or 6, `project_sha256` and `references_sha256` |
+| `manifest.json` | `format` = `LoudspeakerStudio`, integer `schema` = 3, 4, 5, 6 or 7, `project_sha256` and `references_sha256` |
 | `project.json` | Project graph and ordered measurement descriptors |
 | `references.json` | Project digest, recording declarations and confirmed assumptions |
 | `samples/N.f64` | One planar numerical payload for measurement index N |
 | `sources/N.bin` | Exact imported bytes if measurement N has an origin |
-| `photos/N.bin` | Original photograph for definition N in schema 6, if present |
+| `photos/N.bin` | Original photograph for definition N in schema 6 or 7, if present |
 
 Digests are lowercase SHA-256 hex over member bytes. The manifest checks
 both JSON payloads. Each measurement descriptor checks its sample data
@@ -160,7 +262,7 @@ meaning. Explicit zero persists independently in each field.
 
 A schema 1 version has no layout. Treat it as null without inserting
 components, Ground, junctions or wires. The same rule applies to explicit
-null in schemas 2–6. Show an unrouted inventory in stored order, with component
+null in schemas 2–7. Show an unrouted inventory in stored order, with component
 index i at grid position (9 × ((i mod 3) − 1), 7 × floor(i / 3)) and
 rotation zero. This fallback never changes the circuit or dirty flag.
 Saving preserves null until a real layout is supplied. Older releases
@@ -214,7 +316,8 @@ Moving a directly attached Ground separately preserves the reference node.
 ### Graph and measurements
 
 `project.json` holds `id`, `name`, `notes`, `drivers`, `definitions`,
-`measurements`, `versions`, `active` and `next_number`. All table indices
+`measurements`, `versions`, `active` and `next_number`. Only schema 7 also requires
+`enclosures`. All table indices
 are zero-based and local to this snapshot. Only domain UUIDs are durable
 identifiers. The [schema mapping](../../src/loudspeakerstudio/persistence/_project.py)
 lists the exact permitted scalar fields and component tags.

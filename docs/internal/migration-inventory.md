@@ -61,7 +61,7 @@ The following distinctions matter when reading the older records.
 - The earlier immediate parallel start of 8.1 is superseded by the
   [current sequence](roadmap.md#approved-sequence). Existing performance
   experiments inform the next audit. They do not decide its outcome.
-- The [8.5 controls](ui-design-guidelines.md#phase-85-transition-controls)
+- The [8.4.2 controls](ui-design-guidelines.md#low-frequency-transition-controls)
   and [signal path](enclosure.md#signal-path-and-validation) remain distinct
   from an unverified merge method. Construction plans are in scope. Phase
   numbers 8.6 and 8.7 are proposals. The study is illustrative.

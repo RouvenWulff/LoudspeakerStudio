@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from loudspeakerstudio import models as m
+from loudspeakerstudio.models.enclosure import Enclosures
 from loudspeakerstudio.models.specifications import (
     DATASETS,
     MeasurementDetails,
@@ -16,6 +17,7 @@ from loudspeakerstudio.models.specifications import (
 )
 
 from ._archive import Archive, Object, check, fields, scalar, sequence, uid
+from ._enclosure import decode_enclosures, encode_enclosures
 from ._schematic import decode_layout, encode_layout
 
 type Measurement = m.AcousticMeasurement | m.ImpedanceMeasurement
@@ -193,13 +195,19 @@ def project_data(
         "versions": [_version(v) for v in versions.versions],
         "active": str(versions.active_version_id),
         "next_number": versions.next_number,
+        **(
+            {"enclosures": encode_enclosures(project.enclosures)}
+            if project.enclosures.variants
+            else {}
+        ),
     }
 
 
 def read_project(
     data: Object, records: list[Measurement], schema: int, archive: Archive
 ) -> m.Project:
-    p = fields(data, "id name notes drivers definitions versions active next_number")
+    names = "id name notes drivers definitions versions active next_number"
+    p = fields(data, names + (" enclosures" if schema >= 7 else ""))
     definitions = read_definitions(
         archive, sequence(p["definitions"], 512), records, schema >= 6
     )
@@ -230,6 +238,7 @@ def read_project(
         name=p["name"],
         notes=p["notes"],
         drivers=drivers,
+        enclosures=decode_enclosures(p["enclosures"]) if schema >= 7 else Enclosures(),
         crossover_versions=m.CrossoverVersions(
             versions=[_read_version(v, schema) for v in sequence(p["versions"], 256)],
             active_version_id=uid(p["active"]),

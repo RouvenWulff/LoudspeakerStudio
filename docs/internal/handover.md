@@ -24,10 +24,41 @@ decisions. Use current instructions for authorization and scope.
 The owner manually tested and approved [Smart-Guides and intermediate
 wire contacts](../development/alpha-6-notes.md). The testing platform
 was not specified. Alpha 5 recognizes the integer ordinal in
-`v0.1.0-alpha.6`. Preserve schema 6 and existing circuit connectivity.
-The planned Enclosure milestone is Alpha 7. Phase numbering is unchanged.
+`v0.1.0-alpha.6`. The public Alpha 6 release retains schema 6 and existing circuit connectivity.
+The planned Enclosure milestone is Alpha 7. Follow the [current sequence](roadmap.md#enclosure-after-publication).
 
 ## Where work stands
+
+Phase 8.2.7 awaits native acceptance. Check Combined and each individual
+view, double-click editing and asymmetric side panels. Edit circular and
+rectangular ports in both views. Switch to a target in Simulation, verify
+read-only length and automatic displacement in Design, then check direct
+net volume, passive radiator masses and precision after reopening.
+Keep the [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
+and Smart-Guides outside Alpha 7.
+
+Review [Design and Simulation](../user-guide/enclosure.md)
+at compact and desktop sizes. Check shared selection, double-click editing,
+direct volume restoration, both tuning modes, plot preferences and restart.
+Use disposable projects to check [Quick Entry](../science/quick-entry.md),
+partial displacement totals, first manual volume seeding, port end labels,
+replacement cancellation, quantity, balanced connections and ratings,
+independent library copies and Undo/Redo. Review legacy volume selection
+and mixed-model repair before saving a separate copy. Compare Crossover
+and Enclosure toolbar behavior, independent layouts and 10 Hz to 1 kHz
+default enclosure axes. Check that changing quantity clears an incompatible
+hybrid without changing pure series or parallel intent. Preserve the
+[8.2.4 tuning assumptions](../science/enclosure-tuning.md).
+
+The maintainer accepted the whole-library import dialog fix for Alpha 7.
+The acceptance platform was unspecified. No separate Alpha 6 patch is planned.
+The next planned phase is 8.3.1, subject to a separate request. Alpha 7
+requires standalone simulation and optional Crossover integration through 8.4.3.
+Check [role filtering](enclosure.md#assignment-rules) and inactive overrides.
+Retain older originals before saving [schema 7](../development/project-format.md#schema-7).
+Keep the application version unchanged and work separate from Alpha 6.
+Graphical positioning and response simulation remain deferred.
+
 
 Drivers manages measurements and manual Thiele–Small parameters. Crossover
 provides editing, simulation, directional analysis, comparison, recovery and
@@ -76,8 +107,8 @@ Enclosure or further performance work is authorized by this release.
 Check the [backlog](backlog.md) for unresolved phase comparisons, cross-machine
 portability, Windows 10, resource use and deferred interactions. The
 [Enclosure V3 study](../design-studies/enclosure/README.md) is illustrative.
-The [8.5 interaction](ui-design-guidelines.md#phase-85-transition-controls)
-is agreed, the complex merge algorithm remains open and 8.6/8.7 are proposals.
+The [8.4.2 interaction](ui-design-guidelines.md#low-frequency-transition-controls)
+is agreed. The complex merge algorithm requires scientific validation.
 
 ## How to collaborate
 

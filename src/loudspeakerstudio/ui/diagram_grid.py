@@ -64,8 +64,11 @@ class Separator(QWidget):
 class DiagramGrid(QGridLayout):
     """Share one column boundary across all split rows, including mixed layouts."""
 
-    def __init__(self, parent: QWidget, store: QSettings) -> None:
+    def __init__(
+        self, parent: QWidget, store: QSettings, prefix: str = PROPORTIONS
+    ) -> None:
         super().__init__(parent)
+        self.prefix = prefix
         self.store = store
         self.arrangement = Arrangement.SINGLE
         self.setContentsMargins(0, 0, 0, 0)
@@ -75,7 +78,7 @@ class DiagramGrid(QGridLayout):
 
     def _key(self, columns: bool) -> str:
         axis = "columns" if columns else "rows"
-        return f"{PROPORTIONS}/{self.arrangement.name}/{axis}"
+        return f"{self.prefix}/{self.arrangement.name}/{axis}"
 
     def configure(self, layout: Arrangement) -> None:
         self.arrangement = layout

@@ -10,6 +10,21 @@ from ._numeric import Scalar, finite_scalar
 from .measurements import AcousticMeasurement, ImpedanceMeasurement, MeasurementPlane
 from .specifications import Specifications
 
+PASSIVE_RADIATOR = "Passive Radiator"
+
+
+ELECTRICAL = frozenset(
+    {"nominal_ohm", "re_ohm", "le_h", "bl_n_per_a", "qes", "qts", "rated_w", "peak_w"}
+)
+
+
+def is_radiator(classification: str | None) -> bool:
+    """Recognize the catalog role even in older free-text classifications."""
+    return (
+        " ".join((classification or "").split()).casefold()
+        == PASSIVE_RADIATOR.casefold()
+    )
+
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class ThieleSmallParameters:
@@ -94,8 +109,8 @@ def _acoustic_measurements(
 class DriverDefinition:
     """Reusable original data with an automatically generated non-nil UUID.
 
-    All descriptive fields are optional text. Classification is a free-form
-    label with no physical effect. A definition can start empty and be updated
+    All descriptive fields are optional text. The Passive Radiator classification
+    excludes electrical assignments. A definition can start empty and be updated
     with dataclasses.replace, retaining its definition_id.
 
     The acoustic sequence is stored as a tuple sharing immutable measurements.
@@ -113,6 +128,10 @@ class DriverDefinition:
     specifications: Specifications = Specifications()
     acoustic_measurements: Sequence[AcousticMeasurement] = ()
     impedance_measurement: ImpedanceMeasurement | None = None
+
+    @property
+    def passive(self) -> bool:
+        return is_radiator(self.classification)
 
     def __post_init__(self) -> None:
         validate_id("definition_id", self.definition_id)

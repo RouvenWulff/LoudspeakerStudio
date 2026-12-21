@@ -11,7 +11,8 @@ circuit simulator first.
 ## Available today
 
 **Drivers** organizes project drivers and their acoustic and impedance
-measurements. **Crossover** combines schematic editing, passive networks,
+measurements. **Enclosure** organizes optional design variants, independent
+chambers, geometry, volume balance, tuning and driver assignments. **Crossover** combines schematic editing, passive networks,
 complex driver responses, coherent summation and directional analysis.
 Multiple versions support alternative designs. Six independently selectable
 diagrams can inspect shared simulation results. Available-domain, partial
@@ -39,8 +40,9 @@ mandatory manufacturer database, online service or cloud account.
    portable ZIP and manual GitHub release discovery.
 8. **Alpha 6 maintenance.** Smart-Guides and intermediate wire contacts
    passed manual acceptance. Keep the Alpha 5 project format.
-9. **Enclosure.** Plan Alpha 7 after Phase 8.4 validation and before 8.5.
-   Preserve the internal phase numbers and the boundaries below.
+9. **Alpha 7.** Deliver standalone Enclosure simulation and optional low-frequency
+   integration into Crossover after Phase 8.4.3 validation. Include the accepted
+   library import dialog correction here. No separate Alpha 6 patch is planned.
 
 This order supersedes the earlier idea of starting 8.1 immediately alongside
 Alpha maintenance. No feedback quota is required. The earlier [Alpha plan](history/alpha-plan.md)
@@ -71,22 +73,55 @@ Measured crossover design stays independent of it.
 | Phase | Approved scope and boundaries |
 | --- | --- |
 | 8.1 Driver preparation | [Offline Driver Library](product-requirements.md#user-driver-library) under Drivers. Phase 8.1.1 refines navigation, mechanical illustrations, both measurement plots, provenance, searchable comparison, PDF exchange and safe project upgrades. Phase 8.1.2 integrates measurement editing, expands comparison and confirms direct Discard. Phase 8.1.3 shares column widths, simplifies measurement details and keeps drafts visible while filtering. Phase 8.1.4 aligns the list toolbars, headers and measurement controls. Manual acceptance is complete. |
-| 8.2 Design | Build the integrated [geometry and volume editor](enclosure.md#cabinet-design-and-volume-balance) for sealed and bass-reflex designs. Cover internal and external dimensions, thickness, gross and net volume, driver, port and bracing displacement, port length and diameter. Apply the [approved regular and Shift increments](enclosure.md#interactive-numeric-input-fields) with NumericEdit and immediate dependent updates. |
-| 8.3 Simulation | Validate [response and limits](enclosure.md#simulation), including f3, f6, f10, impedance, group delay, excursion, port contribution and air velocity, warnings, maximum SPL, voltage and power modes. Document and independently validate parameter conventions, physical assumptions and limits. |
-| 8.4 Standing waves and IHA | Relate [internal modes](enclosure.md#internal-modes) to dimensions and design and tune the [absorber](enclosure.md#internal-helmholtz-absorber). Investigate and independently verify the Timmermanns-related formula and assumptions. Keep experimental coupling and effectiveness predictions separate from verified results. |
-| 8.5 Crossover integration | Investigate [low-frequency extension](enclosure.md#low-frequency-extension) without changing imported data. Justify overlap, amplitude, phase and reference alignment before merging. Prevent double counting measured enclosure effects. The merge method is unresolved. |
+| 8.2.1 Workspace foundation | Native workspace, project integration, variants, chambers, principles and independent driver instances. |
+| 8.2.2 Dimensions and balance | Implemented, manual review pending. Three resizable areas, side section and elevations. External and internal dimensions, common and individual panel thickness, gross and net [volume balance](enclosure.md#cabinet-design-and-volume-balance). Use [NumericEdit increments](enclosure.md#interactive-numeric-input-fields) and immediate feedback. |
+| 8.2.3-A Passive radiator classification | Implemented, manual review pending. [Assignment rules](enclosure.md#assignment-rules) across Drivers, Enclosure and Crossover. |
+| 8.2.3-A.1 Contextual assignment | Separate active and passive choices per chamber. Only explicit edits change the principle. |
+| 8.2.3-B Volume and simulation preparation | Implemented, manual review pending. [Independent chamber definitions](enclosure.md#volume-definition) and a Qt-free input inventory. |
+| 8.2.4 Tuning | Implemented, manual review pending. [Port tuning and displacement, passive radiator mass and modes](../science/enclosure-tuning.md), independent layouts and visible management actions. |
+| 8.2.5 Enclosure V4 | Implemented, native acceptance pending. Shared Design and Simulation, two-column layouts, one active model per volume, preserved development variants, [Quick Entry](../science/quick-entry.md), nominal wiring, interactive dimensions and configurable empty axes. |
+| 8.2.6 Enclosure configuration | Implemented, native acceptance pending. Optional displacement, aligned inputs, balanced nominal connections and shared layout controls with independent chart preferences. |
+| 8.2.7 Design configuration | Implemented, native acceptance pending. Shared Bass Reflex geometry, calculated displacement, three synchronized cabinet views and two-decimal volume presentation. |
+| 8.3.1 Scientific model definition | Establish assumptions, equations, unit and phase conventions, operating ranges, independent references and a [validation strategy](enclosure.md#simulation). Resolve [input questions](enclosure.md#simulation-input-review) before imposing requirements. |
+| 8.3.2 Closed Box | Implement and independently validate the sealed model. |
+| 8.3.3 Bass Reflex | Validate the vented model, tuning and individual and total responses. |
+| 8.3.4 Passive Radiator | Validate passive motion, tuning and individual and total responses. |
+| 8.3.5 Graphs and engineering quantities | Individual driver SPL, port or passive radiator SPL, coherent complex total SPL, electrical impedance, acoustic and electrical phase, group delay, driver and passive radiator excursion, port air velocity, maximum SPL, operating limits, characteristic frequencies (including f3, f6 and f10) and Q factors. Retain variant comparison, voltage and power limits and warnings. |
+| 8.3.6 Radiation space | 2π Half Space, 4π Full Space and Simplified Baffle Step. Use cabinet width where available and accept manual baffle width for volume-only designs. Independently validate amplitude and phase. Defer detailed diffraction and omit any corresponding control or placeholder. |
+| 8.4.1 Optional integration | [Low Frequency Extension](enclosure.md#low-frequency-extension) per driver and version, off by default. Link an explicit variant and chamber. |
+| 8.4.2 Response merging | Phase-aware merging of measured and simulated low frequencies, level alignment, interactive lower and upper boundaries, live updates and a separate simulated impedance overlay. |
+| 8.4.3 Validation and release preparation | Independent scientific validation, integration testing, performance checks and release preparation across both workspaces. |
+| Alpha 7 | Both capabilities are required. Retain native acceptance, release gates and explicit publication authorization. |
 
-### Phase 8.5 integration
+### Crossover integration for Alpha 7
 
-Keep geometry and configuration in Enclosure. Link an existing variant from
-Crossover, with direct navigation. Low Frequency Extension defaults to off.
-Only for an applicable selected driver with simulation enabled, synchronize
-start and end in Component Properties with two draggable SPL boundaries and
-a shaded interval. Both workspaces need immediate feedback. Keep recordings
-intact and apply the network transfer once. The [signal path](enclosure.md#signal-path-and-validation)
-and [interaction](ui-design-guidelines.md#phase-85-transition-controls) are
-agreed. Frequency bounds in examples, alignment and the physical merge
-method still require investigation and independent validation.
+Keep geometry and configuration in Enclosure with direct navigation from
+Crossover. Synchronize Component Properties with two draggable boundaries
+and a shaded interval in the SPL graph. Preserve original measurements.
+Apply crossover filtering and baffle effects once. Account for shared
+port and radiator output once across multiple drivers. Follow the
+[signal path](enclosure.md#signal-path-and-validation) and
+[interaction](ui-design-guidelines.md#low-frequency-transition-controls).
+The physical merge method and alignment need independent validation.
+
+Display simulated individual driver impedance optionally up to the upper
+merge frequency, visually distinct from complete network input impedance.
+Measured complex impedance remains the initial network basis. Changes to
+simulated loading therefore cannot update the electrical load seen by
+the filter. Flag this limitation when comparing alignments.
+
+### After Alpha 7
+
+Plan an [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
+with synchronized projections, **Smart-Guides**, symmetry, live dimensions
+and physical boundary and collision checks. Keep this outside Alpha 7.
+
+Defer graphical cabinet and driver positioning, clearances, joints and
+shared partitions, detailed baffle diffraction, position-dependent port
+behavior, [standing waves](enclosure.md#internal-modes), port leakage and
+[internal Helmholtz absorbers](enclosure.md#internal-helmholtz-absorber).
+Validate absorber sizing and coupled effectiveness separately. Retain
+construction drawings, cutting lists and later principles including TML and TQWT.
 
 ### Proposed phase assignments
 
@@ -94,7 +129,7 @@ The following numbering and scheduling need maintainer approval. Neither
 changes the Alpha scope or the start conditions for 8.1.
 
 - **8.6** could cover additional [principles](enclosure.md#drivers-and-model-scope),
-  including passive radiators and fourth- and sixth-order bandpass systems.
+  including fourth- and sixth-order bandpass systems, open baffle, transmission lines and TQWT.
 - **8.7** could cover [construction plans](enclosure.md#construction-plans)
   and manufacturing documentation. The functionality is approved. Its
   implementation phase is open.

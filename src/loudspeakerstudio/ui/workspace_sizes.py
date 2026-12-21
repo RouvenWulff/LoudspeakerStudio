@@ -20,16 +20,19 @@ class SplitPreference(QObject):
         super().__init__(splitter)
         self.splitter = splitter
         self.settings = settings
-        self.key = f"workspace/{key}"
         self.defaults = defaults
+        self.load(key)
+        splitter.splitterMoved.connect(self._remember)
+        splitter.installEventFilter(self)
+
+    def load(self, key: str) -> None:
+        self.key = f"workspace/{key}"
         self.preferred: tuple[int, ...] | None = None
-        raw = str(settings.value(self.key, "")).split()
-        if len(raw) == len(defaults) and all(
+        raw = str(self.settings.value(self.key, "")).split()
+        if len(raw) == len(self.defaults) and all(
             0 < len(s) <= 7 and s.isascii() and s.isdigit() and int(s) > 0 for s in raw
         ):
             self.preferred = tuple(map(int, raw))
-        splitter.splitterMoved.connect(self._remember)
-        splitter.installEventFilter(self)
 
     def _remember(self) -> None:
         self.remember(tuple(self.splitter.sizes()))

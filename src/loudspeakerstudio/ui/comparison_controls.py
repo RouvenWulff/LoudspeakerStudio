@@ -55,11 +55,12 @@ class ComparisonControls(QWidget):
 
     def command(self, name: str) -> None:
         self.shell._finish_edits()
-        {
+        operation = {
             "set": self.session.set_reference,
             "restore": self.session.restore_reference,
             "clear": self.session.clear_reference,
-        }[name]()
+        }[name]
+        self.shell._edit(operation)
         self.shell.drivers.refresh()
 
     def populate(self) -> None:
@@ -88,7 +89,10 @@ class ComparisonControls(QWidget):
         ).setEnabled(bool(ids))
         curves = self.menu.addMenu("SPL, Phase and Group Delay")
         overlay = self.shell.results.overlays
-        for driver, name in [(None, "System"), *driver_names(s.project).items()]:
+        for driver, name in [
+            (None, "System"),
+            *driver_names(s.project, electrical=True).items(),
+        ]:
             action = curves.addAction(
                 self.fontMetrics()
                 .elidedText(name, Qt.TextElideMode.ElideRight, 260)

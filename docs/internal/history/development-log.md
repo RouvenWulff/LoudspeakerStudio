@@ -44,7 +44,7 @@ and verify the final submission against the current project.
 [Mirror Horizontal Measurements](../../user-guide/measurement-import.md#horizontal-symmetry)
 uses the existing policy and an accessible compact note. The shared combo
 box paints the version selector arrow throughout the application.
-[Phase 8.5](../ui-design-guidelines.md#phase-85-transition-controls) remains
+[Phase 8.5](../ui-design-guidelines.md#low-frequency-transition-controls) remains
 a product and UI decision only.
 
 ## 7.8-C · Wheel input and visibility

@@ -21,7 +21,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from loudspeakerstudio.application.driver_fields import PARAMETERS, NumericField
+from loudspeakerstudio.application.driver_fields import (
+    ELECTRICAL,
+    PARAMETERS,
+    NumericField,
+)
 from loudspeakerstudio.application.library_fields import (
     GEOMETRY,
     LIMITS,
@@ -29,6 +33,7 @@ from loudspeakerstudio.application.library_fields import (
     NOMINAL,
 )
 from loudspeakerstudio.models import DriverDefinition, ThieleSmallParameters
+from loudspeakerstudio.models.drivers import is_radiator
 from loudspeakerstudio.models.specifications import (
     DATASETS,
     Origin,
@@ -85,6 +90,8 @@ class Form(QWidget):
 
     def __init__(self, store: Library) -> None:
         super().__init__()
+        self.numeric_cells: dict[str, tuple[QWidget, ...]] = {}
+        self.parameter_groups: list[tuple[QGridLayout, tuple[NumericField, ...]]] = []
         self.lines: dict[str, QLineEdit] = {}
         self.photo: bytes | None = None
         self.loading = False
@@ -111,6 +118,7 @@ class Form(QWidget):
         row.addStretch()
         self._numbers(g, "Thiele-Small Parameters", PARAMETERS[:-1])
         self._numbers(g, "Power & Limits", LIMITS)
+        self.category.currentTextChanged.connect(self._visibility)
         source = self._section(g, "Source")
         self.origin = combo("TSP origin", list(Origin))
         self._pair(source, 0, "TSP origin", self.origin, wide=True)
@@ -213,7 +221,10 @@ class Form(QWidget):
         )
 
     def _section(self, layout: QVBoxLayout, title: str) -> QGridLayout:
-        layout.addWidget(label(title, "driverSection"))
+        heading = label(title, "driverSection")
+        if title == "Power & Limits":
+            self.limits_heading = heading
+        layout.addWidget(heading)
         grid = QGridLayout()
         grid.setHorizontalSpacing(8)
         grid.setVerticalSpacing(4)
@@ -266,14 +277,33 @@ class Form(QWidget):
         name.setBuddy(line)
         grid.addWidget(name, r, c * 3)
         grid.addWidget(line, r, c * 3 + 1)
-        grid.addWidget(label(f.unit, "driverUnit"), r, c * 3 + 2)
+        unit = label(f.unit, "driverUnit")
+        grid.addWidget(unit, r, c * 3 + 2)
+        self.numeric_cells[prefix + f.key] = (name, line, unit)
 
     def _numbers(
         self, layout: QVBoxLayout, title: str, fields: tuple[NumericField, ...]
     ) -> None:
         grid = self._section(layout, title)
+        self.parameter_groups.append((grid, fields))
         for i, f in enumerate(fields):
             self._number(grid, i, f)
+
+    def _visibility(self) -> None:
+        passive = is_radiator(self.category.currentText())
+        self.limits_heading.setText("Excursion Limits" if passive else "Power & Limits")
+        for control in self.numeric_cells[NOMINAL.key]:
+            control.setVisible(not passive)
+        for grid, fields in self.parameter_groups:
+            index = 0
+            for field in fields:
+                visible = not passive or field.key not in ELECTRICAL
+                row, column = divmod(index, 2)
+                for offset, widget in enumerate(self.numeric_cells[field.key]):
+                    widget.setVisible(visible)
+                    if visible:
+                        grid.addWidget(widget, row, 3 * column + offset)
+                index += int(visible)
 
     def _image(self) -> None:
         if not self.loading:

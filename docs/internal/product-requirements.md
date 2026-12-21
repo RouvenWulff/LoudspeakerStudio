@@ -455,8 +455,9 @@ atomic edit for Undo/Redo.
 
 ### Driver assignment in Phase 6.4
 
-During placement, clearly show the first
-unused entry in **Project Drivers** in list order as the proposed driver.
+Apply the [classification rule](enclosure.md#assignment-rules) before
+selecting candidates. During placement, clearly show the first
+unused eligible entry in **Project Drivers** in list order as the proposed driver.
 Use assignments in the active crossover version only. If one unused
 entry remains, propose it automatically. Allow later reassignment in
 **Component Properties**.
@@ -1506,22 +1507,28 @@ following purchasing rules.
 Numerical simulation result export in FRD, ZMA, CSV or TXT is deferred.
 The CSV approval here covers purchasing data only.
 
-## Future Enclosure workspace
+## Enclosure workspace
 
 The [Enclosure requirements](enclosure.md) define the approved scope and
-proposed dependencies. Keep **Drivers | Enclosure | Crossover** in one
+[delivery sequence](roadmap.md#enclosure-after-publication). Phase 8.2.5 provides
+[shared Design and Simulation](../user-guide/enclosure.md), independent
+variants, [classification-based assignment](enclosure.md#assignment-rules),
+[Quick Entry](../science/quick-entry.md), nominal wiring, preserved inactive
+settings and [volume definitions](enclosure.md#volume-definition).
+New variants use one volume. Keep earlier data recoverable.
+Keep **Drivers | Enclosure | Crossover** in one
 project. Enclosure is optional. Preserve measurement-only design without
 complete Thiele-Small data. Retain one Crossover workspace with optional
 [Low Frequency Extension](enclosure.md#low-frequency-extension) per driver
 and version, disabled by default. These features require separate development
-and scientific validation under [8.1–8.5](roadmap.md#enclosure-after-publication).
+and scientific validation under [the Alpha 7 sequence](roadmap.md#enclosure-after-publication).
 
-For Phase 8.5, keep enclosure geometry and configuration exclusively
-in Enclosure. Crossover links an existing variant with direct navigation
+For Phases 8.4.1 and 8.4.2, keep enclosure geometry and configuration exclusively
+in Enclosure. Crossover links an existing variant and chamber with direct navigation
 to it. Keep transition start and end in the selected driver's Component
 Properties, synchronized with two movable boundaries on SPL. Preserve
 original measurements and require immediate interactive feedback in both
-workspaces. Follow the [transition controls](ui-design-guidelines.md#phase-85-transition-controls)
+workspaces. Follow the [transition controls](ui-design-guidelines.md#low-frequency-transition-controls)
 and validate the scientific merge method independently before implementation.
 
 ## Deferred features
@@ -1537,6 +1544,7 @@ and validate the scientific merge method independently before implementation.
 
 ### Bass-reflex port end corrections
 
+Phase 8.2.4 provides [standard and manual end corrections](../science/enclosure-tuning.md#openings).
 Future vented enclosure simulation must support geometry-dependent port
 end corrections. Distinguish the physical port length from the effective
 acoustic length. Support both calculation directions in each mode. Given

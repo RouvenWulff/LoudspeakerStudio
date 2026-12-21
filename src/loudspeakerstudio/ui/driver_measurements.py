@@ -343,6 +343,16 @@ class DriverMeasurements(QWidget):
         self.splitter.setHandleWidth(HANDLE_WIDTH)
         self.splitter.setChildrenCollapsible(False)
         outer.addWidget(self.splitter)
+        self.passive_hint = QLabel(
+            "Passive Radiator\n\nDriven by air pressure in the enclosure.\n"
+            "Stored measurements are preserved and excluded from electrical use."
+        )
+        self.passive_hint.setObjectName("driverHint")
+        self.passive_hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.passive_hint.setWordWrap(True)
+        self.passive_hint.setMargin(18)
+        self.passive_hint.hide()
+        outer.addWidget(self.passive_hint, 1)
         plots = QWidget()
         layout = QVBoxLayout(plots)
         layout.setContentsMargins(0, 0, 0, 0)
@@ -403,8 +413,15 @@ class DriverMeasurements(QWidget):
             self._refresh(page.target)
 
     def show_driver(self, driver: ProjectDriver | None) -> None:
-        """Keep unassigned records separate from both known planes."""
-        target = self.session.measurement_target(driver.driver_id) if driver else None
+        """Unbind passive measurements without altering the underlying definition."""
+        passive = bool(driver and driver.definition.passive)
+        self.passive_hint.setVisible(passive)
+        self.splitter.setVisible(not passive)
+        target = (
+            self.session.measurement_target(driver.driver_id)
+            if driver and not passive
+            else None
+        )
         with QSignalBlocker(self.tabs):
             self.tabs.setTabVisible(3, bool(target and target.records(Group.UNKNOWN)))
             for page in self.pages:
@@ -443,7 +460,8 @@ class DriverMeasurements(QWidget):
 
     def _active(self, page: _Inventory, target: MeasurementTarget) -> bool:
         return (
-            self.tabs.currentWidget() is page
+            not self.splitter.isHidden()
+            and self.tabs.currentWidget() is page
             and page.target is target
             and self.isVisible()
         )

@@ -147,6 +147,8 @@ def _reason(result: Results) -> str:
     if result.problem:
         if result.reduction and not result.electrical:
             return "Check range"
+        if result.problem.startswith("Passive Radiator in "):
+            return "Review assignments"
         if "0°" in result.problem:
             return "Missing 0° data"
         if result.problem == "Empty circuit":
@@ -482,6 +484,7 @@ class ResultsController:
         self.timer = QTimer(diagrams)
         self.timer.setInterval(3)
         self.active = True
+        self._retained: tuple[object, ...] | None = None
         self.queued = False
         self._coalesced = False
         self._wheel_project: Project | None = None
@@ -1077,13 +1080,37 @@ class ResultsController:
         """Include an unsubmitted final wheel state and pending Spinorama."""
         return self._working or self.queued or self._aggregate.isActive()
 
-    def set_active(self, active: bool) -> None:
-        """Withdraw Crossover demand before a different workspace edits the model."""
-        if self.active == active or self.live.closed:
+    def _display_inputs(self) -> tuple[object, ...]:
+        session = self.session
+        state = session.state()
+        return (
+            session.simulation,
+            state.project.crossover_versions,
+            state.project.drivers,
+            state.metadata,
+            state.confirmed,
+            state.choices,
+            session.comparisons,
+            session.reference,
+            tuple(self.workspace.plots.values()),
+        )
+
+    def set_active(self, active: bool, *, retain: bool = False) -> None:
+        """Withdraw demand. A settled display can survive an enclosure-only edit."""
+        if self.live.closed:
             return
+        if self.active == active and (self._retained is None or retain):
+            return
+        previous, self._retained = self._retained, None
         self.active = active
         if active:
-            self.refresh()
+            if previous is None or previous != self._display_inputs():
+                self.refresh()
+            return
+        if retain and not (
+            self.busy or self.live.pending or self.maps.busy or self.overlays.running
+        ):
+            self._retained = self._display_inputs()
             return
         self.queued = self._coalesced = False
         self._wheel_project = None
@@ -1294,7 +1321,11 @@ class ResultsController:
             self.live.release_cache()
             self.maps.suspend(False, "No spatial data")
             return
-        counts = direction_counts(active)
+        # Invalid restored assignments have no electrical or directional
+        # result. Do not schedule work even when their measurements survive.
+        counts = (
+            {} if p.electrical_problem(version.version_id) else direction_counts(active)
+        )
         directions_count = len(counts)
         self._axes_pending = {
             Polar(*d).key[1] for d in counts if Polar(*d).key[0] == "axis"

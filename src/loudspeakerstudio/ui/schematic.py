@@ -240,7 +240,7 @@ class SchematicCanvas(QWidget):
             v.circuit,
             v.driver_polarities,
             v.layout,
-            tuple((d.driver_id, d.name) for d in project.drivers),
+            tuple((d.driver_id, d.name, d.definition.passive) for d in project.drivers),
             self.theme,
         )
         name = _view_key(project, v.version_id)

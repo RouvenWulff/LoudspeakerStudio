@@ -1,0 +1,502 @@
+"""Portable enclosure alternatives and chamber membership and volume definitions."""
+
+from dataclasses import dataclass, field, replace
+from decimal import Decimal
+from enum import StrEnum
+from math import isfinite
+from uuid import UUID, uuid4
+
+from ._identity import validate_id
+from .cabinet import Cabinet, check_quantity
+from .drivers import is_radiator
+from .ports import Port, TuningMode, quantity
+
+
+class Principle(StrEnum):
+    CLOSED = "closed_box"
+    REFLEX = "bass_reflex"
+    PASSIVE = "passive_radiator"
+
+
+class Connection(StrEnum):
+    SERIES = "series"
+    PARALLEL = "parallel"
+
+
+@dataclass(frozen=True, slots=True)
+class Balanced:
+    """A fixed hybrid. Pure connections retain their quantity-independent tags."""
+
+    series: int
+    parallel: int
+
+    def __post_init__(self) -> None:
+        if (
+            any(
+                type(n) is not int or not 2 <= n <= 512
+                for n in (self.series, self.parallel)
+            )
+            or self.series * self.parallel > 512
+        ):
+            raise ValueError("Invalid series-parallel branch counts.")
+
+
+type Topology = Connection | Balanced
+
+
+def connections(count: int) -> tuple[Topology, ...]:
+    """Enumerate equal branches in order of increasing series length."""
+    if type(count) is not int or not 1 <= count <= 512:
+        raise ValueError("Choose a quantity between 1 and 512.")
+    if count == 1:
+        return ()
+    return (
+        Connection.PARALLEL,
+        *(Balanced(n, count // n) for n in range(2, count) if count % n == 0),
+        Connection.SERIES,
+    )
+
+
+class WiringState(StrEnum):
+    EMPTY = "empty"
+    INCOMPATIBLE = "incompatible"
+    UNSELECTED = "unselected"
+    VALID = "valid"
+
+
+@dataclass(frozen=True, slots=True)
+class Wiring:
+    quantity: int
+    state: WiringState
+    series: int | None = None
+    parallel: int | None = None
+    nominal_ohm: float | None = None
+
+
+class VolumeMode(StrEnum):
+    DIMENSIONS = "dimensions"
+    NET = "net_volume"
+
+
+@dataclass(frozen=True, slots=True)
+class VolumeDefinition:
+    """Created on first use of Net Volume, even if the value stays blank."""
+
+    mode: VolumeMode
+    manual_m3: Decimal | None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.mode, VolumeMode):
+            raise ValueError("Unknown volume mode")
+        value = self.manual_m3
+        if value is not None and (
+            not isinstance(value, Decimal)
+            or not value.is_finite()
+            or value <= 0
+            or len(value.as_tuple().digits) > 64
+            or not isfinite(float(value))
+            or float(value) == 0
+        ):
+            raise ValueError("Enter a positive, finite net volume within range.")
+
+
+class Role(StrEnum):
+    DRIVER = "driver"
+    RADIATOR = "passive_radiator"
+
+    @classmethod
+    def for_classification(cls, classification: str | None) -> "Role":
+        return cls.RADIATOR if is_radiator(classification) else cls.DRIVER
+
+
+def _name(value: str) -> None:
+    if (
+        not isinstance(value, str)
+        or not value.strip()
+        or len(value) > 160
+        or not value.isprintable()
+    ):
+        raise ValueError("Enter a name of 1–160 printable characters.")
+
+
+def _unique(base: str, names: set[str], *, copy: bool = False) -> str:
+    number = 1
+    while True:
+        suffix = (
+            (" copy" if number == 1 else f" copy {number}") if copy else f" {number}"
+        )
+        candidate = base[: 160 - len(suffix)] + suffix
+        if candidate not in names:
+            return candidate
+        number += 1
+
+
+def _validate(items: tuple[object, ...], kind: type, limit: int) -> None:
+    if not isinstance(items, tuple) or not all(
+        isinstance(item, kind) for item in items
+    ):
+        raise TypeError(f"Expected immutable {kind.__name__} entries")
+    if len(items) > limit:
+        raise ValueError(f"At most {limit} {kind.__name__} entries are supported.")
+
+
+@dataclass(frozen=True, slots=True)
+class Instance:
+    """One placement of a project driver. Its ID owns local configuration,
+    including displacement, added tuning mass and future mounting position."""
+
+    driver_id: UUID
+    role: Role
+    id: UUID = field(default_factory=uuid4)
+
+    displacement_m3: float | None = None
+    added_kg: float | None = 0.0
+
+    def __post_init__(self) -> None:
+        check_quantity(self.displacement_m3)
+        quantity(self.added_kg, zero=True)
+        if self.role != Role.RADIATOR and self.added_kg != 0:
+            raise ValueError("Added mass requires a passive radiator.")
+        validate_id("instance", self.id)
+        validate_id("driver", self.driver_id)
+        if not isinstance(self.role, Role):
+            raise ValueError("Unknown enclosure role")
+
+
+@dataclass(frozen=True, slots=True)
+class Chamber:
+    name: str
+    principle: Principle = Principle.CLOSED
+    instances: tuple[Instance, ...] = ()
+    id: UUID = field(default_factory=uuid4)
+
+    cabinet: Cabinet = Cabinet()
+    volume: VolumeDefinition | None = None
+    port: Port = Port()
+    radiator_mode: TuningMode = TuningMode.FIXED
+    radiator_target_hz: float | None = None
+
+    connection: Topology | None = None
+
+    @property
+    def drivers(self) -> tuple[Instance, ...]:
+        return tuple(i for i in self.instances if i.role == Role.DRIVER)
+
+    @property
+    def mixed(self) -> bool:
+        return len({i.driver_id for i in self.drivers}) > 1
+
+    def wiring(self, single: float | None, *, compatible: bool = True) -> Wiring:
+        """Nominal load only, never an impedance curve or a circuit element."""
+        n = len(self.drivers)
+        if not n:
+            return Wiring(0, WiringState.EMPTY)
+        if self.mixed or not compatible:
+            return Wiring(n, WiringState.INCOMPATIBLE)
+        if n > 1 and self.connection is None:
+            return Wiring(n, WiringState.UNSELECTED)
+        series = (
+            self.connection.series
+            if isinstance(self.connection, Balanced)
+            else n
+            if self.connection == Connection.SERIES
+            else 1
+        )
+        parallel = n // series
+        rating = None
+        if single is not None and isfinite(single) and single > 0:
+            value = float(Decimal(str(single)) * series / parallel)
+            if isfinite(value) and value > 0:
+                rating = value
+        return Wiring(n, WiringState.VALID, series, parallel, rating)
+
+    def nominal(self, single: float | None) -> float | None:
+        return self.wiring(single).nominal_ohm
+
+    def with_instances(self, items: tuple[Instance, ...]) -> "Chamber":
+        """Changing the population cannot silently reinterpret a fixed topology."""
+        choice = self.connection
+        if (
+            isinstance(choice, Balanced)
+            and sum(i.role == Role.DRIVER for i in items)
+            != choice.series * choice.parallel
+        ):
+            choice = None
+        return replace(self, instances=items, connection=choice)
+
+    @property
+    def volume_mode(self) -> VolumeMode:
+        return self.volume.mode if self.volume else VolumeMode.DIMENSIONS
+
+    def __post_init__(self) -> None:
+        if self.connection is not None and not isinstance(
+            self.connection, (Connection, Balanced)
+        ):
+            raise ValueError("Unknown driver connection.")
+        if not isinstance(self.port, Port) or not isinstance(
+            self.radiator_mode, TuningMode
+        ):
+            raise ValueError("Unknown tuning settings.")
+        quantity(self.radiator_target_hz)
+        if self.volume is not None and not isinstance(self.volume, VolumeDefinition):
+            raise TypeError("Invalid volume definition")
+        if not isinstance(self.cabinet, Cabinet):
+            raise TypeError("Invalid cabinet")
+        validate_id("chamber", self.id)
+        _name(self.name)
+        if not isinstance(self.principle, Principle):
+            raise ValueError("Unknown enclosure principle")
+        _validate(self.instances, Instance, 512)
+        if isinstance(self.connection, Balanced) and (
+            self.mixed
+            or self.connection.series * self.connection.parallel != len(self.drivers)
+        ):
+            raise ValueError("Driver connection does not match the assigned drivers.")
+
+    @property
+    def active_instances(self) -> tuple[Instance, ...]:
+        """Keep dormant radiators and their overrides for later restoration."""
+        if self.principle == Principle.PASSIVE:
+            return self.instances
+        return self.drivers
+
+    def copy(self, name: str) -> "Chamber":
+        return replace(
+            self,
+            name=name,
+            id=uuid4(),
+            instances=tuple(replace(x, id=uuid4()) for x in self.instances),
+        )
+
+
+def _selection(ids: tuple[UUID, ...], active: UUID | None) -> None:
+    if (ids and active not in ids) or (not ids and active is not None):
+        raise ValueError("Invalid enclosure selection")
+
+
+@dataclass(frozen=True, slots=True)
+class Variant:
+    name: str
+    chambers: tuple[Chamber, ...]
+    selected: UUID | None
+    id: UUID = field(default_factory=uuid4)
+
+    def __post_init__(self) -> None:
+        validate_id("variant", self.id)
+        _name(self.name)
+        _validate(self.chambers, Chamber, 256)
+        _selection(tuple(c.id for c in self.chambers), self.selected)
+
+    @property
+    def chamber(self) -> Chamber | None:
+        return next((c for c in self.chambers if c.id == self.selected), None)
+
+
+@dataclass(frozen=True, slots=True)
+class Enclosures:
+    """A variant owns its chambers. Project driver definitions stay in the project."""
+
+    variants: tuple[Variant, ...] = ()
+    selected: UUID | None = None
+
+    def __post_init__(self) -> None:
+        _validate(self.variants, Variant, 256)
+        _selection(tuple(v.id for v in self.variants), self.selected)
+        ids = [v.id for v in self.variants]
+        for v in self.variants:
+            for c in v.chambers:
+                ids.append(c.id)
+                ids.extend(i.id for i in c.instances)
+        if len(ids) > 8192:
+            raise ValueError("Too many enclosure entries in this project.")
+        if len(set(ids)) != len(ids):
+            raise ValueError("Duplicate enclosure identity")
+
+    @property
+    def variant(self) -> Variant | None:
+        return next((v for v in self.variants if v.id == self.selected), None)
+
+    @property
+    def chamber(self) -> Chamber | None:
+        v = self.variant
+        return v.chamber if v else None
+
+    def _variant(self) -> Variant:
+        if not self.variant:
+            raise ValueError("Select an enclosure variant first.")
+        return self.variant
+
+    def _chamber(self) -> Chamber:
+        if not self.chamber:
+            raise ValueError("Select an enclosure first.")
+        return self.chamber
+
+    def _update(self, updated: Variant) -> "Enclosures":
+        return replace(
+            self,
+            variants=tuple(updated if v.id == updated.id else v for v in self.variants),
+        )
+
+    def _edit(self, updated: Chamber) -> "Enclosures":
+        v = self._variant()
+        return self._update(
+            replace(
+                v,
+                chambers=tuple(
+                    updated if c.id == updated.id else c for c in v.chambers
+                ),
+            )
+        )
+
+    def select_chamber(self, uid: UUID) -> "Enclosures":
+        return self._update(replace(self._variant(), selected=uid))
+
+    def add_variant(self, *, duplicate: bool = False) -> "Enclosures":
+        names = {v.name for v in self.variants}
+        if duplicate:
+            source = self._variant()
+            chambers = tuple(c.copy(c.name) for c in source.chambers)
+            selected = next(
+                (
+                    b.id
+                    for a, b in zip(source.chambers, chambers, strict=True)
+                    if a.id == source.selected
+                ),
+                None,
+            )
+            new = Variant(_unique(source.name, names, copy=True), chambers, selected)
+        else:
+            first = Chamber("Chamber 1")
+            new = Variant(_unique("Variant", names), (first,), first.id)
+        return Enclosures((*self.variants, new), new.id)
+
+    def rename_variant(self, name: str) -> "Enclosures":
+        return self._update(replace(self._variant(), name=name))
+
+    def delete_variant(self) -> "Enclosures":
+        v = self._variant()
+        remaining = tuple(x for x in self.variants if x.id != v.id)
+        return Enclosures(remaining, remaining[0].id if remaining else None)
+
+    def add_chamber(self, *, duplicate: bool = False) -> "Enclosures":
+        v = self._variant()
+        names = {c.name for c in v.chambers}
+        if duplicate:
+            source = self._chamber()
+            new = source.copy(_unique(source.name, names, copy=True))
+        else:
+            new = Chamber(_unique("Chamber", names))
+        return self._update(replace(v, chambers=(*v.chambers, new), selected=new.id))
+
+    def rename_chamber(self, name: str) -> "Enclosures":
+        return self._edit(replace(self._chamber(), name=name))
+
+    def delete_chamber(self) -> "Enclosures":
+        v = self._variant()
+        chamber = self._chamber()
+        remaining = tuple(c for c in v.chambers if c.id != chamber.id)
+        return self._update(
+            replace(
+                v, chambers=remaining, selected=remaining[0].id if remaining else None
+            )
+        )
+
+    def configure(self, principle: Principle) -> "Enclosures":
+        return self._edit(replace(self._chamber(), principle=principle))
+
+    def set_volume(self, definition: VolumeDefinition) -> "Enclosures":
+        return self._edit(replace(self._chamber(), volume=definition))
+
+    def set_tuning(self, chamber: Chamber) -> "Enclosures":
+        current = self._chamber()
+        # Reject stale editors rather than replacing assignments or geometry.
+        if (
+            len(current.instances) != len(chamber.instances)
+            or replace(
+                chamber,
+                port=current.port,
+                radiator_mode=current.radiator_mode,
+                radiator_target_hz=current.radiator_target_hz,
+                instances=tuple(
+                    replace(new, added_kg=old.added_kg)
+                    for old, new in zip(
+                        current.instances, chamber.instances, strict=True
+                    )
+                ),
+            )
+            != current
+        ):
+            raise ValueError("Select the original enclosure first.")
+        return self._edit(chamber)
+
+    def set_cabinet(self, cabinet: Cabinet) -> "Enclosures":
+        return self._edit(replace(self._chamber(), cabinet=cabinet))
+
+    def override(self, uid: UUID, value: float | None) -> "Enclosures":
+        chamber = self._chamber()
+        if not any(i.id == uid for i in chamber.instances):
+            raise ValueError("Unknown driver instance")
+        return self._edit(
+            replace(
+                chamber,
+                instances=tuple(
+                    replace(i, displacement_m3=value) if i.id == uid else i
+                    for i in chamber.instances
+                ),
+            )
+        )
+
+    def clear_drivers(self) -> "Enclosures":
+        c = self._chamber()
+        return self._edit(
+            c.with_instances(tuple(i for i in c.instances if i.role != Role.DRIVER))
+        )
+
+    def quantity(self, count: int) -> "Enclosures":
+        """Keep retained IDs and displacement overrides in insertion order."""
+        c = self._chamber()
+        drivers = c.drivers
+        if not drivers or c.mixed:
+            raise ValueError("Select one driver model first.")
+        if type(count) is not int or not 1 <= count <= 512:
+            raise ValueError("Choose a quantity between 1 and 512.")
+        removed = {i.id for i in drivers[count:]}
+        items = tuple(i for i in c.instances if i.id not in removed)
+        extra = tuple(
+            Instance(drivers[0].driver_id, Role.DRIVER)
+            for _ in range(count - len(drivers))
+        )
+        return self._edit(c.with_instances(items + extra))
+
+    def connect(self, connection: Topology) -> "Enclosures":
+        c = self._chamber()
+        if c.mixed or len(c.drivers) < 2:
+            raise ValueError("Use multiple identical drivers.")
+        return self._edit(replace(c, connection=connection))
+
+    def assign(
+        self, driver_id: UUID, role: Role, *, replace_model: bool = False
+    ) -> "Enclosures":
+        c = self._chamber()
+        if role == Role.DRIVER and any(i.driver_id != driver_id for i in c.drivers):
+            if not replace_model:
+                raise ValueError(
+                    "Confirm replacement of the existing driver model first."
+                )
+            items = tuple(
+                replace(i, driver_id=driver_id, displacement_m3=None)
+                if i.role == Role.DRIVER and i.driver_id != driver_id
+                else i
+                for i in c.instances
+            )
+            return self._edit(c.with_instances(items))
+        if role == Role.RADIATOR and c.principle != Principle.PASSIVE:
+            raise ValueError("Select the Passive Radiator principle first.")
+        return self._edit(c.with_instances((*c.instances, Instance(driver_id, role))))
+
+    def unassign(self, uid: UUID) -> "Enclosures":
+        c = self._chamber()
+        remaining = tuple(x for x in c.instances if x.id != uid)
+        if len(remaining) == len(c.instances):
+            raise ValueError("Unknown driver instance")
+        return self._edit(c.with_instances(remaining))

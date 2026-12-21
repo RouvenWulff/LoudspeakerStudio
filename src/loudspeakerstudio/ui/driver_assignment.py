@@ -11,12 +11,13 @@ from loudspeakerstudio.models import Project
 from .dropdown import Dropdown
 
 
-def driver_names(project: Project) -> dict[UUID, str]:
+def driver_names(project: Project, *, electrical: bool = False) -> dict[UUID, str]:
     """Use list positions to disambiguate duplicate driver names in previews too."""
-    unique = len({d.name for d in project.drivers}) == len(project.drivers)
+    drivers = project.electrical_drivers if electrical else project.drivers
+    unique = len({d.name for d in drivers}) == len(drivers)
     return {
         d.driver_id: d.name if unique else f"#{index} · {d.name}"
-        for index, d in enumerate(project.drivers, 1)
+        for index, d in enumerate(drivers, 1)
     }
 
 
@@ -32,17 +33,23 @@ class Choice(Dropdown):
     def wheelEvent(self, event: QWheelEvent) -> None:
         event.ignore()
 
-    def drivers(self, project: Project, selected: UUID | None) -> None:
+    def drivers(
+        self, project: Project, selected: UUID | None, *, electrical: bool = True
+    ) -> None:
         """Show duplicate names with their list positions, bind by UUID."""
         self.clear()
         index = -1
-        for uid, name in driver_names(project).items():
+        for uid, name in driver_names(project, electrical=electrical).items():
             if uid == selected:
                 index = self.count()
             self.addItem(name, uid)
-        self.setPlaceholderText("Unassigned")
+        self.setPlaceholderText(
+            "Reassign radiator"
+            if selected and index < 0 and electrical
+            else "Unassigned"
+        )
         self.setCurrentIndex(index)
-        self.setEnabled(bool(project.drivers))
+        self.setEnabled(self.count() > 0)
 
 
 class AssignmentDialog(QDialog):
@@ -57,10 +64,10 @@ class AssignmentDialog(QDialog):
         self.new_button = QPushButton("Create new driver")
         self.new_button.clicked.connect(self.accept)
         layout.addWidget(self.new_button)
-        if project.drivers:
+        if eligible := project.electrical_drivers:
             layout.addSpacing(6)
             self.existing = Choice("Project driver")
-            self.existing.drivers(project, project.drivers[0].driver_id)
+            self.existing.drivers(project, eligible[0].driver_id)
             layout.addWidget(self.existing)
             self.reuse = QPushButton("Assign existing driver")
             self.reuse.clicked.connect(self._reuse)

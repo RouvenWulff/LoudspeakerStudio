@@ -11,7 +11,7 @@ from PySide6.QtCore import (
     Qt,
     Signal,
 )
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter
 from PySide6.QtWidgets import (
     QFrame,
     QLabel,
@@ -38,6 +38,7 @@ from .appearance import (
     Theme,
     symbol,
 )
+from .driver_images import picture
 from .driver_measurements import DriverMeasurements
 from .driver_properties import DriverProperties
 from .driver_toolbar import DriverToolbar, column_heading
@@ -79,7 +80,7 @@ class _DriverDelegate(QStyledItemDelegate):
         )
         painter.save()
         painter.setClipRect(opt.rect)
-        rect = opt.rect.adjusted(10, 8, -6, 0)
+        rect = opt.rect.adjusted(48, 8, -6, 0)
         rect.setHeight(opt.fontMetrics.height())
         for i, line in enumerate(index.data().split("\n")):
             font = QFont(opt.font)
@@ -100,6 +101,17 @@ class _DriverDelegate(QStyledItemDelegate):
 
 def _describe(item: QListWidgetItem, driver: ProjectDriver) -> None:
     definition = driver.definition
+    owner = item.listWidget()
+    item.setIcon(
+        QIcon(
+            picture(
+                definition.classification,
+                None,
+                36,
+                owner.devicePixelRatioF() if owner else 1.0,
+            )
+        )
+    )
     details = " ".join(filter(None, (definition.manufacturer, definition.model)))
     lines = (driver.name, details, definition.classification or "")
     text = "\n".join(" ".join(line.splitlines()) for line in lines)
@@ -155,6 +167,7 @@ class DriversWorkspace(QSplitter):
         self.to_library = bar.add_button("Save to Library")
         layout.addWidget(bar)
         self.list = QListWidget()
+        self.list.setIconSize(QSize(36, 36))
         self.delegate = _DriverDelegate(self.list)
         self.list.setItemDelegate(self.delegate)
         self.list.setUniformItemSizes(True)
@@ -175,6 +188,10 @@ class DriversWorkspace(QSplitter):
         )
         layout.addWidget(self.hint)
         layout.addWidget(self.list)
+        self.clear_polarity = QToolButton()
+        self.clear_polarity.setText("Clear unused polarity…")
+        self.clear_polarity.clicked.connect(self._clear_polarity)
+        layout.addWidget(self.clear_polarity)
         return browser
 
     def refresh(self, selected: UUID | None = None) -> None:
@@ -210,7 +227,42 @@ class DriversWorkspace(QSplitter):
         self.to_library.setEnabled(driver is not None)
         self.editor.show_driver(driver)
         self.properties.setCurrentIndex(int(driver is not None))
+        self._details(driver)
+
+    def _details(self, driver: ProjectDriver | None) -> None:
         self.measurements.show_driver(driver)
+        self.clear_polarity.setVisible(
+            bool(
+                driver
+                and any(
+                    p.driver_id == driver.driver_id
+                    for v in self.session.project.crossover_versions.versions
+                    for p in v.driver_polarities
+                )
+            )
+        )
+
+    def _clear_polarity(self) -> None:
+        uid = self.editor.driver_id
+        if uid is None:
+            return
+        buttons = QMessageBox.StandardButton
+        if (
+            QMessageBox.question(
+                self,
+                "Clear unused polarity?",
+                "Remove explicit polarity entries for this driver across all "
+                "versions? Reassign all its symbols first.",
+                buttons.Yes | buttons.Cancel,
+                buttons.Cancel,
+            )
+            == buttons.Yes
+        ):
+            try:
+                self.session.clear_unused_polarities(uid)
+            except ValueError as exc:
+                QMessageBox.warning(self, "Polarity unchanged", str(exc))
+            self.refresh(uid)
 
     def _edited(self) -> None:
         # A selection signal may already point at the next row during focus loss.
@@ -218,7 +270,7 @@ class DriversWorkspace(QSplitter):
         if driver_id is None:
             return
         driver = self.session.project.get_driver(driver_id)
-        self.measurements.show_driver(driver)
+        self._details(driver)
         for row in range(self.list.count()):
             item = self.list.item(row)
             if item.data(Qt.ItemDataRole.UserRole) == driver_id:
@@ -257,6 +309,15 @@ class DriversWorkspace(QSplitter):
         dialog.setTextFormat(Qt.TextFormat.PlainText)
         dialog.setWindowTitle("Remove Driver")
         dialog.setIcon(QMessageBox.Icon.Warning)
+        chambers = project.chambers_using_driver(driver_id)
+        if chambers:
+            dialog.setText(
+                "Unassign this driver from these enclosures before removing it."
+            )
+            dialog.setInformativeText("\n".join(chambers))
+            dialog.exec()
+            dialog.deleteLater()
+            return
         if versions:
             dialog.setText("This driver is used by the following crossover versions.")
             dialog.setInformativeText(

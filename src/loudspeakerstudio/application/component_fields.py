@@ -157,7 +157,9 @@ def proposal(project: m.Project) -> m.ProjectDriver | None:
         for c in project.active_version.circuit.components
         if isinstance(c, m.DriverElement)
     }
-    return next((d for d in project.drivers if d.driver_id not in used), None)
+    return next(
+        (d for d in project.electrical_drivers if d.driver_id not in used), None
+    )
 
 
 def assign(
@@ -168,6 +170,8 @@ def assign(
         raise ValueError("Select a driver element.")
     if not any(d.driver_id == driver_id for d in project.drivers):
         raise ValueError("Unknown project driver.")
+    if project.get_driver(driver_id).definition.passive:
+        raise ValueError("A Passive Radiator cannot be electrically driven.")
     if part.driver_id == driver_id:
         return version
     # An assignment changes the recording, not the symbol's current polarity.

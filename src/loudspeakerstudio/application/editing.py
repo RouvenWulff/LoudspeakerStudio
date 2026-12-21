@@ -53,13 +53,18 @@ class State:
         if self.project.active_version.version_id != target.active_version.version_id:
             return True
         drivers = {d.driver_id: d for d in target.drivers}
+        polarities = {
+            p.driver_id for p in self.project.active_version.driver_polarities
+        }
         return any(
             uid not in drivers
+            or drivers[uid].definition.passive
+            != self.project.get_driver(uid).definition.passive
             or drivers[uid].definition.acoustic_measurements
             != self.project.get_driver(uid).definition.acoustic_measurements
             or drivers[uid].definition.impedance_measurement
             != self.project.get_driver(uid).definition.impedance_measurement
-            for uid in self.assignments
+            for uid in self.assignments | polarities
         )
 
     def restore(self, current: "State") -> "State":

@@ -242,13 +242,24 @@ modified while reusing nominal results. No envelopes are calculated.
 
 ## Assign a driver
 
-The placement preview names the first unused **Project Drivers** entry
-in list order for the active version. Click, shortcut, drag and series
+The placement preview names the first unused electrical entry from
+**Project Drivers** in list order for the active version. Unclassified
+drivers are eligible. Passive radiators never take a designation or a slot.
+A list containing only passive radiators acts like an empty list. Click, shortcut, drag and series
 insertion use the same assignment. When the list is exhausted, choose
 **Create new driver**, **Assign existing driver** or **Cancel**. An empty
 list offers creation and cancellation. The new empty driver is available
 in **Drivers** immediately. Placement stays in **Crossover**. Cancelling
 or failing placement creates neither a symbol nor a project driver.
+
+For an older project with incompatible assignments, open **Review
+assignments…** in the status bar. The saved connections remain intact.
+Calculation and duplication of the affected version are blocked until
+you correct the classification or reassign the symbols. Create an
+electrical project driver first if needed. After replacing all symbols
+for the old driver, use **Clear unused polarity…** in Project Drivers if
+the warning lists a legacy polarity entry. Confirm only if you intend
+to clear those entries across all versions. Undo can restore them.
 
 Use the Driver list to change an assignment without rewiring. The same
 recording can feed several independent symbols. Each retains its own

@@ -6,6 +6,7 @@ from dataclasses import dataclass, replace
 from decimal import Decimal, DecimalException
 
 from loudspeakerstudio.models import ProjectDriver, ThieleSmallParameters
+from loudspeakerstudio.models.drivers import ELECTRICAL as ELECTRICAL
 
 _NUMBER = re.compile(r"[+-]?(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)(?:[eE][+-]?[0-9]+)?")
 
@@ -78,12 +79,24 @@ PARAMETERS = (
     NumericField("bl_n_per_a", "Bl", "Tm"),
     NumericField("xmax_m", "Xmax", "mm", -3),
 )
+MECHANICAL = (
+    NumericField("diameter_m", "Outer diameter", "mm", -3),
+    NumericField("cutout_m", "Cutout diameter", "mm", -3),
+    NumericField("depth_m", "Mounting depth", "mm", -3),
+    NumericField("flange_m", "Flange thickness", "mm", -3),
+    NumericField("displacement_m3", "Displacement", "l", -3),
+)
+XMECH = NumericField("xmech_m", "Xmech", "mm", -3)
+NOMINAL = NumericField("nominal_ohm", "Nominal impedance", "Ω")
+RATED = NumericField("rated_w", "Rated power", "W")
+RADIATOR_SPECS = (XMECH, *MECHANICAL)
+SPEC_FIELDS = (NOMINAL, RATED, *RADIATOR_SPECS)
 ADJUSTMENTS = (
     NumericField("level_adjustment_db", "Level adjustment", "dB", optional=False),
     NumericField("time_offset_s", "Time offset", "ms", -3, optional=False),
     NumericField("target_distance_m", "Target distance", "m"),
 )
-_NUMERIC = {field.key: field for field in PARAMETERS + ADJUSTMENTS}
+_NUMERIC = {field.key: field for field in PARAMETERS + ADJUSTMENTS + SPEC_FIELDS}
 
 
 def display_fields(driver: ProjectDriver) -> dict[str, str]:
@@ -99,6 +112,8 @@ def display_fields(driver: ProjectDriver) -> dict[str, str]:
     for field in PARAMETERS:
         value = getattr(definition.thiele_small, field.key, None)
         result[field.key] = field.display(value)
+    for field in SPEC_FIELDS:
+        result[field.key] = field.display(getattr(definition.specifications, field.key))
     for field in ADJUSTMENTS:
         result[field.key] = field.display(getattr(driver.settings, field.key))
     return result
@@ -121,6 +136,27 @@ def edit_field(driver: ProjectDriver, key: str, text: str) -> ProjectDriver:
         return replace(driver, definition=replace(definition, notes=text or None))
     field = _NUMERIC[key]
     value = field.parse(text)
+    if field in SPEC_FIELDS:
+        spec = definition.specifications
+        match key:
+            case "nominal_ohm":
+                specs = replace(spec, nominal_ohm=value)
+            case "rated_w":
+                specs = replace(spec, rated_w=value)
+            case "diameter_m":
+                specs = replace(spec, diameter_m=value)
+            case "cutout_m":
+                specs = replace(spec, cutout_m=value)
+            case "depth_m":
+                specs = replace(spec, depth_m=value)
+            case "flange_m":
+                specs = replace(spec, flange_m=value)
+            case "xmech_m":
+                specs = replace(spec, xmech_m=value)
+            case _:
+                assert key == "displacement_m3"
+                specs = replace(spec, displacement_m3=value)
+        return replace(driver, definition=replace(definition, specifications=specs))
     if field in ADJUSTMENTS:
         if key == "target_distance_m":
             settings = replace(driver.settings, target_distance_m=value)

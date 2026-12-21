@@ -1,7 +1,11 @@
 # Enclosure workspace requirements
 
-**Approved future scope.** This document defines a major optional workspace.
-Implementation and scientific validation remain open.
+**Phase 8.2.7** shares physical port geometry between both views and
+combines three projections. Phase 8.2.6 added balanced nominal wiring, partial displacement totals
+and shared chart controls. Phase 8.2.5 introduced the V4 workspace, [Quick Entry](../science/quick-entry.md)
+and shared access to [port and radiator tuning](../science/enclosure-tuning.md).
+Acoustic response simulation and resonance analysis remain future work under
+the [agreed sequence](roadmap.md#enclosure-after-publication).
 The current application supports [manual driver parameters](../development/architecture.md#manual-thiele-small-data)
 and measurement-based crossover design. No cabinet model is required for
 that workflow, now or in the future.
@@ -30,16 +34,73 @@ the fourth row for implementation. Open the [Driver Library](product-requirement
 through its own tab under Drivers, even without loading a project. Keep the three project
 workspaces in the order above.
 
-Allow roughly 30–35% of the width for contextual editing and 65–70% for
-drawings, diagrams and analysis. Expand less frequent properties on demand.
-Keep the main tasks inside the workspace. Follow established keyboard and
-mouse conventions, support both themes and adapt to small windows and high
-pixel densities. Earlier interactive previews are conceptual references.
+The approved V4 workflow supersedes the earlier three-pane study.
+Design and Simulation share one editor, variant and domain model.
+Pin variant actions above configuration and use two independently
+resizable columns in each view. Design shows geometry and volume
+accounting. The collapsible Bass Reflex section shares geometry and
+fixed length with Simulation. Only Simulation controls the mode and
+target. Design shows the resulting length and the combined displacement
+as read-only values. Passive radiators remain individually assigned.
+Their added mass and target controls stay in Simulation.
+Follow the [native layout](ui-design-guidelines.md#enclosure-workspace).
+
+### Variants and chambers
+
+New variants own one Closed Box volume. Preserve chamber identities
+internally. Only legacy projects with several chambers expose an
+additional volume selector. Never combine or silently drop them.
+Initializing an empty legacy variant is explicit. No controls add
+further chambers. Duplicating a legacy variant preserves the complete set.
+
+A chamber has an explicit principle and zero or more independent instances
+of project drivers. Instances distinguish active drivers from passive
+radiators. Duplication keeps references to the same project drivers and
+renews all owned identities. Editing the shared driver in Drivers therefore
+affects every reference. Duplicate the project driver for independent data.
+Connection specifies [equal series strings in parallel](../science/quick-entry.md#balanced-nominal-wiring)
+for identical active drivers. Keep pure choices across quantity changes.
+Clear a fixed pair when its product no longer matches the population.
+No physical placement or response calculation follows from it.
+
+## Assignment rules
+
+Phase 8.2.3-A derives the role from the shared project definition.
+A passive radiator is driven mechanically. Exclude it from every crossover
+candidate list, including preview, reuse and comparison, and block affected
+legacy versions before solving. Preserve explicit polarity and topology
+until the user resolves them. Validate inactive chambers and versions too.
+
+Phase 8.2.3-A.1 uses separate [assignment controls](../user-guide/enclosure.md#assign-drivers)
+for electrical drivers and passive radiators. Filter project and library
+choices by section. Only a chamber with the Passive Radiator principle
+offers the radiator section. Reject stale library targets and incompatible
+roles. An assignment never changes the principle or chamber selection.
+Changing the principle preserves inactive instances outside the volume
+balance. Keep the instance UUID as the owner of the displacement override,
+added tuning mass and future mounting position. Preserve both port shapes,
+manual correction, targets and individual masses while inactive.
+
+### Model identity and quantity
+
+A volume may have no electrical driver, or multiple instances of one
+project driver UUID. The same part number in another project record
+is a distinct model. Reducing quantity removes trailing instances.
+Choosing another model requires confirmation before publishing one
+undoable assignment. Reuse matching instances and clear displacement
+overrides only on changed models. Keep mixed legacy rows individually
+visible until the user removes or explicitly replaces them. Do not
+derive a single load for mixed records or unspecified wiring.
+Preserve separate radiator identities, mass and inactive state.
+
+Both views offer direct project, independent library and Quick Entry
+paths. Only explicit saves in Drivers write library data. See the
+[parameter identities and limitations](../science/quick-entry.md).
 
 ## Interactive Numeric Input Fields
 
 Reuse the [7.4-F interaction](product-requirements.md#interactive-numeric-input-fields)
-when the future Enclosure workspace is developed. Major Enclosure work
+when implementing geometry and simulation inputs. Major Enclosure work
 follows the external Alpha and requires separate scientific validation.
 
 The approved increments below define the only two stepping modes.
@@ -52,8 +113,15 @@ engineering constraints of the parameter.
 | Cabinet width | 1 mm | 10 mm |
 | Cabinet depth | 1 mm | 10 mm |
 | Material thickness | 1 mm | 5 mm |
+| Bottom recess | 1 mm | 10 mm |
+| Direct net volume | 0.1 L | 1 L |
+| Displacement | 0.01 L | 0.1 L |
 | Port length | 1 mm | 10 mm |
-| Port diameter | 1 mm | 5 mm |
+| Port diameter, width or height | 1 mm | 10 mm |
+| Port count | 1 | 10 |
+| Port wall or manual correction | 0.1 mm | 1 mm |
+| Tuning frequency | 0.1 Hz | 1 Hz |
+| Added mass | 0.1 g | 1 g |
 | IHA volume | 0.1 L | 1 L |
 | Input voltage | 0.1 V | 1 V |
 | Input power | 1 W | 10 W |
@@ -77,14 +145,63 @@ document conversions. Allow optional driver displacement and mechanical
 installation dimensions. Missing parameters may limit a specific model
 while leaving measured crossover work available.
 
-Start with **Closed Box** and **Bass Reflex**. Later work includes Passive
-Radiator, fourth- and sixth-order Bandpass, Open Baffle and Transmission
-Line. Open Baffle and Transmission Line each need a dedicated scientific
+Offer only **Closed Box**, **Bass Reflex** and **Passive Radiator** for
+configuration. Implement their validated simulations in that order.
+Later principles include fourth- and sixth-order Bandpass, Open Baffle,
+Transmission Line and tapered quarter-wave tube (TQWT). Open Baffle and Transmission Line each need a dedicated scientific
 model. A simple extension of a lumped closed-box model is insufficient.
 Retain the longer-term interest in horns and separate baffle diffraction
 research in [deferred features](product-requirements.md#deferred-features).
 
 ## Cabinet design and volume balance
+
+### Volume definition
+
+Dimensions is the default for each chamber. Net Volume takes the final
+air volume in litres. Preserve both definitions across toggles and copies.
+Seed only the first visit from a valid, positive dimensional result.
+An unknown value stays blank. Replacing a previous manual value requires
+an explicit edit. A copied value is a fixed
+snapshot. Undo restores the previous definition in one step.
+
+All three future models must use `models.volume.effective_volume` in m³.
+A manual definition bypasses geometry and every displacement. In Dimensions,
+deduct only known active contributions. Missing displacement leaves a
+valid positive balance usable with recorded omissions. Keep volume
+validity distinct from the availability of tuning and model inputs.
+
+### Implemented in 8.2.2
+
+Each chamber has one independent rectangular envelope. The outer dimensions
+are authoritative. For each panel, an explicit thickness takes precedence
+over the common value. The clear dimensions are
+
+- `H = outer height − top − bottom − bottom recess`
+- `W = outer width − left − right`
+- `D = outer depth − front − rear`
+
+Clear entry uses the inverse sums. Changing entry mode alone never stores
+a converted or rounded value. Thickness edits hold the selected convention
+fixed. Recess always moves the floor up from the external underside at
+constant outer height. It is neither panel material nor an absorber.
+The side section runs from front to rear. Rear elevation reverses left
+and right. Dashed elevation edges show clear space behind the surface.
+These projections make no joining or cutting assumptions.
+
+Store lengths in metres and volumes in cubic metres. Display millimetres
+and litres by multiplying each SI value by 1,000. Display litres to two
+decimals outside active editing. Keep full precision in the balance,
+project, undo history and coupled solution. Gross volume is H × W × D.
+Subtract each active and passive instance once, then bracing, crossover
+and additional occupied space. A local instance value replaces its driver's
+value, even at zero. Subtract the active physical port displacement once.
+Phase 8.2.6 treats unknown displacements as zero only in the sum.
+Preserve missing inputs and identify omissions in a tooltip. A missing
+radiator or incomplete port can prevent tuning independently. Suppress
+invalid dimensions and nonpositive net volumes. Keep calculations local
+to the selected chamber.
+
+### Further construction and balance requirements
 
 Enter external width, height and depth. Apply a common material thickness
 with independent overrides for the front baffle, rear, each side, top and
@@ -109,13 +226,37 @@ shared boundaries and nested chambers. Show unknown optional displacements
 and their impact while allowing calculations where justified. Propagate
 every relevant edit to dependent geometry, volumes, tuning and results.
 
-Place dimensionally accurate front, side, sectional and top drawings beside
+Place dimensionally accurate front, rear, side, sectional and top drawings beside
 the inputs. Include a lid view, bottom detail and rotatable 3D view with
 optional transparency. Show panel thickness, partitions, bracing, chambers
 and internal components. Support direct manipulation of drivers, ports,
 partitions, the floor and absorber lid where applicable, alongside exact
 millimetre entry with NumericEdit. Check installation depth, collisions,
 clearances and construction feasibility.
+
+### Interactive construction after Alpha 7
+
+The current drawing is a projection of one rectangular envelope. The
+combined views share one scale and vertical origin. External dimensions
+are authoritative. The front uses the left panel as its near edge, the
+section uses the front panel and the rear uses the right panel. The
+bottom recess moves the floor in all three views. At small widths reserve
+label space and allow scrolling. A dimension hit selects a numeric field.
+
+For a future interactive cabinet editor, keep physical positions in
+metres relative to a documented cabinet datum. A rear view must reflect
+the physical horizontal coordinate across cabinet width exactly once.
+Derive each view and its inverse pointer mapping from the same geometry.
+Keep screen-space targets, hit tolerances and zoom out of saved placements.
+A section needs an explicit cut plane before it can show internal objects.
+
+Synchronize driver, passive radiator and front or rear port placement
+across orthographic views. Use **Smart-Guides** for centerline alignment,
+symmetry and live dimension feedback. Evaluate boundaries, mounting
+depth and collisions in physical space. Projected overlap alone cannot
+establish contact. An optional horizontal top section, braces and absorber
+structures need real geometry and clearance rules. None of these placements,
+constraints or manufacturing details is implemented in the current drawing.
 
 ### Construction plans
 
@@ -131,7 +272,10 @@ DXF and CNC output remain unapproved proposals.
 
 ### Bass reflex tuning
 
-Support round, rectangular and multiple ports with front and rear placement.
+Phase 8.2.4 implements [straight port and passive radiator estimates](../science/enclosure-tuning.md)
+for Dimensions and Net Volume. Use the same calculated or prescribed net
+volume for tuning and the central readout. A front mount is assumed.
+Future geometry work includes both front and rear placement.
 Investigate how position, internal wall proximity and cabinet geometry
 affect end corrections. The study's wall approximation has no scientific
 approval. For a chosen cross-section and port arrangement, solve for
@@ -142,6 +286,29 @@ real cabinets. Distinguish effective acoustic and physical lengths.
 Resolve length, port displacement, net volume and tuning together. Check
 installation constraints and report port air velocity.
 
+## Simulation input review
+
+Phase 8.2.3-B inventories active instances and volume through
+`models.enclosure_inputs.chamber_inputs`. No solver or eligibility threshold
+is defined. Invalid assignments retain their IDs for repair. Exclude dormant
+radiators and ignore any retained electrical data on passive devices.
+Keep explicit zero separate from an absent value. Invalid scalar inputs
+are rejected at entry or load. Geometric conflicts and unavailable quantities
+have separate issue codes. Only the dimensional net volume is derived.
+The manual snapshot is independent once adopted.
+
+| Current data | Questions for scientific review in 8.3.1 |
+| --- | --- |
+| Driver Fs in Hz, Re in Ω, Le in H, dimensionless Qms/Qes/Qts, Vas in m³, Sd in m², Mms in kg, Cms in m/N, Rms in kg/s and Bl in N/A | Fields are individually validated. Determine admissible independent sets, derivations, consistency tolerances, rounding and precedence for conflicting inputs. Validate the electrical impedance model and drive reference. No inferred defaults. |
+| Passive radiator mechanical subset, including Mms with air load | Distinguish original moving mass, included load and added tuning mass per instance. Confirm mass reference, compliance, losses and diaphragm area conventions. Never infer area from frame diameter. |
+| Xmax is one-way linear travel in m. Xmech is stored in m. Rated and peak powers use W. Le, Xmax and Xmech can be explicitly zero. | Establish peak, peak-to-peak and RMS conventions where relevant, test conditions, thermal limits and applicability of zero before predicting limits. Preserve unknown limits. |
+| Catalog origin and per-measurement setup and source are available. Individual T/S values have no separate provenance. | Track dependencies and provenance of any future derived parameter separately from entered or imported values. Preserve originals when data disagree. |
+| Chambers contain instance IDs, roles, volume and optional geometry. Straight ports and additional masses are per chamber and instance respectively. | Review the tuning assumptions and define damping, losses, excitation, polarity, electrical loading for series and parallel drivers and radiation references. Resolve shared outputs and conflicting classifications before solving. |
+
+The editor converts litres, mH, cm², g, mm/N and mm at the boundary.
+Review parameter subsets and feasibility per model independently. Keep
+measurement-only crossover design available with incomplete specifications.
+
 ## Simulation
 
 Independently validate each principle, its assumptions and applicability
@@ -150,6 +317,28 @@ contribution where applicable. Compare different cabinets with one driver,
 different drivers in the same cabinet, tunings, port geometries and variants
 with and without an absorber. Extend temporary references to keep the
 baseline stable while editing the comparison.
+
+Develop each scientific model independently from publicly accessible
+scientific foundations. Establish independent reference calculations and
+validation before use. Proprietary Mathcad worksheets and third-party
+simulation implementations are excluded as source code.
+
+Frequency Response must allow independent visibility of each contribution.
+
+| Chamber | Selectable traces |
+| --- | --- |
+| Closed Box | Driver SPL |
+| Bass Reflex | Driver SPL, Port SPL, Total SPL |
+| Passive Radiator | Driver SPL, Passive Radiator SPL, Total SPL |
+
+For Total SPL, sum complex acoustic pressures with consistent phase,
+reference position, propagation and radiation assumptions before converting
+to level. Validate cancellation as well as reinforcement. Investigate port
+end corrections, adjacent internal walls, rear clearance, driver and port
+positions, higher-frequency radiation through the port and longitudinal
+port resonances alongside the [standing wave](#internal-modes) and
+[absorber](#internal-helmholtz-absorber) research. Preserve responsiveness
+during interactive edits without substituting unverified predictions.
 
 Reuse independent diagram selection and the common inspection and future
 comparison tools where appropriate. Provide acoustic frequency response
@@ -188,9 +377,9 @@ Keep original recordings intact. Persist the association and calculation
 settings per applicable driver and crossover version as reproducible project
 data. Warn when a variant differs from the measured installation.
 
-In Phase 8.5 keep geometry and configuration exclusively in Enclosure.
-Crossover links an existing variant and provides direct navigation to it.
-Follow the [planned SPL interaction](ui-design-guidelines.md#phase-85-transition-controls).
+In Phases 8.4.1 and 8.4.2 keep geometry and configuration exclusively in Enclosure.
+Crossover links an existing variant and chamber and provides direct navigation.
+Follow the [planned SPL interaction](ui-design-guidelines.md#low-frequency-transition-controls).
 Provide immediate interactive feedback in Enclosure too. Leave the merge
 method open until independently investigated and validated.
 
@@ -222,9 +411,20 @@ insufficient overlap. Avoid arbitrary extrapolation, unjustified absolute
 calibration, repeated baffle diffraction or crossover filtering, and double
 counting of driver and port output.
 
-Prefer measured impedance of the installed driver where appropriate. Allow
-explicit selection of simulated impedance for an alternative enclosure.
-Identify incompatible electrical and acoustic inputs before combining them.
+For Alpha 7 use measured complex driver impedance for network calculations.
+Optionally overlay simulated driver impedance through the upper merge
+frequency with a distinct line and legend. Keep it separate from whole
+crossover input impedance. The electrical transfer and load therefore still
+reflect the measured installation. Changes in simulated tuning or volume
+cannot predict the resulting change in electrical loading in this workflow.
+Warn about incompatible references. Reconsider alternative electrical
+inputs only after separate validation.
+
+Count a shared port or passive radiator contribution once, even when
+several drivers excite the chamber. Validate simultaneous sources and
+relative phase before attributing chamber output to individual drivers.
+Check whether baffle effects already exist in the recording or simulation
+and prevent repeated application.
 
 Simulated on-axis output establishes no off-axis coverage. Require explicit
 evidence for any angular model and preserve measurement, interpolation,

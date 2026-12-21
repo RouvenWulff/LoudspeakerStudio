@@ -40,6 +40,8 @@ from PySide6.QtWidgets import (
 from loudspeakerstudio.application.library_fields import NOMINAL, value, warnings
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import DriverDefinition, Project, ProjectDriver
+from loudspeakerstudio.models.drivers import is_radiator
+from loudspeakerstudio.models.enclosure import Role
 from loudspeakerstudio.persistence import PersistenceError
 from loudspeakerstudio.persistence.datasheets import Datasheet
 from loudspeakerstudio.persistence.library import (
@@ -194,6 +196,9 @@ class DriverLibrary(QSplitter):
         self.draft = DriverDefinition()
         self.dirty = False
         self.entries: list[Entry] = []
+        self._role: Role | None = None
+        self._candidates: list[Entry] = []
+        self._saved_filters: tuple[str, str, str, UUID | None] = ("", "", "", None)
         self.buttons: dict[str, QToolButton] = {}
         self._collection()
         self._detail(project_available)
@@ -290,6 +295,10 @@ class DriverLibrary(QSplitter):
         filters = QVBoxLayout()
         filters.setContentsMargins(8, 5, 8, 7)
         outer.addLayout(filters)
+        self.section = label("", "driverSection")
+        self.section.setWordWrap(True)
+        self.section.hide()
+        filters.addWidget(self.section)
         self.search = QLineEdit()
         self.search.setClearButtonEnabled(True)
         self.search.setPlaceholderText("Search manufacturer or model…")
@@ -471,6 +480,78 @@ class DriverLibrary(QSplitter):
             self._error(str(exc))
             return
         self.entries = entries
+        self._filters()
+        available = self._rows() or self._candidates
+        if keep_draft:
+            self._select_displayed()
+            return
+        if (
+            current
+            and snapshot
+            and (expected is not None or self._eligible(current.classification))
+        ):
+            self._show_record(current, *snapshot)
+        else:
+            self._load(available[0] if available else None)
+        self._select_displayed()
+
+    def _eligible(self, classification: str | None) -> bool:
+        return (
+            self._role is None or Role.for_classification(classification) == self._role
+        )
+
+    def set_assignment_role(self, role: Role | None, chamber: str = "") -> None:
+        """Scope only selection. Keep the complete inventory for saves and exchange."""
+        if self._role == role:
+            return
+        selected = self.entry.id if self.entry else None
+        if role is not None:
+            self._saved_filters = (
+                self.search.text(),
+                self.brand.currentText(),
+                self.category.currentText(),
+                selected,
+            )
+            search, brand, category = "", "", ""
+            section = "Drivers" if role == Role.DRIVER else "Passive Radiators"
+            self.section.setText(f"{chamber} · {section}")
+            self.tabs.setCurrentIndex(0)
+        else:
+            search, brand, category, selected = self._saved_filters
+        self._role = role
+        self.section.setVisible(role is not None)
+        self.add.setText("Add to Enclosure" if role else "Add to Project")
+        with QSignalBlocker(self.search):
+            self.search.setText(search)
+        self._filters(brand, category)
+        available = self._rows()
+        target = next((e for e in self._candidates if e.id == selected), None)
+        if target is None and available:
+            target = available[0]
+        if target != self.entry:
+            self._load(target)
+        self._select_displayed()
+
+    def _filters(self, brand: str | None = None, category: str | None = None) -> None:
+        entries = self._candidates = [
+            e for e in self.entries if self._eligible(e.classification)
+        ]
+        if self._role is not None and entries:
+            self.empty.setText("No matching chassis. Adjust the search or filters.")
+        elif self._role is not None:
+            kind = (
+                "passive radiators"
+                if self._role == Role.RADIATOR
+                else "electrical drivers"
+            )
+            self.empty.setText(
+                f"No {kind} in the library. Create or import a matching chassis."
+            )
+        else:
+            self.empty.setText(
+                "Your library is empty. Use + to create a driver or "
+                "import a driver file."
+            )
         self._order = -1
         self.names = display_names(entries)
         self.delegate.icons.clear()
@@ -487,27 +568,20 @@ class DriverLibrary(QSplitter):
             ),
         ):
             with QSignalBlocker(box):
-                previous = box.currentText()
+                initial = brand if box is self.brand else category
+                previous = box.currentText() if initial is None else initial
                 box.clear()
                 box.addItems([first, *sorted(options, key=str.casefold)])
                 box.setCurrentText(previous)
-        available = self._rows() or entries
-        if keep_draft:
-            self._select_displayed()
-            return
-        if current and snapshot:
-            self._show_record(current, *snapshot)
-        else:
-            self._load(available[0] if available else None)
-        self._select_displayed()
-        if not entries:
-            self.empty.setText(
-                "Your library is empty. Use + to create a driver or "
-                "import a driver file."
-            )
 
     def filter(self) -> None:
-        self._rows()
+        available = self._rows()
+        if (
+            self._role
+            and not self.dirty
+            and (not self.entry or self.entry.id not in self.rows)
+        ):
+            self._load(available[0] if available else None)
         self._select_displayed()
 
     def _select_displayed(self) -> None:
@@ -520,6 +594,11 @@ class DriverLibrary(QSplitter):
         for key in ("duplicate", "delete", "rename"):
             self.buttons[key].setEnabled(row >= 0 and not self.dirty)
         self.export_one.setEnabled(row >= 0)
+        if self._role:
+            self.add.setEnabled(
+                (row >= 0 or self.dirty)
+                and self._eligible(self.form.category.currentText())
+            )
 
     def _rows(self) -> list[Entry]:
         text = self.search.text().strip().casefold()
@@ -528,7 +607,7 @@ class DriverLibrary(QSplitter):
         idx = self.order.currentIndex()
         if idx != self._order:
             ordered = sorted(
-                self.entries,
+                self._candidates,
                 key=lambda e: (
                     (
                         e.manufacturer.casefold(),
@@ -554,7 +633,7 @@ class DriverLibrary(QSplitter):
         with QSignalBlocker(self.list):
             self.rows = {e.id: i for i, e in enumerate(items)}
             self.list.rows.reset_rows(items, self.names)
-        empty = bool(self.entries) and not items
+        empty = bool(self._candidates) and not items
         self.no_matches.setVisible(empty)
         return items
 
@@ -612,17 +691,32 @@ class DriverLibrary(QSplitter):
         if state:
             for key in ("duplicate", "delete", "rename"):
                 self.buttons[key].setEnabled(False)
-        self.add.setEnabled(self.entry is not None or state)
+        classification = (
+            self.form.category.currentText() if state else self.draft.classification
+        )
+        self.add.setEnabled(
+            (self.entry is not None or state) and self._eligible(classification)
+        )
 
     def _changed(self) -> None:
         self._dirty(True)
         self._header()
 
     def _header(self) -> None:
+        category = self.form.category.currentText()
+        if (
+            self.measured
+            and is_radiator(category) != self.measurements.splitter.isHidden()
+        ):
+            # A draft can cross the role boundary before it is saved. Bind
+            # the inventory to the current draft, retaining the recordings.
+            self._bind_measurements(replace(self.draft, classification=category))
         try:
             d = self.form.read(self.draft) if self.dirty else self.draft
             caption = title(d)
-            detail = f"{d.classification or 'Unclassified'} · {value(d, NOMINAL)}"
+            detail = d.classification or "Unclassified"
+            if not d.passive:
+                detail += f" · {value(d, NOMINAL)}"
             if d.specifications.diameter_m:
                 detail += f" · Ø {d.specifications.diameter_m * 1000:g} mm"
             if d.specifications.depth_m:
@@ -688,18 +782,21 @@ class DriverLibrary(QSplitter):
                 current = self.form.read(self.draft) if self.dirty else self.draft
             except ValueError as exc:
                 self.compare.bind(
-                    self.draft, self.entries, f"{exc} · Showing saved fields."
+                    self.draft, self._candidates, f"{exc} · Showing saved fields."
                 )
             else:
-                self.compare.bind(current, self.entries)
+                self.compare.bind(current, self._candidates)
             return
         if not self.measured:
-            driver = ProjectDriver(name=title(self.draft), definition=self.draft)
-            self.measurements.session = ProjectSession(Project(drivers=(driver,)))
-            self.measurements.show_driver(driver)
-            self.measured = True
-            self.form.dataset(self.measurements.tabs.currentIndex())
+            self._bind_measurements(self.draft)
         self._header()
+
+    def _bind_measurements(self, definition: DriverDefinition) -> None:
+        driver = ProjectDriver(name=title(definition), definition=definition)
+        self.measurements.session = ProjectSession(Project(drivers=(driver,)))
+        self.measurements.show_driver(driver)
+        self.measured = True
+        self.form.dataset(self.measurements.tabs.currentIndex())
 
     def _dataset(self) -> None:
         index = self.measurements.tabs.currentIndex()
@@ -872,9 +969,11 @@ class DriverLibrary(QSplitter):
                 self._error(str(exc))
 
     def transfer(self) -> None:
+        if self._role and not self.add.isEnabled():
+            return
         if self.dirty and not self.save():
             return
-        if self.entry:
+        if self.entry and self._eligible(self.draft.classification):
             self.requested.emit(self.draft)
 
     def _import_library(self, path: Path) -> None:

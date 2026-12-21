@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from loudspeakerstudio.application.driver_fields import ELECTRICAL
 from loudspeakerstudio.application.library_fields import (
     MECHANICAL,
     TECHNICAL,
@@ -185,7 +186,11 @@ class Comparison(QWidget):
             self.angle.setCurrentText(previous)
         self.names = self._names()
         self.table.setHorizontalHeaderLabels(["Parameter", *self.names.values()])
-        rows = (*TECHNICAL, *MECHANICAL)
+        rows = tuple(
+            f
+            for f in (*TECHNICAL, *MECHANICAL)
+            if f.key not in ELECTRICAL or not all(d.passive for d in self.pair)
+        )
         self.table.setRowCount(len(rows))
         for row, field in enumerate(rows):
             for col, text in enumerate(
@@ -200,7 +205,7 @@ class Comparison(QWidget):
             {
                 i: d.impedance_measurement
                 for i, d in enumerate(self.pair)
-                if d.impedance_measurement is not None
+                if not d.passive and d.impedance_measurement is not None
             },
             self.load_labels,
             self.notices[1],

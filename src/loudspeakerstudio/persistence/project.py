@@ -34,7 +34,7 @@ from ._archive import (
 )
 from ._project import Measurement, lookup, project_data, read_project
 
-SCHEMA = 6
+SCHEMA = 7
 
 
 @dataclass(frozen=True)
@@ -67,24 +67,27 @@ def _extended(project: Project) -> bool:
 
 
 def needs_upgrade(path: Path, project: Project) -> bool:
-    """Ask before replacing an Alpha 4 compatible file with an extended one."""
-    if not _extended(project) or not path.exists():
+    """Ask before introducing incompatible driver or enclosure data."""
+    required = SCHEMA if project.enclosures.variants else 6 if _extended(project) else 0
+    if not required or not path.exists():
         return False
     manifest = manifest_only(path)
     schema = manifest.get("schema")
     check(
         manifest.get("format") == "LoudspeakerStudio"
         and type(schema) is int
-        and schema in (1, 2, 3, 4, 5, SCHEMA),
+        and schema in (1, 2, 3, 4, 5, 6, SCHEMA),
         "Unsupported destination project.",
         "schema",
     )
-    return schema != SCHEMA
+    assert isinstance(schema, int)
+    return schema < required
 
 
 def _write(z: Archive, snapshot: Snapshot) -> None:
     records: dict[Measurement, int] = {}
-    extended = _extended(snapshot.project)
+    enclosed = bool(snapshot.project.enclosures.variants)
+    extended = enclosed or _extended(snapshot.project)
     body = project_data(snapshot.project, records, z, extended)
     body["measurements"] = [_measurements.store(z, i, r) for r, i in records.items()]
     digest = z.put("project.json", encode(body))
@@ -120,6 +123,8 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
             {
                 "format": "LoudspeakerStudio",
                 "schema": SCHEMA
+                if enclosed
+                else 6
                 if extended
                 else 5
                 if any(
@@ -205,9 +210,9 @@ def load(path: Path) -> Snapshot:
         )
         version = manifest.get("schema")
         check(
-            type(version) is int and version in (1, 2, 3, 4, 5, SCHEMA),
+            type(version) is int and version in (1, 2, 3, 4, 5, 6, SCHEMA),
             f"Unsupported project schema {version!r} (expected 1, 2, "
-            f"3, 4, 5 or {SCHEMA})",
+            f"3, 4, 5, 6 or {SCHEMA})",
             "schema",
         )
         assert isinstance(version, int)

@@ -254,6 +254,8 @@ class SpatialCache:
         if not isinstance(settings, SpatialSettings) or not isinstance(allow, bool):
             raise TypeError("Expected SpatialSettings and explicit range consent")
         version = project.active_version
+        if problem := project.electrical_problem(version.version_id):
+            raise ValueError(problem)
         drivers = workspace.elements(project)
         records: dict[UUID, Recordings] = {}
         loads: dict[UUID, ImpedanceMeasurement] = {}

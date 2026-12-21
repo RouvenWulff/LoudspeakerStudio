@@ -11,9 +11,15 @@ architecture targets macOS, Windows and Linux. Check the
 Today a designer can maintain a personal Driver Library, import measurements, manage project drivers, edit
 and compare passive crossover versions, simulate electrical, acoustic
 and directional behavior, and export diagrams and bills of materials.
-The longer-term workflow adds optional cabinet
-design and simulation, component purchasing support and construction
-documentation. Measurement-based design must remain independent.
+The development workspace also supports optional enclosure variants,
+[Quick Entry](../science/quick-entry.md), shared Design and Simulation
+inputs, balanced nominal wiring, dimensional volume with optional
+displacements, direct net volume, shared port geometry, three cabinet
+views and [tuning](../science/enclosure-tuning.md). [Alpha 7](roadmap.md#enclosure-after-publication)
+requires standalone simulation and optional low-frequency integration into
+Crossover. The [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
+with Smart-Guides is planned after Alpha 7. Purchasing support and construction documentation remain future
+work. Measurement-based design must remain independent.
 
 ## Working with the maintainer
 
@@ -48,5 +54,5 @@ details. Refer unresolved conflicts to the maintainer.
 | Calculation | [Scientific decisions](scientific-decisions.md), [network solver](../science/network-solver.md), [acoustic response](../science/acoustic-response.md), [summation](../science/acoustic-summation.md), [result quality](../science/result-quality.md) |
 | Interaction | [UI decisions](ui-decisions.md), [design guidelines](ui-design-guidelines.md), [simulation workspace](../user-guide/simulation-workspace.md) |
 | Directivity | [Spatial analysis](../science/live-spatial.md), [sonograms](../science/sonograms.md), [Spinorama](../science/spinorama.md) |
-| Future cabinets | [Enclosure requirements](enclosure.md), [V3 study](../design-studies/enclosure/README.md) |
+| [Enclosure design](../user-guide/enclosure.md) | [Enclosure requirements](enclosure.md), [V3 study](../design-studies/enclosure/README.md) |
 | Alpha | [Windows distribution](../windows-alpha.md), [historical Alpha 1 checklist](history/ersttest-de.md) |

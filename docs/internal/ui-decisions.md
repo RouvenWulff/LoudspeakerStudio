@@ -38,12 +38,13 @@
   Alt/Option inversion local to the drag. The [automatic symmetry notice](../user-guide/measurement-import.md#horizontal-symmetry)
   uses neutral secondary text to distinguish an assumption from an error.
   Keep the explanation in its tooltip and accessible description.
-- **Approved concept.** [Enclosure V3](../design-studies/enclosure/README.md)
-  pairs direct manipulation with numeric entry and linked views. Final
-  internal labels and navigation require review before implementation.
+- **Implemented for 8.2.5.** The V4 interaction study supersedes the
+  [V3 concept](../design-studies/enclosure/README.md) for the native
+  [workspace](ui-design-guidelines.md#enclosure-workspace). Keep the
+  study's illustrative placements, curves and loss controls out of production.
 - **Implemented in Alpha 4.** Preserve compatible plot content during
   passive edits. Only the progress indicator waits 500 ms after the last
   edit. Retire invalid data immediately. See [paint evidence](history/releases.md).
-- **Approved for 8.5.** Link an existing variant from Crossover. Keep
+- **Approved for 8.4.1–8.4.2.** Link a variant and chamber from Crossover. Keep
   geometry in Enclosure and synchronize the two transition boundaries
-  with driver properties as specified in the [interaction design](ui-design-guidelines.md#phase-85-transition-controls).
+  with driver properties as specified in the [interaction design](ui-design-guidelines.md#low-frequency-transition-controls).

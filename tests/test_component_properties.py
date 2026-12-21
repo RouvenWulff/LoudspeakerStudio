@@ -242,9 +242,12 @@ def test_navigation(window: MainWindow) -> None:
 
 
 @pytest.mark.parametrize("mode", ["button", "key", "drag", "wire"])
-def test_proposals(window: MainWindow, mode: str) -> None:
+@pytest.mark.parametrize("mixed", [False, True])
+def test_proposals(window: MainWindow, mode: str, mixed: bool) -> None:
     w = window
     s = w.session
+    if mixed:
+        s.add_from_library(m.DriverDefinition(classification="Passive Radiator"))
     a, b = s.add_driver(), s.add_driver()
     s.rename_driver(a, "Woofer")
     v = w.crossover.canvas.view
@@ -287,7 +290,8 @@ def test_proposals(window: MainWindow, mode: str) -> None:
     assert edited.polarity is m.Polarity.INVERTED
     assert edited.positive_node_id == part.positive_node_id
     assert edited.negative_node_id == part.negative_node_id
-    assert drawing(s) == layout and len(s.project.drivers) == 2
+    assert drawing(s) == layout and len(s.project.drivers) == 2 + int(mixed)
+    assert p.driver.count() == 2
 
 
 @pytest.mark.parametrize("existing", [False, True])

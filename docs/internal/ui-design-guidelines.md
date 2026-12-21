@@ -187,14 +187,41 @@ when expanded. **View → Reset Workspace Layout** expands the panel and resets
 both splits, including the global height preference. An empty selection
 displays **No component selected**.
 
-### Future Enclosure workspace
+### Enclosure workspace
 
-When [Enclosure](enclosure.md#one-project-and-four-conceptual-views) is
-introduced, insert it between Drivers and Crossover. Follow the
-[V3 concept](../design-studies/enclosure/README.md) for contextual editing
-and a larger analysis area. Design, Simulation and Resonances (formerly
-Modes & IHA) are internal views. Preserve
-navigation, focus, theme and scaling conventions across all workspaces.
+Place [Enclosure](enclosure.md#one-project-and-four-conceptual-views)
+between Drivers and Crossover. The approved V4 workflow replaces the
+three-pane V3 study. Keep Design and Simulation enabled and Resonances
+disabled. Pin the variant name and four Crossover-style icons for Create,
+Duplicate, Rename and Delete in a single row. Keep unavailable actions
+visible. Show the legacy volume choice only when required. Use one
+scrolling configuration form and a content pane with a 25/75 starting
+split per view. Align parameter choices to one measured label column,
+wrapping long captions together in compact panes. Right-align numbers
+and reserve the unit column even for counts. Keep the variant row separate.
+Preserve the shared layout of both Drivers views.
+
+Design shows Front, Side Section and Rear on one scale and baseline in
+Combined. Show each dimension once and offer all three individual views.
+Keep dimension text legible when resizing. Double-click selects the
+matching field. Display volumes to two decimals with full precision
+available on focus or hover. Use a collapsible Bass Reflex section for
+shared port geometry, with read-only physical length under target tuning.
+Show combined port displacement in Displacement. Keep mode selection,
+target frequency, added mass and empty plots in Simulation.
+Use the main Layout picker, shared header, double-click
+and Escape gestures, context menu and draggable boundaries. Default to
+2 × 2 with logarithmic axes from 10 Hz to 1 kHz. Keep ranges and divider
+preferences independent of Crossover.
+Group engineering results below each view. Keep missing data neutral,
+engineering cautions distinct and invalid entries red. For both roles
+use plus, library and lightning-plus icons for direct assignment.
+See [Quick Entry](../user-guide/enclosure.md#quick-entry).
+
+Use **Define by** in the Cabinet section. In Net Volume mode retain
+assignment controls, hide cabinet dimensions and displacement edits, and replace
+the drawing and metrics with the manual volume. Keep the plot layout.
+No assumed cabinet or unavailable diffraction option is shown.
 
 ### Driver Library
 
@@ -237,18 +264,18 @@ Let the user resize the plots and toggle the parameter table.
 ### Drivers workspace
 
 Order the current header as LoudspeakerStudio, project name with edit icon,
-**Drivers**, then **Crossover**. Separate the project controls from navigation.
+**Drivers**, **Enclosure**, then **Crossover**. Separate the project controls from navigation.
 Elide long names and expose the full name on hover and to assistive technology.
 Start empty projects in Drivers. Open saved files in Crossover.
 Underline the active view. Keep the active crossover version, driver selection
-and both layouts across navigation and theme changes. **View → Reset Workspace
+and all workspace layouts across navigation and theme changes. **View → Reset Workspace
 Layout** applies to the visible workspace only.
 
 Start with three resizable columns at 20%, 38% and 42% of the available
 width. Allow extra room for classification at the current font size
 when space permits. Honor saved widths. Keep the headers and both plots visible at the minimum window size.
 
-- **Project Drivers** uses three lines of equal total height per item.
+- **Project Drivers** shows a classification icon beside three lines per item.
   Emphasize the name, use smaller text for manufacturer and model, and
   subdue the classification. Leave missing lines blank. Elide long text
   independently and preserve the selected background and red edge.
@@ -264,6 +291,9 @@ when space permits. Honor saved widths. Keep the headers and both plots visible 
   driver. Preserve existing custom values verbatim for that driver only.
   Allow clearing the field or selecting Tweeter, Midrange,
   Midwoofer, Woofer, Subwoofer, Full Range, Coaxial or Passive Radiator.
+  For Passive Radiator show mechanical parameters and dimensions, hide
+  adjustments and measurement controls and retain hidden data. Follow the
+  [assignment rules](enclosure.md#assignment-rules) across all workspaces.
   Use **Clear classification**, Delete or Backspace to clear the value.
   Scrolling over the field must leave its value unchanged. Keep Thiele-Small
   parameters in their existing row order with a wider gap between the two
@@ -383,7 +413,7 @@ artwork while keeping placement centres within the initial drawing limits.
 ### Driver placement in Phase 6.4
 
 Show the proposed driver name in the
-preview using the active version's first unused **Project Drivers** entry.
+preview using the active version's first unused electrical driver.
 Allow changes in **Component Properties**. When all entries are in use,
 offer **Create new driver**, **Assign existing driver**
 and **Cancel** in a compact dialog. Omit assignment for an empty list.
@@ -1174,9 +1204,9 @@ Keep Mirror Horizontal Measurements and its selector on one row at normal
 widths. Allow the label and compact secondary note to wrap in narrow panes.
 Only display the note while Automatic actually provides mirrored directions.
 
-## Phase 8.5 transition controls
+## Low frequency transition controls
 
-Planned only. For the selected applicable driver with enclosure simulation
+Planned for 8.4.1 and 8.4.2. For the selected applicable driver with enclosure simulation
 enabled, edit start and end directly in Component Properties. Show two
 independently draggable vertical boundaries in SPL with subtle shading
 between them. Keep values and positions synchronized in both directions

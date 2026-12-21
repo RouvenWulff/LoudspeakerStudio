@@ -1,4 +1,4 @@
-"""Graphical Crossover layout choices shared by the toolbar and View menu."""
+"""Graphical diagram layout choices shared by the toolbar and View menu."""
 
 from functools import partial
 
@@ -8,9 +8,11 @@ from PySide6.QtWidgets import QFrame, QGridLayout, QToolButton
 
 from .appearance import ICON_SIZE, Theme, symbol
 from .arrangements import Arrangement
+from .diagram_area import DiagramArea
 from .diagram_selector import DropdownButton
-from .diagram_workspace import DiagramWorkspace
 from .dropdown import selection_rect
+from .enclosure_layout import EnclosureDiagram
+from .result_plots import SolvedDiagram
 
 
 def miniature(layout: Arrangement, size: QSize, color: str) -> QIcon:
@@ -41,7 +43,11 @@ def miniature(layout: Arrangement, size: QSize, color: str) -> QIcon:
 class LayoutPicker(DropdownButton):
     """Use one non-blocking popup, keeping focus separate from the active choice."""
 
-    def __init__(self, diagrams: DiagramWorkspace, action: QAction) -> None:
+    def __init__(
+        self,
+        diagrams: DiagramArea[SolvedDiagram] | DiagramArea[EnclosureDiagram],
+        action: QAction,
+    ) -> None:
         super().__init__()
         self.diagrams = diagrams
         self.action = action

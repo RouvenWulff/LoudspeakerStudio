@@ -182,6 +182,7 @@ _SYMBOLS = {
     "folder": "M3 19V5h7l2 3h9v11z M3 10h18",
     "down": "M6 9l6 6 6-6",
     "right": "M9 6l6 6-6 6",
+    "quick": "M13 2L3 14h7l-2 8 9-12h-6z M18 14v8 M14 18h8",
     "new": "M5 12h14M12 5v14",
     "duplicate": "M8 8h12v13H8z M15 5V3H3v13h2",
     "rename": "M4 16L16 4l4 4L8 20l-5 1z M13 7l4 4",

@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from html import escape
 from pathlib import Path
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from PySide6.QtCore import (
     QMetaObject,
@@ -53,6 +53,7 @@ from loudspeakerstudio.models import (
     Inductor,
     Resistor,
 )
+from loudspeakerstudio.models.enclosure import Principle, Role
 from loudspeakerstudio.persistence import PersistenceError
 from loudspeakerstudio.persistence.library import Library
 
@@ -79,6 +80,7 @@ from .driver_images import thumbnail
 from .driver_measurements import tab_style
 from .drivers import DriversWorkspace
 from .dropdown import Dropdown
+from .enclosure import EnclosureWorkspace
 from .layout_picker import LayoutPicker
 from .library import DriverLibrary, database_path
 from .measurement_dialog import MeasurementDialog
@@ -116,6 +118,9 @@ class _ProjectName(QLabel):
             + self.contentsMargins().right()
         )
         return size
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(self.minimumWidth(), self.sizeHint().height())
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
@@ -212,6 +217,16 @@ class MainWindow(QMainWindow):
             lambda message: self.statusBar().showMessage(message, 8000)
         )
         self.pages.addWidget(self.drivers)
+        self.enclosure = EnclosureWorkspace(self.session, settings)
+        self.pages.addWidget(self.enclosure)
+        self.enclosure.graphs.layout_changed.connect(self.layout_picker.sync)
+        self.enclosure.tabs.currentChanged.connect(
+            lambda: self._diagram_context(self.pages.currentWidget())
+        )
+        self.enclosure.library_requested.connect(self._choose_for_chamber)
+        self.enclosure.parameters_requested.connect(self._driver_parameters)
+        self.enclosure.history_changed.connect(self._edit_actions)
+        self._library_target: tuple[UUID, UUID, Role] | None = None
         self._drivers_initialized = False
         self._crossover_initialized = False
         central = QWidget()
@@ -235,6 +250,10 @@ class MainWindow(QMainWindow):
         self.counts = QLabel()
         self.statusBar().addWidget(self.state)
         self.statusBar().addWidget(self.active, 1)
+        self.assignment_warning = QToolButton()
+        self.assignment_warning.setText("Review assignments…")
+        self.assignment_warning.clicked.connect(self._review_assignments)
+        self.statusBar().addPermanentWidget(self.assignment_warning)
         self.statusBar().addPermanentWidget(self.counts)
         # Reserve space for all three plot rows at larger system font sizes.
         line = self.fontMetrics().height()
@@ -318,7 +337,7 @@ class MainWindow(QMainWindow):
         view.addAction(self._action("Reset Workspace Layout", self._reset_layout))
         self.layout_action = view.addAction("Diagram Layout")
         self.reset_diagrams = self._action(
-            "Reset Diagram Layout", lambda: self.diagrams.reset_layout()
+            "Reset Diagram Layout", lambda: self.layout_picker.diagrams.reset_layout()
         )
         view.addAction(self.reset_diagrams)
         self.axis_menu = view.addMenu("Diagram Axes")
@@ -390,8 +409,11 @@ class MainWindow(QMainWindow):
         bar.addSeparator()
         self.workspace = QToolButton()
         self.drivers_button = QToolButton()
+        self.enclosure_button = QToolButton()
+        self.enclosure_button.clicked.connect(lambda: self._navigate(self.enclosure))
         for button, label in (
             (self.drivers_button, "Drivers"),
+            (self.enclosure_button, "Enclosure"),
             (self.workspace, "Crossover"),
         ):
             button.setText(label)
@@ -457,15 +479,42 @@ class MainWindow(QMainWindow):
         if self._local_history():
             return
         self.crossover.canvas.view.cancel()
+        selected = self.drivers.editor.driver_id
         self.session.undo(redo)
-        self.drivers.refresh()
+        self.drivers.refresh(selected)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         if hasattr(self, "compare_controls"):
             self._fit_toolbar()
 
+    def _navigation_style(self, *, force: bool = False) -> None:
+        compact = self.width() < max(960, self.fontMetrics().height() * 60)
+        if not force and getattr(self, "_compact_header", None) == compact:
+            return
+        self._compact_header = compact
+        theme = self._theme
+        gap, pad = (1, 2) if compact else (3, 7)
+        self.project_name.setMinimumWidth(
+            self.fontMetrics().height() * (2 if compact else 4)
+        )
+        self.toolbar.setStyleSheet(
+            f"QToolBar {{background: {theme.background}; border: 0;"
+            f"border-bottom: 1px solid {theme.border}; padding:2px;spacing:{gap}px;}}"
+            f"QToolBar::separator {{background: {theme.border}; width: 1px;"
+            "margin: 6px 3px;}" + theme.button_style()
+        )
+        for button in (self.workspace, self.drivers_button, self.enclosure_button):
+            button.setStyleSheet(
+                f"QToolButton {{padding: 6px {pad}px;"
+                "border-bottom: 2px solid transparent;}"
+                f"QToolButton:checked {{background: {theme.header};"
+                f"border-bottom-color: {theme.accent};}}"
+            )
+
     def _fit_toolbar(self) -> None:
+        if hasattr(self, "_theme"):
+            self._navigation_style()
         style = Qt.ToolButtonStyle
         controls = self.compare_controls.buttons
         buttons = [self.new_button, self.layout_picker, *controls]
@@ -577,7 +626,43 @@ class MainWindow(QMainWindow):
         if self.library is not None:
             self.library.exchange(True, whole, selected=path)
 
+    def _driver_parameters(self, uid: UUID) -> None:
+        self._navigate(self.drivers)
+        self.drivers.refresh(uid)
+
+    def _choose_for_chamber(self, role: Role) -> None:
+        project = self.session.project
+        chamber = project.enclosures.chamber
+        if chamber is None or (
+            role == Role.RADIATOR and chamber.principle != Principle.PASSIVE
+        ):
+            return
+        self._library()
+        if self.library and self.pages.currentWidget() is self.library:
+            self._library_target = project.project_id, chamber.id, role
+            variant = project.enclosures.variant
+            assert variant
+            self.library.set_assignment_role(role, variant.name)
+
     def _from_library(self, definition: DriverDefinition) -> None:
+        if self._library_target is not None:
+            project_id, chamber_id, role = self._library_target
+            project = self.session.project
+            chamber = project.enclosures.chamber
+            if (
+                project.project_id != project_id
+                or chamber is None
+                or chamber.id != chamber_id
+            ):
+                QMessageBox.warning(
+                    self, "Driver Library", "Select the target enclosure again."
+                )
+                return
+            if not self.enclosure.create_copy(definition, role, "Add from Library"):
+                return
+            self.drivers.refresh(self.drivers.editor.driver_id)
+            self._navigate(self.enclosure)
+            return
         uid = self.session.add_from_library(definition)
         self.drivers.refresh(uid)
         self._navigate(self.drivers)
@@ -592,6 +677,22 @@ class MainWindow(QMainWindow):
         if self.library and self.library.approve():
             self.library.append(replace(d, definition_id=uuid4()))
 
+    def _diagram_context(self, page: QWidget | None) -> None:
+        simulation = page is self.enclosure and self.enclosure.tabs.currentIndex() == 1
+        charts = simulation or page is self.splitter
+        target = self.enclosure.graphs if simulation else self.diagrams
+        if self.layout_picker.diagrams is not target:
+            self.layout_picker.popup.close()
+            self.layout_picker.diagrams = target
+            self.layout_picker.sync()
+        self.group_separator.setVisible(charts)
+        self.layout_entry.setVisible(charts)
+        self.compare_entry.setVisible(page is self.splitter)
+        self.layout_action.setEnabled(charts)
+        self.reset_diagrams.setEnabled(page is not self.enclosure or simulation)
+        self.axis_menu.setEnabled(page is not self.enclosure)
+        self._fit_toolbar()
+
     def _navigate(self, page: QWidget) -> None:
         if (
             self.library
@@ -602,22 +703,24 @@ class MainWindow(QMainWindow):
             with QSignalBlocker(self.driver_tabs):
                 self.driver_tabs.setCurrentIndex(1)
             self.workspace.setChecked(False)
+            self.enclosure_button.setChecked(False)
             self.drivers_button.setChecked(True)
             return
-        self.driver_tabs.setVisible(page is not self.splitter)
-        if page is not self.splitter:
+        if self.library and page is not self.library:
+            self._library_target = None
+            self.library.set_assignment_role(None)
+        drivers = page is self.drivers or page is self.library
+        self.driver_tabs.setVisible(drivers)
+        if drivers:
             with QSignalBlocker(self.driver_tabs):
                 self.driver_tabs.setCurrentIndex(int(page is self.library))
         self._finish_edits()
-        self.results.set_active(page is self.splitter)
+        self.results.set_active(page is self.splitter, retain=page is self.enclosure)
         first = page is self.splitter and not self._crossover_initialized
         self.workspace.setChecked(page is self.splitter)
-        self.drivers_button.setChecked(page is not self.splitter)
-        self.group_separator.setVisible(page is self.splitter)
-        self.layout_entry.setVisible(page is self.splitter)
-        self.compare_entry.setVisible(page is self.splitter)
-        self._fit_toolbar()
-        self.layout_action.setEnabled(page is self.splitter)
+        self.drivers_button.setChecked(drivers)
+        self.enclosure_button.setChecked(page is self.enclosure)
+        self._diagram_context(page)
         self.properties_action.setEnabled(page is self.splitter)
         if page is self.drivers and not self._drivers_initialized:
             self.drivers.refresh()
@@ -631,9 +734,20 @@ class MainWindow(QMainWindow):
                 self._crossover_initialized = True
                 self._restore_split()
 
+        if page is self.enclosure:
+            self.enclosure.refresh()
+            self.enclosure.panes.restore()
+            if self.enclosure.create_button.isVisible():
+                self.enclosure.create_button.setFocus()
+            else:
+                self.enclosure.variant.box.setFocus()
+        self._workspace_status()
         self._edit_actions()
 
     def _reset_layout(self) -> None:
+        if self.pages.currentWidget() is self.enclosure:
+            self.enclosure.panes.reset()
+            return
         if self.library and self.pages.currentWidget() is self.library:
             self.library.reset_layout()
             self.measurement_rows.reset()
@@ -698,18 +812,7 @@ class MainWindow(QMainWindow):
         self.brand.setText(
             f'Loudspeaker<span style="color:{theme.wordmark}">Studio</span>'
         )
-        self.toolbar.setStyleSheet(
-            f"QToolBar {{background: {theme.background}; border: 0;"
-            f"border-bottom: 1px solid {theme.border}; padding: 2px; spacing: 3px;}}"
-            f"QToolBar::separator {{background: {theme.border}; width: 1px;"
-            "margin: 6px 3px;}" + theme.button_style()
-        )
-        for button in (self.workspace, self.drivers_button):
-            button.setStyleSheet(
-                "QToolButton {padding: 6px 7px; border-bottom: 2px solid transparent;}"
-                f"QToolButton:checked {{background: {theme.header};"
-                f"border-bottom-color: {theme.accent};}}"
-            )
+        self._navigation_style(force=True)
         self.splitter.setStyleSheet(
             f"QSplitter::handle {{background: {theme.border}}}"
             f"QSplitter::handle:hover:enabled {{background: {theme.accent_hover}}}"
@@ -725,6 +828,7 @@ class MainWindow(QMainWindow):
         self.compare_controls.sync(theme)
         self._fit_toolbar()
         self.drivers.apply_theme(theme)
+        self.enclosure.apply_theme(theme)
         if self.library:
             self.library.apply_theme(theme)
         for dropdown in self.findChildren(Dropdown):
@@ -735,13 +839,36 @@ class MainWindow(QMainWindow):
             importer.apply_theme(theme)
 
     def _finish_edits(self) -> None:
+        self.enclosure.inputs.finish()
+        self.enclosure.tuning.finish()
         self.drivers.editor.finish()
         self.crossover.properties.finish()
 
+    def _review_assignments(self) -> None:
+        issues = self.session.project.assignment_conflicts
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle("Incompatible assignments")
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.setText(
+            "Passive radiators cannot be electrically driven. "
+            "Saved assignments are unchanged."
+        )
+        dialog.setInformativeText(
+            "Reassign the listed symbols in Crossover or correct the "
+            "classification in Project Drivers. "
+            "Clear unused polarity entries there after reassignment. "
+            "Unassign mismatched enclosure instances "
+            "and add them again. Select Passive Radiator to see inactive instances.\n\n"
+            + "\n".join(i.label for i in issues)
+        )
+        dialog.exec()
+        dialog.deleteLater()
+
     def _refresh(self) -> None:
         project = self.session.project
-        version = project.active_version
+        self.assignment_warning.setVisible(bool(project.assignment_conflicts))
         if self.results.model is not self.session.simulation:
+            self.enclosure.refresh()
             self.drivers.refresh()
             self.drivers.measurements.tabs.setCurrentIndex(0)
             self._navigate(self.splitter if self.session.path else self.drivers)
@@ -761,6 +888,8 @@ class MainWindow(QMainWindow):
                 != target.driver.settings.horizontal_symmetry
             ):
                 self.drivers.measurements.show_driver(current_driver)
+        if self.pages.currentWidget() is self.enclosure:
+            self.enclosure.refresh()
         path = self.session.path
         filename = f" — {path.name}" if path else ""
         self.setWindowTitle(f"{project.name}{filename}[*] — {PRODUCT}")
@@ -793,13 +922,27 @@ class MainWindow(QMainWindow):
             if path
             else "New project"
         )
+        self._workspace_status()
+
+    def _workspace_status(self) -> None:
+        project = self.session.project
+        if self.pages.currentWidget() is self.enclosure:
+            designs = project.enclosures
+            chamber = designs.chamber
+            variant = designs.variant
+            self.active.setText(f"  ·  {variant.name}" if variant else "")
+            self.counts.setText(
+                f"Variants  {len(designs.variants)}     ·     "
+                f"Drivers  {len(chamber.drivers) if chamber else 0}"
+            )
+            return
         selected = self.crossover.versions.currentText()
         self.active.setText(
             ("  ·  Reference active" if self.session.reference else "")
             + f"  ·  {selected}"
         )
         # Count placements in the complete design, including disconnected parts.
-        parts = version.circuit.components
+        parts = project.active_version.circuit.components
         drivers = sum(isinstance(c, DriverElement) for c in parts)
         passives = sum(isinstance(c, (Resistor, Capacitor, Inductor)) for c in parts)
         self.counts.setText(f"Drivers  {drivers}     ·     Components  {passives}")

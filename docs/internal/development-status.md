@@ -7,6 +7,62 @@ The maintainer manually tested and approved Smart-Guides and automatic
 wire contacts. The platform was not specified. The maintenance release
 retains project schema 6. Enclosure is planned for Alpha 7.
 
+## Phase 8.2.7 · Native review pending
+
+[Design and Simulation](../user-guide/enclosure.md) share port geometry.
+Design exposes fixed length or a calculated target length and shows
+automatic displacement. Simulation owns target frequency and passive
+radiator mass. Volumes display two decimals without rounding stored data.
+Combined shows front, side section and rear at one scale.
+
+Local validation covers five cabinet proportions at three window sizes
+in both macOS Cocoa themes, precision, file round trips and the existing
+tuning references. Maintainer acceptance is pending. The [interactive
+editor](enclosure.md#interactive-construction-after-alpha-7) and its
+Smart-Guides follow Alpha 7. Phase 8.3.1 has not started.
+
+## Phase 8.2.6 · Configuration
+
+The shared configuration form aligns parameter and numeric controls.
+Dimensional net volume subtracts known active contributions and records
+omissions. Direct volume stays independent. Balanced connections expose
+branch counts, validation state and optional nominal load. The main
+layout picker and maximize gestures serve both chart workspaces with
+separate preferences. Enclosure defaults to a 10 Hz to 1 kHz display.
+Local checks include factor pairs through 512 drivers, volume references,
+project history and a macOS Cocoa restart with isolated preferences.
+Manual acceptance remains open. Phase 8.3.1 has not started.
+
+## Phase 8.2.5 · Workspace foundation
+
+[Design and Simulation](../user-guide/enclosure.md) share one selected
+variant. Two separate layout preferences, scaled cabinet views, editable
+dimensions, [Quick Entry](../science/quick-entry.md), quantity and nominal
+wiring are available. Configurable empty axes reserve space for simulation.
+The [8.2.4 tuning equations](../science/enclosure-tuning.md) remain lossless
+estimates. No response curves or Resonances are available.
+Local checks include isolated macOS Cocoa windows, desktop and compact
+sizes, restart, the supplied 25-entry library and analytical checks.
+Physical validation and maintainer acceptance remain separate.
+
+The maintainer manually accepted the whole-library import timer correction
+for inclusion in Alpha 7. The acceptance platform was unspecified. No
+separate Alpha 6 maintenance release is planned.
+
+## Enclosure compatibility
+
+New variants use one internal volume. Older projects retain all volumes,
+individual identities, displacement overrides and mixed models for
+explicit repair. [Schema 7](../development/project-format.md#schema-7)
+stores an optional wiring choice. Measurement-only projects retain
+their existing format rules. [Classification](enclosure.md#assignment-rules)
+continues to protect electrical assignments. Direct net volume and
+dimensional inputs are retained separately. Keep the [input review](enclosure.md#simulation-input-review)
+open for scientific model definition.
+
+Full enclosure response, Crossover integration and merging remain planned. The [roadmap](roadmap.md#enclosure-after-publication)
+requires standalone simulation and optional Crossover integration for Alpha 7.
+
 ## Release evidence
 
 - [Alpha 5](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.5)

@@ -84,6 +84,8 @@ def _unit(absolute: bool) -> str:
 def calculate(state: State, demand: Demand) -> Output:
     """Worker boundary. No graphics, widgets, shared mutable caches or callbacks."""
     p = state.project
+    if p.electrical_problem(p.active_version.version_id):
+        return Output({}, {})
     owner = state.workspace()
     owner.direction = reference_axis(p)
     result = owner.refresh(p)
@@ -293,7 +295,7 @@ class Overlays:
         if not c.active:
             return
         if self.driver and not any(
-            d.driver_id == self.driver for d in s.project.drivers
+            d.driver_id == self.driver for d in s.project.electrical_drivers
         ):
             self.driver = None
         if not (s.reference or s.comparisons or self.jobs or c.maps.enabled):

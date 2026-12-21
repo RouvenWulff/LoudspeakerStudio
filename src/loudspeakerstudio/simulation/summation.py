@@ -243,6 +243,8 @@ def _sum(
     ):
         raise TypeError("Expected a frozenset of confirmed project driver UUIDs")
     angle = finite_scalar("angle_deg", angle_deg)
+    if problem := project.electrical_problem(version_id):
+        raise ValueError(problem)
     circuit = project.crossover_versions.get(version_id).circuit
     parts = [c for c in circuit.components if isinstance(c, DriverElement)]
     individuals: dict[UUID, AcousticResponse] = {}

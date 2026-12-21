@@ -119,7 +119,9 @@ class Preview:
         if kind is m.DriverElement and self.view.tool and self.view.session:
             driver = component_fields.proposal(self.view.session.project)
             name = (
-                driver_names(self.view.session.project)[driver.driver_id]
+                driver_names(self.view.session.project, electrical=True)[
+                    driver.driver_id
+                ]
                 if driver
                 else "Choose driver…"
             )

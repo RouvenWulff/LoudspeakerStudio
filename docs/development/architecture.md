@@ -56,14 +56,14 @@ native file dialogs, editor completion and the shared Save, Don’t Save or
 Cancel decision. Open and Open Recent validate a candidate before asking
 for replacement. If a nested Save overwrote that candidate, reload it
 before adoption. Replacing the project also replaces its reference model,
-even for files with the same project UUID. Refresh both workspaces and
+even for files with the same project UUID. Refresh the workspaces and
 compute results against the new inputs. Saving alone reuses cached results.
 The last project directory and recent paths use QSettings alongside the
 independent Show Min/Max preference.
 
 ### Workspace navigation and driver editing
 
-The main window keeps Crossover and Drivers mounted in a stack. They share
+The main window keeps Drivers, Enclosure and Crossover mounted in a stack. They share
 one `ProjectSession`. The current workspace, selected driver UUID, measurement
 tab and splitter positions belong to the UI. **View → Reset Workspace Layout**
 affects only the visible workspace. `ui.workspace_sizes.SplitPreference`
@@ -74,6 +74,63 @@ leaving Qt to enforce the current minima. Only handle movement and explicit
 reset write or remove these preferences. This covers Crossover width, all
 three Drivers columns and the Measurements plot/inventory split. The
 expanded properties height remains a separate logical-pixel preference.
+
+Enclosure keeps a single editor mounted beside either drawings or plots.
+Use separate `workspace/enclosureDesign` and `workspace/enclosureSimulation`
+weights, initially 1:3 with a minimum 296 logical pixels for configuration.
+Reserve `workspace/enclosureResonances`. Ignore obsolete three-pane and
+compact settings. The selector stays above a scrolling form. The shared `ParameterForm` measures captions across sections.
+The main toolbar's `LayoutPicker` targets the active `DiagramArea`.
+Both workspaces share maximize gestures, the grid, selection header and
+interactive axes. Enclosure defaults to 10–1000 Hz for display only. Store layout, divider proportions, per-principle types
+and position/type ranges under `enclosure/diagrams/`. Prepare response
+contributions by principle. A future total requires complex coherent
+summation before level conversion. The adapter has no acoustic data source.
+
+The Qt-independent rectangular model in `models.cabinet` supplies the
+projection and `models.volume` balance. In `ui.cabinet_drawing`,
+`CabinetDrawings` allocates a single scale in logical pixels per metre
+to the two elevations and the section. The shared `projection` maps
+outer and clear dimensions to each local rectangle, reversing the near
+side for the rear elevation. Individual views fit their own rectangle.
+Labels and double-click targets use the same painter transform.
+See [construction considerations](../internal/enclosure.md#interactive-construction-after-alpha-7).
+
+The UI previews a draft before
+committing it once, using NumericEdit and the shared gesture history.
+Drawing orientation and external versus internal entry are display options.
+The volume definition is project data. `models.volume.effective_volume`
+resolves one chamber in cubic metres. Manual resolution bypasses cabinet
+geometry entirely. First entry can copy a valid dimensional result.
+Known displacements contribute independently. Missing values contribute
+zero without changing their provenance. A result is usable when `valid` is true. `complete`
+means no missing information, even for an impossible geometry. Structured
+issues identify missing and invalid inputs independently.
+`models.ports` solves geometry and the coupled target equation with
+the volume before port subtraction. `models.volume.resolve_port` selects
+that dimensional solution or direct air volume. `models.tuning` resolves
+passive radiator modes and adopts valid tuning results. These [estimates](../science/enclosure-tuning.md)
+are independent of the Crossover response pipeline. `ui.tuning` reuses
+numeric draft gestures and rebuilds fields only on structural changes.
+Design exposes the same port editor behind a disclosure button. The mode
+selector, target input and radiator masses belong to Simulation. Target
+length and combined port displacement are outputs of the existing port
+resolver. They have no commit path. `ui.enclosure_form` formats litres
+for display only. Focused inputs keep their round-trip digits, and Quick
+Entry validates its original draft even when showing a rounded value.
+`models.enclosure_inputs` inventories active instance data without deriving
+T/S values or deciding whether a solver can run. `ChamberInputs.wiring`
+exposes active count, series length, parallel count, optional nominal
+ohms and state. A single driver is implicitly 1S × 1P. Empty, mixed or
+incompatible populations and unselected multi-driver wiring yield no
+combined rating. The chamber's
+[immutable data](project-format.md#schema-7) belongs to Project. The UI
+uses ordinary project history for content and selection-only navigation
+for active UUIDs. Library transfer creates a project copy and its first
+assignment in a single undo step. The existing library remains under Drivers.
+On a direct visit to Enclosure, Crossover can retain settled results while
+demand is inactive. Reuse requires unchanged scientific inputs, comparison
+state and plot bindings. Pending work still uses normal invalidation.
 
 `DriverColumns` uses the existing `workspace/drivers` key for both tabs.
 It translates the same three widths to one Project Drivers splitter or
@@ -376,15 +433,15 @@ independent of Enclosure and the active project. Isolate local SQLite
 access in `persistence`. Copy definitions and associated measurements into
 a project on selection. Preserve independent edits on either side.
 
-Use one cabinet geometry for editing, displacement, clearance checks,
-acoustic inputs and [construction plans](../internal/enclosure.md#construction-plans).
+When present, share geometry for editing, displacement, clearance checks
+and [construction plans](../internal/enclosure.md#construction-plans).
 
 Follow the [Enclosure requirements](../internal/enclosure.md). Keep driver parameters
 on project definitions, cabinet variants in the same project and optional
 extension settings on the associated driver and crossover version. Future
 persistence must reproduce these choices without relying on local plot
-preferences. Current [project schemas](project-format.md#schema-4) store
-no cabinet model.
+preferences. Only [development schema 7](project-format.md#schema-7) stores
+chamber definitions.
 
 Keep cabinet physics and [complex merging](../internal/enclosure.md#signal-path-and-validation)
 Qt-free. The application must resolve references and invalidate dependent
@@ -922,7 +979,16 @@ and all unselected measurements. Neither operation changes circuit data.
 
 `DriverDefinition()` creates an empty, valid definition with a generated
 `definition_id`. Manufacturer, model, classification and notes are optional
-text. Classification has no effect on driver behavior. Optional
+text. The domain predicate in models.drivers recognizes Passive Radiator
+ignoring case and redundant whitespace. Other classifications remain
+electrically eligible. Project snapshots derive assignment conflicts during
+reference validation. Commands reject newly incompatible references, while
+restoration preserves historical records for explicit repair. Check the
+original version before branch reduction, cache reuse or load preparation.
+The numerical solver sees only a circuit and resolved impedances and has
+no driver catalog. See [assignment rules](../internal/enclosure.md#assignment-rules).
+
+Optional
 `ThieleSmallParameters`, acoustic measurements and a single optional
 `ImpedanceMeasurement` can be supplied independently. DC resistance never
 stands in for measured impedance. Validity does not imply that a particular
@@ -959,7 +1025,12 @@ factors, volume, area, mass, compliance and force factor magnitude. Accept
 explicitly reported zero inductance or zero linear excursion as non-negative
 magnitudes distinct from unknown values. Reject any nonzero parameter that
 rounds to zero in storage. Check fields independently to preserve rounded
-specifications. No parameter is derived or reconciled.
+specifications. The model never reconciles them on load.
+Only [Quick Entry](../science/quick-entry.md) offers explicit adoption of
+derived suggestions. Its draft stays outside Project until confirmation.
+The session applies creation and assignment together for this path and
+library copies. Role checking precedes replacement. Project Drivers edits
+nominal rating, rated power, Xmech and displacement in the same SI record.
 
 ### Project driver instances
 
