@@ -151,7 +151,9 @@ def run[T](parent: QWidget, work: Callable[[Progress], T]) -> T:
     finally:
         timer.stop()
         worker.wait()
+        # Stop Qt’s delayed show before a nested import dialog defers deletion.
         progress.hide()
+        progress.reset()
         progress.deleteLater()
         window.setEnabled(True)
     if worker.error is not None:

@@ -384,3 +384,15 @@ def test_edit_during_staging(qtbot: QtBot, tmp_path: Path) -> None:
         warning.assert_called_once()
     assert db.load(db.entries()[0]).notes == "Concurrent" and not db.last_backup
     assert editor.dirty and editor.form.notes.toPlainText() == "Local draft"
+
+
+def test_completed_progress_stops_delayed_show(qtbot: QtBot, tmp_path: Path) -> None:
+    parent = DriverLibrary(Library(tmp_path / "db"), LIGHT)
+    qtbot.addWidget(parent)
+    parent.show()
+    ui.run(parent, lambda report: None)
+    # A nested ImportMode.exec() can defer deleteLater past Qt's show timer.
+    for dialog in parent.findChildren(QProgressDialog):
+        assert not dialog.isVisible()
+        assert not any(timer.isActive() for timer in dialog.findChildren(QTimer))
+    assert parent.isEnabled()
