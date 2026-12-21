@@ -1,4 +1,4 @@
-; The Ready page keeps Inno's default Install button and validation sequence.
+{ The Ready page keeps Inno's default Install button and validation sequence. }
 var
   Destination: TNewEdit;
   DesktopCheck, LaunchCheck: TNewCheckBox;

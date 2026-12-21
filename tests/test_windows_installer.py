@@ -198,6 +198,8 @@ def test_wizard_controls_and_silent_policy() -> None:
     )
     assert "Flags: postinstall nowait skipifsilent; Check: LaunchAfterInstall" in SCRIPT
     wizard = (TOOLS / "wizard.iss").read_text()
+    # This file is included inside [Code], where comments must use Pascal syntax.
+    assert not re.search(r"^[ \t]*;", wizard, re.MULTILINE)
     for part in (
         "Result := PageID = wpSelectTasks;",
         "Destination.Text := WizardDirValue;",
