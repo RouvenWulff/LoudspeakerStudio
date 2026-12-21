@@ -26,10 +26,6 @@ GEOMETRY = (
     NumericField("distance_m", "Distance", "m"),
 )
 TECHNICAL = (NOMINAL, *PARAMETERS[:-1], *LIMITS)
-OVERVIEW = tuple(
-    next(f for f in PARAMETERS if f.label == label)
-    for label in ("Fs", "Qts", "Vas", "Sd", "Re", "Le", "Mms", "Xmax")
-)
 
 
 def value(driver: DriverDefinition, field: NumericField) -> str:

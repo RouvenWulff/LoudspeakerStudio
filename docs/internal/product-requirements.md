@@ -145,9 +145,11 @@ the same data.
 ### User Driver Library
 
 The [Driver Library](../user-guide/driver-library.md) starts empty. Maintain
-it offline, independently of any project. Under Drivers, give Project Drivers
-three columns and Driver Library two columns. Retain the selection, filters
-and scroll state of each view. Resolve outstanding edits explicitly.
+it offline, independently of any project. Keep the two Drivers tabs distinct.
+Use adjustable Driver Library, Driver Properties and Measurements columns.
+Stack properties and measurements when space is limited. Retain the selection,
+filters, draft and scroll state of each view. Confirm direct Discard with
+Cancel as the default. Keep the single navigation prompt for pending edits.
 
 - Create, edit, duplicate and delete entries with explicit save and deletion
   controls. Search, filter and sort the collection. Exclude favorites.
@@ -161,11 +163,12 @@ and scroll state of each view. Resolve outstanding edits explicitly.
   Preserve existing textual references. Open either resource only on request.
 - Show outer and cutout diameter, mounting depth, flange thickness and
   displacement. Preserve previous mounting-hole details on disk. Keep the
-  dimensional drawing illustrative.
-- Show acoustic response and impedance with separate provenance in Overview
-  and Measurements. Retain the last acoustic plane while editing impedance.
-  Support searchable, independent selection of a second driver for direct
-  comparison. Enclosure comparison remains future work.
+  drawing geometry fixed as inputs change.
+- Show both plots with separate provenance beside the property editor.
+  Retain the last acoustic plane while editing impedance. Compare across
+  the two detail columns with an independent searchable second driver,
+  adjustable plot heights, per-plot condition messages and an optional
+  parameter table. Enclosure comparison remains future work.
 - Use [local SQLite and versioned exchange files](../development/driver-library.md).
   Import and export individual drivers or the entire library. Keep existing
   entries on import. Do not ship data, scrape websites or require a network.

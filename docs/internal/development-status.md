@@ -31,9 +31,12 @@ and 7.9-B2 [schematic updates](../development/architecture.md) passed
 manual acceptance. Preserve both changes and their tests. Phases 7.9-B3
 through B8 are postponed. Detailed evidence stays in the research archive.
 
-The maintainer accepted the 8.1 technical foundation. The local 8.1.1
-[Driver Library](../user-guide/driver-library.md) refinements await final
-functional and visual acceptance. Use Drivers for both tabs. Review the
+The maintainer accepted the 8.1 technical foundation. The local
+[Driver Library](../user-guide/driver-library.md) refinements in 8.1.1
+and 8.1.2 await functional and visual acceptance. Check the three columns,
+compact fallback, independent comparison messages, fixed illustration
+and discard confirmation using the [checklist](../user-guide/driver-library.md#manual-acceptance).
+Review the
 [SQLite upgrade and PDF exchange](../development/driver-library.md) and
 [project overwrite warning](../development/project-format.md#schema-6).
 The public Alpha 4 build and application version are unchanged. The installer

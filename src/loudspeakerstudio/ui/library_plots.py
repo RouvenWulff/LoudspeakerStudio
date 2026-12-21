@@ -1,11 +1,12 @@
 """Native response views of original, uncorrected library measurements."""
 
-from PySide6.QtCore import QSignalBlocker
+from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import (
     QAbstractItemView,
-    QGridLayout,
     QHBoxLayout,
     QHeaderView,
+    QPushButton,
+    QSplitter,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -14,15 +15,15 @@ from PySide6.QtWidgets import (
 
 from loudspeakerstudio.application.library_fields import (
     MECHANICAL,
-    OVERVIEW,
     TECHNICAL,
     value,
 )
+from loudspeakerstudio.application.measurement_conditions import conditions
 from loudspeakerstudio.application.measurement_target import Group, Measurement
 from loudspeakerstudio.models import DriverDefinition
 from loudspeakerstudio.persistence.library import Entry, Library
 
-from .appearance import Theme, symbol, title_font
+from .appearance import HANDLE_WIDTH, Theme, symbol
 from .curve_styles import driver
 from .library_form import combo, label
 from .library_search import DriverSearch
@@ -34,82 +35,6 @@ def title(d: DriverDefinition) -> str:
     return " ".join(filter(None, (d.manufacturer, d.model))).strip() or "Unnamed driver"
 
 
-class Overview(QWidget):
-    def __init__(self) -> None:
-        super().__init__()
-        body = QVBoxLayout(self)
-        grid = QGridLayout()
-        body.setSpacing(3)
-        body.setContentsMargins(8, 3, 8, 4)
-        header = QHBoxLayout()
-        body.addLayout(header)
-        header.addWidget(label("Thiele-Small Parameters", "driverSection"), 1)
-        body.addLayout(grid)
-        self.values = []
-        for i, field in enumerate(OVERVIEW):
-            row, col = divmod(i, 4)
-            grid.addWidget(label(field.label, "driverUnit"), row * 2, col)
-            item = label()
-            item.setFont(title_font())
-            self.values.append(item)
-            grid.addWidget(item, row * 2 + 1, col)
-        self.plane = combo("Response plane", [])
-        self.plane.currentIndexChanged.connect(self._display)
-        header.addWidget(self.plane, 1)
-        self.plot = MeasurementDiagram("Frequency Response", "dB SPL", (60, 110, 5))
-        self.impedance = MeasurementDiagram("Impedance", "Ω", (0, 40, 5))
-        self.plot.inspection.link(self.impedance.inspection)
-        self.info = Provenance()
-        self.load_info = Provenance()
-        for diagram, info in ((self.plot, self.info), (self.impedance, self.load_info)):
-            diagram.plot.setMinimumHeight(78)
-            body.addWidget(diagram, 1)
-            body.addWidget(info)
-        self.groups: dict[Group, dict[int, Measurement]] = {}
-
-    def show_driver(self, d: DriverDefinition) -> None:
-        for field, item in zip(OVERVIEW, self.values, strict=True):
-            item.setText(value(d, field))
-        self.driver = d
-        self.groups = {}
-        for i, r in enumerate(d.acoustic_measurements):
-            key = next(
-                g
-                for g in (Group.HORIZONTAL, Group.VERTICAL, Group.UNKNOWN)
-                if g.plane == r.plane
-            )
-            self.groups.setdefault(key, {})[i] = r
-        with QSignalBlocker(self.plane):
-            previous = self.plane.currentText()
-            self.plane.clear()
-            self.plane.addItems(
-                [
-                    g.value
-                    for g in (Group.HORIZONTAL, Group.VERTICAL, Group.UNKNOWN)
-                    if g in self.groups
-                ]
-            )
-            self.plane.setCurrentText(previous)
-            self.plane.setVisible(len(self.groups) > 1)
-        self._display()
-        self.impedance.display(
-            Group.IMPEDANCE,
-            {-1: d.impedance_measurement} if d.impedance_measurement else {},
-            frozenset(),
-        )
-        self.load_info.show_source(d, Group.IMPEDANCE)
-
-    def _display(self) -> None:
-        group = (
-            Group(self.plane.currentText())
-            if self.plane.currentText()
-            else Group.HORIZONTAL
-        )
-        records = self.groups.get(group, {})
-        self.plot.display(group, records, frozenset())
-        self.info.show_source(self.driver, group)
-
-
 class Comparison(QWidget):
     """Match only explicitly measured angles on the same plane."""
 
@@ -117,6 +42,8 @@ class Comparison(QWidget):
         super().__init__()
         self.store = store
         body = QVBoxLayout(self)
+        body.setContentsMargins(6, 3, 6, 3)
+        body.setSpacing(3)
         controls = QHBoxLayout()
         body.addLayout(controls)
         controls.addWidget(label("Compare with"))
@@ -124,19 +51,37 @@ class Comparison(QWidget):
         self.angle = combo("Measured direction", [])
         controls.addWidget(self.other, 2)
         controls.addWidget(self.angle, 1)
-        self.legend = [label(), label()]
-        for item in self.legend:
-            item.setWordWrap(True)
-            item.setFont(title_font())
-            body.addWidget(item)
-        self.info = label("", "driverHint")
-        self.info.setWordWrap(True)
+        self.parameters = QPushButton("Parameters")
+        self.parameters.setCheckable(True)
+        self.parameters.toggled.connect(self._view)
+        controls.addWidget(self.parameters)
+        self.info = Provenance()
         body.addWidget(self.info)
         self.response = MeasurementDiagram("Frequency Response", "dB SPL", (60, 110, 5))
         self.impedance = MeasurementDiagram("Impedance", "Ω", (0, 40, 5))
-        for plot in (self.response, self.impedance):
-            plot.setMinimumHeight(232)
-        body.addWidget(self.response)
+        self.response.inspection.link(self.impedance.inspection)
+        self.splitter = QSplitter(Qt.Orientation.Vertical)
+        self.splitter.setHandleWidth(HANDLE_WIDTH)
+        self.splitter.setChildrenCollapsible(False)
+        body.addWidget(self.splitter, 1)
+        self.legend = [Provenance(), Provenance()]
+        self.load_labels = [Provenance(), Provenance()]
+        self.notices = [Provenance(), Provenance()]
+        for plot, labels, notice in (
+            (self.response, self.legend, self.notices[0]),
+            (self.impedance, self.load_labels, self.notices[1]),
+        ):
+            panel = QWidget()
+            layout = QVBoxLayout(panel)
+            layout.setContentsMargins(0, 0, 0, 0)
+            layout.setSpacing(1)
+            plot.plot.setMinimumHeight(78)
+            layout.addWidget(plot, 1)
+            for item in labels:
+                layout.addWidget(item)
+            layout.addWidget(notice)
+            self.splitter.addWidget(panel)
+        self.splitter.setSizes([500, 500])
         self.table = QTableWidget(0, 3)
         self.table.setHorizontalHeaderLabels(["Parameter", "A", "B"])
         self.table.horizontalHeader().setSectionResizeMode(
@@ -146,16 +91,21 @@ class Comparison(QWidget):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.setShowGrid(False)
         self.table.setAlternatingRowColors(True)
-        body.addWidget(self.table)
-        self.load_labels = [label(), label()]
-        for item in self.load_labels:
-            item.setWordWrap(True)
-            item.setFont(title_font())
-            body.addWidget(item)
-        body.addWidget(self.impedance)
+        body.addWidget(self.table, 1)
         self.angle.currentIndexChanged.connect(self._draw)
         self.other.chosen.connect(self._load)
         self.pair: list[DriverDefinition] = []
+        self.first: DriverDefinition
+        self.message = ""
+        self.loaded: Entry | None = None
+        self.entries: list[Entry] = []
+
+    def _view(self) -> None:
+        table = self.parameters.isChecked()
+        self.angle.setVisible(bool(self.pair) and not table)
+        self.parameters.setEnabled(bool(self.pair))
+        self.splitter.setVisible(bool(self.pair) and not table)
+        self.table.setVisible(bool(self.pair) and table)
 
     def apply_theme(self, theme: Theme) -> None:
         self.other.show_choices.setIcon(symbol("down", theme))
@@ -165,7 +115,15 @@ class Comparison(QWidget):
         for plot in (self.response, self.impedance):
             plot.apply_theme(theme)
 
-    def bind(self, d: DriverDefinition, entries: list[Entry]) -> None:
+    def bind(
+        self, d: DriverDefinition, entries: list[Entry], message: str = ""
+    ) -> None:
+        if self.entries is not entries:
+            self.entries = entries
+            self.loaded = None
+        elif self.pair and self.first == d and self.message == message:
+            return
+        self.message = message
         self.first = d
         self.other.bind(entries, d.definition_id)
         self._load()
@@ -174,33 +132,27 @@ class Comparison(QWidget):
         from loudspeakerstudio.persistence import PersistenceError
 
         choice = self.other.selected
-        self.pair = []
-        for w in (
-            *self.legend,
-            *self.load_labels,
-            self.table,
-            self.response,
-            self.impedance,
-            self.angle,
-        ):
-            w.hide()
         if choice is None:
-            self.info.setText("Add a second library driver to compare.")
+            self.pair = []
+            self.info.describe("Add a second library driver to compare.")
+            self._view()
             return
         try:
-            self.pair = [self.first, self.store.load(choice)]
+            second = (
+                self.pair[1]
+                if self.loaded == choice and self.pair
+                else self.store.load(choice)
+            )
         except PersistenceError as exc:
-            self.info.setText(str(exc))
+            self.pair = []
+            self.info.describe(str(exc))
+            self._view()
             return
-        for w in (
-            *self.legend,
-            *self.load_labels,
-            self.table,
-            self.response,
-            self.impedance,
-            self.angle,
-        ):
-            w.show()
+        self.loaded = choice
+        self.pair = [self.first, second]
+        self.info.describe(self.message)
+        self._view()
+        previous = self.angle.currentText()
         self.maps = [
             {
                 (m.plane, m.angle_deg): m
@@ -219,6 +171,9 @@ class Comparison(QWidget):
                 [f"{plane.value} · {angle:g}°" for plane, angle in self.axes]
                 or ["No common axis"]
             )
+            self.angle.setCurrentText(previous)
+        self.names = self._names()
+        self.table.setHorizontalHeaderLabels(["Parameter", *self.names.values()])
         rows = (*TECHNICAL, *MECHANICAL)
         self.table.setRowCount(len(rows))
         for row, field in enumerate(rows):
@@ -227,60 +182,72 @@ class Comparison(QWidget):
             ):
                 self.table.setItem(row, col, QTableWidgetItem(text))
         self.table.resizeRowsToContents()
-        self.table.setFixedHeight(
-            self.table.verticalHeader().length()
-            + self.table.horizontalHeader().height()
-            + 6
-        )
         self._draw()
+        self._display(
+            self.impedance,
+            Group.IMPEDANCE,
+            {
+                i: d.impedance_measurement
+                for i, d in enumerate(self.pair)
+                if d.impedance_measurement is not None
+            },
+            self.load_labels,
+            self.notices[1],
+        )
 
     def _draw(self) -> None:
-        if len(self.pair) != 2:
+        if not self.pair:
             return
+        key = self.axes[self.angle.currentIndex()] if self.axes else None
+        self._display(
+            self.response,
+            Group(key[0].value.title()) if key else Group.HORIZONTAL,
+            {i: records[key] for i, records in enumerate(self.maps)} if key else {},
+            self.legend,
+            self.notices[0],
+        )
+
+    def _names(self) -> dict[int, str]:
         names = {
             i: f"{'AB'[i]} · {self.other.names.get(d.definition_id, title(d))}"
             for i, d in enumerate(self.pair)
         }
-        acoustic: dict[int, Measurement] = {}
-        impedance: dict[int, Measurement] = {}
-        key = self.axes[self.angle.currentIndex()] if self.axes else None
+        primary = next(
+            (e for e in self.entries if e.id == self.first.definition_id), None
+        )
+        if primary and primary.title != title(self.first):
+            names[0] = f"A · {title(self.first)}"
+        return names
+
+    def _display(
+        self,
+        plot: MeasurementDiagram,
+        group: Group,
+        records: dict[int, Measurement],
+        labels: list[Provenance],
+        notice: Provenance,
+    ) -> None:
+        names = self.names
         for i, d in enumerate(self.pair):
-            notes = []
-            if key:
-                a = self.maps[i][key]
-                acoustic[i] = a
-                if a.metadata and a.metadata.reference:
-                    notes.append(a.metadata.reference)
-                notes.append(f"{a.frequency_hz[0]:g}–{a.frequency_hz[-1]:g} Hz")
-                if source := provenance(d, Group(key[0].value.title())):
-                    notes.append(source)
-            if d.impedance_measurement is not None:
-                z = d.impedance_measurement
-                impedance[i] = z
-                load = f"{z.frequency_hz[0]:g}–{z.frequency_hz[-1]:g} Hz"
-                self.load_labels[i].setText(
-                    " · ".join(
-                        filter(None, (names[i], load, provenance(d, Group.IMPEDANCE)))
-                    )
+            parts = [names[i]]
+            if record := records.get(i):
+                parts.append(provenance(d, group, record) or "Origin unknown")
+                if record.metadata and record.metadata.reference:
+                    parts.append(record.metadata.reference)
+                parts.append(
+                    f"{record.frequency_hz[0]:g}–{record.frequency_hz[-1]:g} Hz"
                 )
             else:
-                self.load_labels[i].setText(names[i] + " · No impedance")
-                notes.append("No impedance")
-                # A nominal impedance alone never supplies a response.
-            self.legend[i].setText(" · ".join([names[i], *notes]))
-        for plot, group, records in (
-            (
-                self.response,
-                Group(key[0].value.title()) if key else Group.HORIZONTAL,
-                acoustic,
-            ),
-            (self.impedance, Group.IMPEDANCE, impedance),
-        ):
-            plot.comparison = names
-            plot.display(group, records, frozenset())
-        self.info.setText(
-            ("" if key else "No common measured angle. ")
-            + "Original samples only. Compare shared ranges and check "
-            "reference levels, distance, axis and setup. "
-            "Conditions may differ or be unknown."
-        )
+                parts.append(
+                    "No impedance"
+                    if group is Group.IMPEDANCE
+                    else "No common measured angle"
+                )
+            labels[i].describe(" · ".join(parts))
+        if len(records) == 2:
+            a, b = (conditions(d, group, records[i]) for i, d in enumerate(self.pair))
+            notice.describe(*a.compare(b))
+        else:
+            notice.describe("")
+        plot.comparison = names
+        plot.display(group, records, frozenset())

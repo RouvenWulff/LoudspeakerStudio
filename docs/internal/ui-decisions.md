@@ -1,7 +1,9 @@
 # Interface decisions
 
-- **Phase 8.1.1.** Use native [Drivers sub-tabs](ui-design-guidelines.md#driver-library).
-  Retain three columns for Project Drivers and two for Driver Library.
+- **Phase 8.1.2.** Keep the [Drivers sub-tabs](ui-design-guidelines.md#driver-library).
+  The Library now shares the three-column structure of Project Drivers.
+  Stack the editors at narrow widths. Compare spans both detail columns.
+  Confirm direct Discard and keep the drawing geometry independent of edits.
   V6 remains a reference for grouping. Use the nine approved SVGs as
   photograph fallbacks, a compact dimensional drawing, two simultaneous
   measurement plots, searchable comparison and explicit PDF and URL actions.

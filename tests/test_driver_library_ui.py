@@ -72,7 +72,7 @@ def test_assets_and_rasters(
     c.show()
     assert c.list.count() == 0 and c.empty.isVisible() and not c.add.isVisible()
     c.buttons["new"].click()
-    assert c.tabs.currentIndex() == 1
+    assert c.tabs.currentIndex() == 0
     for name in ICONS:
         c.form.category.setCurrentText(name or "Unclassified")
         assert not c.image.icon().isNull()
@@ -186,7 +186,7 @@ def test_local_measurement_session(qtbot: QtBot, tmp_path: Path) -> None:
     c = DriverLibrary(db, DARK)
     qtbot.addWidget(c)
     c.show()
-    c.tabs.setCurrentIndex(3)
+    assert c.measurements.isVisible()
     assert not c.form.toggle.isChecked()
     c.form.toggle.click()
     c.form.setups[0].setCurrentText(Setup.ENCLOSURE)
@@ -216,6 +216,17 @@ def test_local_measurement_session(qtbot: QtBot, tmp_path: Path) -> None:
         rec.metadata and rec.metadata.origin and rec.metadata.origin.content == SAMPLE
     )
     assert rec.metadata.distance_m is None
+    page = c.measurements.pages[0]
+    c.measurements._menu(page)
+    remove = next(
+        a for a in page.menu.actions() if a.text() == "Remove All Measurements"
+    )
+    with patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes):
+        remove.trigger()
+    assert c.dirty and not c.draft.acoustic_measurements
+    assert not list(c.measurements.response.samples())
+    assert c.save() and file.read_bytes() == SAMPLE
+    assert not db.load(db.entries()[0]).acoustic_measurements
 
 
 def test_navigation_and_independence(qtbot: QtBot, tmp_path: Path) -> None:
@@ -237,10 +248,10 @@ def test_navigation_and_independence(qtbot: QtBot, tmp_path: Path) -> None:
         assert c and c.list.count() == 1
         c.search.setText("d")
         c.search.clear()
-        c.tabs.setCurrentIndex(2)
+        c.tabs.setCurrentIndex(1)
         w.driver_tabs.setCurrentIndex(0)
         w.drivers.from_library.click()
-        assert w.pages.currentWidget() is c and c.tabs.currentIndex() == 2
+        assert w.pages.currentWidget() is c and c.tabs.currentIndex() == 1
         solve.assert_not_called()
     assert s.project is before and s.modified
     c.form.category.setCurrentText("Tweeter")
@@ -275,7 +286,7 @@ def test_comparison_original_samples(qtbot: QtBot, tmp_path: Path) -> None:
     c = DriverLibrary(db, LIGHT)
     qtbot.addWidget(c)
     c.show()
-    c.tabs.setCurrentIndex(4)
+    c.tabs.setCurrentIndex(2)
     cmp = c.compare
     assert len(cmp.pair) == 2
     assert cmp.angle.count() > 0

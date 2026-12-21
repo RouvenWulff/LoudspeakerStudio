@@ -202,17 +202,23 @@ The native Drivers and Crossover workspaces determine type, colors, spacing,
 controls, focus, scrolling and diagram behavior. Phase 8.1.1 supersedes V6
 for navigation. Place **Project Drivers** and **Driver Library** directly
 below the main navigation in Drivers. Keep three columns in Project Drivers.
-Use the two-column collection and detail hierarchy in the Library. Retain
-view state on navigation and offer Save, Discard and Cancel for drafts.
+In the Library use **Driver Library**, **Driver Properties** and
+**Measurements** with adjustable widths starting near 22%, 35% and 43%.
+Stack the last two in a scrollable area at narrow widths. Retain view state
+on navigation and offer Save, Discard and Cancel for drafts. Confirm direct
+Discard separately with Cancel as the default.
 
 Keep collection actions, search, filters and sorting on the left. Omit
-favorites. Show the selected photo or classification icon above Overview,
-General & TSP, Mechanical, Measurements and Compare on the right. Keep Source
-expanded with one optional PDF and a separate URL. Allow Notes and Measurement
-Details to collapse. Show the five mechanical fields and an illustrative
-front and side view. Stack both measurement diagrams with compact provenance.
-Search for a comparison driver independently of the collection selection.
-Use the shared thumbnails and explicit A/B colors.
+favorites and counts. Place the photo or classification icon and library
+actions above General & TSP, Mechanical and Compare. Keep Source expanded
+with one optional PDF and a separate URL. Allow Notes and Measurement
+Details to collapse. Show five mechanical fields and a fixed illustration
+whose labels use the field names. Stack the two views where necessary.
+
+Keep both measurement diagrams above the inventory. Compare spans both
+detail columns. Use independent search with thumbnails, consistent A/B
+colors, per-plot provenance and compact messages with details on hover.
+Let the user resize the plots and toggle the parameter table.
 
 ### Drivers workspace
 

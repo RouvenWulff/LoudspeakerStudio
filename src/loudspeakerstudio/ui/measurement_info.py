@@ -6,29 +6,31 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import QLabel, QSizePolicy
 
+from loudspeakerstudio.application.measurement_conditions import details
 from loudspeakerstudio.application.measurement_target import Group, Measurement
 from loudspeakerstudio.models import DriverDefinition
-from loudspeakerstudio.models.specifications import MeasurementDetails, Setup, Source
+from loudspeakerstudio.models.specifications import Setup, Source
 
 
-def provenance(driver: DriverDefinition, group: Group) -> str:
-    spec = driver.specifications
-    records: list[Measurement]
-    if group == Group.IMPEDANCE:
-        details = spec.impedance
-        records = [driver.impedance_measurement] if driver.impedance_measurement else []
-    else:
-        details = {
-            Group.HORIZONTAL: spec.horizontal,
-            Group.VERTICAL: spec.vertical,
-        }.get(group, MeasurementDetails())
-        records = [m for m in driver.acoustic_measurements if m.plane == group.plane]
+def provenance(
+    driver: DriverDefinition, group: Group, selected: Measurement | None = None
+) -> str:
+    data = details(driver, group)
+    records: list[Measurement] = []
+    if group != Group.IMPEDANCE:
+        records = (
+            [selected]
+            if selected
+            else [m for m in driver.acoustic_measurements if m.plane == group.plane]
+        )
     values = []
-    if details.setup != Setup.UNKNOWN:
-        values.append(details.setup.value)
-    if details.source != Source.UNKNOWN:
-        values.append(details.source.value)
-    distance = details.distance_m
+    if data.setup != Setup.UNKNOWN:
+        values.append(data.setup.value)
+    if data.source != Source.UNKNOWN:
+        values.append(data.source.value)
+    if group == Group.IMPEDANCE:
+        return " · ".join(values)
+    distance = data.distance_m
     if records:
         distances = {r.metadata.distance_m if r.metadata else None for r in records}
         if len(distances) == 1 and None not in distances:
@@ -43,8 +45,8 @@ def provenance(driver: DriverDefinition, group: Group) -> str:
             distance = None
     if distance is not None:
         values.append(f"{distance:g} m")
-    if details.axis:
-        values.append(details.axis)
+    if data.axis:
+        values.append(data.axis)
     return " · ".join(values)
 
 
@@ -58,8 +60,11 @@ class Provenance(QLabel):
         self.hide()
 
     def show_source(self, d: DriverDefinition, group: Group) -> None:
-        self.full = provenance(d, group)
-        self.setToolTip(escape(self.full))
+        self.describe(provenance(d, group))
+
+    def describe(self, text: str, explanation: str = "") -> None:
+        self.full = text
+        self.setToolTip(escape(text + ("\n" + explanation if explanation else "")))
         self.setVisible(bool(self.full))
         self._elide()
 

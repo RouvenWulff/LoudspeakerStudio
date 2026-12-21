@@ -297,14 +297,18 @@ publication, replacement, menus, pixels and repeated layout changes.
 ### Personal Driver Library
 
 Drivers uses one native tab bar over the existing page stack. Project Drivers
-retains its three-column splitter. The two-column [Library view](../user-guide/driver-library.md)
+retains its three-column splitter. The [Library view](../user-guide/driver-library.md)
 and its SQLite store are created on first request and reused. Its filters,
 selection, scroll positions and draft are independent of project history.
 The shared `DriverMeasurements` editor uses a private single-driver session
 for Library imports. Both measurement diagrams stay visible. A change to the
 impedance inventory preserves the last acoustic plane and its provenance.
-The Overview uses the same plot classes. Compare searches the in-memory
-index and loads the selected UUID only when the user confirms a new choice.
+The Library splits the list from a second splitter containing properties
+and measurements. This splitter turns vertical on narrow windows. Only
+the inventory and details scroll inside Measurements. Compare hides the
+measurement column and fills the available width with two resizable plots
+or the parameter table. It searches the in-memory index and reuses the
+selected second definition until the selection or collection changes.
 These views draw original samples without subscribing to simulation updates.
 
 `models.specifications` extends immutable driver definitions. Display units

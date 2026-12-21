@@ -35,10 +35,13 @@ indicator delay separate from input handling. Postpone 7.9-B3 through B8.
 
 The maintainer accepted the local 8.1 technical foundation. Phase 8.1.1
 integrates the personal [Driver Library](../user-guide/driver-library.md)
-under Drivers. Follow the [acceptance checklist](../user-guide/driver-library.md#manual-acceptance)
+under Drivers. Local Phase 8.1.2 combines properties and measurements in
+three adjustable columns and stacks the last two at narrow widths. Verify
+Compare across both columns, condition tooltips, fixed mechanical geometry
+and safe cancellation of Discard. Follow the [acceptance checklist](../user-guide/driver-library.md#manual-acceptance)
 with isolated files. First access to a version-1 collection creates a
 verified backup before migration. Use Save As for legacy projects.
-Preserve separate change sets for B1/B2, 8.1 and the 8.1.1 refinements.
+Preserve separate change sets for B1/B2, 8.1, 8.1.1 and 8.1.2.
 Final functional and visual acceptance and any commit or distribution
 authority remain outstanding. The approved [Windows distribution milestone](roadmap.md#approved-sequence)
 follows acceptance and precedes Enclosure 8.2.

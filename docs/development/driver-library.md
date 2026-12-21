@@ -125,10 +125,9 @@ Dimensions in metres and displacement in cubic metres are optional.
 The five visible fields cover outer and cutout diameter, mounting depth,
 flange thickness and displacement. Preserve legacy `bolt_circle_m`, `holes`
 and `hole_m` in definitions and transfers. Exclude them from editing and
-comparison. The circular reference sketch uses equal axis scales with
-limited proportions to protect label space. Default basket, cone, surround
-and magnet shapes carry no engineering meaning. Displayed dimensions use
-the current inputs. Missing dimensions stay blank or show a dash. Never
+comparison. The reference sketch uses fixed proportions and equal axis
+scales. Available width determines whether the two views stack. Inputs
+only supply the four dimension labels, with a dash for missing values. Never
 derive clearances, volume, manufacturing dimensions or CNC paths from it.
 The fields support preparing conventional driver data for future cabinet
 work. A future model must define its required subset, losses, drive conditions,
@@ -142,3 +141,13 @@ down. A standard baffle label implies no dimensions. These annotations do
 not set recording calibration, time reference, phase, level, target distance,
 symmetry or diffraction. Comparison overlays common measured directions on
 each original frequency grid. It neither aligns reference levels nor fills gaps.
+
+`application.measurement_conditions` describes each plotted pair separately.
+Compare source, setup and any declared record reference. For acoustics,
+use the selected plane and angle, distance, axis and documented baffle
+geometry. Report a conflict between record and dataset distances. Treat
+missing custom baffle geometry as incomplete. Ignore acoustic geometry,
+microphone axis and distance for impedance. Never infer conditions from
+filenames or free-form notes. Known differences take precedence over gaps
+and the tooltip lists both. No pair means no warning. Matching descriptions
+do not establish scientific equivalence.

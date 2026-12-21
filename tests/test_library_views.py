@@ -57,7 +57,7 @@ def test_driver_tabs(qtbot: QtBot, tmp_path: Path) -> None:
     w.drivers.from_library.click()
     assert tabs.currentIndex() == 1 and w.library is c
     assert c.entry == old and c.search.text() == "test"
-    assert c.tabs.currentIndex() == 1 and bar.value() == value > 0
+    assert c.tabs.currentIndex() == 0 and bar.value() == value > 0
     QTest.keyClicks(c.form.lines["remarks"], "Draft")
     with patch.object(
         QMessageBox, "question", return_value=QMessageBox.StandardButton.Cancel
@@ -67,9 +67,19 @@ def test_driver_tabs(qtbot: QtBot, tmp_path: Path) -> None:
     assert c.form.lines["remarks"].text() == "Draft"
     assert old and not db.load(old).specifications.remarks
     with patch.object(
-        QMessageBox, "question", return_value=QMessageBox.StandardButton.Discard
+        QMessageBox, "question", return_value=QMessageBox.StandardButton.Cancel
+    ) as prompt:
+        assert not w.close()
+        prompt.assert_called_once()
+    assert w.isVisible() and c.dirty and c.form.lines["remarks"].text() == "Draft"
+    with (
+        patch.object(
+            QMessageBox, "question", return_value=QMessageBox.StandardButton.Discard
+        ) as prompt,
+        patch.object(QMessageBox, "exec", side_effect=AssertionError),
     ):
         tabs.setCurrentIndex(0)
+        prompt.assert_called_once()
     assert w.drivers.isVisible() and not w.session.modified
     tabs.setCurrentIndex(1)
     w.workspace.click()
@@ -101,38 +111,45 @@ def test_both_diagrams_and_dimensions(
     c = DriverLibrary(db, theme)
     qtbot.addWidget(c)
     c.show()
-    o = c.overview
-    assert o.plot.isVisible() and o.impedance.isVisible()
-    assert "Left" in o.info.full and "1 m" in o.info.full
-    o.plane.setCurrentIndex(1)
-    assert o.info.full == "Own Measurement · Above"
-    assert o.load_info.full == "Free Air · Manufacturer Data"
-    c.tabs.setCurrentIndex(3)
     m = c.measurements
+    assert m.response.isVisible() and m.impedance.isVisible()
+    assert "Left" in m.provenance[0].full and "1 m" in m.provenance[0].full
+    vertical = "Own Measurement · Above"
+    electrical = "Free Air · Manufacturer Data"
     assert not c.form.toggle.isChecked()
     for i in (0, 1, 2):
         m.tabs.setCurrentIndex(i)
         assert m.response.isVisible() and m.impedance.isVisible()
         assert len(list(m.response.samples())) == len(list(m.impedance.samples())) == 1
-        assert m.provenance[1].full == o.load_info.full
+        assert m.provenance[1].full == electrical
         if i:
-            assert m.provenance[0].full == o.info.full
+            assert m.provenance[0].full == vertical
     c.form.toggle.click()
     c.form.setups[2].setCurrentText(Setup.ENCLOSURE.value)
     assert "Enclosure" in m.provenance[1].full
-    assert m.provenance[0].full == o.info.full
-    c.tabs.setCurrentIndex(2)
+    assert m.provenance[0].full == vertical
+    c.tabs.setCurrentIndex(1)
     drawing = c.findChild(Drawing)
     assert drawing
     for width, height in ((820, 600), (1440, 900), (1920, 1080)):
         c.resize(width, height)
         QApplication.processEvents()
-        assert drawing.proportions() == pytest.approx((0.85, 0.45, 0.035))
-        assert not drawing.grab().isNull()
+        assert drawing.isVisible() and not drawing.grab().isNull()
+        assert drawing.annotation(0) == "Outer diameter  200 mm"
+        assert drawing.annotation(1) == "Cutout diameter  170 mm"
+        assert drawing.annotation(2) == "Mounting depth  90 mm"
+        assert drawing.annotation(3) == "Flange thickness  7 mm"
+        with patch.object(drawing, "annotation", return_value=""):
+            before = drawing.grab().toImage()
+            for field in ("diameter_m", "cutout_m", "depth_m", "flange_m"):
+                line = drawing.lines[field]
+                original = line.text()
+                for text in ("", "1", "273.325"):
+                    line.setText(text)
+                    assert drawing.grab().toImage() == before
+                line.setText(original)
     drawing.lines["diameter_m"].clear()
-    assert drawing.proportions() == (0.86, 0.42, 0.035)
-    drawing.lines["diameter_m"].setText("1")
-    assert drawing.proportions()[1] < 0.7
+    assert drawing.annotation(0) == "Outer diameter  —"
 
 
 def test_search_commit_only_and_partial_measurements(
@@ -144,7 +161,7 @@ def test_search_commit_only_and_partial_measurements(
     qtbot.addWidget(c)
     c.resize(820, 600)
     c.show()
-    c.tabs.setCurrentIndex(4)
+    c.tabs.setCurrentIndex(2)
     cmp = c.compare
     assert not cmp.other.isEnabled() and not cmp.pair
     template = routed_network(2)[0].project.drivers[0].definition
@@ -187,9 +204,9 @@ def test_search_commit_only_and_partial_measurements(
     assert len(list(cmp.impedance.samples())) == 1
     chosen = search.selected.id
     c.tabs.setCurrentIndex(0)
-    assert c.overview.plot.isVisible() and c.overview.impedance.isVisible()
-    assert not list(c.overview.impedance.samples())
-    c.tabs.setCurrentIndex(4)
+    assert c.measurements.response.isVisible() and c.measurements.impedance.isVisible()
+    assert not list(c.measurements.impedance.samples())
+    c.tabs.setCurrentIndex(2)
     assert search.selected.id == chosen
     search.setText("tweeter")
     pos = search.results.visualItemRect(search.results.item(0)).center()

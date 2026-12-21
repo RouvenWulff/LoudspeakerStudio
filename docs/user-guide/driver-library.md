@@ -1,7 +1,12 @@
 # Driver Library
 
-Open **Drivers**. Use **Project Drivers** for the three-column project
-editor and **Driver Library** for the two-column personal collection.
+Open **Drivers**. Select **Project Drivers** to edit project copies or
+**Driver Library** to manage your personal collection. The active tab is
+underlined. In the Library, search on the left, edit **Driver Properties**
+in the middle and review **Measurements** on the right. Drag the dividers
+to resize the columns. In a narrow window, scroll down beside the list
+to reach Measurements below Driver Properties. Resizing keeps your draft,
+selection and measurement view.
 You can open the Library before loading a project. It starts empty on each
 computer and works offline. Switching tabs keeps the current project,
 independent selections, search, filters and detail view. Changing tabs
@@ -27,14 +32,18 @@ for use with the earlier build. See [storage and recovery](../development/driver
    rating conventions there. Expand **Notes** for personal comments.
 4. Enter outer diameter, cutout diameter, mounting depth, flange thickness
    and displacement in **Mechanical**. The **Dimensional Drawing** illustrates
-   a round frame and updates as you type. Leave inapplicable fields blank.
+   a fixed round frame. Only its four labels update as you type. A dash
+   indicates a missing dimension. Enter displacement separately in litres.
+   Leave inapplicable fields blank.
    Use the manufacturer's verified drawing for fabrication. Older bolt circle
    and hole data stays in saved records.
-5. Choose **Save** to store the entry locally or **Discard** to abandon its
-   draft. Tabs share a draft. Leaving an edited entry offers Save, Discard
-   and Cancel. Resolve the draft before filtering. The toolbar also offers
-   duplicate, confirmed deletion and reload. Deleting a library entry cannot
-   be undone with project Undo.
+5. Choose **Save** to store the entry locally. **Discard** requires
+   **Discard Changes** to restore the saved entry or abandon a new one.
+   Cancel, Escape and closing the confirmation keep the entire draft.
+   When leaving an edited entry, the Save, Discard or Cancel prompt
+   resolves the draft in one step. Filtering resumes after saving or
+   discarding. The toolbar also offers duplicate, confirmed deletion and
+   reload. Project Undo cannot restore a deleted library entry.
 
 Search by part of a name, classification or nominal impedance. Combine
 manufacturer and classification filters. Sort by manufacturer, model,
@@ -58,10 +67,9 @@ The application never follows these references automatically.
 
 ## Review and compare
 
-**Overview** shows eight key parameters. Both **Overview** and **Measurements**
-show frequency response above impedance. Each plot shows available setup,
-source, distance and axis information. Missing curves show the usual empty
-state. Use the plane selector in Overview when both planes are available.
+**General & TSP** and **Mechanical** share the same two diagrams.
+Frequency Response and Impedance each show the available measurement
+origin. Scroll the inventory below the diagrams to reach the details.
 
 In **Measurements** select Horizontal, Vertical or Impedance for the usual
 [import review](measurement-import.md). Selecting Impedance keeps the last
@@ -74,8 +82,16 @@ In **Compare**, A is the driver selected in the collection. Search for B
 by manufacturer, model or classification. Open the list with the arrow,
 move with Up or Down, confirm with Enter or click a match. Escape clears
 the search. Typing leaves both selections unchanged. Compare at a direction
-measured in the same plane for both. Scroll for technical and mechanical
-values and the impedance plot. Missing values show a dash.
+measured in the same plane for both. The diagrams span both detail columns.
+Drag the horizontal divider to adjust their heights. A and B keep their
+colors across both plots. Choose **Parameters** to switch between the plots
+and a table of technical and mechanical values. Missing values show a dash.
+
+Read each pair of origins below its plot. Hover over the condition message
+to see documented differences or gaps. Different origins, setups or
+distances can limit comparability. Acoustic baffle dimensions do not affect
+the impedance message. A plot without a pair of records has no condition
+message. Matching descriptions alone cannot establish equivalence.
 
 Check overlapping frequency ranges, axes, levels, distances and setups
 before interpreting differences. The diagrams preserve original levels,
@@ -107,6 +123,18 @@ or **Cancel** to return to editing. An already upgraded file needs no repeat
 confirmation. Opening a project alone never upgrades it.
 
 ## Manual acceptance
+
+- [ ] At 820 × 600, 1440 × 900 and 1920 × 1080, resize the columns and
+      switch between light and dark appearance. Check the three headings,
+      stacked view, selected driver, draft and measurement selection.
+- [ ] Vary or clear the four dimensions. Verify the values, units and
+      fixed geometry in both drawing arrangements. Check displacement.
+- [ ] Edit a saved and a new driver with a photo, PDF and measured data.
+      Try Cancel, Escape, closing the dialog and Discard Changes. Verify
+      that navigation and closing the application ask only once per draft.
+- [ ] Compare two measured drivers. Drag the plot divider, toggle Parameters
+      and verify A/B colors and origins. Check the tooltips for different
+      and incomplete conditions separately, then remove a dataset.
 
 - [ ] Switch between Project Drivers and Driver Library before loading a file.
       Check independent selections, scroll position and Cancel on a draft.
