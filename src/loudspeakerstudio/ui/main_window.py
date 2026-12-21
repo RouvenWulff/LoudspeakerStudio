@@ -87,6 +87,7 @@ from .preferences import Appearance, restore_window, save_window
 from .project_actions import ProjectActions
 from .recovery import Recovery
 from .results import ResultsController
+from .updates import UpdateDialog
 from .workspace_sizes import DriverColumns, MeasurementRows, SplitPreference
 
 
@@ -351,6 +352,9 @@ class MainWindow(QMainWindow):
         about.setMenuRole(QAction.MenuRole.AboutRole)
         help_menu = self.menuBar().addMenu("&Help")
         help_menu.addAction(about)
+        help_menu.addAction(
+            self._action("Check for Updates…", lambda: UpdateDialog(self).open())
+        )
         help_menu.addAction(
             self._action("Copy System Information", support.copy_system_info)
         )
