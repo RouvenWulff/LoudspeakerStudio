@@ -136,6 +136,10 @@ uses the original 16, 24, 32 and 256 pixel PNGs unchanged. Intermediate
 
 ## Native acceptance
 
+Follow the [local distribution procedure](local-distribution.md) for a
+verified handoff. Preserve the package path throughout manual testing.
+Unrelated platform CI jobs can finish independently of Windows delivery.
+
 For an internal acceptance run, dispatch the standalone Windows workflow
 on the integrated revision. Enable `capture_wizard` to collect the native
 options window at the runner's available DPI. After installation checks

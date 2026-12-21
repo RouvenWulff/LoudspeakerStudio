@@ -32,8 +32,9 @@ For the display see [layouts](user-guide/diagram-layouts.md),
 - [Contribute](../CONTRIBUTING.md) and [set up Python, Qt and CI](development/setup.md).
 - Review the [architecture](development/architecture.md), [project format](development/project-format.md),
   [error presentation](development/error-presentation.md) and [adaptive rendering](development/adaptive-sonograms.md).
-- Check [Windows packaging and validation](windows-alpha.md) and the
-  [pre-release procedure](development/alpha-release.md).
+- Check [Windows packaging and validation](windows-alpha.md), the
+  [local distribution directory](development/local-distribution.md) and
+  the [pre-release procedure](development/alpha-release.md).
 
 ## Follow development
 

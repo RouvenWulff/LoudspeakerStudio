@@ -245,6 +245,19 @@ Windows distribution and source checks. See [release gates](docs/development/alp
 Keep acceptance builds separate from publication. Publish a new release
 only after native acceptance and explicit maintainer authorization.
 
+Follow the [local distribution procedure](docs/development/local-distribution.md)
+in the sibling `LoudspeakerStudio-Distribution` directory. Deliver a verified
+platform acceptance package as soon as its own checks pass. Leave unrelated
+platform jobs running independently. Require all mandatory CI jobs on the
+exact revision before publication.
+
+Keep active acceptance paths stable. Use the local indexer to record build
+identity and update `00 - Latest Build` only after successful verification.
+Keep every release with its verified source archive where available, the
+two latest successful internal builds and all necessary evidence. Inventory
+older candidates before quarantine. Preserve unique sources, user files and
+verification records. Permanent cleanup requires separate explicit approval.
+
 ### Multi-computer sessions and handover
 
 - Start each session by reading the [session handover](docs/internal/handover.md)

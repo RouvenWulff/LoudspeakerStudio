@@ -261,6 +261,11 @@ job can write a release. Keep native acceptance notes private.
 
 ## Distribution gates
 
+For internal Windows testing, [index the verified package](development/local-distribution.md)
+and deliver it once the Windows checks pass. Other platform jobs may still
+be running. Require complete successful CI on the exact revision before
+publication and follow the [release gates](development/alpha-release.md).
+
 - **Build gate.** Resolve any runner, plugin, DLL, calculation, storage or
   executable test failure. A source smoke test cannot qualify a binary.
 - **Compatibility.** [Qt 6.12](https://doc.qt.io/qt-6.12/windows.html)

@@ -107,7 +107,9 @@ for native testing. The standalone workflow can capture both appearances
 on the hosted runner. Keep the installer and portable ZIP on one revision.
 Keep per-run inventory, checksums and installation results with the
 revision-specific package. Native Windows 10 and 11 acceptance remains
-open. No version change, publication, signing or update mechanism.
+open. The [local distribution index](../development/local-distribution.md)
+separates the branded acceptance package at `87cdc6c` from public Alpha 4.
+No version change, publication, signing or update mechanism.
 
 ## Open work
 

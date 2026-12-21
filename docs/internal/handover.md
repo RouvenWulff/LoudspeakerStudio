@@ -62,7 +62,10 @@ Close all instances before restoring a copy. Use Save As for legacy projects.
 The [Windows installer and file integration](../development/windows-installer.md)
 include the approved branded wizard for a non-publishing standalone
 Windows acceptance build at 0.1.0a4. Native design acceptance is pending.
-Keep evidence separate from public Alpha 4.
+Keep evidence separate from public Alpha 4. The branded package from
+`87cdc6c` is under manual review. Preserve its original path and follow
+the [local distribution procedure](../development/local-distribution.md)
+for future deliveries.
 Use the [desktop checklist](../development/windows-installer.md#native-acceptance)
 on Windows 10 22H2 and Windows 11. Check the actual inventory against
 the source lock before acceptance. The published Alpha 4 has no installer.

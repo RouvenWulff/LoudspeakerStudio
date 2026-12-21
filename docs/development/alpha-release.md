@@ -17,6 +17,11 @@ digests and actual expiry. Verify Setup and the portable ZIP against the seven-f
 inventory. Use the [native checklist](windows-installer.md#native-acceptance).
 Stop for native acceptance and explicit publication authorization.
 
+Record each handoff in the [local distribution directory](local-distribution.md).
+Deliver independently verified standalone Windows builds without waiting for
+other platforms. Publication still requires all six push CI jobs to succeed
+on the same commit, in addition to the release workflow checks.
+
 While the version still matches published Alpha 4, use only a separately
 authorized standalone Windows job for installer assessment. The release
 workflow rejects a conflicting release identity even for a rehearsal.
