@@ -51,25 +51,30 @@ class Preview:
         radius = max(4.0, 4.5 / self.scale)
         self.paint.drawEllipse(scene_point(pos), radius, radius)
 
-    def badge(self, message: str, *, error: bool = False) -> None:
-        """Pin feedback to the viewport without resizing the editor."""
+    def badge(
+        self, message: str, *, error: bool = False, warning: bool = False
+    ) -> None:
+        """Queue one instruction for painting above all temporary artwork."""
+        self.message = message
+        self.ink = (
+            self.theme.accent_hover
+            if error
+            else self.theme.open_pin
+            if warning
+            else self.theme.symbol_accent
+        )
+
+    def _feedback(self) -> None:
         p = self.paint
         p.save()
         p.setWorldTransform(self.view.viewportTransform().inverted()[0], True)
-        viewport = self.view.viewport()
-        message = p.fontMetrics().elidedText(
-            message, Qt.TextElideMode.ElideMiddle, max(1, viewport.width() - 24)
-        )
-        bounds = QRectF(p.fontMetrics().boundingRect(message))
-        y = (
-            viewport.height() - bounds.height() - 9
-            if self.view.pointer.y() < viewport.height() / 2
-            else 9
-        )
-        bounds.moveTopLeft(QPointF(12, y))
+        area = QRectF(self.view.viewport().rect()).adjusted(12, 9, -12, -9)
+        flags = int(Qt.TextFlag.TextWrapAnywhere | Qt.TextFlag.TextWordWrap)
+        bounds = p.boundingRect(area, flags, self.message)
+        bounds.moveBottomLeft(area.bottomLeft())
         p.fillRect(bounds.adjusted(-6, -3, 6, 3), QColor(self.theme.header))
-        p.setPen(QColor(self.theme.accent_hover) if error else self.color)
-        p.drawText(bounds, Qt.AlignmentFlag.AlignCenter, message)
+        p.setPen(QColor(self.ink))
+        p.drawText(bounds, flags, self.message)
         p.restore()
 
     def guides(self, positions: list[Point], exclude: set[UUID]) -> None:
@@ -158,7 +163,12 @@ class Preview:
                 self.paint.setPen(QPen(QColor(self.theme.open_pin), 1.8))
                 self.ring(point)
                 self.pen()
-            self.badge("Place ground" if kind is None else prefix + "Place open")
+            if kind is None:
+                self.badge(prefix + "Place ground")
+            elif kind is m.DriverElement:
+                self.badge(prefix + "Place driver")
+            else:
+                self.badge(prefix + "Place open · Right-click to rotate")
         transform = QTransform.fromTranslate(point[0] * GRID, point[1] * GRID)
         if self.view.session and kind is not None:
             project = self.view.session.project
@@ -255,6 +265,14 @@ class Preview:
         self.badge(label)
 
     def draw(self) -> None:
+        self.message = ""
+        self._draw()
+        if self.view.failure:
+            self.badge(self.view.failure, error=True)
+        if self.message:
+            self._feedback()
+
+    def _draw(self) -> None:
         v = self.view
         self.pen()
         if v.marquee is not None:
@@ -297,6 +315,7 @@ class Preview:
                 path = wiring.orthogonal((start, *v.via, point))
                 if len(path) == 1:
                     self.ring(start)
+                    self.badge("Move to draw a wire · Esc to cancel")
                     return
                 plan = wiring.wire_plan(
                     self.canvas.grid,
@@ -325,6 +344,9 @@ class Preview:
                 self.paint.drawPoint(scene_point(contact))
             if end is not None:
                 self.ring(point)
+                self.badge("Click to connect · Esc to cancel")
+            else:
+                self.badge("Click to add a waypoint · Esc to cancel")
             if v.open_start:
                 self.paint.setPen(
                     QPen(QColor(self.theme.open_pin), max(1.8, 1.6 / self.scale))

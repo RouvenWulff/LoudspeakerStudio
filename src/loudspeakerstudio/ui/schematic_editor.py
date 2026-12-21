@@ -5,7 +5,17 @@ from math import ceil
 from typing import TYPE_CHECKING
 from uuid import UUID
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import (
+    QEvent,
+    QPoint,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    Qt,
+    QTimer,
+    Signal,
+)
 from PySide6.QtGui import (
     QActionGroup,
     QColor,
@@ -347,6 +357,11 @@ class EditorView(SchematicView):
     def __init__(self, canvas: "SchematicCanvas") -> None:
         super().__init__()
         self.canvas = canvas
+        self.failure = ""
+        self._expiry = QTimer(self)
+        self._expiry.setSingleShot(True)
+        self._expiry.timeout.connect(self._clear_failure)
+        self.rejected.connect(self._failure)
         self.session: ProjectSession | None = None
         self.stepping = False
         self.series = "E12"
@@ -378,6 +393,17 @@ class EditorView(SchematicView):
     def wire_id(self) -> UUID | None:
         return next(iter(self.wires)) if len(self.wires) == 1 else None
 
+    def _failure(self, message: str) -> None:
+        self.failure = message
+        self._expiry.start(8000)
+        self.viewport().update()
+
+    def _clear_failure(self) -> None:
+        if self.failure:
+            self.failure = ""
+            self._expiry.stop()
+            self.viewport().update()
+
     def set_mode(self, disconnect: bool) -> None:
         self.disconnect_mode = disconnect
         self.setFocus()
@@ -404,6 +430,7 @@ class EditorView(SchematicView):
         self.viewport().update()
 
     def cancel(self) -> None:
+        self._clear_failure()
         self.start = None
         self.open_start = False
         self._set_hover(None)
@@ -716,7 +743,9 @@ class EditorView(SchematicView):
                     series=self.slot() is not None,
                 )
         except ValueError as exc:
+            self.cancel()
             self.rejected.emit(str(exc))
+            return
         self.cancel()
 
     def _invert(self, uid: UUID) -> None:
@@ -947,6 +976,7 @@ class EditorView(SchematicView):
             self.additive = shift
 
     def mousePressEvent(self, event: QMouseEvent) -> None:
+        self._clear_failure()
         self.pointer = event.position().toPoint()
         if (
             self._drag is not None
@@ -1046,6 +1076,7 @@ class EditorView(SchematicView):
         self.viewport().update()
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
+        self._clear_failure()
         self.pointer = event.position().toPoint()
         if self.moving:
             if event.modifiers() & Qt.KeyboardModifier.AltModifier:
