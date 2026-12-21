@@ -425,9 +425,12 @@ rules](product-requirements.md#driver-assignment-in-phase-64).
 Use the [schematic gestures](../user-guide/schematic-editor.md). A dashed path and rings
 show a pending wire and its targets. Show a solid interrupted conductor,
 the oriented symbol and rings at both pins for series insertion. Show
-amber at a pin that consumes a free end and remains open. Keep the
-mode label on the opposite half of the viewport from the pointer. Reject
-ambiguous hits with a message. Show a selected wire with a heavier stroke.
+amber at a pin that consumes a free end and remains open. Keep interaction text at the bottom left inside the viewport, with
+12 logical pixels of horizontal and 9 of vertical inset. Wrap long
+instructions, prioritize errors and keep persistent diagnostics separate.
+For Smart-Guides – Auto Complete use a solid continuation in the theme
+accent, an emphasized destination ring and the normal intermediate contact
+rings. Keep ambiguous alignments as plain guides. Show a selected wire with a heavier stroke.
 
 Single-click selects a wire. Double-click starts a provisional branch
 on a clear wire. While idle, double-click empty space to start at a snapped

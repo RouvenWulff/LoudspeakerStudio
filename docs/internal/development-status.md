@@ -7,6 +7,17 @@ The maintainer manually tested and approved Smart-Guides and automatic
 wire contacts. The platform was not specified. The maintenance release
 retains project schema 6. Enclosure is planned for Alpha 7.
 
+## Alpha 7 development checkpoint · Crossover
+
+[Smart-Guides – Auto Complete](../user-guide/schematic-editor.md#smart-guides)
+adds explicit acceptance of a unique continuation and bottom-left
+interaction feedback. Local checks cover orthogonal routing, a two-driver
+tap, electrical equivalence with hand-wired circuits, the L1/C1/R1/D1 bus,
+history, persistence, rejection and cancellation. Automated macOS Cocoa
+captures cover both themes. Owner review of Auto Complete and 8.2.7 is
+pending. The checkpoint retains version 0.1.0a6. No new release or
+acoustic simulation is included.
+
 ## Phase 8.2.7 · Native review pending
 
 [Design and Simulation](../user-guide/enclosure.md) share port geometry.

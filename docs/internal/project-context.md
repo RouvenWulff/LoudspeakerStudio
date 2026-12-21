@@ -11,6 +11,8 @@ architecture targets macOS, Windows and Linux. Check the
 Today a designer can maintain a personal Driver Library, import measurements, manage project drivers, edit
 and compare passive crossover versions, simulate electrical, acoustic
 and directional behavior, and export diagrams and bills of materials.
+The development branch includes [Smart-Guides – Auto Complete](../user-guide/schematic-editor.md#smart-guides)
+for Crossover and fixed lower-left interaction feedback.
 The development workspace also supports optional enclosure variants,
 [Quick Entry](../science/quick-entry.md), shared Design and Simulation
 inputs, balanced nominal wiring, dimensional volume with optional

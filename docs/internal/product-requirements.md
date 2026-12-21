@@ -342,7 +342,7 @@ available as follows.
 4. Left-click to place exactly one element and immediately return to selection
    mode. Each additional placement requires a new explicit action.
 
-Escape cancels placement without adding anything. Outside placement mode,
+Escape cancels placement without adding anything. While idle,
 right-click opens the normal context menu. Single-letter shortcuts must
 never intercept text or numeric input.
 
@@ -366,6 +366,13 @@ away ends the graphical association. The electrical reference is unchanged.
 Undo and Redo include these edits.
 
 ### Direct wiring
+
+**Smart-Guides – Auto Complete** accepts a single validated, visible
+continuation by right-click or Enter during wiring only. Treat the
+destination as inferred when checking for a bypass. Recheck the preview
+on acceptance and commit the same path and intermediate contacts in one
+operation. With no unique offer keep the gesture active. Preserve manual
+wiring and ordinary contacts with the preference disabled.
 
 Click an available terminal or explicit junction to start a connection
 directly. A body click selects the component. Use forgiving targets at

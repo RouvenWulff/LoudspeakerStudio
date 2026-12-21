@@ -6,11 +6,15 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
+Verify [Smart-Guides – Auto Complete](../user-guide/schematic-editor.md#smart-guides)
+on the two-driver branch and intermediate-contact examples. Check
+interaction messages at narrow widths in both themes.
+
 Review [8.2.7](../user-guide/enclosure.md) in both views. Check shared
 port geometry, read-only target length, automatic displacement, full
 precision on focus, rear orientation and all dimension links. Retain
 the [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
-and Smart-Guides for after Alpha 7. Also check
+and its positioning guides for after Alpha 7. Also check
 the variant toolbar, diagram layout, combined and individual views,
 internal dimension edits, direct volume, port and radiator tuning,
 [Quick Entry](../science/quick-entry.md), replacement, partial displacements, balanced

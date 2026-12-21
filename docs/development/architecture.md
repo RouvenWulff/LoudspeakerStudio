@@ -1259,6 +1259,22 @@ and limit the overlay to twelve lines. Only the view paints guides, behind
 connection feedback. The local `schematic/smartGuides` preference defaults
 to enabled. Only an explicit toggle writes it.
 
+Smart-Guides – Auto Complete uses the same sorted rows and columns. From
+a free pointer position, inspect straight ahead and on either side of the
+last leg. Check at most two successive stops per direction. A blocked leg
+cannot be skipped and a second eligible destination makes the choice
+ambiguous. Already traversed pins remain intermediate contacts. A wire
+crossing without an anchor is never a suggested target. Retain all turns
+through the pointer and reject inferred shunts even when a manual remote
+link could be deliberate. No candidate evaluation constructs a project
+or runs a simulation.
+
+The foreground records the displayed offer. Recheck the current document,
+gesture, snapped path, unique visible target and contacts before calling
+the ordinary session wire command. The view caches one wrapped text layout
+at the lower left in viewport coordinates. Draw errors last, independently
+of persistent diagnostics and status bar messages.
+
 Double-clicking a clear wire or empty space records the snapped origin
 and whether it is a free start in the view. Commit the tap or free anchor
 only with a complete nonzero route. Discard the provisional waypoint from

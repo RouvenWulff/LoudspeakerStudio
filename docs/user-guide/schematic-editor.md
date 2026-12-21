@@ -21,6 +21,10 @@ outline and translucent fill mark the selection area, including when
 holding Shift. The ring around an open contact leaves its amber core
 visible. A rejected connection keeps its separate warning.
 
+Placement, movement and wiring instructions stay inside the lower left
+of the drawing. Rejections take priority and long messages wrap. The
+status bar and the circuit diagnostic below the drawing remain separate.
+
 Keep the starter design and successful solves quiet. A diagnostic below
 the drawing explains an invalid circuit, disconnected driver, missing
 assignment, missing data or incompatible references. Correct the problem
@@ -54,6 +58,32 @@ They add no extra snapping and make no electrical connections.
 Use **Smart-Guides** beside the zoom controls to hide them. The editor
 starts with guides enabled and remembers your choice independently of
 **Keep connections**. Guides are absent from saved projects and exports.
+
+### Smart-Guides – Auto Complete
+
+Start a wire and move along the grid. A **dashed** path follows your
+pointer. A **solid** continuation and a stronger ring identify one
+available destination. Check the rings on any intermediate contacts.
+When you see **Right-click or press Enter to complete connection**,
+right-click or press Enter, Return or keypad Enter. Undo removes the
+entire new connection, including a new branch, in one step.
+
+For example, double-click a clear horizontal wire and move straight
+down to the height of a driver terminal. If the solid line reaches that
+terminal, accept at the corner. You can place waypoints first.
+
+A guide alone shows alignment. Several possible destinations, including
+two eligible pins ahead on the same line, leave the choice to you.
+Move past intended intermediate contacts or click the destination
+directly. A clear section of wire can be tapped manually. A crossing
+alone never creates a branch. Auto Complete needs a visible terminal,
+Ground, junction or wire end and a valid path. It never routes around
+an obstacle.
+
+Without the prompt, right-click and Enter leave the wire in progress.
+Use Escape to discard the entire preview. Disabling **Smart-Guides**
+also disables Auto Complete. Left-click wiring and intermediate contacts
+still work in either movement mode.
 
 ## Draw and correct a wire
 

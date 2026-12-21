@@ -42,7 +42,8 @@ mandatory manufacturer database, online service or cloud account.
    passed manual acceptance. Keep the Alpha 5 project format.
 9. **Alpha 7.** Deliver standalone Enclosure simulation and optional low-frequency
    integration into Crossover after Phase 8.4.3 validation. Include the accepted
-   library import dialog correction here. No separate Alpha 6 patch is planned.
+   library import dialog correction and [Smart-Guides – Auto Complete](../user-guide/schematic-editor.md#smart-guides)
+   with consistent schematic feedback here. No separate Alpha 6 patch is planned.
 
 This order supersedes the earlier idea of starting 8.1 immediately alongside
 Alpha maintenance. No feedback quota is required. The earlier [Alpha plan](history/alpha-plan.md)

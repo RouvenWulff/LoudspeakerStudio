@@ -29,13 +29,20 @@ The planned Enclosure milestone is Alpha 7. Follow the [current sequence](roadma
 
 ## Where work stands
 
+Use the Alpha 7 integration branch for manual review. The development
+checkpoint includes [Smart-Guides – Auto Complete](../user-guide/schematic-editor.md#smart-guides)
+and lower-left feedback. Manual acceptance is pending. Test two grounded
+drivers, including an orthogonal branch from the first route. Check the
+prompt, ambiguous destinations, Undo, intermediate contacts and wiring
+with guides off. The accepted Alpha 6 interactions predate this change.
+
 Phase 8.2.7 awaits native acceptance. Check Combined and each individual
 view, double-click editing and asymmetric side panels. Edit circular and
 rectangular ports in both views. Switch to a target in Simulation, verify
 read-only length and automatic displacement in Design, then check direct
 net volume, passive radiator masses and precision after reopening.
 Keep the [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
-and Smart-Guides outside Alpha 7.
+and its cabinet positioning guides outside Alpha 7.
 
 Review [Design and Simulation](../user-guide/enclosure.md)
 at compact and desktop sizes. Check shared selection, double-click editing,
