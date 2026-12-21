@@ -62,6 +62,13 @@ def installed(folder: Path) -> None:
     print("Verified", len(actual), "installed files including all three file icons")
 
 
+def import_caption(caption: str, title: str) -> bool:
+    """Qt can append the application display name to a native window title."""
+    return caption == title or caption in {
+        f"{title} {separator} LoudspeakerStudio" for separator in ("-", "–", "—")
+    }
+
+
 def dismiss(title: str, pid: int) -> None:
     """Cancel only the expected import prompt of the launched GUI process."""
     if sys.platform == "win32":
@@ -69,16 +76,33 @@ def dismiss(title: str, pid: int) -> None:
         from ctypes import wintypes
 
         user = ctypes.windll.user32
-        user.FindWindowW.restype = wintypes.HWND
-        owner = wintypes.DWORD()
+        windows: dict[int, str] = {}
+
+        def collect(hwnd: int, unused: int) -> bool:
+            handle = wintypes.HWND(hwnd)
+            owner = wintypes.DWORD()
+            user.GetWindowThreadProcessId(handle, ctypes.byref(owner))
+            if owner.value == pid and user.IsWindowVisible(handle):
+                text = ctypes.create_unicode_buffer(512)
+                user.GetWindowTextW(handle, text, len(text))
+                windows[hwnd] = text.value
+            return True
+
+        callback = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        seen: set[str] = set()
         for _ in range(240):
-            handle = wintypes.HWND(user.FindWindowW(None, title))
-            if handle:
-                user.GetWindowThreadProcessId(handle, ctypes.byref(owner))
-                if owner.value == pid and user.PostMessageW(handle, 0x0010, 0, 0):
+            windows.clear()
+            user.EnumWindows(callback(collect), 0)
+            seen.update(windows.values())
+            for hwnd, caption in windows.items():
+                if import_caption(caption, title) and user.PostMessageW(
+                    wintypes.HWND(hwnd), 0x0010, 0, 0
+                ):
+                    print("Cancelled import prompt", repr(caption))
                     return
             time.sleep(0.25)
-    raise RuntimeError(f"Missing import dialog {title}")
+        raise RuntimeError(f"Missing {title} for PID {pid}, observed {sorted(seen)}")
+    raise RuntimeError("Windows required")
 
 
 if __name__ == "__main__":

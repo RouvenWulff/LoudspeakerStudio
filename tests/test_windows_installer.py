@@ -11,6 +11,7 @@ from zipfile import ZipFile
 import pytest
 from PySide6.QtGui import QImage
 from PySide6.QtSvg import QSvgRenderer
+from release.installed_check import import_caption
 from release.installer import ICONS, TOOLS, stage
 from release.package import APP, INTERNAL, LOCK, ROOT, Target, digest
 
@@ -58,6 +59,16 @@ def test_file_types(extension: str, kind: str, label: str) -> None:
             svg = QSvgRenderer(str(folder / f"{name}{size}.svg"))
             assert svg.isValid() and svg.defaultSize().width() == size
     assert offset == len(ico)
+
+
+def test_native_import_captions() -> None:
+    for title in ("Import Driver", "Import Library"):
+        assert import_caption(title, title)
+        assert import_caption(f"{title} - LoudspeakerStudio", title)
+        assert import_caption(f"{title} – LoudspeakerStudio", title)
+        assert not import_caption(f"{title} failed", title)
+        assert not import_caption(f"{title}.lss — LoudspeakerStudio", title)
+    assert not import_caption("Import Library", "Import Driver")
 
 
 def test_upgrade_and_uninstall_boundaries() -> None:
