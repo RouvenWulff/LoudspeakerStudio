@@ -38,8 +38,8 @@ def test_new_and_duplicate(tmp_path: Path) -> None:
     anchors = v.layout.anchors(c)
     ground = Target(v.layout.grounds[0].owner, "ground")
     negative = Target(source.component_id, "negative")
-    assert anchors[negative] == anchors[ground] == ((3, 7), c.ground_node_id)
-    assert anchors[Target(source.component_id, "positive")] == ((3, 3), None)
+    assert anchors[negative] == anchors[ground] == ((3, 8), c.ground_node_id)
+    assert anchors[Target(source.component_id, "positive")] == ((3, 4), None)
     result = s.simulation.refresh(s.project)
     assert result.electrical is None and result.problem == "open_terminal"
     s.duplicate_version()

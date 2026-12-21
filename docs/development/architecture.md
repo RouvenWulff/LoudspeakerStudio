@@ -1030,10 +1030,12 @@ Crossing paths never create a junction. The renderer never solves for
 connectivity.
 
 `ProjectSession` seeds only a fresh project or blank version. V1 is an
-ideal 2.83 V RMS source at 0° electrical phase, drawn at (3, 5) with
-90° clockwise rotation. The positive terminal at (3, 3) is open. Both
+ideal 2.83 V RMS source at 0° electrical phase, drawn at (3, 6) with
+90° clockwise rotation. The positive terminal at (3, 4) is open. Both
 the negative terminal and Ground explicitly resolve to the reference
-node and occupy (3, 7). They remain separate interaction targets. No
+node and occupy (3, 8). The initial view retains the extra grid row of
+clearance for labels along the upper wire. The negative terminal and
+Ground remain separate interaction targets. No
 route or redundant marker is needed. The renderer suppresses the marker
 only when both position and electrical node agree. This valid editing
 state yields an open-terminal diagnostic. Raw model constructors

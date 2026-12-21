@@ -61,6 +61,39 @@ and two neighboring tests. Automated native checks covered light and dark
 dialogs at 2×. The maintainer manually accepted Phase 8.1.5. Its local
 schema migration left the application version and exchange formats unchanged.
 
+## Accepted Phase 8.1.6
+
+The maintainer manually accepted Phase 8.1.6. This closes the Driver Library
+feature scope for this milestone. The following findings are resolved
+within the measured limits on Intel macOS.
+
+- Q03. [Library version 3](../development/driver-library.md#whole-library-exchange-version-3)
+  removes the single shared measurement and JSON inventory bottlenecks.
+  Two local 10,000-driver archives round-tripped with matching contents.
+  The larger file exceeded 256 MiB. Collections still have explicit row,
+  member and total byte limits. The full 64 GiB boundary remains untested.
+- Q04. [Local measurements](../development/driver-library.md#measured-library-performance)
+  show faster broad searches, sorting, comparison searches and saves in
+  large collections. Reopening and small collection results were mixed.
+  The UI still updates the list and selected editor on the main thread.
+- Whole imports stage and validate before a Merge or confirmed Replace.
+  Replacement and migrations require a verified recovery snapshot.
+  SQLite remains at version 3. Individual drivers and projects keep their
+  formats. The fresh crossover source moves down one grid step.
+- Native automated checks on Intel macOS at 2× covered both themes,
+  import choices, destructive confirmation and horizontal RLC labels.
+  Keep the [manual checklist](../user-guide/driver-library.md#manual-acceptance)
+  for cross-platform verification. No distribution change.
+
+The full local run passed 3,028 tests. Three wiring cases still targeted
+the old source row. All three passed on focused reruns using the actual
+terminal location. An additional concurrent edit during import staging
+also passed its regression test. After forced process exit before commit,
+reopening recovered the original library and PDF. A second process with
+a stale editor could neither overwrite nor delete a replaced entry.
+The final focused run passed 175 cases across both phases, including
+legacy archives, recovery, draft preservation and existing schematics.
+
 ## Open work
 
 Triage data loss, incorrect results and crashes first. The approved

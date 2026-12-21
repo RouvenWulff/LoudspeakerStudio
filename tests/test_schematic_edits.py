@@ -63,7 +63,7 @@ def test_source_and_ground_independence() -> None:
     ground = v.layout.grounds[0].owner
     with pytest.raises(ValueError, match="Voltage"):
         s.delete_symbol(source)
-    s.transform_symbol(source, (3, 5))
+    s.transform_symbol(source, (3, 6))
     assert not s.modified
     extra = s.place_symbol(Tool.G, (10, 10))
     s.transform_symbol(source, (8, 6))

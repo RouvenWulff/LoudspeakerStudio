@@ -7,6 +7,7 @@ from ._identity import validate_id
 from .circuits import Circuit
 
 type Point = tuple[int, int]
+DEFAULT_SOURCE: Point = (3, 6)
 
 
 def _point(point: Point) -> None:

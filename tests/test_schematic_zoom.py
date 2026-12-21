@@ -349,9 +349,9 @@ def test_defer_during_edit(window: MainWindow, mode: str) -> None:
     if mode == "place":
         QTest.keyClick(v, KEY.Key_R)
     elif mode == "wire":
-        QTest.mouseClick(port, LEFT, pos=v.mapFromScene(45, 45))
+        QTest.mouseClick(port, LEFT, pos=v.mapFromScene(45, 60))
     else:
-        pos = v.mapFromScene(45, 75) if mode == "drag" else QPoint(115, 82)
+        pos = v.mapFromScene(45, 90) if mode == "drag" else QPoint(115, 82)
         QTest.mousePress(port, LEFT, pos=pos)
         QTest.mouseMove(port, end)
     active = (v.tool, v.start, v.moving, v.marquee)

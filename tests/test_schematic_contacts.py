@@ -7,7 +7,14 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 from test_project_files import _read
-from test_wiring import drawing, line_session, node, pin, routed_network
+from test_wiring import (
+    drawing,
+    line_session,
+    node,
+    pin,
+    routed_network,
+    routing_session,
+)
 
 from loudspeakerstudio import models as m
 from loudspeakerstudio.application import wiring
@@ -93,7 +100,7 @@ def test_deliberate_destination(ground: bool, where: str) -> None:
 
 
 def test_both_pins_and_separation(tmp_path: Path) -> None:
-    s = ProjectSession()
+    s = routing_session()
     a = pin(drawing(s).parts[0].owner)
     b = pin(s.place_symbol(Tool.R, (9, 3)))
     coil = s.place_symbol(Tool.L, (5, 3), direct=True)
@@ -136,7 +143,7 @@ def test_crossing_body_and_series_priority() -> None:
 
 @pytest.mark.parametrize("bend", [False, True])
 def test_join_free_ends(bend: bool, tmp_path: Path) -> None:
-    s = ProjectSession()
+    s = routing_session()
     a = pin(drawing(s).parts[0].owner)
     y = 8 if bend else 3
     b = pin(s.place_symbol(Tool.R, (20, y)))
@@ -153,7 +160,7 @@ def test_join_free_ends(bend: bool, tmp_path: Path) -> None:
 
 
 def test_open_extension_and_contact_motion() -> None:
-    s = ProjectSession()
+    s = routing_session()
     a = pin(drawing(s).parts[0].owner)
     s.connect_wire(a, (8, 3), open_end=True)
     s.connect_wire(endpoint(s, (8, 3)), (11, 7), open_end=True)
@@ -252,7 +259,7 @@ def test_protected_bulk_delete_and_atomic_failure() -> None:
 
 
 def test_direct_low_pass_analytical() -> None:
-    s = ProjectSession()
+    s = routing_session()
     coil = s.place_symbol(Tool.L, (5, 3), direct=True)
     load = s.place_symbol(Tool.R, (16, 5), 90)
     s.connect_wire(pin(coil, True), (12, 3), open_end=True)
@@ -570,7 +577,7 @@ def test_detach_one_pin_and_reconnect_only_the_other() -> None:
 
 
 def test_reconnect_to_already_grounded_terminal() -> None:
-    s = ProjectSession()
+    s = routing_session()
     source = drawing(s).parts[0].owner
     g = drawing(s).grounds[0].owner
     s.move_symbols({g}, (6, 3), disconnect=True)

@@ -8,7 +8,7 @@ from PySide6.QtGui import QColor, QMouseEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QGraphicsEllipseItem, QWidget
 from pytestqt.qtbot import QtBot
-from test_wiring import drawing, node, pin, routed_network
+from test_wiring import drawing, node, pin, routed_network, routing_session
 
 from loudspeakerstudio.application.schematic import Tool
 from loudspeakerstudio.application.session import ProjectSession
@@ -39,7 +39,7 @@ def hover(port: QWidget, point: QPoint) -> None:
 
 @pytest.fixture
 def window(qtbot: QtBot) -> MainWindow:
-    w = MainWindow()
+    w = MainWindow(routing_session())
     qtbot.addWidget(w, before_close_func=lambda _: w.session.new_project())
     w.resize(w.minimumSize())
     w.show()

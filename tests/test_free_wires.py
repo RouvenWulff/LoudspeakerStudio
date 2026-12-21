@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 from test_schematic_contacts import endpoint, paths, roundtrip
-from test_wiring import drawing, node, pin, routed_network
+from test_wiring import drawing, node, pin, routed_network, routing_session
 
 from loudspeakerstudio.application import simulation
 from loudspeakerstudio.application.schematic import MoveFeedback, Tool, move
@@ -55,7 +55,7 @@ def test_free_round_trip_and_version_isolation(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("target", ["pin", "ground", "end", "segment", "junction"])
 def test_finish_free_wire(target: str) -> None:
-    s = ProjectSession()
+    s = routing_session()
     a = pin(drawing(s).parts[0].owner)
     dest: Target | Point
     if target == "pin":
@@ -88,7 +88,7 @@ def test_finish_free_wire(target: str) -> None:
 
 @pytest.mark.parametrize("target", ["same", "occupied", "wire", "duplicate"])
 def test_invalid_free_wire_is_atomic(target: str) -> None:
-    s = ProjectSession()
+    s = routing_session()
     free(s, (6, 3), (17, 3))
     before = s.project
     with pytest.raises(ValueError):

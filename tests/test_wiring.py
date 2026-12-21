@@ -33,8 +33,19 @@ def node(s: ProjectSession, t: Target) -> UUID | None:
     return drawing(s).anchors(s.project.active_version.circuit)[t][1]
 
 
+def routing_session() -> ProjectSession:
+    """Fixed routing fixture with the original upper lead on grid row three."""
+    project = ProjectSession().project
+    version = project.active_version
+    assert version.layout
+    source = replace(version.layout.parts[0], position=(3, 5))
+    ground = replace(version.layout.grounds[0], position=source.anchor(False))
+    layout = Layout(parts=(source,), grounds=(ground,))
+    return ProjectSession(project.update_version(replace(version, layout=layout)))
+
+
 def line_session() -> tuple[ProjectSession, Target, Target]:
-    s = ProjectSession()
+    s = routing_session()
     a = pin(drawing(s).parts[0].owner)
     b = pin(s.place_symbol(Tool.D, (19, 5)))
     s.connect_wire(a, b)
@@ -113,7 +124,7 @@ def test_tap_merge_split_and_prune() -> None:
 
 
 def test_bend_and_vertical_reverse_insertion() -> None:
-    s = ProjectSession()
+    s = routing_session()
     a = pin(drawing(s).parts[0].owner)
     b = pin(s.place_symbol(Tool.C, (13, 19), 90))
     s.connect_wire(b, a, ((13, 12), (13, 6), (13, 3)))
@@ -225,7 +236,7 @@ def test_unsafe_group_move_and_source_protection() -> None:
     assert s.project is old and not s.modified
     s.move_symbols({source.owner, series.owner}, (-3, -1))
     assert s.project.active_version.circuit is old.active_version.circuit
-    s = ProjectSession()
+    s = routing_session()
     source = drawing(s).parts[0]
     r = s.place_symbol(Tool.R, (13, 3))
     s.connect_wire(pin(source.owner), pin(r))
@@ -357,7 +368,7 @@ def test_wired_filter_reference(kind: str) -> None:
 
     from loudspeakerstudio.simulation import electrical_response, solve_network
 
-    s = ProjectSession()
+    s = routing_session()
     source = pin(drawing(s).parts[0].owner)
     ground = Target(drawing(s).grounds[0].owner, "ground")
     freq = np.array([20.0, 125.0, 1000.0, 5000.0, 20000.0])

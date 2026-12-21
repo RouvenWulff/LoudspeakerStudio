@@ -6,7 +6,14 @@ from unittest.mock import patch
 import pytest
 from test_free_wires import free
 from test_schematic_contacts import endpoint, paths, roundtrip
-from test_wiring import drawing, line_session, node, pin, routed_network
+from test_wiring import (
+    drawing,
+    line_session,
+    node,
+    pin,
+    routed_network,
+    routing_session,
+)
 
 from loudspeakerstudio.application import simulation
 from loudspeakerstudio.application.contacts import degrees, locally_open
@@ -83,7 +90,7 @@ def test_preserve_wire_between_deleted_parts(mixed: bool, tmp_path: Path) -> Non
 
 
 def test_direct_contact_without_wire_and_shared_contact_with_wire() -> None:
-    s = ProjectSession()
+    s = routing_session()
     a = pin(drawing(s).parts[0].owner)
     coil = s.place_symbol(Tool.L, (5, 3), direct=True)
     s.delete_symbol(coil)

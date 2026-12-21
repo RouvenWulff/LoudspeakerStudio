@@ -19,7 +19,13 @@ from loudspeakerstudio.models import (
     Project,
     ProjectDriver,
 )
-from loudspeakerstudio.models.schematic import Layout, Placement, Point, Target
+from loudspeakerstudio.models.schematic import (
+    DEFAULT_SOURCE,
+    Layout,
+    Placement,
+    Point,
+    Target,
+)
 
 from . import component_fields, schematic, wiring
 from .driver_fields import edit_field
@@ -41,7 +47,7 @@ def _start(project: Project) -> Project:
     circuit = Circuit(
         nodes=(ground,), components=(source,), ground_node_id=ground.node_id
     )
-    placement = Placement(source.component_id, (3, 5), 90)
+    placement = Placement(source.component_id, DEFAULT_SOURCE, 90)
     layout = Layout(
         parts=(placement,),
         grounds=(Placement(uuid4(), placement.anchor(False)),),

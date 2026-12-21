@@ -249,10 +249,10 @@ def test_source_and_middle_drag(qtbot: QtBot) -> None:
     part = version.layout.parts[0]
     symbol = c.symbols[part.owner]
     start = v.mapFromScene(symbol.pos())
-    assert start == QPoint(41, 68) and v.transform().m11() == 0.9
+    assert start == QPoint(41, 81) and v.transform().m11() == 0.9
     pos = c.targets[Target(part.owner, "positive")]
     neg = c.targets[Target(part.owner, "negative")]
-    assert v.mapFromScene(pos) == QPoint(41, 41)
+    assert v.mapFromScene(pos) == QPoint(41, 54)
     assert neg - pos == QPointF(0, 60)
     assert len(c.targets_at(v.mapFromScene(neg))) == 2
     assert sum(isinstance(i, QGraphicsEllipseItem) for i in v.scene().items()) == 1
@@ -277,7 +277,7 @@ def test_source_and_middle_drag(qtbot: QtBot) -> None:
     w.session.create_version()
     assert w.session.project.active_version.layout
     assert v.transform().m11() == 0.9
-    assert v.mapFromScene(45, 75) == start
+    assert v.mapFromScene(45, 90) == start
     w.apply_theme(DARK)
 
 

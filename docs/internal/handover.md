@@ -40,11 +40,20 @@ plot heights and aligned controls. Filtering preserves the editor.
 Measurement Details scroll separately below the list. Compare retains
 per-driver provenance and its own plot divider.
 
-The maintainer accepted Phase 8.1.5 after local verification of Q01, Q05
-and Q06. Check [concurrent editing](../user-guide/driver-library.md#editing-in-more-than-one-window)
-in separate instances, including reimport at the same revision, cancellation,
-confirmed reload and saving an independent copy with its PDF. Verify untouched
-international text and opening a PDF after a temporary write failure.
+The maintainer manually accepted Phases 8.1.5 and 8.1.6. Driver Library
+feature work is closed for this milestone. Preserve the [verified fixes
+for Q01, Q05 and Q06](development-status.md#accepted-phase-815) covering
+stale editors, PDF recovery and untouched text. [Q03 and Q04](development-status.md#accepted-phase-816)
+cover complete library exchange and list performance at the tested sizes.
+Keep [manual backups and restore](../user-guide/driver-library.md#back-up-and-restore-a-library)
+transactional, with a verified recovery copy before replacement. Only new
+schematics gain an extra grid row of clearance for component labels.
+
+New `.lssl` exports use [version 3](../development/driver-library.md#whole-library-exchange-version-3).
+Older files remain readable. Preserve individual and project formats.
+Review [measured limits](../development/driver-library.md#measured-library-performance)
+before making performance claims. Scheduled backups are a future settings
+consideration and remain deferred.
 
 Use [isolated data for regression checks](../user-guide/driver-library.md#manual-acceptance).
 Opening a version 1 or 2 collection creates a verified sibling backup

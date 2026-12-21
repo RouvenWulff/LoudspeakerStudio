@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose
 from test_schematic_contacts import endpoint, paths, roundtrip
-from test_wiring import drawing, node, pin
+from test_wiring import drawing, node, pin, routing_session
 
 from loudspeakerstudio.application.contacts import degrees
 from loudspeakerstudio.application.schematic import MoveFeedback, Tool, move
@@ -20,7 +20,7 @@ from loudspeakerstudio.simulation import (
 
 
 def series_pair(gap: int = 1) -> tuple[ProjectSession, UUID, UUID]:
-    s = ProjectSession()
+    s = routing_session()
     c = s.place_symbol(Tool.C, (12, 3))
     s.edit_component(c, "reference", "C5")
     r = s.place_symbol(Tool.R, (16 + gap, 3))
@@ -69,7 +69,7 @@ def test_c5_moves_to_r1(tmp_path: Path) -> None:
 @pytest.mark.parametrize("angle", [0, 90, 180, 270])
 @pytest.mark.parametrize("steps", [-3, -1, 1, 2])
 def test_shorten_only_the_arriving_lead(kind: Tool, angle: int, steps: int) -> None:
-    s = ProjectSession()
+    s = routing_session()
     vertical = angle % 180 == 90
 
     def at(n: int) -> tuple[int, int]:
@@ -103,7 +103,7 @@ def test_repeated_moves_and_series_reference() -> None:
         )
     s.connect_wire(endpoint(s, (10, 3)), pin(c))
     # Independent reference, placed into an uninterrupted source-to-load wire.
-    ref = ProjectSession()
+    ref = routing_session()
     load = ref.place_symbol(Tool.R, (21, 3))
     ref.place_symbol(Tool.G, (23, 3), direct=True)
     ref.connect_wire(pin(drawing(ref).parts[0].owner), pin(load))
@@ -160,7 +160,7 @@ def test_ambiguous_drop_is_atomic(case: str, tmp_path: Path) -> None:
 
 @pytest.mark.parametrize("reverse", [False, True])
 def test_move_to_bend_preserves_turn_and_remote_end(reverse: bool) -> None:
-    s = ProjectSession()
+    s = routing_session()
     c = s.place_symbol(Tool.C, (10, 10))
     start = pin(c, True)
     corner, end = (14, 10), (14, 14)
@@ -210,7 +210,7 @@ def test_closed_branch_survives_open_c5_and_reconnection() -> None:
 def test_move_cannot_bridge_connected_contacts(
     disconnect: bool, continuous: bool
 ) -> None:
-    s = ProjectSession()
+    s = routing_session()
     c = s.place_symbol(Tool.C, (12, 10))
     left = pin(s.place_symbol(Tool.L, (8, 5)), True)
     right = pin(s.place_symbol(Tool.R, (16, 5)))

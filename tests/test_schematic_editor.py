@@ -7,6 +7,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLineEdit, QToolButton
 from pytestqt.qtbot import QtBot
+from test_wiring import routing_session
 
 from loudspeakerstudio.application.schematic import Tool
 from loudspeakerstudio.application.session import ProjectSession
@@ -20,7 +21,7 @@ KEY = Qt.Key
 
 @pytest.fixture
 def window(qtbot: QtBot) -> MainWindow:
-    session = ProjectSession()
+    session = routing_session()
     session.add_driver()
     w = MainWindow(ProjectSession(session.project))
     qtbot.addWidget(w, before_close_func=lambda _: w.session.new_project())
@@ -291,14 +292,14 @@ def test_right_facing_driver(window: MainWindow) -> None:
 
 
 @pytest.mark.parametrize("theme", [DARK, LIGHT])
-@pytest.mark.parametrize("tool", [Tool.L, Tool.C])
+@pytest.mark.parametrize("tool", [Tool.R, Tool.L, Tool.C])
 def test_series_label(window: MainWindow, theme: Theme, tool: Tool) -> None:
     from dataclasses import replace
 
     from loudspeakerstudio.models import CircuitNode
 
     s = ProjectSession()
-    uid = s.place_symbol(tool, (5, 3))
+    uid = s.place_symbol(tool, (5, 4))
     v = s.project.active_version
     assert v.layout
     source, series = v.circuit.components
@@ -328,6 +329,13 @@ def test_series_label(window: MainWindow, theme: Theme, tool: Tool) -> None:
     )
     for caption in canvas.symbols[uid].childItems():
         assert not caption.sceneBoundingRect().intersects(label)
+        assert (
+            canvas.view.viewport()
+            .rect()
+            .contains(
+                canvas.view.mapFromScene(caption.sceneBoundingRect()).boundingRect()
+            )
+        )
 
 
 def test_rotated_and_detached_ground(window: MainWindow) -> None:

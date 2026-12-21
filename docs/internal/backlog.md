@@ -7,11 +7,17 @@ turning a proposal into an implementation task.
 ## Current verification and triage
 
 Manual acceptance is complete for 7.9-B1/B2 and
-[8.1 through 8.1.4](../user-guide/driver-library.md#manual-acceptance).
+[8.1 through 8.1.6](../user-guide/driver-library.md#manual-acceptance).
+Driver Library feature work is closed for this milestone.
 Defer 7.9-B3 through B8. Verify archive transfer between machines separately.
 Verify database backup and restore, PDF opening with the installed viewer
 and the project format prompt on each target platform. Resolve installer
 tooling and signing during the [distribution milestone](roadmap.md#approved-sequence).
+
+Manual [library backups](../user-guide/driver-library.md#back-up-and-restore-a-library)
+use `.lssl`. Consider optional, configurable scheduled backups when the
+application settings area is designed. Scheduling and retention policy
+are deferred.
 
 Prioritize data loss and incorrect results, then crashes, project corruption
 and reliability, then reproducible usability or presentation defects. Review

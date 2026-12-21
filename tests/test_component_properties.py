@@ -249,10 +249,13 @@ def test_proposals(window: MainWindow, mode: str) -> None:
     s.rename_driver(a, "Woofer")
     v = w.crossover.canvas.view
     port = v.viewport()
+    row = 7
     if mode == "wire":
-        end = s.place_symbol(Tool.R, (20, 3))
-        s.connect_wire(pin(drawing(s).parts[0].owner), pin(end))
-    point = v.mapFromScene(grid(10, 3 if mode == "wire" else 7))
+        source = drawing(s).parts[0]
+        row = source.anchor(True)[1]
+        end = s.place_symbol(Tool.R, (20, row))
+        s.connect_wire(pin(source.owner), pin(end))
+    point = v.mapFromScene(grid(10, row))
     before = s.project
     if mode == "drag":
         button, local = drag_tool(w, Tool.D, point)

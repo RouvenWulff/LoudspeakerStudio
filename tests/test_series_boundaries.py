@@ -196,14 +196,16 @@ def test_series_pair_compared_with_independent_circuit() -> None:
 @pytest.mark.parametrize("ground", [False, True])
 def test_no_residual_lead_between_terminals(ground: bool) -> None:
     s = ProjectSession()
-    start = pin(drawing(s).parts[0].owner)
+    source = drawing(s).parts[0]
+    start = pin(source.owner)
+    row = source.anchor(True)[1]
     if ground:
-        end = Target(s.place_symbol(Tool.G, (7, 3)), "ground")
+        end = Target(s.place_symbol(Tool.G, (7, row)), "ground")
     else:
-        end = pin(s.place_symbol(Tool.C, (9, 3)))
+        end = pin(s.place_symbol(Tool.C, (9, row)))
     s.connect_wire(start, end)
     original = node(s, start)
-    uid = s.place_symbol(Tool.D, (5, 3), series=True)
+    uid = s.place_symbol(Tool.D, (5, row), series=True)
     assert drawing(s).parts[-1].rotation == 180
     assert not drawing(s).routes and not drawing(s).junctions
     assert node(s, start) == node(s, pin(uid, True)) is not None

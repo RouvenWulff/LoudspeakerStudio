@@ -20,6 +20,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QGraphicsScene, QGraphicsView
 
+from loudspeakerstudio.models.schematic import DEFAULT_SOURCE
+
 from .appearance import DARK, Theme
 from .schematic_symbols import GRID
 
@@ -86,9 +88,10 @@ class SchematicView(QGraphicsView):
         bounds = self.scene().itemsBoundingRect()
         # Geometry never depends on splitter size. Keep legacy negative
         # coordinates reachable without centering a completed drawing.
-        origin = (
-            source - QPointF(3 * GRID, 5 * GRID) if source is not None else QPointF()
-        )
+        # Do not scroll away the new source's extra row of label clearance.
+        origin = QPointF()
+        if source is not None and source != QPointF(*DEFAULT_SOURCE) * GRID:
+            origin = source - QPointF(3 * GRID, 5 * GRID)
         left, top = floor(origin.x()), floor(origin.y())
         if not bounds.isEmpty():
             left = min(left, floor(bounds.left() - GRID))

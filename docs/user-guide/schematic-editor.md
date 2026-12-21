@@ -1,7 +1,9 @@
 # Schematic editor
 
 Open **Crossover**. A new design starts with a 2.83 V RMS source and an
-attached Ground. Work in the active version. A duplicate starts with the
+attached Ground. The upper connection leaves room for horizontal resistor,
+inductor and capacitor labels at the default zoom. Existing drawings keep
+their positions. Work in the active version. A duplicate starts with the
 same circuit and drawing and can be edited independently. Switching to
 an existing version preserves any unsaved changes without creating new
 ones. An explicit save records the selected version.
