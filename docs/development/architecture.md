@@ -78,7 +78,9 @@ expanded properties height remains a separate logical-pixel preference.
 `DriverColumns` uses the existing `workspace/drivers` key for both tabs.
 It translates the same three widths to one Project Drivers splitter or
 two nested Library splitters, accounting for both handles. Defaults are
-20%, 35% and 45%. Compare uses the current list width and both remaining
+20%, 38% and 42%. With no saved layout the shared properties pane also
+allows for the classification text, field padding, labels and scrollbar
+where space permits. Compact minima and saved proportions take precedence. Compare uses the current list width and both remaining
 columns. The compact vertical split is temporary. Neither temporary layout
 writes the three widths. Resetting either Drivers tab resets the shared
 horizontal preference.

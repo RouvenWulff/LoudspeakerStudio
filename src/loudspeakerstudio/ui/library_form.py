@@ -55,7 +55,7 @@ def label(text: str = "", role: str = "") -> QLabel:
 
 
 def combo(name: str, choices: list[str]) -> Dropdown:
-    box = Dropdown()
+    box = Dropdown(fit_choices=name == "Classification")
     box.setAccessibleName(name)
     box.addItems(choices)
     box.setMinimumHeight(header_height())
@@ -90,6 +90,8 @@ class Form(QWidget):
         self.loading = False
         self.general, g = scrolling()
         info = self._section(g, "Driver Information")
+        info.setColumnStretch(1, 3)
+        info.setColumnStretch(4, 2)
         self._field(info, 0, "manufacturer", "Manufacturer")
         self._field(info, 1, "model", "Model")
         self.category = combo(

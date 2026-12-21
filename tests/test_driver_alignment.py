@@ -6,7 +6,14 @@ from pathlib import Path
 import pytest
 from PySide6.QtCore import QPoint, QSize, Qt
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QApplication, QLabel, QToolButton, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QLabel,
+    QStyle,
+    QStyleOptionComboBox,
+    QToolButton,
+    QWidget,
+)
 from pytestqt.qtbot import QtBot
 from test_library_layout import sample
 
@@ -212,3 +219,39 @@ def test_driver_headers(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
             pair.append((positions, button_states(add, theme)))
         assert pair[0][0] == pair[1][0]
         assert pair[0][1] == pair[1][1]
+
+
+@pytest.mark.parametrize("width", [1440, 1560, 1920])
+def test_initial_classification_fits(qtbot: QtBot, tmp_path: Path, width: int) -> None:
+    window = open_drivers(qtbot, tmp_path, True)
+    window.resize(width, 900)
+    QApplication.processEvents()
+    library = window.library
+    assert library
+    sizes = [library.sizes()[0], *library.detail.columns.sizes()]
+    if width == 1920:
+        assert sizes == [382, 725, 801]
+    for tab, box in enumerate(
+        (window.drivers.editor.classification, library.form.category)
+    ):
+        window.driver_tabs.setCurrentIndex(tab)
+        QApplication.processEvents()
+        assert window.drivers.sizes() == sizes
+        assert box.isVisible() and box.findText("Passive Radiator") >= 0
+        option = QStyleOptionComboBox()
+        box.initStyleOption(option)
+        field = box.style().subControlRect(
+            QStyle.ComplexControl.CC_ComboBox,
+            option,
+            QStyle.SubControl.SC_ComboBoxEditField,
+            box,
+        )
+        assert field.width() >= max(
+            box.fontMetrics().horizontalAdvance(box.itemText(i))
+            for i in range(box.count())
+        )
+        box.showPopup()
+        QApplication.processEvents()
+        view = box.view()
+        assert view.isVisible() and view.viewport().width() >= view.sizeHintForColumn(0)
+        box.hidePopup()

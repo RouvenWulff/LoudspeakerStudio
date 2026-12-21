@@ -1,8 +1,9 @@
 """Persist user-adjusted workspace proportions independently of projects."""
 
 from PySide6.QtCore import QEvent, QObject, QSettings, Qt
-from PySide6.QtWidgets import QSplitter
+from PySide6.QtWidgets import QSplitter, QStyle
 
+from .driver_images import FILES
 from .driver_toolbar import DriverToolbar
 
 
@@ -67,7 +68,7 @@ class DriverColumns(SplitPreference):
     """One preference for the project splitter and the nested library splitters."""
 
     PANEL_MIN = 410
-    DEFAULTS = (20, 35, 45)
+    DEFAULTS = (20, 38, 42)
 
     def __init__(self, splitter: QSplitter, settings: QSettings) -> None:
         self.list_min = DriverToolbar.library_width()
@@ -79,6 +80,18 @@ class DriverColumns(SplitPreference):
         span = width - 2 * handle
         weights = self.preferred or self.defaults
         left, middle = (round(span * w / sum(weights)) for w in weights[:2])
+        if self.preferred is None and span >= self.list_min + 2 * self.PANEL_MIN:
+            # The library uses three fifths of the free input space for
+            # classification. Include the arrow, padding and both borders.
+            metrics = self.splitter.fontMetrics()
+            measure = metrics.horizontalAdvance
+            field = max(map(measure, FILES)) + 22 + 2 * (6 + 1) + 6
+            labels = max(measure("Manufacturer"), measure("Classification"))
+            labels += measure("Nominal impedance") + measure("Ω")
+            bar = self.splitter.style().pixelMetric(
+                QStyle.PixelMetric.PM_ScrollBarExtent
+            )
+            middle = max(middle, labels + 24 + 4 * 8 + bar + round(field * 5 / 3))
         return self._fit(span, left, middle)
 
     def _fit(self, span: int, left: int, middle: int) -> list[int]:

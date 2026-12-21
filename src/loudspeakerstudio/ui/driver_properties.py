@@ -142,7 +142,7 @@ class DriverProperties(QScrollArea):
         return line
 
     def _classification(self, label: str) -> QComboBox:
-        combo = Dropdown()
+        combo = Dropdown(fit_choices=True)
         combo.setAccessibleName(label)
         combo.addItems(_CLASSIFICATIONS)
         combo.addItem("Clear classification")

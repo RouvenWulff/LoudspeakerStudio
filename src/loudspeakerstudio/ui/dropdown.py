@@ -63,8 +63,9 @@ class _ListStyle(QProxyStyle):
 class Dropdown(QComboBox):
     """Start each popup at the committed choice after a cancelled navigation."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, fit_choices: bool = False) -> None:
         super().__init__()
+        self.fit_choices = fit_choices
         style = _ListStyle()
         style.setParent(self)
         self.setStyle(style)
@@ -112,6 +113,10 @@ class Dropdown(QComboBox):
         popup = view.window()
         if not view.isVisible() or popup is self.window():
             return
-        popup.setGeometry(selection_rect(self, popup.size()))
+        size = popup.size()
+        if self.fit_choices:
+            extra = popup.width() - view.viewport().width()
+            size.setWidth(max(size.width(), view.sizeHintForColumn(0) + extra))
+        popup.setGeometry(selection_rect(self, size))
         if self.currentIndex() >= 0:
             view.scrollTo(view.currentIndex())

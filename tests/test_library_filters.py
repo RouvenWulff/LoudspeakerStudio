@@ -266,7 +266,8 @@ def test_shared_widths_and_restart(qtbot: QtBot, tmp_path: Path) -> None:
     w = open_window()
     p = w.drivers
     initial = p.sizes()
-    assert initial == [286, 500, 642]
+    assert initial[0] == 286 and sum(initial) == 1428
+    assert 543 <= initial[1] <= 1428 - 286 - 410
     settings = w.files.settings
     key = "workspace/drivers"
     assert not settings.contains(key)
