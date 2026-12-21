@@ -2,14 +2,14 @@
 
 from uuid import UUID
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QModelIndex, QSize, Qt, Signal
 from PySide6.QtGui import QAction, QFocusEvent, QKeyEvent, QResizeEvent
-from PySide6.QtWidgets import QLineEdit, QListWidget, QListWidgetItem, QWidget
+from PySide6.QtWidgets import QLineEdit, QWidget
 
 from loudspeakerstudio.persistence.library import Entry
 
 from .appearance import header_height
-from .library_list import Thumbnails, add_row, display_names
+from .library_list import DriverList, Thumbnails, display_names
 
 
 class DriverSearch(QLineEdit):
@@ -25,7 +25,7 @@ class DriverSearch(QLineEdit):
         self.setMinimumWidth(80)
         self.setAccessibleName("Search comparison drivers")
         self.setToolTip("Search manufacturer, model or classification. Down shows all.")
-        self.results = QListWidget(parent)
+        self.results = DriverList(parent)
         self.results.setAccessibleName("Comparison matches")
         self.results.setUniformItemSizes(True)
         self.results.setIconSize(QSize(48, 48))
@@ -33,17 +33,22 @@ class DriverSearch(QLineEdit):
         self.results.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.results.setItemDelegate(Thumbnails(self.results))
         self.results.hide()
-        self.results.itemClicked.connect(self._choose)
+        self.results.clicked.connect(self._choose)
         self.textChanged.connect(self._filter)
         self.names: dict[UUID, str] = {}
         self.selected: Entry | None = None
         self.entries: list[Entry] = []
+        self.terms: list[str] = []
 
     def bind(self, entries: list[Entry], primary: UUID) -> None:
         self.results.hide()
         self.clear()
         self.names = display_names(entries)
         self.entries = [e for e in entries if e.id != primary]
+        self.terms = [
+            f"{e.title} {e.classification or 'Unclassified'}".casefold()
+            for e in self.entries
+        ]
         previous = self.selected
         self.selected = next(
             (e for e in self.entries if previous and e.id == previous.id),
@@ -72,15 +77,12 @@ class DriverSearch(QLineEdit):
 
     def _matches(self) -> None:
         query = self.text().strip().casefold()
-        self.results.clear()
-        for e in self.entries:
-            if query in f"{e.title} {e.classification or 'Unclassified'}".casefold():
-                add_row(self.results, e, self.names[e.id])
-        if self.results.count():
+        hits = [
+            e for e, term in zip(self.entries, self.terms, strict=True) if query in term
+        ]
+        self.results.rows.reset_rows(hits, self.names, empty=True)
+        if hits:
             self.results.setCurrentRow(0)
-        else:
-            empty = QListWidgetItem("No matching drivers", self.results)
-            empty.setFlags(Qt.ItemFlag.NoItemFlags)
         self._position()
         self.results.show()
         self.results.raise_()
@@ -99,7 +101,7 @@ class DriverSearch(QLineEdit):
         if self.results.isVisible():
             self._position()
 
-    def _choose(self, item: QListWidgetItem) -> None:
+    def _choose(self, item: QModelIndex) -> None:
         entry = item.data(Qt.ItemDataRole.UserRole)
         if not isinstance(entry, Entry):
             return
@@ -126,7 +128,7 @@ class DriverSearch(QLineEdit):
                 )
                 self.results.setCurrentRow(max(0, min(self.results.count() - 1, index)))
         elif self.results.isVisible() and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            if item := self.results.currentItem():
+            if (item := self.results.currentIndex()).isValid():
                 self._choose(item)
         elif key == Qt.Key.Key_Escape:
             self.clear()

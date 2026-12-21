@@ -312,11 +312,63 @@ class Library:
         except (sqlite3.Error, OSError, ValueError, TypeError, OverflowError) as exc:
             raise PersistenceError("library", f"Driver Library: {exc}") from exc
 
-    def entries(self) -> list[Entry]:
+    def entries(self, previous: list[Entry] | None = None) -> list[Entry]:
         with self._connection() as db:
-            entries: list[Entry] = []
-            for (
-                key,
+            check(
+                db.execute("SELECT count(*) FROM drivers").fetchone()[0] <= LIMIT,
+                "Driver capacity exceeded.",
+            )
+            if previous:
+                # After an edit, reconcile all keys in one snapshot. Reuse unchanged
+                # thumbnails and labels while still observing other writers.
+                known = {e.key: e for e in previous}
+                keys = list(
+                    db.execute(
+                        "SELECT id,revision,generation FROM drivers ORDER BY rowid"
+                    )
+                )
+                changed = [key for key in keys if key not in known]
+                if len(changed) <= 32:
+                    for key in changed:
+                        for item in self._index(db, " WHERE id=?", (key[0],)):
+                            check(item.key == key, "Invalid driver index.")
+                            known[item.key] = item
+                    return [known[key] for key in keys]
+            return list(self._index(db))
+
+    @staticmethod
+    def _index(
+        db: sqlite3.Connection, where: str = "", args: tuple[str, ...] = ()
+    ) -> Iterator[Entry]:
+        for (
+            key,
+            rev,
+            generation,
+            brand,
+            model,
+            category,
+            nominal,
+            image,
+            filename,
+        ) in db.execute(
+            "SELECT id,revision,generation,manufacturer,model,"
+            "classification,nominal,thumbnail,name FROM drivers "
+            "LEFT JOIN datasheets USING(id)" + where,
+            args,
+        ):
+            check(
+                all(isinstance(s, str) for s in (key, brand, model, category))
+                and type(rev) is int
+                and isinstance(generation, bytes)
+                and len(generation) == 16
+                and (nominal is None or isinstance(nominal, float))
+                and (image is None or isinstance(image, bytes) and len(image) <= 65536),
+                "Invalid driver index.",
+            )
+            if filename is not None:
+                validate_filename(filename)
+            yield Entry(
+                UUID(key),
                 rev,
                 generation,
                 brand,
@@ -325,41 +377,7 @@ class Library:
                 nominal,
                 image,
                 filename,
-            ) in db.execute(
-                "SELECT id,revision,generation,manufacturer,model,"
-                "classification,nominal,thumbnail,name FROM drivers "
-                "LEFT JOIN datasheets USING(id)"
-            ):
-                check(
-                    len(entries) < LIMIT
-                    and all(isinstance(s, str) for s in (key, brand, model, category))
-                    and type(rev) is int
-                    and isinstance(generation, bytes)
-                    and len(generation) == 16
-                    and (nominal is None or isinstance(nominal, float))
-                    and (
-                        image is None
-                        or isinstance(image, bytes)
-                        and len(image) <= 65536
-                    ),
-                    "Invalid driver index.",
-                )
-                if filename is not None:
-                    validate_filename(filename)
-                entries.append(
-                    Entry(
-                        UUID(key),
-                        rev,
-                        generation,
-                        brand,
-                        model,
-                        category,
-                        nominal,
-                        image,
-                        filename,
-                    )
-                )
-            return entries
+            )
 
     @staticmethod
     def _load(db: sqlite3.Connection, entry: Entry) -> DriverDefinition:

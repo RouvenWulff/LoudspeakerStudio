@@ -160,7 +160,8 @@ def test_filter_keeps_draft_focus_and_comparison(qtbot: QtBot, tmp_path: Path) -
             c.search.selectAll()
             QTest.keyClick(c.search, Qt.Key.Key_Backspace)
             assert c.search.hasFocus() and c.list.count() == 3
-            assert c.list.currentRow() == 0 and not c.list.currentItem().icon().isNull()
+            icon = c.list.currentIndex().data(Qt.ItemDataRole.DecorationRole)
+            assert c.list.currentRow() == 0 and not icon.isNull()
         c.brand.setCurrentText("Brook")
         c.category.setCurrentText("Woofer")
         assert c.no_matches.isVisible()
@@ -238,7 +239,7 @@ def test_hidden_action_targets_and_genuine_empty(qtbot: QtBot, tmp_path: Path) -
         c.add.click()
     assert sent.args == [c.draft]
     c.search.clear()
-    assert c.list.currentItem().data(Qt.ItemDataRole.UserRole) == c.entry
+    assert c.list.currentIndex().data(Qt.ItemDataRole.UserRole) == c.entry
     c.buttons["duplicate"].click()
     assert c.entry and c.entry.id != original.id and c.entry.model == "Two"
     with patch.object(

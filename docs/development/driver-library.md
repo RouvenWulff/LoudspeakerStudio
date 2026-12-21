@@ -219,6 +219,56 @@ backup and journal space. Concurrent disk use can still cause a write to
 fail. Cancellation is cooperative between records and backup batches.
 A completed commit or atomic file installation cannot be cancelled.
 
+## Measured library performance
+
+Phase 8.1.6 compared the accepted 8.1.5 checkout with the new list model
+on one Intel iMac. The same deterministic offscreen Qt workload used 125
+possible manufacturers, measured data on every tenth record, additional
+angular curves on every hundredth, photos on every eighth and small PDFs
+on every twentieth. Timings include Qt event processing. A separate
+instrumented run identified item creation, repeated sorting and index
+reconstruction as major costs. No input delay was introduced.
+
+Values in milliseconds are median / nearest-rank p95 for 20 observations.
+Warm reopening used three observations and reports the median only.
+RSS is the process reading in MiB after the actions at each size. Each run
+grew a collection through all four sizes.
+
+| Rows | Version | Reopen | Search all | Sort | Compare search | Edit and save | RSS |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 100 | Before | 329.6 | 5.4 / 6.6 | 5.4 / 6.6 | 8.5 / 9.1 | 83.4 / 87.4 | 213.6 |
+| 100 | After | 337.0 | 4.9 / 5.7 | 5.3 / 7.5 | 9.0 / 10.8 | 93.2 / 106.7 | 208.0 |
+| 1,000 | Before | 334.9 | 18.3 / 20.0 | 18.7 / 19.6 | 17.8 / 18.9 | 109.7 / 113.6 | 231.4 |
+| 1,000 | After | 371.5 | 8.7 / 12.4 | 10.7 / 12.7 | 11.5 / 12.5 | 95.6 / 102.8 | 225.2 |
+| 5,000 | Before | 433.2 | 86.8 / 90.8 | 86.8 / 117.7 | 67.7 / 70.1 | 218.4 / 252.2 | 248.3 |
+| 5,000 | After | 440.8 | 22.0 / 35.9 | 32.9 / 46.9 | 28.0 / 42.4 | 164.8 / 194.2 | 239.8 |
+| 10,000 | Before | 588.0 | 202.3 / 234.6 | 198.1 / 238.4 | 142.7 / 182.2 | 402.8 / 454.7 | 264.7 |
+| 10,000 | After | 504.2 | 40.2 / 56.8 | 65.7 / 70.3 | 38.0 / 40.7 | 206.0 / 265.2 | 256.4 |
+
+The largest gains occurred on broad matches in the largest collection.
+Opening smaller collections and saving at 100 rows were slower in these
+runs. Reopening still constructs the workspace and reads the index. A
+save still verifies the selected driver, reconciles keys and redraws.
+These local samples are indicative, especially the small tail sample.
+
+Two isolated 10,000-driver transfers used 1,250 photographs, 1,000
+measured drivers and 500 PDFs. The second fixture enlarged each PDF by
+512 KiB. Each row below is one run. Replacement includes a verified
+backup of a one-entry destination. Times exclude user decisions and
+final UI refresh. The source database was moved away before import.
+All driver archive member contents, UUIDs, PDF names and PDF bytes matched.
+
+| Archive bytes | Export and verify | Validate and stage | Replace | Peak process MiB |
+| ---: | ---: | ---: | ---: | ---: |
+| 27,184,538 | 17.285 s | 21.868 s | 0.328 s | 173.8 |
+| 289,330,038 | 20.639 s | 25.921 s | 1.076 s | 179.5 |
+
+A 20 ms GUI timer recorded p95 gaps of 21–26 ms during the jobs and a
+largest single gap of 304 ms. Actual time and memory depend on individual
+driver size, storage and the size of the library being replaced. The
+64 GiB ceiling is a guard. These measurements do not establish throughput
+near that ceiling or native performance on other platforms.
+
 ## Scientific boundaries
 
 Keep all thirteen [manual parameters](architecture.md#manual-thiele-small-data)

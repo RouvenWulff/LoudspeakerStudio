@@ -204,7 +204,7 @@ def test_search_commit_only_and_partial_measurements(
             assert search.results.isVisible() and search.results.count() == count
         assert search.selected == original and c.entry == primary
         search.setText("missing")
-        assert "No matching" in search.results.item(0).text()
+        assert "No matching" in search.results.rows.index(0).data()
         QTest.keyClick(search, Qt.Key.Key_Escape)
         assert not search.text() and not search.results.isVisible()
     QTest.keyClicks(search, "woofer")
@@ -222,7 +222,7 @@ def test_search_commit_only_and_partial_measurements(
     c.tabs.setCurrentIndex(2)
     assert search.selected.id == chosen
     search.setText("tweeter")
-    pos = search.results.visualItemRect(search.results.item(0)).center()
+    pos = search.results.visualRect(search.results.rows.index(0)).center()
     QTest.mouseClick(search.results.viewport(), Qt.MouseButton.LeftButton, pos=pos)
     assert search.selected.classification == "Tweeter"
     assert c.entry == primary and primary not in search.entries

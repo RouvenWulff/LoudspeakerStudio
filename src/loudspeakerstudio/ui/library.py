@@ -24,7 +24,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
-    QListWidget,
     QMenu,
     QMessageBox,
     QPushButton,
@@ -66,7 +65,7 @@ from .driver_toolbar import DriverToolbar, column_heading
 from .drivers import driver_style
 from .dropdown import Dropdown
 from .library_form import Form, combo, label
-from .library_list import Thumbnails, add_row, display_names
+from .library_list import DriverList, Thumbnails, display_names
 from .library_plots import Comparison, title
 from .workspace_sizes import DriverColumns
 
@@ -188,6 +187,7 @@ class DriverLibrary(QSplitter):
         self.setChildrenCollapsible(False)
         self.setHandleWidth(HANDLE_WIDTH)
         self.busy = False
+        self._order = -1
         self.entry: Entry | None = None
         self.original_pdf: Datasheet | None = None
         self.previous: UUID | None = None
@@ -312,7 +312,7 @@ class DriverLibrary(QSplitter):
             ],
         )
         filters.addWidget(self.order)
-        self.list = QListWidget()
+        self.list = DriverList()
         self.delegate = Thumbnails(self.list)
         self.list.setItemDelegate(self.delegate)
         self.list.setIconSize(QSize(48, 48))
@@ -326,8 +326,8 @@ class DriverLibrary(QSplitter):
         message.addWidget(self.no_matches, 0, Qt.AlignmentFlag.AlignTop)
         message.addStretch()
         outer.addWidget(self.list, 1)
-        self.list.itemSelectionChanged.connect(self._selection)
-        self.list.itemDoubleClicked.connect(self.edit)
+        self.list.selected.connect(self._selection)
+        self.list.doubleClicked.connect(self.edit)
         self.search.textChanged.connect(self.filter)
         for box in (self.brand, self.category, self.order):
             box.currentIndexChanged.connect(self.filter)
@@ -433,7 +433,7 @@ class DriverLibrary(QSplitter):
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
-        self.setStyleSheet(driver_style(theme))
+        self.setStyleSheet(driver_style(theme).replace("QListWidget", "QListView"))
         self.tabs.setStyleSheet(tab_style(theme, 6))
         self.form.apply_theme(theme)
         self.measurements.apply_theme(theme)
@@ -459,7 +459,7 @@ class DriverLibrary(QSplitter):
     ) -> None:
         selected = selected or (self.entry.id if self.entry else None)
         try:
-            entries = self.store.entries()
+            entries = self.store.entries(self.entries if expected else None)
             current = next((e for e in entries if e.id == selected), None)
             # Never fall back to another row during recovery or after a save.
             if expected and (not current or current.key != expected):
@@ -471,6 +471,7 @@ class DriverLibrary(QSplitter):
             self._error(str(exc))
             return
         self.entries = entries
+        self._order = -1
         self.names = display_names(entries)
         self.delegate.icons.clear()
         for box, first, options in (
@@ -514,49 +515,51 @@ class DriverLibrary(QSplitter):
             row = self.rows.get(self.entry.id, -1) if self.entry else -1
             self.list.setCurrentRow(row)
             if row >= 0 and self.dirty:
-                self.list.item(row).setIcon(self.image.icon())
+                self.list.rows.show_preview(row, self.image.icon())
         # List commands must never look as though they affect another match.
         for key in ("duplicate", "delete", "rename"):
             self.buttons[key].setEnabled(row >= 0 and not self.dirty)
         self.export_one.setEnabled(row >= 0)
 
-    def _filtered(self) -> list[Entry]:
+    def _rows(self) -> list[Entry]:
         text = self.search.text().strip().casefold()
         brand = self.brand.currentText() if self.brand.currentIndex() else ""
         category = self.category.currentText() if self.category.currentIndex() else ""
-        return [
+        idx = self.order.currentIndex()
+        if idx != self._order:
+            ordered = sorted(
+                self.entries,
+                key=lambda e: (
+                    (
+                        e.manufacturer.casefold(),
+                        e.model.casefold(),
+                        e.classification.casefold(),
+                        e.nominal or float("inf"),
+                    )[idx],
+                    e.title.casefold(),
+                ),
+            )
+            self._ordered = [
+                (e, f"{e.title} {e.classification} {e.nominal or ''}".casefold())
+                for e in ordered
+            ]
+            self._order = idx
+        items = [
             e
-            for e in self.entries
+            for e, term in self._ordered
             if (not brand or brand == e.manufacturer)
             and (not category or category == (e.classification or "Unclassified"))
-            and text in f"{e.title} {e.classification} {e.nominal or ''}".casefold()
+            and text in term
         ]
-
-    def _rows(self) -> list[Entry]:
-        items = self._filtered()
-        idx = self.order.currentIndex()
-        items.sort(
-            key=lambda e: (
-                (
-                    e.manufacturer.casefold(),
-                    e.model.casefold(),
-                    e.classification.casefold(),
-                    e.nominal or float("inf"),
-                )[idx],
-                e.title.casefold(),
-            )
-        )
         with QSignalBlocker(self.list):
-            self.list.clear()
             self.rows = {e.id: i for i, e in enumerate(items)}
-            for entry in items:
-                add_row(self.list, entry, self.names[entry.id])
+            self.list.rows.reset_rows(items, self.names)
         empty = bool(self.entries) and not items
         self.no_matches.setVisible(empty)
         return items
 
     def _selection(self) -> None:
-        selection = self.list.selectedItems()
+        selection = self.list.selectedIndexes()
         if not selection:
             return
         entry = selection[0].data(Qt.ItemDataRole.UserRole)
@@ -653,10 +656,9 @@ class DriverLibrary(QSplitter):
 
     def _preview(self) -> None:
         self._picture()
-        item = self.list.currentItem()
-        if item and item.data(Qt.ItemDataRole.UserRole) == self.entry:
-            # Only the unsaved draft overrides the delegate's cached thumbnail.
-            item.setIcon(self.image.icon())
+        item = self.list.currentIndex()
+        if item.isValid() and item.data(Qt.ItemDataRole.UserRole) == self.entry:
+            self.list.rows.show_preview(item.row(), self.image.icon())
 
     def enlarge(self) -> None:
         dialog = QDialog(self)

@@ -321,7 +321,14 @@ retains its three-column splitter. The [Library view](../user-guide/driver-libra
 and its SQLite store are created on first request and reused. Its filters,
 selection, scroll positions and draft are independent of project history.
 The displayed UUID is independent of the filtered row index. Filtering
-updates only the in-memory list under a signal blocker. No matching row
+updates only the in-memory list under a signal blocker. Both the main
+list and the comparison picker use a Qt list model with display roles
+computed on demand. Retain the current ordering and search terms until
+the index or sort order changes. After an edit, reconcile local generation
+and revision keys before fetching changed index rows. The
+[scaling measurements](driver-library.md#measured-library-performance)
+cover the costs of matching, sorting and saving.
+No matching row
 leaves the list unselected. A deliberate selection still resolves the draft
 before loading a different record.
 The shared `DriverMeasurements` editor uses a private single-driver session

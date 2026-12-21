@@ -160,13 +160,19 @@ def test_keyboard_draft_navigation(qtbot: QtBot, tmp_path: Path) -> None:
     c.show()
     c.edit()
     c.form.category.setCurrentText("Tweeter")
-    preview = c.list.currentItem().icon()
+    preview = c.list.currentIndex().data(Qt.ItemDataRole.DecorationRole)
     assert not preview.isNull() and preview.cacheKey() == c.image.icon().cacheKey()
     c.form.photo = photo(0xFFAA00)
     c.form._image()
-    assert c.list.currentItem().icon().cacheKey() != preview.cacheKey()
+    assert (
+        c.list.currentIndex().data(Qt.ItemDataRole.DecorationRole).cacheKey()
+        != preview.cacheKey()
+    )
     c.form.remove.click()
-    assert c.list.currentItem().icon().cacheKey() == c.image.icon().cacheKey()
+    assert (
+        c.list.currentIndex().data(Qt.ItemDataRole.DecorationRole).cacheKey()
+        == c.image.icon().cacheKey()
+    )
     c.list.setFocus()
     for choice in (QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Save):
         with patch.object(QMessageBox, "question", return_value=choice):
@@ -177,7 +183,7 @@ def test_keyboard_draft_navigation(qtbot: QtBot, tmp_path: Path) -> None:
     assert not c.dirty and c.draft.model == "B"
     QTest.keyClick(c.list, Qt.Key.Key_Up)
     assert c.draft.model == "A" and c.draft.classification == "Tweeter"
-    assert c.list.currentItem().icon().isNull()
+    assert c.list.currentIndex().data(Qt.ItemDataRole.DecorationRole) is None
 
 
 def test_local_measurement_session(qtbot: QtBot, tmp_path: Path) -> None:
