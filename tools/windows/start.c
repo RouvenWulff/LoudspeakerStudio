@@ -132,7 +132,7 @@ static void requirement(Decision reason, Version version) {
     }
 }
 
-static DWORD run(void) {
+static DWORD run(BOOL probe) {
     static const WCHAR suffix[] = L"app\\LoudspeakerStudio.exe";
     DWORD n = GetModuleFileNameW(NULL, path, ARRAYSIZE(path));
     if (!n || n >= ARRAYSIZE(path) - ARRAYSIZE(suffix)) return ERROR_BAD_PATHNAME;
@@ -146,8 +146,14 @@ static DWORD run(void) {
         return GetLastError();
     CloseHandle(process.hThread);
     DWORD code;
-    if (WaitForSingleObject(process.hProcess, INFINITE) != WAIT_OBJECT_0
-        || !GetExitCodeProcess(process.hProcess, &code)) code = GetLastError();
+    DWORD wait = WaitForSingleObject(process.hProcess, probe ? 60000 : INFINITE);
+    if (wait == WAIT_TIMEOUT) {
+        TerminateProcess(process.hProcess, ERROR_TIMEOUT);
+        code = ERROR_TIMEOUT;
+    } else if (wait != WAIT_OBJECT_0 || !GetExitCodeProcess(process.hProcess, &code)) {
+        code = GetLastError();
+        if (!code) code = ERROR_GEN_FAILURE;
+    }
     CloseHandle(process.hProcess);
     return code;
 }
@@ -162,8 +168,11 @@ void WINAPI start(void) {
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     if (!argv) ExitProcess(ERROR_INVALID_PARAMETER);
     BOOL probe = argc == 2 && !lstrcmpW(argv[1], L"--internal-setup-check");
+    BOOL preflight = argc == 2 && !lstrcmpW(argv[1], L"--internal-runtime-check");
     LocalFree(argv);
-    if (!probe) {
+    if (probe || preflight) {
+        SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
+    } else {
         HANDLE marker = CreateMutexW(NULL, FALSE, L"Global\\LoudspeakerStudio.Running");
         HANDLE maintenance = OpenMutexW(SYNCHRONIZE, FALSE, L"Global\\LoudspeakerStudio.Maintenance");
         if (!marker || maintenance || GetLastError() != ERROR_FILE_NOT_FOUND) {
@@ -173,15 +182,17 @@ void WINAPI start(void) {
         }
     }
     WCHAR test[2];
-    BOOL unattended = GetEnvironmentVariableW(L"LSS_BUILD_TEST", test, 2) == 1 && test[0] == L'1';
+    BOOL unattended = probe || preflight ||
+        (GetEnvironmentVariableW(L"LSS_BUILD_TEST", test, 2) == 1 && test[0] == L'1');
     Package package = reconcile(read_view(KEY_WOW64_32KEY), read_view(KEY_WOW64_64KEY));
     Decision reason = check_runtime(package, package.state == INSTALLED
                                     && package.version >= MINIMUM && files_ok());
+    if (preflight) ExitProcess((DWORD)reason);
     if (reason != READY) {
         if (!unattended) requirement(reason, package.version);
         ExitProcess(ERROR_INSTALL_FAILURE + (DWORD)reason);
     }
-    DWORD code = run();
+    DWORD code = run(probe);
     if (code && !unattended) {
         WCHAR message[256];
         wsprintfW(message, L"LoudspeakerStudio could not start or closed unexpectedly "

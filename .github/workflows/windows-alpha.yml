@@ -60,7 +60,7 @@ jobs:
             tests/test_group_delay.py tests/test_spinorama.py tests/test_sonogram.py `
             tests/test_movement_preference.py `
             tests/test_bom.py tests/test_export.py tests/test_packages.py tests/test_horizontal_symmetry.py `
-            tests/test_file_open.py tests/test_windows_installer.py tests/test_release_pipeline.py
+            tests/test_file_open.py tests/test_windows_installer.py tests/test_release_pipeline.py tests/test_distribution.py
       - name: Test runtime policy, build launcher and exercise both extracted GUI paths
         shell: cmd
         run: |
@@ -68,7 +68,24 @@ jobs:
           where cl.exe || exit /b 1
           cl.exe /nologo /W4 /WX /MT tools\windows\test_runtime.c || exit /b 1
           test_runtime.exe || exit /b 1
+          cl.exe /nologo /W4 /WX /MT /O1 /Fe:redist-check.exe tools\windows\redist_check.c wintrust.lib crypt32.lib version.lib || exit /b 1
           .venv\Scripts\python.exe tools\windows\windows_bundle.py
+      - name: Verify the Microsoft prerequisite without installing it
+        shell: pwsh
+        run: |
+          $pin = Get-Content -Raw tools/windows/redist.iss
+          $url = [regex]::Match($pin, 'RedistUrl "([^"]+)"').Groups[1].Value
+          $hash = [regex]::Match($pin, 'RedistHash "([a-f0-9]{64})"').Groups[1].Value
+          $file = Join-Path $env:RUNNER_TEMP 'VC_redist.x64.exe'
+          Invoke-WebRequest -Uri $url -OutFile $file -MaximumRetryCount 2
+          if ((Get-FileHash $file).Hash -ne $hash) { throw 'Microsoft download mismatch' }
+          & .\redist-check.exe $file
+          if ($LASTEXITCODE -ne 0) { throw 'Untrusted Microsoft package' }
+          & .\redist-check.exe "$env:SystemRoot\System32\cmd.exe"
+          if ($LASTEXITCODE -eq 0) { throw 'Accepted unrelated executable' }
+          & .\redist-check.exe .\redist-check.exe
+          if ($LASTEXITCODE -eq 0) { throw 'Accepted unsigned executable' }
+          exit 0
       - name: Verify the pinned Inno Setup compiler and wrap the tested ZIP
         shell: pwsh
         run: |
@@ -91,6 +108,10 @@ jobs:
                         '/SP-', '/NOICONS', "/DIR=`"$compiler`"")
           $install = Start-Process $bootstrap -ArgumentList $argsList -Wait -PassThru
           if ($install.ExitCode -ne 0) { throw 'Compiler installation failed' }
+          & (Join-Path $compiler 'ISCC.exe') "/O$root" tools/windows/test-runtime-flow.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Prerequisite harness compilation failed' }
+          $test = Start-Process (Join-Path $root 'runtime-test.exe') -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -PassThru -Wait
+          if ($test.ExitCode -ne 0) { throw 'Prerequisite state tests failed' }
           python -m tools.release.installer (Join-Path $compiler 'ISCC.exe')
       - name: Exercise install, replacement and removal on the disposable runner
         shell: pwsh

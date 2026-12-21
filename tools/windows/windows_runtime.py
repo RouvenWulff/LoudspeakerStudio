@@ -95,6 +95,11 @@ def use_system_crt(file: Path, expected: str) -> None:
 def prepare(internal: Path, system: Path) -> list[str]:
     """Check all normal and delayed native dependencies after filtering."""
     pefile = import_module("pefile")
+    policy = Path(__file__).with_name("runtime_policy.h").read_text()
+    floor_text = re.findall(r'#define MINIMUM_TEXT L"([\d.]+)"', policy)
+    (minimum,) = floor_text
+    floor = tuple(map(int, minimum.split(".")))
+    baseline: dict[str, set[bytes | int]] = {}
 
     for path, digest in NUMPY_EXTENSIONS.items():
         use_system_crt(internal / path, digest)
@@ -107,7 +112,7 @@ def prepare(internal: Path, system: Path) -> list[str]:
                     or file.name.lower() == PRIVATE_CRT.decode()
                 ):
                     with pefile.PE(str(file), fast_load=True) as pe:
-                        pe.parse_data_directories(directories=[2])
+                        pe.parse_data_directories(directories=[0, 2])
                         info = pe.VS_FIXEDFILEINFO[0]
                         release = (
                             info.FileVersionMS >> 16,
@@ -115,6 +120,13 @@ def prepare(internal: Path, system: Path) -> list[str]:
                             info.FileVersionLS >> 16,
                         )
                         print("Input VC", relative, release)
+                        # The pinned Qt wheel supplies a complete reference set.
+                        # Read exports before removing the bundled runtime DLLs.
+                        if relative.lower().startswith("pyside6/") and release == floor:
+                            symbols = pe.DIRECTORY_ENTRY_EXPORT.symbols
+                            baseline[file.name.lower()] = {
+                                s.name for s in symbols if s.name
+                            } | {s.ordinal for s in symbols}
                         if release > (14, 51, 36247):
                             raise RuntimeError("Review runtime floor for newer inputs")
                 print(
@@ -142,10 +154,19 @@ def prepare(internal: Path, system: Path) -> list[str]:
                             f"Unresolved dependency {binary.name} -> {name}"
                         )
                     if VC.fullmatch(name):
+                        linker = (
+                            pe.OPTIONAL_HEADER.MajorLinkerVersion,
+                            pe.OPTIONAL_HEADER.MinorLinkerVersion,
+                        )
+                        if linker > floor[:2]:
+                            raise RuntimeError(f"Review VC toolset {binary} {linker}")
                         runtime.setdefault(name, set()).update(
                             i.name or i.ordinal for i in entry.imports
                         )
     for name, imports in sorted(runtime.items()):
+        if name not in baseline or imports - baseline[name]:
+            raise RuntimeError(f"Missing exports in {minimum} reference {name}")
+        print("Verified VC floor", minimum, name, len(imports), "imports")
         with pefile.PE(str(system / name), fast_load=True) as pe:
             pe.parse_data_directories(directories=[0, 2])
             symbols = pe.DIRECTORY_ENTRY_EXPORT.symbols

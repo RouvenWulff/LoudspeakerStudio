@@ -35,6 +35,30 @@ function Assert-SetupBlocked {
         $slot -ne (Get-ItemPropertyValue $state Slot)) { throw 'Unsafe replacement' }
     Write-Host "Setup blocked, unchanged slot $slot, exit code $($proc.ExitCode)"
 }
+function Assert-FailedStartup {
+    # Force the real Qt probe to reject the offscreen platform. Do not mask
+    # launcher dialogs via the build flag on this path.
+    $log = Join-Path $env:RUNNER_TEMP 'startup-failure.log'
+    $previous = $env:QT_QPA_PLATFORM
+    $buildFlag = $env:LSS_BUILD_TEST
+    try {
+        $env:QT_QPA_PLATFORM = 'offscreen'
+        $env:LSS_BUILD_TEST = $null
+        $proc = Start-Process $setup -ArgumentList ($flags + ('/LOG="' + $log + '"')) -PassThru
+        if (!$proc.WaitForExit(120000) -or $proc.ExitCode -ne 7) {
+            throw "Startup failure did not block installation: $($proc.ExitCode)"
+        }
+        $text = Get-Content -Raw -LiteralPath $log
+        if ($text -notmatch 'Startup verification failed, status 1\b' -or
+            $text -match 'Expression error|Internal error|Installation process succeeded') {
+            throw 'Unexpected failure state or launcher dialog'
+        }
+        Write-Host 'Real startup probe failure blocked activation, exit 7'
+    } finally {
+        $env:QT_QPA_PLATFORM = $previous
+        $env:LSS_BUILD_TEST = $buildFlag
+    }
+}
 function Test-Document([string]$Extension) {
     $file = Get-Item "$fixtures\*.$Extension"
     $launch = [Diagnostics.ProcessStartInfo]::new($exe)
@@ -74,6 +98,10 @@ Test-Installation seed $fixtures
 $foreign = "$classes\.lss\OpenWithProgids"
 if (!(Test-Path $foreign)) { New-Item $foreign -Force | Out-Null }
 New-ItemProperty $foreign -Name 'Example.Other' -Value '' | Out-Null
+Assert-FailedStartup
+foreach ($path in @($state, $uninstall, $start, $desktop)) {
+    if (Test-Path -LiteralPath $path) { throw "Activated failed installation at $path" }
+}
 Invoke-VerifiedSetup $setup $flags
 $first = Join-Path "$base\versions" (Get-ItemPropertyValue $state Slot)
 if (!(Test-Path $start) -or (Test-Path $desktop)) { throw 'Unexpected shortcuts' }
@@ -87,6 +115,14 @@ if ((Get-ItemPropertyValue $uninstall Publisher) -ne 'RouvenWulff' -or
 Write-Host "Fresh per-user install at $first, Apps registration and default shortcuts verified"
 $kept = Join-Path $first 'User project.lss'
 Set-Content -LiteralPath $kept -Value 'User content'
+$priorSlot = Get-ItemPropertyValue $state Slot
+$oldShortcut = (Get-FileHash $start).Hash
+Assert-FailedStartup
+if ((Get-ItemPropertyValue $state Slot) -ne $priorSlot -or
+    (Get-ItemPropertyValue $uninstall $numeric) -ne $current -or
+    (Get-FileHash $start).Hash -ne $oldShortcut -or
+    (Get-Content $kept) -ne 'User content') { throw 'Failed upgrade changed live installation' }
+Test-Installation check $fixtures
 Set-ItemProperty $uninstall -Name $numeric -Value '1.0.0.0'
 Assert-SetupBlocked
 Set-ItemProperty $uninstall -Name $numeric -Value '0.0.0.1'

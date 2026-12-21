@@ -87,8 +87,9 @@ def test_upgrade_and_uninstall_boundaries() -> None:
         r"AppMutex=Global\LoudspeakerStudio.Running",
         "ComparePackedVersion(OldVersion, NewVersion) > 0",
         "not DirExists(Folder(Current))",
-        "AfterInstall: VerifyPayload",
-        "BeforeInstall: RequireVerified",
+        "function PrepareToInstall(var NeedsRestart: Boolean): String;",
+        "if not Verified then Abort;",
+        "if not Verified then DiscardStage;",
         "CurStep = ssPostInstall",
         "Retire(Previous, PreviousHash)",
         "Retire(Current, '{#Inventory}')",
@@ -157,7 +158,13 @@ def test_stage_exact_payload(tmp_path: Path) -> None:
     listing = work / "payload.sha256"
     assert digest(listing) == manifest
     assert (work / "app.ico").read_bytes() == (ICONS / "app.ico").read_bytes()
-    for script in ("setup.iss", "wizard.iss"):
+    for script in (
+        "setup.iss",
+        "wizard.iss",
+        "redist.iss",
+        "runtime-flow.iss",
+        "prerequisites.iss",
+    ):
         assert (work / script).read_bytes() == (TOOLS / script).read_bytes()
     assert QImage(str(work / "banner.bmp")).size() == QSize(2160, 416)
     wizard = (work / "wizard.iss").read_text()
@@ -218,7 +225,7 @@ def test_wizard_controls_and_silent_policy() -> None:
         "if (CurPageID = wpReady) and not WizardSilent then begin",
         "WizardSelectTasks('desktopicon')",
         "WizardSelectTasks('!desktopicon')",
-        "Result := not WizardSilent and LaunchCheck.Checked;",
+        "Verified and Activated and not WizardSilent and LaunchCheck.Checked;",
     ):
         assert part in wizard
     assert "DirEdit.Text :=" not in wizard
@@ -254,3 +261,67 @@ def test_installer_banner(tmp_path: Path) -> None:
         )
         assert np.count_nonzero(rgb[: -h // 20, width * 2 // 3 :, 1] > 145) > width
         assert rgb[h // 2 : h * 4 // 5, : width // 4].max() < 65
+
+
+def test_prerequisite_before_payload_and_activation() -> None:
+    attempt = SCRIPT.split("function PrepareAttempt", 1)[1].split(
+        "procedure ReleaseMaintenance", 1
+    )[0]
+    assert (
+        attempt.index("SelectSlot")
+        < attempt.index("EnsureRuntime")
+        < attempt.index("if not StagePayload then exit")
+        < attempt.index("--internal-setup-check")
+        < attempt.index("Status <> 0")
+        < attempt.index("Verified := True")
+    )
+    assert "RaiseException" not in SCRIPT
+    assert "AfterInstall:" not in SCRIPT and "BeforeInstall:" not in SCRIPT
+    assert "if WizardSilent or not CanRetry then exit" in SCRIPT
+    assert "if not Verified then Abort" in SCRIPT
+    assert "if Staging and not Activated then Retire(Current" in SCRIPT
+    assert "Verified and (Previous <> '')" in SCRIPT
+    assert "npbstMarquee" in SCRIPT and "Activity.Animate" in SCRIPT
+    native = (TOOLS / "start.c").read_text()
+    assert "BOOL unattended = probe || preflight" in native
+    assert native.index("if (preflight) ExitProcess") < native.index("if (!unattended)")
+    assert "if (code && !unattended)" in native
+    assert "Assert-FailedStartup" in (TOOLS / "verify-install.ps1").read_text()
+
+
+def test_signed_redist_boundary() -> None:
+    pin = (TOOLS / "redist.iss").read_text()
+    (digest_hex,) = re.findall(r'RedistHash "([a-f0-9]{64})"', pin)
+    assert "https://download.visualstudio.microsoft.com/download/pr/" in pin
+    assert "/" + digest_hex.upper() + "/VC_redist.x64.exe" in pin
+    prerequisite = (TOOLS / "prerequisites.iss").read_text()
+    assert "ShellExec" not in prerequisite
+    assert " /passive /norestart" in prerequisite
+    assert (
+        prerequisite.index("Locked := TFileStream.Create")
+        < prerequisite.index("if TrustedRuntime(Name)")
+        < prerequisite.index("Result := RunRuntime")
+        < prerequisite.index("Locked.Free")
+    )
+    verifier = (TOOLS / "redist_check.c").read_text()
+    for part in (
+        "WinVerifyTrust",
+        "result == ERROR_SUCCESS",
+        "WTHelperGetProvSignerFromChain",
+        "Microsoft Corporation",
+        "VC_redist.x64.exe",
+        "Redistributable (x64) - 14.52.37025",
+    ):
+        assert part in verifier
+    assert "14.52.37025.0" in prerequisite
+    flow = (TOOLS / "runtime-flow.iss").read_text()
+    assert (
+        flow.index("Reason := ProbeRuntime")
+        < flow.index("if Silent then exit")
+        < flow.index("if not AcceptRuntime")
+        < flow.index("if not FetchRuntime")
+        < flow.index("Status := InstallComponent")
+        < flow.index("if ProbeRuntime = 0")
+    )
+    assert "RestartPending := True" in flow and "1641, 3010" in flow
+    assert "test-runtime-flow.iss" in WORKFLOW

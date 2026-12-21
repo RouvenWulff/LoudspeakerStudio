@@ -4,6 +4,10 @@
 #define Launcher Base + "\LoudspeakerStudio.exe"
 #define Capabilities "Software\LoudspeakerStudio.Windows.x64\Capabilities"
 
+#include "redist.iss"
+#define CheckerHash GetSHA256OfFile("LoudspeakerStudio\LoudspeakerStudio.exe")
+#define VerifierHash GetSHA256OfFile("redist-check.exe")
+
 [Setup]
 AppId=LoudspeakerStudio.Windows.x64
 AppName={#Product}
@@ -39,7 +43,9 @@ WizardImageFileDynamicDark=
 WizardSmallImageFileDynamicDark=
 DisableWelcomePage=yes
 Compression=lzma2
-SolidCompression=yes
+SolidCompression=no
+ExtraDiskSpaceRequired={#PayloadSize}
+SetupLogging=yes
 
 [Messages]
 SetupWindowTitle=%1 Setup
@@ -58,15 +64,17 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 
 [Files]
 Source: "banner.bmp"; Flags: dontcopy
-Source: "LoudspeakerStudio\*"; DestDir: "{#Base}"; Flags: ignoreversion recursesubdirs uninsneveruninstall
-Source: "payload.sha256"; DestDir: "{#Base}"; Flags: ignoreversion uninsneveruninstall; AfterInstall: VerifyPayload
+Source: "LoudspeakerStudio\LoudspeakerStudio.exe"; DestName: "runtime-check.exe"; Flags: dontcopy
+Source: "redist-check.exe"; Flags: dontcopy
+Source: "payload.sha256"; Flags: dontcopy
+Source: "LoudspeakerStudio\*"; DestDir: "{tmp}\payload"; Flags: dontcopy recursesubdirs
 
 [Icons]
-Name: "{userprograms}\LoudspeakerStudio"; Filename: "{#Launcher}"; WorkingDir: "{#Base}"; Flags: uninsneveruninstall; BeforeInstall: RequireVerified
-Name: "{userdesktop}\LoudspeakerStudio"; Filename: "{#Launcher}"; WorkingDir: "{#Base}"; Tasks: desktopicon; Flags: uninsneveruninstall; BeforeInstall: RequireVerified
+Name: "{userprograms}\LoudspeakerStudio"; Filename: "{#Launcher}"; WorkingDir: "{#Base}"; Flags: uninsneveruninstall
+Name: "{userdesktop}\LoudspeakerStudio"; Filename: "{#Launcher}"; WorkingDir: "{#Base}"; Tasks: desktopicon; Flags: uninsneveruninstall
 
 [Registry]
-Root: HKCU; Subkey: "Software\LoudspeakerStudio.Windows.x64"; ValueType: string; ValueName: "Slot"; ValueData: "{code:Slot}"; BeforeInstall: RequireVerified
+Root: HKCU; Subkey: "Software\LoudspeakerStudio.Windows.x64"; ValueType: string; ValueName: "Slot"; ValueData: "{code:Slot}"
 Root: HKCU; Subkey: "{#Capabilities}"; ValueType: string; ValueName: "ApplicationName"; ValueData: "LoudspeakerStudio"
 Root: HKCU; Subkey: "{#Capabilities}"; ValueType: string; ValueName: "ApplicationDescription"; ValueData: "Loudspeaker design and simulation"
 Root: HKCU; Subkey: "Software\RegisteredApplications"; ValueType: string; ValueName: "LoudspeakerStudio"; ValueData: "{#Capabilities}"
@@ -100,7 +108,7 @@ Filename: "{#Launcher}"; WorkingDir: "{#Base}"; Description: "Launch Loudspeaker
 var
   Current, Previous, PreviousHash: String;
   Guard: THandle;
-  Verified: Boolean;
+  Verified, Staging, Activated: Boolean;
 
 function OpenGuard(Attributes: THandle; Owned: BOOL; Name: String): THandle;
   external 'CreateMutexW@kernel32.dll stdcall';
@@ -144,7 +152,10 @@ begin
   Result := (Attr <> $FFFFFFFF) and ((Attr and $400) = 0);
 end;
 
-function PrepareToInstall(var NeedsRestart: Boolean): String;
+#include "prerequisites.iss"
+#include "runtime-flow.iss"
+
+function SelectSlot: String;
 var
   OldVersion, NewVersion: Int64;
   Old: String;
@@ -197,6 +208,7 @@ begin
   if CompareText(GetSHA256OfFile(Manifest), Expected) <> 0 then exit;
   if not LoadStringsFromFile(Manifest, Rows) or (GetArrayLength(Rows) = 0) then exit;
   for I := 0 to GetArrayLength(Rows) - 1 do begin
+    if not IsUninstaller then Activity.Animate;
     Line := Rows[I];
     Rel := Copy(Line, 67, Length(Line));
     if (Rel = '') or (Copy(Rel, 1, 1) = '/') or (Pos('\', Rel) > 0) or
@@ -227,22 +239,6 @@ begin
   Result := True;
 end;
 
-procedure VerifyPayload;
-var Status: Integer;
-begin
-  if not ProcessPayload(Current, '{#Inventory}', False) then
-    RaiseException('The installed files failed verification. Please retry setup.');
-  if not Exec(ExpandConstant('{#Launcher}'), '--internal-setup-check', Folder(Current),
-              SW_SHOWNORMAL, ewWaitUntilTerminated, Status) or (Status <> 0) then
-    RaiseException('Startup check failed. Check the Microsoft Visual C++ x64 runtime and retry.');
-  Verified := True;
-end;
-
-procedure RequireVerified;
-begin
-  if not Verified then RaiseException('The full installation is required.');
-end;
-
 procedure Retire(Id, Expected: String);
 begin
   try
@@ -250,6 +246,111 @@ begin
   except
     Log('Kept inaccessible files: ' + GetExceptionMessage);
   end;
+end;
+
+{ Extract one manifest entry at a time. Pump messages between files, and
+  never write into the live slot. The manifest is verified before use. }
+function StagePayload: Boolean;
+var
+  Manifest, Root, Rel, Name: String;
+  Rows: TArrayOfString;
+  I: Integer;
+begin
+  Result := False;
+  ShowActivity('Preparing installation...');
+  ExtractTemporaryFile('payload.sha256');
+  Manifest := ExpandConstant('{tmp}\payload.sha256');
+  if (CompareText(GetSHA256OfFile(Manifest), '{#Inventory}') <> 0) or
+     not LoadStringsFromFile(Manifest, Rows) or (GetArrayLength(Rows) = 0) then exit;
+  Root := Folder(Current);
+  if not ForceDirectories(ExtractFileDir(Root)) or not CreateDir(Root) then exit;
+  Staging := True;
+  if not CopyFile(Manifest, Root + '\payload.sha256', True) then exit;
+  ShowActivity('Installing LoudspeakerStudio...');
+  for I := 0 to GetArrayLength(Rows) - 1 do begin
+    Activity.Animate;
+    Rel := Copy(Rows[I], 67, Length(Rows[I]));
+    StringChangeEx(Rel, '/', '\', True);
+    Name := Root + '\' + Rel;
+    if (ExtractTemporaryFiles('{tmp}\payload\' + Rel) <> 1) or
+       not ForceDirectories(ExtractFileDir(Name)) or
+       not CopyFile(ExpandConstant('{tmp}\payload\') + Rel, Name, True) then exit;
+  end;
+  ShowActivity('Verifying installation...');
+  Result := ProcessPayload(Current, '{#Inventory}', False);
+end;
+
+function PrepareAttempt(var CanRetry: Boolean): String;
+var
+  Status: Integer;
+begin
+  CanRetry := True;
+  Result := SelectSlot;
+  if Result <> '' then exit;
+  Result := EnsureRuntime(WizardSilent, CanRetry);
+  if Result <> '' then begin
+    if not RestartPending then
+      Result := Result + #13#10 + 'Manual installation or repair: https://aka.ms/vc14/vc_redist.x64.exe';
+    exit;
+  end;
+  CanRetry := True;
+  Result := 'Setup could not install or verify the files. Check free disk space and try again.';
+  if not StagePayload then exit;
+  Result := 'LoudspeakerStudio could not start. Check the Microsoft component and try again. Your previous installation has not been replaced.';
+  if not Exec(ExpandConstant('{#Launcher}'), '--internal-setup-check', Folder(Current),
+              SW_HIDE, ewWaitUntilTerminated, Status) or (Status <> 0) then begin
+    Log(Format('Startup verification failed, status %d', [Status]));
+    exit;
+  end;
+  Verified := True;
+  Result := '';
+end;
+
+procedure ReleaseMaintenance;
+begin
+  if Guard <> 0 then begin
+    ReleaseGuard(Guard);
+    Guard := 0;
+  end;
+end;
+
+procedure DiscardStage;
+begin
+  if Staging and not Activated then Retire(Current, '{#Inventory}');
+  Staging := False;
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  CanRetry: Boolean;
+begin
+  NeedsRestart := False;
+  Verified := False;
+  repeat
+    Activity.Show;
+    try
+      try
+        Result := PrepareAttempt(CanRetry);
+      except
+        Log('Installation preparation failed: ' + GetExceptionMessage);
+        Result := 'Setup could not prepare the installation. Check disk space and permissions, then try again.';
+        CanRetry := True;
+      end;
+      if not Verified then DiscardStage;
+    finally
+      Activity.Hide;
+    end;
+    if Verified then exit;
+    ReleaseMaintenance;
+    Log(Result);
+    if WizardSilent or not CanRetry then exit;
+  until MsgBox(Result, mbError, MB_RETRYCANCEL) <> IDRETRY;
+end;
+
+procedure DeinitializeSetup;
+begin
+  DiscardStage;
+  ReleaseMaintenance;
 end;
 
 procedure RemoveShortcut(Where, Id: String);
@@ -271,14 +372,23 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  if CurStep = ssInstall then begin
+    { This event can abort Setup. File-entry callbacks swallow exceptions. }
+    if not Verified then Abort;
+    WizardForm.StatusLabel.Caption := 'Creating shortcuts...';
+    WizardForm.ProgressGauge.Style := npbstMarquee;
+  end;
   if CurStep = ssPostInstall then begin
+    Activated := True;
+    WizardForm.StatusLabel.Caption := 'Finalizing installation...';
+    WizardForm.ProgressGauge.Style := npbstMarquee;
+    WizardForm.Update;
     if Verified and (Previous <> '') and (Previous <> Current) then begin
       if not WizardIsTaskSelected('desktopicon') then
         RemoveShortcut('{userdesktop}', Previous);
       Retire(Previous, PreviousHash);
     end;
-    ReleaseGuard(Guard);
-    Guard := 0;
+    ReleaseMaintenance;
   end;
 end;
 

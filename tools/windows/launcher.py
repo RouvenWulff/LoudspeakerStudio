@@ -31,16 +31,17 @@ if __name__ == "__main__":
         from visible import run
 
         sys.exit(run())
+    if sys.argv[1:] == ["--internal-setup-check"]:
+        # Return a diagnostic exit status instead of a windowed bootloader dialog.
+        try:
+            from loudspeakerstudio.__main__ import application
+
+            app = application()
+            native = app.platformName() == "windows" and not app.windowIcon().isNull()
+        except Exception:
+            sys.exit(2)
+        sys.exit(0 if native else 1)
+
     from loudspeakerstudio.__main__ import main
 
-    if sys.argv[1:] == ["--internal-setup-check"]:
-        # Exercise the native Qt plugin before activation, without opening user data.
-        from loudspeakerstudio.__main__ import application
-
-        app = application()
-        sys.exit(
-            0
-            if app.platformName() == "windows" and not app.windowIcon().isNull()
-            else 1
-        )
     sys.exit(main(arguments=sys.argv[1:]))

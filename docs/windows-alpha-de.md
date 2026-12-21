@@ -11,7 +11,8 @@ Messdateien und Projekte regelmäßig separat.**
 
 **Voraussetzung** ist die aktuelle [Microsoft Visual C++ v14 Runtime
 für x64](https://aka.ms/vc14/vc_redist.x64.exe). Verwende mindestens
-14.51.36247 oder eine neuere unterstützte v14-Version. Bei fehlender
+14.44.35211 für das überarbeitete Setup und die zugehörige ZIP. Die
+veröffentlichte Alpha 4 benötigt weiterhin mindestens 14.51.36247. Bei fehlender
 Runtime oder Meldungen zu MSVCP140 oder VCRUNTIME140 nutze ausschließlich
 das offizielle Microsoft-Paket. Die einmalige Installation oder Reparatur
 kann Administratorrechte erfordern. Lade keine einzelnen DLLs herunter.
@@ -30,8 +31,13 @@ unsigniert. Lass SmartScreen und Virenschutz eingeschaltet.
 
 **Setup** installiert für dein Benutzerkonto. Der Eintrag im Startmenü
 startet das Programm. Eine Desktopverknüpfung ist optional. Bei einem
-Upgrade kannst du direkt das neue vollständige Setup starten. Scheitert
-der Starttest, prüfe die Microsoft-Runtime und wiederhole das Setup.
+Upgrade kannst du direkt das neue vollständige Setup starten. Eine passende
+Runtime reicht auch offline. Falls nötig, bietet Setup den Download des
+Microsoft-Pakets an. Nur diese Komponente kann eine Administratorbestätigung
+anfordern. Bei einer Neustartmeldung starte Windows selbst neu und öffne
+Setup erneut. Bei einem Downloadfehler kannst du die Runtime über den
+obigen Microsoft-Link separat installieren oder reparieren. Scheitert der
+Starttest, bleibt die bisherige Installation erhalten.
 Über die Windows-Einstellungen unter **Apps** kannst du das Programm
 entfernen. Projekte, persönliche Bibliothek, Sicherungen und Einstellungen
 bleiben erhalten. Die portable Ausgabe nutzt dasselbe Benutzerprofil.

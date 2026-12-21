@@ -43,16 +43,22 @@ manifest resources. No VC redistributable DLL is added to either layer.
 
 The [Microsoft v14 guidance](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist?view=msvc-170)
 requires a runtime at least as recent as the relevant build tools.
-14.51.36247 is the project deployment minimum based on the newest input
-runtime. The [CPython 3.13.17 x64 distribution](https://www.python.org/ftp/python/3.13.17/python-3.13.17-embed-amd64.zip)
-contains VCRUNTIME140 and VCRUNTIME140_1 at 14.51.36247.0. The Qt
-for Python and Shiboken wheels contain 14.44.35211.0, and NumPy's
-private MSVCP140 is 14.40.33810.0. These inputs establish a conservative
-floor. They cannot establish the exact crash threshold. The build
-logs excluded VC file versions, stops on a higher input and derives
-the required DLL list from the remaining PE imports. Recheck all three
-when changing dependencies. The [Microsoft x64 download](https://aka.ms/vc14/vc_redist.x64.exe)
-opens only through an explicit dialog action.
+For the revised installer and portable build, the supported deployment
+minimum is [14.44.35211 for v143 14.44](https://learn.microsoft.com/en-us/lifecycle/faq/visual-c-faq).
+The VC runtime consumers in the reviewed payload, including python313.dll
+and Qt, use linker versions up to 14.44. The two newer executable
+launchers do not import the runtime. CPython supplies 14.51.36247 DLLs
+that packaging excludes. The earlier portable Alphas used that conservative
+floor. Keep their original instructions with the binaries.
+
+The [builder](../tools/windows/windows_runtime.py) checks normal and delayed
+VC imports against the five 14.44.35211 reference DLLs in the pinned Qt
+wheel before discarding them and separately checks System32 exports.
+Review linker versions, imports, exports and dependency changes together.
+These checks do not establish the exact crash threshold. Test a clean
+machine at the minimum before claiming native compatibility. The portable
+launcher opens the [Microsoft x64 download](https://aka.ms/vc14/vc_redist.x64.exe)
+only through an explicit dialog action. Setup probes run without dialogs.
 
 Read the [documented x64 registry data](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files?view=msvc-170)
 in both registry views. Require Installed and compare the numeric major,
@@ -324,8 +330,8 @@ only in the disposable GitHub runner's frozen process.
 
 Use [Windows UCRT](https://learn.microsoft.com/en-us/cpp/windows/universal-crt-deployment)
 and the [current Microsoft v14 x64 runtime](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist)
-on the target system. Use 14.51.36247 or later as the deployment floor
-based on the newest runtime in the input packages. The two unsigned NumPy
+on the target system. Follow the [deployment minimum](#native-startup-and-prerequisites)
+for the specific build. The two unsigned NumPy
 extensions refer to a wheel-private MSVCP140 name. Verify exact input
 digests before restoring that import name and updating the PE checksum.
 Leave instructions, data and arithmetic untouched. Review new wheels

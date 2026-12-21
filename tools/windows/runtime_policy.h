@@ -1,12 +1,13 @@
 /* Windows v14 x64 prerequisite policy. Versions compare as three numeric words. */
 typedef unsigned long long Version;
 #define VERSION_OF(a, b, c) (((Version)(a) << 32) | ((Version)(b) << 16) | (c))
-#define MINIMUM VERSION_OF(14, 51, 36247)
-#define MINIMUM_TEXT L"14.51.36247"
+#define MINIMUM VERSION_OF(14, 44, 35211)
+#define MINIMUM_TEXT L"14.44.35211"
 
 typedef enum { ABSENT, INVALID, INSTALLED } State;
 typedef struct { State state; Version version; } Package;
-typedef enum { READY, MISSING, UPDATE, REPAIR } Decision;
+/* Stable exit codes for the setup-only runtime check. */
+typedef enum { READY = 0, MISSING = 1, UPDATE = 2, REPAIR = 3 } Decision;
 
 static Version parse_version(const wchar_t *s) {
     unsigned parts[4] = {0, 0, 0, 0};

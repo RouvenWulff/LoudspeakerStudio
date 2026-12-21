@@ -53,11 +53,17 @@ def stage(target: Target, build: Path, work: Path) -> str:
     for ext in ("LSS", "LSSD", "LSSL"):
         shutil.copyfile(ICONS / "files" / (ext + ".ico"), icons / (ext + ".ico"))
     shutil.copyfile(ICONS / "app.ico", work / "app.ico")
-    shutil.copyfile(TOOLS / "setup.iss", work / "setup.iss")
-    shutil.copyfile(TOOLS / "wizard.iss", work / "wizard.iss")
+    for script in ("setup", "wizard", "redist", "prerequisites", "runtime-flow"):
+        shutil.copyfile(TOOLS / f"{script}.iss", work / f"{script}.iss")
     render_banner(ICONS.parent, work / "banner.bmp")
     manifest = work / "payload.sha256"
     files = sorted(p for p in payload.rglob("*") if p.is_file())
+    for path in files:
+        relative = path.relative_to(payload).as_posix()
+        require(
+            len(relative) < 240 and not set(relative).intersection("*?{}"),
+            f"Unsafe extraction pattern {relative}",
+        )
     manifest.write_text(
         "".join(f"{digest(p)}  {p.relative_to(payload).as_posix()}\n" for p in files),
         encoding="utf-8-sig",
@@ -77,6 +83,8 @@ def main() -> None:
     with TemporaryDirectory() as folder:
         work = Path(folder)
         manifest = stage(target, build, work)
+        shutil.copyfile("redist-check.exe", work / "redist-check.exe")
+        size = sum(p.stat().st_size for p in (work / APP).rglob("*") if p.is_file())
         subprocess.run(
             [
                 str(compiler),
@@ -85,6 +93,7 @@ def main() -> None:
                 "/DDisplay=" + target.display,
                 "/DNumeric=" + version.replace("a", "."),
                 "/DInventory=" + manifest,
+                "/DPayloadSize=" + str(size),
                 "setup.iss",
             ],
             cwd=work,

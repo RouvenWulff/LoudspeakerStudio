@@ -89,11 +89,37 @@ new launches. Neither asks Windows to terminate processes. Older ZIPs and
 direct launches of the private executable may lack the marker. Close all
 instances first. A global marker can also block maintenance in another session.
 
-Setup verifies the staged inventory and launches the outer executable with
-the internal setup check before creating shortcuts and registrations. This
-exercises the normal VC++ prerequisite check and native Qt plugin without
-opening projects, recovery or a library. Missing prerequisites can lead to
-a separate Microsoft download only with consent. Repair and rerun Setup.
+### Prerequisites and activation
+
+The preparation gate extracts only the native checker before staging the
+application. It runs the same [VC++ policy](../windows-alpha.md#native-startup-and-prerequisites)
+as the portable launcher. A compatible runtime takes the offline path.
+Missing, outdated or damaged installations trigger a consent dialog.
+Silent runs never download or prompt for consent. Use
+`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` for unattended operation.
+A blocked preparation returns exit code 7. Check the Setup log in the
+Windows temporary directory for process results and validation failures.
+
+The [Microsoft download pin](../../tools/windows/redist.iss) identifies
+the reviewed x64 bundle. Before changing it, resolve Microsoft's
+[x64 link](https://aka.ms/vc14/vc_redist.x64.exe), review the new version,
+publisher, signature and product resources, and update the pin and tests
+together. Setup locks the download against writes and deletion, verifies
+SHA-256 and version, and runs a [statically linked verifier](../../tools/windows/redist_check.c).
+It checks [Authenticode trust](https://learn.microsoft.com/en-us/windows/win32/seccrypto/example-c-program--verifying-the-signature-of-a-pe-file)
+and the Microsoft signer and signed x64 product identity. The bootstrapper
+itself is x86. Its [installation options](https://learn.microsoft.com/en-us/cpp/windows/redistributing-visual-cpp-files)
+use passive mode with restart suppressed. Microsoft handles elevation.
+Cancellation, trust failures and failed repairs block the application.
+Restart results require a manual restart and a fresh Setup run. Even a
+successful result or an already-installed response requires a new probe.
+
+Setup stages the manifest and files in a new slot during
+[PrepareToInstall](https://jrsoftware.org/ishelp/topic_scriptevents.htm).
+It verifies every digest and probes native Qt without opening user data.
+File entry callbacks can swallow exceptions, so they cannot gate activation.
+Only a successful probe permits Setup to create shortcuts and registrations.
+Failure discards unchanged staged files and preserves the previous slot.
 After a successful switch, retire the previous known inventory. Removal
 requires a matching manifest and unchanged file hashes. Leave extra files,
 modified files, redirected paths and unverifiable leftovers alone. Only
@@ -161,7 +187,11 @@ metadata with the same installer. It launches the verified commands with
 Unicode paths, checks the project title, cancels both import dialogs and
 tests replacement while running. It checks user files, a setting, shortcuts
 and registry ownership across removal. This does not certify Explorer,
-real cross-version upgrades, missing runtime dialogs or either desktop OS.
+real cross-version upgrades, actual UAC consent or either desktop OS.
+The [policy harness](../../tools/windows/test-runtime-flow.iss) substitutes
+prerequisite observations and installation results. The hosted job verifies
+the real Microsoft download without executing it and uses an offscreen Qt
+probe to test failed first installation and failed replacement.
 
 - [ ] Verify Setup, portable ZIP, guide and corresponding source against the
       rehearsal. Review the Windows path and native-library inventories.
@@ -183,6 +213,10 @@ real cross-version upgrades, missing runtime dialogs or either desktop OS.
 - [ ] Try missing, outdated and working VC++ runtimes. Decline the download
       first. Verify retry after repair, offline startup, no application UAC
       prompt and correct Apps, Start menu and optional desktop entries.
+- [ ] In a disposable Windows VM, exercise 14.34.31931, 14.44.35211 and
+      a newer v14. Test interrupted download, declined UAC, actual Microsoft
+      installation, restart instructions and successful retry. Confirm
+      failure never launches the app or replaces a working installation.
 - [ ] Start portable and installed copies. Verify matching projects and data
       paths, then test upgrade and uninstall with unsaved edits open.
       Both must stop without forcing a close. Check a second session.

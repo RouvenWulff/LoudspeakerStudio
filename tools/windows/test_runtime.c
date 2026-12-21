@@ -20,8 +20,12 @@ int main(void) {
     CHECK(parse_version(MINIMUM_TEXT) == MINIMUM);
     installed.version = parse_version(L"v14.34.31931.0");
     CHECK(check_runtime(installed, 1) == UPDATE);
-    installed.version = parse_version(L"14.51.36246");
+    installed.version = parse_version(L"14.44.35210");
     CHECK(check_runtime(installed, 1) == UPDATE);
+    installed.version = parse_version(L"14.44.35211");
+    CHECK(check_runtime(installed, 1) == READY);
+    installed.version = parse_version(L"14.51.36246");
+    CHECK(check_runtime(installed, 1) == READY);
     installed.version = parse_version(L"14.100.1");
     CHECK(check_runtime(installed, 1) == READY);
     CHECK(!parse_version(L"14.52"));

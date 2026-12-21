@@ -96,6 +96,11 @@ begin
   Upgrading := IsUpgrade;
   CreateBanner;
   LayoutPages;
+  Activity := CreateOutputMarqueeProgressPage('Installing LoudspeakerStudio',
+    'Please wait while Setup prepares your installation.');
+  Transfer := CreateDownloadPage('Downloading required Microsoft components',
+    'Setup will verify the download before running it.', nil);
+  Transfer.ShowBaseNameInsteadOfUrl := True;
 
   Prompt := TNewStaticText.Create(WizardForm);
   Prompt.Parent := WizardForm.ReadyPage;
@@ -135,7 +140,7 @@ end;
 
 function LaunchAfterInstall: Boolean;
 begin
-  Result := not WizardSilent and LaunchCheck.Checked;
+  Result := Verified and Activated and not WizardSilent and LaunchCheck.Checked;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
