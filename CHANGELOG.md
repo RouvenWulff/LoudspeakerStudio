@@ -3,6 +3,14 @@
 These Windows x64 pre-releases are listed in publication order, newest first.
 Each linked release includes its downloads and corresponding sources.
 
+## [0.1.0 Alpha 6](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.6)
+
+- Align terminals horizontally and vertically with Smart-Guides.
+- Preview and connect intermediate terminals when drawing wires. The editor
+  rejects ambiguous routes and unintended component bypasses.
+- Saved circuits retain their electrical connections. Review old wires that
+  cross open terminals and redraw them where a connection was intended.
+
 ## [0.1.0 Alpha 5](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.5)
 
 - Organize a personal Driver Library with search, comparisons, photographs,

@@ -32,7 +32,7 @@ development tools.
 
 ## Windows x64 pre-release
 
-Choose the installer or portable ZIP on the [Alpha 5 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.5).
+Choose the installer or portable ZIP on the [Alpha 6 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.6).
 Both are unsigned. Read the [setup guide](docs/windows-alpha-de.md)
 and [project compatibility notes](docs/user-guide/driver-library.md).
 Use **Help → Check for Updates…** to check GitHub manually.
@@ -44,6 +44,8 @@ Use **Help → Check for Updates…** to check GitHub manually.
 
 - Import acoustic response and impedance measurements with phase.
   Keep drivers, measurements and crossover versions in a single `.lss` project.
+- Align terminals with [Smart-Guides](docs/user-guide/schematic-editor.md#smart-guides).
+  Preview every intermediate contact before completing a wire.
 - Wire resistors, inductors and capacitors in a schematic and adjust their
   values while watching the response. Inspect impedance, acoustic phase,
   conventional group delay and the contribution of each driver.
@@ -65,5 +67,5 @@ This is a personal project with no guaranteed update or support schedule.
 ## License
 
 LoudspeakerStudio is distributed under the [GNU General Public License v3.0](LICENSE).
-The **LoudspeakerStudio-Sources** ZIP on the [Alpha 5 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.5)
+The **LoudspeakerStudio-Sources** ZIP on the [Alpha 6 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.6)
 includes dependency sources, build instructions and license notices.

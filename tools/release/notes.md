@@ -7,12 +7,14 @@
 
 Both downloads are unsigned. Windows may show a SmartScreen warning. Compare your download with its matching SHA-256 file and keep Windows protection enabled. See the [German setup guide](https://github.com/{repo}/releases/download/{tag}/README-DE.md).
 
-## What's new since Alpha 4
+## What's new since Alpha 5
 
-- Organize, search, filter and compare drivers in your personal **Driver Library**. Add photos, classification icons, mechanical dimensions, technical illustrations, measurement details, PDF datasheets and manufacturer references.
-- Exchange individual drivers or a complete library. Improved backup and recovery help protect your data. Conflicting edits are detected before they overwrite newer library entries.
-- Crossover edits reuse previous calculations and update only the affected parts of the schematic where possible. New schematics leave more room above the source. Driver properties give long classifications more space while respecting your saved layout.
-- **Help → Check for Updates…** shows newer public releases, including alphas, and their notes. You decide when to check and whether to open GitHub.
+- **Smart-Guides** help you align components and drivers precisely. Dashed horizontal and vertical lines show which terminals line up as you place or move a part or draw a wire.
+- **Wire previews** highlight every intermediate terminal that will connect. Completing the wire connects those terminals in one edit. The editor warns you about unintended component bypasses and ambiguous connections before you finish.
+
+**Existing saved circuits retain their original electrical connectivity.** Review previously drawn wires that visually cross open component terminals. Redraw them where you intended a connection. Wire crossings without a junction remain separate.
+
+Alpha 6 uses the same project format as Alpha 5. To upgrade an installed copy, close the application and run the new installer.
 
 ## Moving from the Alpha 4 portable ZIP
 

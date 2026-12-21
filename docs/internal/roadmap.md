@@ -25,7 +25,7 @@ mandatory manufacturer database, online service or cloud account.
 
 ## Approved sequence
 
-1. **Published.** [Alpha 4](history/releases.md) is the external Windows baseline.
+1. **Published.** [Alpha 5](../../CHANGELOG.md) added a Windows installer.
 2. **Ongoing.** Collect feedback on real designs and reproduce problems with
    shareable inputs. Use the [backlog](backlog.md) for triage.
 3. **7.8-H.** Repository documentation and project knowledge consolidated.
@@ -37,7 +37,10 @@ mandatory manufacturer database, online service or cloud account.
    passed manual functional and visual acceptance for 8.1 through 8.1.6. Feature work is closed for this milestone.
 7. **Windows distribution and updates.** Alpha 5 offers the installer,
    portable ZIP and manual GitHub release discovery.
-8. **Enclosure.** Develop the optional workspace within the boundaries below.
+8. **Alpha 6 maintenance.** Smart-Guides and intermediate wire contacts
+   passed manual acceptance. Keep the Alpha 5 project format.
+9. **Enclosure.** Plan Alpha 7 after Phase 8.4 validation and before 8.5.
+   Preserve the internal phase numbers and the boundaries below.
 
 This order supersedes the earlier idea of starting 8.1 immediately alongside
 Alpha maintenance. No feedback quota is required. The earlier [Alpha plan](history/alpha-plan.md)

@@ -1,14 +1,17 @@
 # Current development status
 
-**0.1.0 Alpha 5** is the version prepared for a Windows x64 prerelease.
+**0.1.0 Alpha 6** is the version prepared for a Windows x64 prerelease.
 Check [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
 for actual publication and the [handover](handover.md) for session setup.
-The Help menu now checks GitHub on demand. Drivers uses font metrics for
-its initial widths and retains saved layouts.
+The maintainer manually tested and approved Smart-Guides and automatic
+wire contacts. The platform was not specified. The maintenance release
+retains project schema 6. Enclosure is planned for Alpha 7.
 
 ## Release evidence
 
-- The Alpha 5 [publication procedure](../development/alpha-release.md)
+- [Alpha 5](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.5)
+  was published at `6632e8a976df24c64bb6b5eb53514f28ecbb2989`.
+- The Alpha 6 [publication procedure](../development/alpha-release.md)
   requires complete push CI and verified artifacts for one revision.
 - The [published Alpha 4 tag](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.4)
   points to [29eeae8040474abc77f88cfa368665cff95180d4](https://github.com/RouvenWulff/LoudspeakerStudio/commit/29eeae8040474abc77f88cfa368665cff95180d4).

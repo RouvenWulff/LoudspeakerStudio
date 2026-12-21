@@ -5,7 +5,7 @@
 Use a reviewed clean main revision. Confirm the application version, Windows
 resources, German installation guide and English template in tools/release.
 Review dependency pins and the source lock before changing the build environment.
-Submit the full commit and Python version string (for example `0.1.0a5`) to
+Submit the full commit and Python version string (for example `0.1.0a6`) to
 [Alpha release](../../.github/workflows/release.yml) on main. Leave publish
 off for a rehearsal. The workflow pins the dispatch SHA, so later main
 commits cannot alter running builds. Only an authorized manual dispatch
@@ -22,9 +22,10 @@ Deliver independently verified standalone Windows builds without waiting for
 other platforms. Publication still requires all six push CI jobs to succeed
 on the same commit, in addition to the release workflow checks.
 
-For Alpha 5 only, the owner accepted the corrected installer workflow and
-explicitly authorized a fresh combined build and publication from the final
-versioned commit. No earlier Alpha 5 rehearsal exists to promote. Submit
+For Alpha 6 the owner manually accepted Smart-Guides and automatic wire
+contacts and authorized a combined build and publication from the final
+versioned commit. The installer workflow is unchanged from Alpha 5.
+There is no Alpha 6 rehearsal to promote. Submit
 `publish=true` with an empty rehearsal ID. The validation job checks push
 CI once per minute for up to five hours. Publication requires all six
 successful partitions on the exact revision and successful assembly.

@@ -8,7 +8,7 @@ store private projects, credentials, personal paths or unpublished data here.
    and the current request. Inspect `git status --short --branch`. On clean
    `main` use `git pull --ff-only origin main`, then reread changed instructions.
    Preserve local edits, report divergence and never silently stash work.
-2. Alpha 5 uses `0.1.0a5`. Confirm the publication state, commit and assets
+2. Alpha 6 uses `0.1.0a6`. Confirm the publication state, commit and assets
    against [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
    and the matching [release workflow](../development/alpha-release.md).
    Preserve [Alpha 1–4 evidence](history/releases.md).
@@ -18,6 +18,14 @@ store private projects, credentials, personal paths or unpublished data here.
 Use [project context](project-context.md) to find the authoritative specifications.
 Treat [archived instructions](history/README.md) as evidence of earlier
 decisions. Use current instructions for authorization and scope.
+
+## Alpha 6 maintenance release
+
+The owner manually tested and approved [Smart-Guides and intermediate
+wire contacts](../development/alpha-6-notes.md). The testing platform
+was not specified. Alpha 5 recognizes the integer ordinal in
+`v0.1.0-alpha.6`. Preserve schema 6 and existing circuit connectivity.
+The planned Enclosure milestone is Alpha 7. Phase numbering is unchanged.
 
 ## Where work stands
 

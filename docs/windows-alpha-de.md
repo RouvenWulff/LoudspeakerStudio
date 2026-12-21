@@ -1,4 +1,4 @@
-# LoudspeakerStudio 0.1.0 Alpha 5 für Windows x64
+# LoudspeakerStudio 0.1.0 Alpha 6 für Windows x64
 
 ## Start
 
@@ -26,6 +26,11 @@ Ordner zunächst bleiben. Kompatible Einstellungen im selben Windows-Konto
 bleiben erhalten. Deine Projekte liegen weiter am bisherigen Speicherort.
 Prüfe zuerst die neue Installation. Sichere persönliche Dateien aus dem
 alten Ordner, bevor du ihn bei Bedarf selbst entfernst.
+
+Alpha 6 verwendet dasselbe Projektformat wie Alpha 5. Gespeicherte Schaltungen
+behalten ihre elektrischen Verbindungen. Prüfe ältere Leitungen, die über
+offene Anschlüsse laufen. Zeichne sie bei Bedarf neu, um die Anschlüsse
+elektrisch zu verbinden.
 
 Beim Öffnen bleibt das Original unverändert. Erweiterte Treiberdaten
 oder Fotos können das Projektformat 6 erfordern. Alpha 4 kann dieses
@@ -62,7 +67,7 @@ Vermeide paralleles Speichern desselben Projekts in mehreren Fenstern.
 
 1. Vergleiche die SHA-256-Prüfsumme der ZIP-Datei mit der vom Herausgeber.
    In PowerShell im Downloadordner genügt dafür
-   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.5-Windows-x64.zip`.
+   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.6-Windows-x64.zip`.
 2. Entpacke die komplette ZIP-Datei in einen eigenen Ordner. Lass den
    Unterordner `app` samt `_internal` neben `LoudspeakerStudio.exe` unverändert.
 3. Starte `LoudspeakerStudio.exe`. Die Alpha ist unsigniert. Falls Windows
