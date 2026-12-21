@@ -5,7 +5,7 @@
 Use a reviewed clean main revision. Confirm the application version, Windows
 resources, German installation guide and English template in tools/release.
 Review dependency pins and the source lock before changing the build environment.
-Submit the full commit and Python version string (for example `0.1.0a4`) to
+Submit the full commit and Python version string (for example `0.1.0a5`) to
 [Alpha release](../../.github/workflows/release.yml) on main. Leave publish
 off for a rehearsal. The workflow pins the dispatch SHA, so later main
 commits cannot alter running builds. Only an authorized manual dispatch
@@ -22,9 +22,15 @@ Deliver independently verified standalone Windows builds without waiting for
 other platforms. Publication still requires all six push CI jobs to succeed
 on the same commit, in addition to the release workflow checks.
 
-While the version still matches published Alpha 4, use only a separately
-authorized standalone Windows job for installer assessment. The release
-workflow rejects a conflicting release identity even for a rehearsal.
+For Alpha 5 only, the owner accepted the corrected installer workflow and
+explicitly authorized a fresh combined build and publication from the final
+versioned commit. No earlier Alpha 5 rehearsal exists to promote. Submit
+`publish=true` with an empty rehearsal ID. The validation job checks push
+CI once per minute for up to five hours. Publication requires all six
+successful partitions on the exact revision and successful assembly.
+It rechecks CI and verifies the same seven files before publication.
+A timeout or failure blocks publication. This authorization does not
+carry over to future versions.
 
 To promote, keep `main` at the accepted revision. Check the release name,
 tag, existing releases and artifact availability. Set `publish=true` and

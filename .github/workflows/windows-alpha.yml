@@ -58,7 +58,7 @@ jobs:
             tests/test_recovery.py tests/test_file_management.py tests/test_editing.py `
             tests/test_network.py tests/test_acoustic.py tests/test_summation.py `
             tests/test_group_delay.py tests/test_spinorama.py tests/test_sonogram.py `
-            tests/test_movement_preference.py `
+            tests/test_movement_preference.py tests/test_updates.py `
             tests/test_bom.py tests/test_export.py tests/test_packages.py tests/test_horizontal_symmetry.py `
             tests/test_file_open.py tests/test_windows_installer.py tests/test_release_pipeline.py tests/test_distribution.py
       - name: Test runtime policy, build launcher and exercise both extracted GUI paths

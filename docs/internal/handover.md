@@ -8,11 +8,10 @@ store private projects, credentials, personal paths or unpublished data here.
    and the current request. Inspect `git status --short --branch`. On clean
    `main` use `git pull --ff-only origin main`, then reread changed instructions.
    Preserve local edits, report divergence and never silently stash work.
-2. Distinguish the checkout from the published baseline. Windows x64
-   [Alpha 4](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.4)
-   is `0.1.0a4` at `29eeae8040474abc77f88cfa368665cff95180d4`. Native
-   acceptance and publication are complete. [Release evidence](history/releases.md)
-   identifies the exact artifacts. Development on main has continued since that release.
+2. Alpha 5 uses `0.1.0a5`. Confirm the publication state, commit and assets
+   against [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
+   and the matching [release workflow](../development/alpha-release.md).
+   Preserve [Alpha 1–4 evidence](history/releases.md).
 3. Use the clone's own [Python environment](../development/setup.md).
    Review affected specifications and tests before proposing changes.
 
@@ -59,20 +58,12 @@ Use [isolated data for regression checks](../user-guide/driver-library.md#manual
 Opening a version 1 or 2 collection creates a verified sibling backup
 before [migration to version 3](../development/driver-library.md#personal-store).
 Close all instances before restoring a copy. Use Save As for legacy projects.
-The [Windows installer and file integration](../development/windows-installer.md)
-include the approved branded wizard for a non-publishing standalone
-Windows acceptance build at 0.1.0a4. The maintainer approved the design
-and distribution layout. Windows 11 testing with VC++ 14.34.31931 exposed
-a failed startup followed by false success. Workflow acceptance is pending.
-Keep evidence separate from public Alpha 4. The branded package from
-`87cdc6c` remains available for comparison. Preserve its original path and follow
-the [local distribution procedure](../development/local-distribution.md)
-for future deliveries.
-Use the [desktop checklist](../development/windows-installer.md#native-acceptance)
-on Windows 10 22H2 and Windows 11. Check the actual inventory against
-the source lock before acceptance. The published Alpha 4 has no installer.
-Keep the [optional update milestone](roadmap.md#approved-sequence) before
-Enclosure 8.2. Neither is authorized by installer work.
+The product owner accepted the [corrected installer flow](../development/windows-installer.md#native-acceptance)
+on Windows. Keep the earlier package at `87cdc6c` intact and follow the
+[local distribution procedure](../development/local-distribution.md).
+Alpha 5 adds manual update discovery and a wider initial properties pane.
+Automatic updating is deferred provisionally until before Beta. No
+Enclosure or further performance work is authorized by this release.
 
 Check the [backlog](backlog.md) for unresolved phase comparisons, cross-machine
 portability, Windows 10, resource use and deferred interactions. The

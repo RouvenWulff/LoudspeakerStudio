@@ -45,7 +45,7 @@ def check_run(run: Record, t: Target, workflow: str, event: str) -> None:
 
 
 def ci(t: Target, wait: bool = False) -> None:
-    for _ in range(90):
+    for _ in range(300):
         runs = api(
             f"actions/workflows/ci.yml/runs?head_sha={t.revision}&branch=main&event=push"
         )["workflow_runs"]
@@ -71,8 +71,8 @@ def ci(t: Target, wait: bool = False) -> None:
             )
             print("Verified CI", run["html_url"])
             return
-        time.sleep(30)
-    raise TimeoutError("CI did not finish in 45 minutes")
+        time.sleep(60)
+    raise TimeoutError("CI did not finish in 5 hours")
 
 
 def artifact(run: str, t: Target, prefix: str, dest: Path) -> None:

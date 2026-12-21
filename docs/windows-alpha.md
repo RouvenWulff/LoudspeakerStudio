@@ -10,6 +10,11 @@ at `d972236`. [Alpha 4](https://github.com/RouvenWulff/LoudspeakerStudio/release
 at `29eeae8` uses `0.1.0a4`, display version `0.1.0 Alpha 4`
 and Windows version `0.1.0.4` in both executables.
 
+Alpha 5 uses `0.1.0a5`, display version `0.1.0 Alpha 5`, Windows version
+`0.1.0.5` and tag `v0.1.0-alpha.5`. The installer and portable ZIP share
+one verified payload. See the [accepted scope](development/windows-installer.md#native-acceptance)
+and [Alpha 5 release procedure](development/alpha-release.md).
+
 For subsequent builds run the [rehearsal](development/alpha-release.md) on the exact revision with
 `publish=false`. Keep Setup, both archives, all three SHA-256 files and README-DE.md
 together in the verified artifact. Record the run, attempt, artifact IDs,

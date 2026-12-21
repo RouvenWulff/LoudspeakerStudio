@@ -3,6 +3,19 @@
 These Windows x64 pre-releases are listed in publication order, newest first.
 Each linked release includes its downloads and corresponding sources.
 
+## [0.1.0 Alpha 5](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.5)
+
+- Organize a personal Driver Library with search, comparisons, photographs,
+  dimensions, technical illustrations, measurement details and PDF references.
+  Share driver and library archives. Recover backups and detect stale edits.
+- Reuse electrical results during crossover edits, redraw the schematic
+  incrementally and place the initial source one grid step lower.
+- Use the Windows installer with file associations and consent-based Visual C++
+  installation, or keep using the portable ZIP. Check manually for new
+  releases under Help. Both Drivers views reserve more space for classification.
+- Use **Save As…** to keep an older project when saving extended driver
+  data in format 6. Alpha 4 cannot open this format.
+
 ## [0.1.0 Alpha 4](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.4) · 2026-12-20
 
 - Directivity, Spinorama and sonograms keep compatible curves and images visible

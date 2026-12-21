@@ -35,8 +35,8 @@ mandatory manufacturer database, online service or cloud account.
    passed local manual acceptance. B3 through B8 are postponed.
 6. **Driver preparation.** The [personal Driver Library](../user-guide/driver-library.md)
    passed manual functional and visual acceptance for 8.1 through 8.1.6. Feature work is closed for this milestone.
-7. **Windows distribution and updates.** After 8.1 acceptance, prepare the
-   installer and GitHub update workflow for the next public Windows alpha.
+7. **Windows distribution and updates.** Alpha 5 offers the installer,
+   portable ZIP and manual GitHub release discovery.
 8. **Enclosure.** Develop the optional workspace within the boundaries below.
 
 This order supersedes the earlier idea of starting 8.1 immediately alongside
@@ -46,35 +46,18 @@ The [backlog](backlog.md) separates future capabilities from research and exclus
 
 ## Windows distribution and updates
 
-Schedule this work after Driver Library acceptance and before 8.2, targeting
-the next public Windows alpha. Keep it separate from the 8.1 implementation.
-The existing enclosure phase numbers remain unchanged.
+Alpha 5 provides the [Windows installer](../development/windows-installer.md)
+and manual **Help → Check for Updates…**. Public GitHub prereleases are
+included during Alpha. See [manual acceptance](../development/windows-installer.md#native-acceptance)
+for the owner's tested scope.
 
-1. **Windows x64 installer.** Offer a full installer as the recommended
-   download alongside the portable ZIP. Package both from the same verified
-   application build. Check the Visual C++ prerequisite, handle missing
-   runtime components with consent, and provide shortcuts and clean removal.
-   Preserve projects, personal library and settings across upgrades and
-   uninstall. Test first install and the transition from the Alpha 4 ZIP.
-2. **Update discovery.** Add a manual Help → Check for Updates action and an
-   optional background check that never delays startup. Use public GitHub
-   Releases without requiring an account. Respect stable and opt-in
-   prerelease channels, compare versions numerically, show release notes,
-   and support deferral. Preserve offline operation and send no project,
-   library or telemetry data.
-3. **Download and installation.** Offer the latest compatible full package
-   directly, including across skipped releases. Distinguish installed and
-   portable users. Verify integrity and publisher authenticity before
-   execution. Require explicit consent and protect unsaved work. Until
-   trusted verification is available, offer a manual release-page link
-   only. Keep the existing installation usable on cancellation or failure.
-
-Validate direct upgrades from older supported versions, including skipped
-schema versions. Back up the library before migrations, test recovery from
-interrupted migrations, reject incompatible downgrades safely and check
-older project files. The [Inno Setup implementation](../development/windows-installer.md)
-awaits native Windows acceptance. Signing infrastructure remains
-undecided. Update discovery and download are separate future work.
+Defer a complete automatic update system provisionally until before Beta.
+Plan optional background discovery, channels and deferral separately from
+package retrieval. Distinguish installed and portable copies. Require
+publisher authentication, integrity checks, explicit consent, recovery on
+failure and protection of unsaved work before executing updates. Preserve
+offline use and test skipped versions and schema migrations. Signing remains
+open. These capabilities are outside Alpha 5.
 
 ## Enclosure after publication
 

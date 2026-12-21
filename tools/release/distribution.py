@@ -267,7 +267,9 @@ def _switch_latest(temporary: Path, latest: Path) -> None:
     previous.unlink()
 
 
-def index(root: Path, bundle: Path, build: Build, status: str) -> Path:
+def index(
+    root: Path, bundle: Path, build: Build, status: str, *, latest_release: bool = False
+) -> Path:
     """Register a verified bundle without moving the acceptance package."""
     for category in (RELEASES, TESTS, EVIDENCE):
         directory = root / category
@@ -286,14 +288,30 @@ def index(root: Path, bundle: Path, build: Build, status: str) -> Path:
     report = build.report(status)
     require(not folder.is_symlink(), "Unexpected build link")
     latest = root / LATEST
-    if not build.published:
+    update = not build.published or latest_release
+    if update:
         prior = acceptance_builds(root)
+        releases = [
+            p
+            for p in (root / RELEASES).iterdir()
+            if not p.is_symlink() and (p / INFO).is_file()
+        ]
         require(not latest.exists() or latest.is_symlink(), "Latest is not a link")
         if latest.is_symlink():
-            require(
-                any(latest.samefile(p / "Package") for p in prior),
-                "Latest points to an unmanaged package",
+            current = next(
+                (
+                    p
+                    for p in prior + releases
+                    if (p / "Package").exists() and latest.samefile(p / "Package")
+                ),
+                None,
             )
+            require(current is not None, "Latest points to an unmanaged package")
+            assert current is not None
+            update = (build.created, build.artifact) >= _order(current)
+        if prior:
+            update = update and (build.created, build.artifact) >= _order(prior[0])
+    if not build.published:
         require(
             all(
                 p == folder
@@ -319,7 +337,7 @@ def index(root: Path, bundle: Path, build: Build, status: str) -> Path:
         link(staging / "Verification", evidence)
         (staging / INFO).write_text(report, encoding="utf-8")
         staging.rename(folder)
-    if not build.published and acceptance_builds(root)[0] == folder:
+    if update:
         if not latest.is_symlink() or not latest.samefile(package):
             temporary = root / f".latest-{uuid4().hex}"
             link(temporary, package)
@@ -334,8 +352,15 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--published", action="store_true")
     mode.add_argument("--rehearsal-archive", type=Path)
+    parser.add_argument(
+        "--latest-release",
+        action="store_true",
+        help="Also point Latest at this verified public release if current",
+    )
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
+    if args.latest_release and not args.published:
+        parser.error("--latest-release requires --published")
     bundle = args.bundle.absolute()
     require(bundle.parent.name == EVIDENCE, "Expected a staged verification bundle")
     root = bundle.parent.parent.resolve(strict=True)
@@ -348,7 +373,7 @@ def main() -> None:
     )
     print(build.report(status))
     if args.apply:
-        print(index(root, bundle, build, status))
+        print(index(root, bundle, build, status, latest_release=args.latest_release))
         for old in acceptance_builds(root)[2:]:
             print("Review for retention only:", old)
 

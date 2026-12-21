@@ -1,4 +1,4 @@
-# LoudspeakerStudio 0.1.0 Alpha 4 für Windows x64
+# LoudspeakerStudio 0.1.0 Alpha 5 für Windows x64
 
 ## Start
 
@@ -20,9 +20,16 @@ Bei einer weiterhin angezeigten Fehlermeldung notiere bitte ihren Wortlaut.
 
 ### Installation oder portable ZIP
 
-Die veröffentlichte Alpha 4 enthält nur die ZIP-Datei. Die folgenden
-Setup-Schritte gelten für Pakete, die zusätzlich eine Datei mit der
-Endung `-Setup.exe` enthalten.
+**Empfohlen ist der Windows x64 Installer.** Alternativ kannst du die
+portable ZIP-Datei verwenden. Beim Wechsel von Alpha 4 darf der alte
+Ordner zunächst bleiben. Kompatible Einstellungen im selben Windows-Konto
+bleiben erhalten. Deine Projekte liegen weiter am bisherigen Speicherort.
+Prüfe zuerst die neue Installation. Sichere persönliche Dateien aus dem
+alten Ordner, bevor du ihn bei Bedarf selbst entfernst.
+
+Beim Öffnen bleibt das Original unverändert. Erweiterte Treiberdaten
+oder Fotos können das Projektformat 6 erfordern. Alpha 4 kann dieses
+Format nicht lesen. Bewahre das Original mit **Save As…** auf.
 
 Speichere deine Arbeit, sichere Projekte und Bibliothek und schließe alle
 Instanzen. Vergleiche in PowerShell mit `Get-FileHash` die Prüfsumme des
@@ -32,8 +39,9 @@ unsigniert. Lass SmartScreen und Virenschutz eingeschaltet.
 **Setup** installiert für dein Benutzerkonto. Der Eintrag im Startmenü
 startet das Programm. Eine Desktopverknüpfung ist optional. Bei einem
 Upgrade kannst du direkt das neue vollständige Setup starten. Eine passende
-Runtime reicht auch offline. Falls nötig, bietet Setup den Download des
-Microsoft-Pakets an. Nur diese Komponente kann eine Administratorbestätigung
+Runtime reicht auch offline. Setup prüft sie vor der Installation. Falls
+nötig, lädt es nach deiner Zustimmung das Microsoft-Paket herunter,
+installiert es und setzt anschließend die Einrichtung fort. Nur diese Komponente kann eine Administratorbestätigung
 anfordern. Bei einer Neustartmeldung starte Windows selbst neu und öffne
 Setup erneut. Bei einem Downloadfehler kannst du die Runtime über den
 obigen Microsoft-Link separat installieren oder reparieren. Scheitert der
@@ -54,7 +62,7 @@ Vermeide paralleles Speichern desselben Projekts in mehreren Fenstern.
 
 1. Vergleiche die SHA-256-Prüfsumme der ZIP-Datei mit der vom Herausgeber.
    In PowerShell im Downloadordner genügt dafür
-   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.4-Windows-x64.zip`.
+   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.5-Windows-x64.zip`.
 2. Entpacke die komplette ZIP-Datei in einen eigenen Ordner. Lass den
    Unterordner `app` samt `_internal` neben `LoudspeakerStudio.exe` unverändert.
 3. Starte `LoudspeakerStudio.exe`. Die Alpha ist unsigniert. Falls Windows
@@ -71,6 +79,10 @@ angezeigten Code. Sehr frühe Abbrüche können ohne Fehlerprotokoll bleiben.
 
 Das Programm selbst benötigt nach Einrichtung der Runtime weder eine
 separate Python-Installation noch Administratorrechte oder Internetzugang.
+Mit **Help → Check for Updates…** kannst du online nach neuen Versionen
+einschließlich Alpha-Versionen suchen. Die Prüfung startet nur auf Wunsch.
+Du entscheidest, ob du die GitHub-Seite im Browser öffnest.
+
 „Portabel“ bezieht sich auf den Programmordner. Einstellungen, Wiederherstellung und Fehlerprotokolle
 bleiben lokal im Windows-Benutzerprofil.
 

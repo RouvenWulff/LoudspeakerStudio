@@ -2,7 +2,7 @@
 
 Keep `LoudspeakerStudio-Distribution` beside the checkout, outside Git.
 Use Finder to open `00 - Latest Build` for the latest verified acceptance
-package. When copying to Windows, copy the contents of the resolved
+package or an explicitly selected verified public release. When copying to Windows, copy the contents of the resolved
 package. A macOS symbolic link alone does not carry the files.
 
 | Finder entry | Contents |
@@ -80,6 +80,10 @@ Use the producing rehearsal's run and attempt even after promotion.
   `--rehearsal-archive`. This checks the published asset names, sizes and
   digests and creates the version entry without changing Latest. Preserve
   the original acceptance summary as a record of the handoff.
+- If the maintainer requests Latest for a published build, use
+  `--published --latest-release` on the verified producing bundle.
+  Preview before adding `--apply`. A newer indexed test or current Latest
+  takes precedence. No separate test entry or second source copy is needed.
 
 Historical Alpha 1–4 releases have five public assets each. Their original
 records remain valid under their contemporary checks. The migration index

@@ -30,7 +30,17 @@ development tools.
 - Windows
 - Linux
 
+## Windows x64 pre-release
+
+Choose the installer or portable ZIP on the [Alpha 5 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.5).
+Both are unsigned. Read the [setup guide](docs/windows-alpha-de.md)
+and [project compatibility notes](docs/user-guide/driver-library.md).
+Use **Help → Check for Updates…** to check GitHub manually.
+
 ## What you can do
+
+- Search, compare and exchange drivers in a personal [Driver Library](docs/user-guide/driver-library.md).
+  Keep measurements, photographs, dimensions and datasheets together.
 
 - Import acoustic response and impedance measurements with phase.
   Keep drivers, measurements and crossover versions in a single `.lss` project.
@@ -55,5 +65,5 @@ This is a personal project with no guaranteed update or support schedule.
 ## License
 
 LoudspeakerStudio is distributed under the [GNU General Public License v3.0](LICENSE).
-The [Alpha 4 corresponding source archive](https://github.com/RouvenWulff/LoudspeakerStudio/releases/download/v0.1.0-alpha.4/LoudspeakerStudio-Sources-29eeae804047.zip)
+The **LoudspeakerStudio-Sources** ZIP on the [Alpha 5 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.5)
 includes dependency sources, build instructions and license notices.

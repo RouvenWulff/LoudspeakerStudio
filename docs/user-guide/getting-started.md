@@ -1,8 +1,16 @@
 # From measurements to a crossover
 
-Start with copies of your project and original measurements. For the portable
+Start with copies of your project and original measurements. For either
 Windows build follow the [German setup guide](../windows-alpha-de.md).
 For a checkout see [development setup](../development/setup.md#local-development).
+
+## Check for updates
+
+Choose **Help → Check for Updates…** to query public GitHub releases,
+including alphas. The check needs a connection and no account. It sends
+no project or library data. If a newer version is available, review its
+notes and choose **Open GitHub Release** or **Close**. Downloads and
+installation are manual. The application never checks in the background.
 
 ## Start a project
 

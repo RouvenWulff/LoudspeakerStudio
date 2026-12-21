@@ -1,15 +1,18 @@
 # Current development status
 
-**0.1.0 Alpha 4** is a public Windows x64 pre-release. External testing
-and feedback collection are under way. The repository documentation has
-been reorganized in 7.8-H. See the [handover](handover.md) to start a
-session and the [roadmap](roadmap.md) for what follows.
+**0.1.0 Alpha 5** is the version prepared for a Windows x64 prerelease.
+Check [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
+for actual publication and the [handover](handover.md) for session setup.
+The Help menu now checks GitHub on demand. Drivers uses font metrics for
+its initial widths and retains saved layouts.
 
 ## Release evidence
 
-- The [published tag](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.4)
+- The Alpha 5 [publication procedure](../development/alpha-release.md)
+  requires complete push CI and verified artifacts for one revision.
+- The [published Alpha 4 tag](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.4)
   points to [29eeae8040474abc77f88cfa368665cff95180d4](https://github.com/RouvenWulff/LoudspeakerStudio/commit/29eeae8040474abc77f88cfa368665cff95180d4).
-  The source version is `0.1.0a4`. See the [release record](history/releases.md)
+  The Alpha 4 source version was `0.1.0a4`. See the [release record](history/releases.md)
   for all four releases, artifact identities, timings and checksums.
 - The maintainer accepted the diagram correction on the Intel iMac and
   subsequently completed native Windows acceptance of the corrected build.
@@ -35,8 +38,7 @@ The maintainer also completed functional and visual acceptance of the
 through 8.1.4. This covers independent project copies, measurement metadata,
 [SQLite migration and PDF exchange](../development/driver-library.md),
 [portable projects](../development/project-format.md#schema-6), comparison
-and the aligned Drivers views. The public Alpha 4 build and application
-version are unchanged.
+and the aligned Drivers views. These were post-Alpha 4 changes.
 
 ## Accepted Phase 8.1.5
 
@@ -102,23 +104,15 @@ in separate processes through the checked launcher. The three document
 icons retain the approved small sizes. Setup, ZIP and companion have a
 shared verification and promotion path. The Q02 inventory check now
 requires nine additional driver SVGs and the two CPython SQLite binaries.
-The maintainer approved the [branded installer design](../development/windows-installer.md#setup-appearance-and-options)
-for native testing. The standalone workflow can capture both appearances
-on the hosted runner. Keep the installer and portable ZIP on one revision.
-Keep per-run inventory, checksums and installation results with the
-revision-specific package. Native Windows 10 and 11 acceptance remains
-open for installation behavior. The maintainer approved the wizard design
-and local layout. The [prerequisite gate](../development/windows-installer.md#prerequisites-and-activation)
-addresses false success after a failed startup on Windows 11.
-The [local distribution index](../development/local-distribution.md)
-separates the branded acceptance package at `87cdc6c` from public Alpha 4.
-No version change, publication, signing or update mechanism.
+The owner manually accepted the [corrected Windows prerequisite workflow](../development/windows-installer.md#native-acceptance)
+at `bec4fc0`, including branding, early detection, consent, automatic
+download, installation and setup continuation. Retain the distinct
+[local evidence](../development/local-distribution.md) for each build.
 
 ## Open work
 
-Triage data loss, incorrect results and crashes first. The approved
-[Windows installer and optional updates](roadmap.md#approved-sequence)
-milestone remains scheduled before Enclosure 8.2.
+Triage data loss, incorrect results and crashes first. Automatic updates
+remain deferred [until before Beta](roadmap.md#windows-distribution-and-updates).
 
 Windows 10 remains unverified. Linux CI is paused. Native checks on other
 systems, transfer of real projects between machines, long-session memory

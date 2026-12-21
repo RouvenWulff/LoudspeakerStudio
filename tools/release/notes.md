@@ -1,18 +1,26 @@
-[LoudspeakerStudio](https://github.com/{repo}) is an open-source desktop application for measurement-based loudspeaker simulation and passive crossover design.
+[LoudspeakerStudio](https://github.com/{repo}) helps you design passive crossovers from loudspeaker measurements.
 
-## What changed in Alpha 4
+## Windows x64 downloads
 
-- Spinorama, directional plots and sonograms show a compact **Updating…** label only when a result is still pending 500 ms after the last edit. Editing again hides the label immediately.
-- Compatible curves and images can stay visible during adjustment. Numerical inspection and export of retained results remain unavailable until current data arrive. Errors and missing data are reported immediately.
-- This change affects the progress display only. Large angular sweeps and high-resolution maps can still take time to catch up with the schematic.
+- **Recommended** · [Windows x64 Installer](https://github.com/{repo}/releases/download/{tag}/{setup}) installs for your account and adds Windows file associations for projects, drivers and libraries. Setup checks the Visual C++ runtime early. With your consent it downloads and installs the required Microsoft package, then continues setup.
+- **Alternative** · [Windows x64 Portable ZIP](https://github.com/{repo}/releases/download/{tag}/{windows}) runs from its fully extracted folder. Start the top-level **LoudspeakerStudio.exe**. If prompted, install the Microsoft runtime separately.
 
-## Getting started
+Both downloads are unsigned. Windows may show a SmartScreen warning. Compare your download with its matching SHA-256 file and keep Windows protection enabled. See the [German setup guide](https://github.com/{repo}/releases/download/{tag}/README-DE.md).
 
-1. Choose the [Windows x64 installer](https://github.com/{repo}/releases/download/{tag}/{setup}) or the [portable ZIP](https://github.com/{repo}/releases/download/{tag}/{windows}). Compare the download with its adjacent SHA-256 file.
-2. Save your work and close all copies before installing. For portable use, extract the entire folder and start the top-level **LoudspeakerStudio.exe**.
-3. Both downloads are unsigned. Windows may display a SmartScreen warning. The launcher checks the Microsoft Visual C++ x64 runtime and offers the official Microsoft download if required. See the [German guide](https://github.com/{repo}/releases/download/{tag}/README-DE.md).
+## What's new since Alpha 4
 
-This is experimental software. Keep separate backups of projects and measurements and verify design decisions independently. Report reproducible problems through [GitHub Issues](https://github.com/{repo}/issues). Remove private information from reports.
+- Organize, search, filter and compare drivers in your personal **Driver Library**. Add photos, classification icons, mechanical dimensions, technical illustrations, measurement details, PDF datasheets and manufacturer references.
+- Exchange individual drivers or a complete library. Improved backup and recovery help protect your data. Conflicting edits are detected before they overwrite newer library entries.
+- Crossover edits reuse previous calculations and update only the affected parts of the schematic where possible. New schematics leave more room above the source. Driver properties give long classifications more space while respecting your saved layout.
+- **Help → Check for Updates…** shows newer public releases, including alphas, and their notes. You decide when to check and whether to open GitHub.
+
+## Moving from the Alpha 4 portable ZIP
+
+Back up your work and close all copies. You can leave the old folder in place. Setup uses the same Windows user profile, so compatible preferences carry over. Existing project files stay where you saved them. After verifying the installation, check the old folder for personal files and move any you want to keep before removing it manually.
+
+Opening an older project leaves it unchanged. Extended driver specifications or photos can require project format 6, which Alpha 4 cannot read. Choose **Save As…** to keep a compatible original.
+
+This is experimental software. Native Windows 10 testing is still pending. Large angular sweeps can lag during editing. Keep separate backups and verify design decisions independently. [Report problems](https://github.com/{repo}/issues) without private data.
 
 ## Corresponding source
 

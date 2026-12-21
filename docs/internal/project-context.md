@@ -8,10 +8,10 @@ architecture targets macOS, Windows and Linux. Check the
 
 ## What exists and where it is going
 
-Today a designer can import measurements, manage project drivers, edit
+Today a designer can maintain a personal Driver Library, import measurements, manage project drivers, edit
 and compare passive crossover versions, simulate electrical, acoustic
 and directional behavior, and export diagrams and bills of materials.
-The longer-term workflow adds reusable driver selection, optional cabinet
+The longer-term workflow adds optional cabinet
 design and simulation, component purchasing support and construction
 documentation. Measurement-based design must remain independent.
 

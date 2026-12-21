@@ -244,8 +244,9 @@ Underline the active view. Keep the active crossover version, driver selection
 and both layouts across navigation and theme changes. **View → Reset Workspace
 Layout** applies to the visible workspace only.
 
-Start with three resizable columns at 20%, 35% and 45% of the available
-width. Keep the headers and both plots visible at the minimum window size.
+Start with three resizable columns at 20%, 38% and 42% of the available
+width. Allow extra room for classification at the current font size
+when space permits. Honor saved widths. Keep the headers and both plots visible at the minimum window size.
 
 - **Project Drivers** uses three lines of equal total height per item.
   Emphasize the name, use smaller text for manufacturer and model, and

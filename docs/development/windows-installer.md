@@ -1,8 +1,8 @@
 # Windows installer and file integration
 
-This is the development contract for the next Windows x64 package. Public
-Alpha 4 remains portable only. The standalone acceptance build uses the
-same version and requires separate native acceptance. No update service, discovery or application download is included.
+Public Alpha 4 remains portable only. Alpha 5 offers the installer and
+portable ZIP together. Update discovery is a manual Help action. The
+application does not download or install application updates.
 
 ## One payload
 
@@ -161,6 +161,14 @@ uses the original 16, 24, 32 and 256 pixel PNGs unchanged. Intermediate
 48, 64 and 128 pixel frames use proportional downsampling of the 256 image.
 
 ## Native acceptance
+
+The product owner manually accepted the corrected Windows installer
+(`bec4fc0`, Windows build `50810117569.1`) for branding and visual presentation, early prerequisite
+detection, consent before installation, automatic Microsoft Visual C++
+runtime download, successful runtime installation and automatic continuation
+of setup. This report covers that workflow only. It does not certify the
+final Alpha 5 binaries, every desktop version or the remaining scenarios
+below. Keep automated evidence separate.
 
 Follow the [local distribution procedure](local-distribution.md) for a
 verified handoff. Preserve the package path throughout manual testing.

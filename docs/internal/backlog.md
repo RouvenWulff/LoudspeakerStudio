@@ -13,6 +13,9 @@ Defer 7.9-B3 through B8. Verify archive transfer between machines separately.
 Verify database backup and restore, PDF opening with the installed viewer
 and the project format prompt on each target platform. Run the [installer checks](../development/windows-installer.md#native-acceptance)
 on both desktop targets. Retain the Q02 inventory with the acceptance build.
+The [accepted installer flow](../development/windows-installer.md#native-acceptance)
+covers the successful prerequisite path. Keep broader platform checks open.
+Automatic updates are deferred provisionally until before Beta.
 Signing remains open for the [distribution milestone](roadmap.md#approved-sequence).
 
 Manual [library backups](../user-guide/driver-library.md#back-up-and-restore-a-library)

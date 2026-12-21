@@ -305,3 +305,23 @@ def test_windows_directory_link_rollback(root: Path) -> None:
         dist._switch_latest(pending, latest)
     assert latest.samefile(new)
     assert old.is_dir() and not list(root.glob(".previous-*"))
+
+
+def test_explicit_latest_release_and_next_acceptance(root: Path) -> None:
+    first, old = sample(root, 18)
+    dist.index(root, first, old, "Verified")
+    bundle, build = sample(root, 21)
+    public = replace(build, published=True, version="0.1.0a5")
+    latest = root / dist.LATEST
+    folder = dist.index(root, bundle, public, "Published")
+    assert latest.samefile(first / "Ready-for-Testing")
+    dist.index(root, bundle, public, "Published", latest_release=True)
+    assert latest.samefile(folder / "Package")
+    assert len(dist.acceptance_builds(root)) == 1
+    other, earlier = sample(root, 20)
+    dist.index(root, other, earlier, "Verified")
+    assert latest.samefile(folder / "Package")
+    new, later = sample(root, 22)
+    dist.index(root, new, later, "Verified")
+    dist.index(root, bundle, public, "Published", latest_release=True)
+    assert latest.samefile(new / "Ready-for-Testing")
