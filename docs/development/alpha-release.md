@@ -1,5 +1,8 @@
 # Verified Windows pre-releases
 
+The one-time Alpha 7 exception expired. All six successful partitions are required. The validation client now reports queues and stops waiting after 35 minutes. Earlier timings below describe historical runs.
+See [maintenance notes](../development/maintenance-832e.md).
+
 ## Submit
 
 Use a reviewed clean main revision. Confirm the application version, Windows

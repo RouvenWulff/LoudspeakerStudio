@@ -27,7 +27,7 @@ def api(path: str, method: str = "GET", data: Record | None = None) -> Any:
         command.extend(["--input", "-"])
     return json.loads(
         subprocess.check_output(
-            command, input=json.dumps(data).encode() if data else None
+            command, input=json.dumps(data).encode() if data else None, timeout=60
         )
     )
 
@@ -45,7 +45,9 @@ def check_run(run: Record, t: Target, workflow: str, event: str) -> None:
 
 
 def ci(t: Target, wait: bool = False) -> None:
-    for _ in range(300):
+    deadline = time.monotonic() + 35 * 60
+    queued_since: dict[int, float] = {}
+    while True:
         runs = api(
             f"actions/workflows/ci.yml/runs?head_sha={t.revision}&branch=main&event=push"
         )["workflow_runs"]
@@ -71,8 +73,28 @@ def ci(t: Target, wait: bool = False) -> None:
             )
             print("Verified CI", run["html_url"])
             return
-        time.sleep(60)
-    raise TimeoutError("CI did not finish in 5 hours")
+        jobs = api(f"actions/runs/{run['id']}/jobs?filter=latest")["jobs"]
+        now = time.monotonic()
+        print("Waiting for full CI", run["html_url"], flush=True)
+        for job in jobs:
+            status = job["conclusion"] or job["status"]
+            print(job["name"], status, flush=True)
+            require(
+                job["conclusion"] in (None, "success"),
+                f"CI blocked by {job['name']} ({status}). Inspect before retrying",
+            )
+            if status == "queued":
+                queued_since.setdefault(job["id"], now)
+                if now - queued_since[job["id"]] >= 600:
+                    raise TimeoutError(
+                        f"{job['name']} queued for 10 minutes. Check capacity. "
+                        "Resume validation once CI succeeds"
+                    )
+            else:
+                queued_since.pop(job["id"], None)
+        if now >= deadline:
+            raise TimeoutError("Full CI still pending after 35 minutes. Resume later")
+        time.sleep(30)
 
 
 def artifact(run: str, t: Target, prefix: str, dest: Path) -> None:

@@ -8,7 +8,6 @@ from functools import lru_cache
 from math import isfinite, pi, sqrt, tau
 
 import numpy as np
-from scipy.optimize import brentq  # type: ignore[import-untyped]
 
 from loudspeakerstudio.models.drivers import ThieleSmallParameters
 from loudspeakerstudio.models.enclosure import Capacitor
@@ -132,6 +131,8 @@ class _System:
 
     def markers(self) -> tuple[Real, tuple[float | None, ...]]:
         # Refine stationary points independently of the rendering resolution.
+        from scipy.optimize import brentq  # type: ignore[import-untyped]
+
         fc = self.wc / tau
         start = min(1.0, fc) * 1e-4
         scan = np.unique(np.r_[np.geomspace(start, 1000.0, 513), 10.0, min(1000.0, fc)])

@@ -1,5 +1,8 @@
 # Development environment
 
+For native Windows development on a configured Mac read the local .vscode/LOCAL.md. Keep all machine configuration outside Git.
+See [maintenance notes](../development/maintenance-832e.md).
+
 ## Technology Stack
 
 - Python

@@ -9,6 +9,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 SYSTEM = {
     "kernel32.dll",
+    "gdi32.dll",
     "user32.dll",
     "version.dll",
     "advapi32.dll",
@@ -25,6 +26,7 @@ def resources(version: str) -> str:
     display = version.replace("a", " Alpha ")
     return f'''#include <windows.h>
 1 ICON "app.ico"
+101 BITMAP "startup.bmp"
 1 VERSIONINFO
 FILEVERSION {numbers}
 PRODUCTVERSION {numbers}
@@ -110,18 +112,26 @@ def inspect_launcher(target: Path) -> None:
             or not deps
             or deps - SYSTEM
             or not pe.VS_FIXEDFILEINFO
-            or not {14, 16, 24} <= {e.id for e in pe.DIRECTORY_ENTRY_RESOURCE.entries}
+            or not {2, 14, 16, 24}
+            <= {e.id for e in pe.DIRECTORY_ENTRY_RESOURCE.entries}
         ):
             raise RuntimeError("Unexpected native launcher dependencies or resources")
 
 
 def build_launcher(work: Path, target: Path, version: str, names: list[str]) -> None:
+    from PySide6.QtGui import QGuiApplication
+    from splash_art import render
     from windows_runtime import VC
 
     if not {"msvcp140.dll", "vcruntime140.dll"} <= set(names) or not all(
         VC.fullmatch(n) for n in names
     ):
         raise ValueError(names)
+    app = QGuiApplication.instance() or QGuiApplication(["launcher-art"])
+    if not app or not render(HERE.parents[1] / "assets", version).save(
+        str(work / "startup.bmp")
+    ):
+        raise RuntimeError("Cannot render launcher artwork")
     entries = ", ".join(f'L"{n}"' for n in names)
     (work / "required.h").write_text(
         f"static LPCWSTR const required[] = {{{entries}}};\n", encoding="ascii"

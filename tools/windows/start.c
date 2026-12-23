@@ -132,7 +132,9 @@ static void requirement(Decision reason, Version version) {
     }
 }
 
-static DWORD run(BOOL probe) {
+#include "splash.h"
+
+static DWORD run(BOOL probe, BOOL feedback_enabled) {
     static const WCHAR suffix[] = L"app\\LoudspeakerStudio.exe";
     DWORD n = GetModuleFileNameW(NULL, path, ARRAYSIZE(path));
     if (!n || n >= ARRAYSIZE(path) - ARRAYSIZE(suffix)) return ERROR_BAD_PATHNAME;
@@ -145,6 +147,7 @@ static DWORD run(BOOL probe) {
     if (!CreateProcessW(path, command, NULL, NULL, FALSE, 0, NULL, NULL, &startup, &process))
         return GetLastError();
     CloseHandle(process.hThread);
+    if (feedback_enabled) startup_feedback();
     DWORD code;
     DWORD wait = WaitForSingleObject(process.hProcess, probe ? 60000 : INFINITE);
     if (wait == WAIT_TIMEOUT) {
@@ -169,6 +172,7 @@ void WINAPI start(void) {
     if (!argv) ExitProcess(ERROR_INVALID_PARAMETER);
     BOOL probe = argc == 2 && !lstrcmpW(argv[1], L"--internal-setup-check");
     BOOL preflight = argc == 2 && !lstrcmpW(argv[1], L"--internal-runtime-check");
+    BOOL smoke = argc == 2 && !lstrcmpW(argv[1], L"--internal-smoke-test");
     LocalFree(argv);
     if (probe || preflight) {
         SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
@@ -192,7 +196,7 @@ void WINAPI start(void) {
         if (!unattended) requirement(reason, package.version);
         ExitProcess(ERROR_INSTALL_FAILURE + (DWORD)reason);
     }
-    DWORD code = run(probe);
+    DWORD code = run(probe, !probe && !smoke);
     if (code && !unattended) {
         WCHAR message[256];
         wsprintfW(message, L"LoudspeakerStudio could not start or closed unexpectedly "

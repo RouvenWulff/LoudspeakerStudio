@@ -40,7 +40,20 @@ class Selection:
 if __name__ == "__main__":
     plugin = Selection(int(sys.argv[1]))
     result = pytest.main(
-        ["-q", "-rs", "-W", "error", "--durations=12", *sys.argv[2:]], plugins=[plugin]
+        # Avoid repr() on Qt frame arguments during failure reporting. Keep
+        # test IDs and a stack dump for stalled event loops on hosted runners.
+        [
+            "-vv",
+            "--tb=short",
+            "-o",
+            "faulthandler_timeout=90",
+            "-rs",
+            "-W",
+            "error",
+            "--durations=12",
+            *sys.argv[2:],
+        ],
+        plugins=[plugin],
     )
     if plugin.unexpected:
         sys.exit(f"Review unexpected skips {plugin.unexpected}")

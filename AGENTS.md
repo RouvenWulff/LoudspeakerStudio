@@ -58,6 +58,11 @@ Clearly isolate platform-specific functionality when unavoidable.
 
 Do not claim compatibility with a platform unless it has been tested.
 
+When a configured Windows guest is available, read the ignored
+`.vscode/LOCAL.md` and use the isolated Windows tasks for native checks.
+Keep guest paths, user settings and build outputs local. Never run installer
+replacement or removal tests on a personal installation.
+
 ## 5. Scientific and Mathematical Accuracy
 
 Scientific correctness is a mandatory requirement.

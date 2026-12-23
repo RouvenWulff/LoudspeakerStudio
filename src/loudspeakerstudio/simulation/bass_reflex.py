@@ -5,7 +5,6 @@ from functools import lru_cache
 from math import isfinite, pi, sqrt, tau
 
 import numpy as np
-from scipy.optimize import brentq  # type: ignore[import-untyped]
 
 from loudspeakerstudio.models.ports import AIR_DENSITY, quantity
 
@@ -139,6 +138,8 @@ class Network:
         self,
     ) -> tuple[list[float], tuple[float | None, ...], list[float], list[float]]:
         """Bracket extrema independently of plot samples. Keep only isolated dips."""
+        from scipy.optimize import brentq  # type: ignore[import-untyped]
+
         fb = self.wb / tau
         start = min(1.0, fb, self.ws / tau) * 1e-4
         scan = np.unique(

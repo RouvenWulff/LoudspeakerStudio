@@ -184,3 +184,31 @@ def test_exact_additions_to_portable_inventory(target: Target, tmp_path: Path) -
             pytest.raises(ValueError, match=reason),
         ):
             target.windows(zpath, "12")
+
+
+def test_queue_blocks_without_cancelling_ci(target: Target) -> None:
+    run = dict(status="in_progress", id=2, html_url="ci")
+    job = dict(id=3, name="macOS", status="queued", conclusion=None)
+    with (
+        patch.object(
+            pipe, "api", side_effect=[{"workflow_runs": [run]}, {"jobs": [job]}] * 2
+        ) as api,
+        patch("release.pipeline.time.monotonic", side_effect=[0, 0, 600]),
+        patch("release.pipeline.time.sleep"),
+        pytest.raises(TimeoutError, match="queued"),
+    ):
+        pipe.ci(target, True)
+    assert all(len(call.args) == 1 and not call.kwargs for call in api.call_args_list)
+
+
+@pytest.mark.parametrize("conclusion", ["failure", "cancelled", "timed_out", "skipped"])
+def test_failed_job_blocks_early(target: Target, conclusion: str) -> None:
+    run = dict(status="in_progress", id=2, html_url="ci")
+    job = dict(id=3, name="macOS", status="completed", conclusion=conclusion)
+    with (
+        patch.object(
+            pipe, "api", side_effect=[{"workflow_runs": [run]}, {"jobs": [job]}]
+        ),
+        pytest.raises(ValueError, match="blocked"),
+    ):
+        pipe.ci(target, True)

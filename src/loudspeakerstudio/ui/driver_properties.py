@@ -275,15 +275,18 @@ class DriverProperties(QScrollArea):
         index = 0
         for field, cell in zip(self._parameters, self._cells, strict=True):
             visible = not self._passive or field.key not in ELECTRICAL
-            for control in cell:
-                control.setVisible(visible)
             if not visible:
+                for control in cell:
+                    control.hide()
                 continue
             row, column = divmod(index, columns)
             index += 1
             cell[0].setContentsMargins(_COLUMN_GAP if column else 0, 0, 0, 0)
             for offset, widget in enumerate(cell):
+                # The grid must adopt new controls before they can be shown.
+                # A parentless editor would briefly create a native window.
                 self._grid.addWidget(widget, row, 3 * column + offset)
+                widget.show()
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)

@@ -1,5 +1,6 @@
 """Exercise the regular desktop entry point in a disposable Windows session."""
 
+import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
@@ -46,6 +47,13 @@ def run() -> int:
         else:
             app.exit(4)
 
+    def ready() -> None:
+        if any(
+            isinstance(w, MainWindow) and w.isVisible() for w in app.topLevelWidgets()
+        ):
+            Path("ready.txt").write_text(str(time.perf_counter()), encoding="ascii")
+
+    QTimer.singleShot(0, ready)
     QTimer.singleShot(500, verify)
     QTimer.singleShot(30000, lambda: app.exit(5))
     return main()

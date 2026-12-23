@@ -8,7 +8,7 @@ import shutil
 import subprocess
 import tomllib
 from pathlib import Path
-from zipfile import ZIP_STORED, ZipFile
+from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
 HERE = Path(__file__).parent
 LOCK = json.loads((HERE / "inputs.json").read_bytes())
@@ -92,6 +92,14 @@ def reusable(z: ZipFile) -> dict[str, str]:
         for n, h in hashes.items()
         if n == "UPSTREAM.json" or n in upstream or n.startswith(tuple(groups))
     }
+
+
+def stable_entry(name: str) -> ZipInfo:
+    """Keep retry checksums reproducible across clocks and runner platforms."""
+    entry = ZipInfo(name)
+    entry.create_system = 3
+    entry.external_attr = 0o100644 << 16
+    return entry
 
 
 def dependencies(path: Path) -> None:
@@ -296,13 +304,17 @@ class Target:
         ):
             hashes = reusable(base)
             for n in hashes:
-                with base.open(n) as src, z.open(n, "w", force_zip64=True) as dst:
+                with (
+                    base.open(n) as src,
+                    z.open(stable_entry(n), "w", force_zip64=True) as dst,
+                ):
                     shutil.copyfileobj(src, dst, 1024 * 1024)
             for n, b in files.items():
-                z.writestr(n, b)
+                z.writestr(stable_entry(n), b)
                 hashes[n] = hashlib.sha256(b).hexdigest()
             z.writestr(
-                "SHA256SUMS", "".join(f"{h}  {n}\n" for n, h in sorted(hashes.items()))
+                stable_entry("SHA256SUMS"),
+                "".join(f"{h}  {n}\n" for n, h in sorted(hashes.items())),
             )
         with ZipFile(out / self.source) as z:
             require(

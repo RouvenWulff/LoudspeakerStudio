@@ -4,8 +4,6 @@ from dataclasses import dataclass
 from functools import lru_cache
 from math import cos, isfinite, log, pi, sin, sqrt, tau
 
-from scipy.optimize import brentq  # type: ignore[import-untyped]
-
 from loudspeakerstudio.models.drivers import ThieleSmallParameters
 
 
@@ -21,6 +19,8 @@ class Coil:
 
 
 def _fit(base: tuple[complex, complex], z: tuple[float, float]) -> tuple[float, float]:
+    from scipy.optimize import brentq  # type: ignore[import-untyped]
+
     # The positive intersection of a ray from each base with |Z|=z.
     # Require sufficient leverage to prove a unique exponent (see science notes).
     if any(v <= abs(b) for b, v in zip(base, z, strict=True)):

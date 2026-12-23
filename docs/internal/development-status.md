@@ -1,6 +1,9 @@
 # Current development status
 
-**0.1.0 Alpha 7** is the version prepared for a Windows x64 prerelease.
+Windows Alpha 7 was published from d64a82c. The maintenance snapshot is internal only. The original Apple Silicon failure remains unresolved.
+See [maintenance notes](../development/maintenance-832e.md).
+
+**0.1.0 Alpha 7** is the published Windows x64 prerelease.
 Check [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
 for actual publication and the [handover](handover.md) for session setup.
 Alpha 6 retained schema 6 and introduced the accepted Smart-Guides and

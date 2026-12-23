@@ -5,7 +5,6 @@ from functools import lru_cache
 from math import sqrt
 
 import numpy as np
-from scipy.optimize import minimize  # type: ignore[import-untyped]
 
 from loudspeakerstudio.models import ThieleSmallParameters
 
@@ -84,6 +83,8 @@ class FitModel:
         return float(costs[0]), (costs[1:4] - costs[4:]) / 2e-5
 
     def search(self, vas: float) -> AlignmentFit:
+        from scipy.optimize import minimize  # type: ignore[import-untyped]
+
         step = (_HIGH - _LOW) / 2
         grid = (_HIGH + _LOW) / 2 + step * _GLOBAL
         best = grid[np.argmin(self.scores(grid)[0])]

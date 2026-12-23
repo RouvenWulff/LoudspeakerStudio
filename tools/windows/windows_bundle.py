@@ -278,6 +278,20 @@ def verify(path: Path, build: str) -> None:
         if result != "windows: shown, diagrams, navigation, closed":
             raise RuntimeError("Visible desktop startup incomplete")
         print(result)
+        if os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch":
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-m",
+                    "tools.release.startup_probe",
+                    str(exe),
+                    "build/wizard",
+                    "portable",
+                ],
+                cwd=ROOT,
+                timeout=100,
+                check=True,
+            )
 
 
 def main() -> None:

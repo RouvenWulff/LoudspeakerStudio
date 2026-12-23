@@ -1,5 +1,8 @@
 # Start a development session
 
+Alpha 7 shipped with a one-time Windows exception. Keep its artifacts intact. The internal startup changes require manual acceptance. For configured Windows guest tasks read the ignored .vscode/LOCAL.md first.
+See [maintenance notes](../development/maintenance-832e.md).
+
 LoudspeakerStudio is an offline-first, GPL-3.0 desktop tool for measured
 driver data and passive crossover design. This directory is public. Never
 store private projects, credentials, personal paths or unpublished data here.

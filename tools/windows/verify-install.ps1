@@ -106,6 +106,10 @@ Invoke-VerifiedSetup $setup $flags
 $first = Join-Path "$base\versions" (Get-ItemPropertyValue $state Slot)
 if (!(Test-Path $start) -or (Test-Path $desktop)) { throw 'Unexpected shortcuts' }
 Test-Installation installed $first
+if ($env:GITHUB_EVENT_NAME -eq 'workflow_dispatch') {
+    python -m tools.release.startup_probe (Join-Path $first 'LoudspeakerStudio.exe') build/wizard installed
+    if ($LASTEXITCODE -ne 0) { throw 'Installed startup observation failed' }
+}
 $numeric = 'Inno Setup CodeFile: NumericVersion'
 $current = Get-ItemPropertyValue $uninstall $numeric
 $display = (Get-Content -Raw dist/alpha/build.json | ConvertFrom-Json).version

@@ -1,5 +1,8 @@
 # Product direction and roadmap
 
+Phase 8.3.2-E covers startup and release reliability. Keep 8.3.3 on hold pending acceptance.
+See [maintenance notes](../development/maintenance-832e.md).
+
 LoudspeakerStudio aims to make loudspeaker development scientifically
 transparent and interactive on macOS, Windows and Linux. A designer
 should be able to trace a curve to measured inputs, the electrical
