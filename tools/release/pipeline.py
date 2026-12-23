@@ -32,14 +32,21 @@ def api(path: str, method: str = "GET", data: Record | None = None) -> Any:
     )
 
 
-def check_run(run: Record, t: Target, workflow: str, event: str) -> None:
+def check_origin(run: Record, t: Target, workflow: str, event: str) -> None:
     require(
         run["head_sha"] == t.revision
         and run["head_branch"] == "main"
         and run["head_repository"]["full_name"] == REPO
         and run["event"] == event
-        and run["path"] == f".github/workflows/{workflow}.yml"
-        and run["conclusion"] == "success",
+        and run["path"] == f".github/workflows/{workflow}.yml",
+        "Untrusted workflow origin",
+    )
+
+
+def check_run(run: Record, t: Target, workflow: str, event: str) -> None:
+    check_origin(run, t, workflow, event)
+    require(
+        run["conclusion"] == "success",
         f"Missing successful {workflow} evidence for {t.revision}",
     )
 
@@ -71,6 +78,14 @@ def ci(t: Target, wait: bool = False) -> None:
                 and len(jobs) == len(expected),
                 "Missing or failed platform partition",
             )
+            if run["run_attempt"] > 1:
+                # A rerun after the independent check must not hide an earlier
+                # crash. Repeat at each existing full publication checkpoint.
+                from .readiness import inspect_jobs
+
+                history = api(f"actions/runs/{run['id']}/jobs?filter=all&per_page=100")
+                pending, shortages = inspect_jobs(run, history, api)
+                require(not pending and not shortages, "Incomplete CI history")
             print("Verified CI", run["html_url"])
             return
         jobs = api(f"actions/runs/{run['id']}/jobs?filter=latest")["jobs"]
@@ -97,16 +112,30 @@ def ci(t: Target, wait: bool = False) -> None:
         time.sleep(30)
 
 
-def artifact(run: str, t: Target, prefix: str, dest: Path) -> None:
+def artifact_record(run: str, t: Target, prefix: str) -> Record:
+    """Select the same hosted artifact for preflight and checked download."""
     require(re.fullmatch("[1-9][0-9]*", run), "Invalid run ID")
-    records = api(f"actions/runs/{run}/artifacts")["artifacts"]
-    matches = [r for r in records if re.fullmatch(f"{prefix}-{run}-[0-9]+", r["name"])]
+    response = api(f"actions/runs/{run}/artifacts?per_page=100")
+    records: list[Record] = response["artifacts"]
+    require(len(records) == response["total_count"], "Truncated artifact list")
+    matches = [
+        r for r in records if re.fullmatch(f"{prefix}-{run}-[1-9][0-9]*", r["name"])
+    ]
     require(matches, "Missing artifact " + prefix)
     record = max(matches, key=lambda r: r["id"])
     require(
-        record["workflow_run"]["head_sha"] == t.revision and not record["expired"],
+        record["workflow_run"]["head_sha"] == t.revision
+        and record["workflow_run"]["id"] == int(run)
+        and record["size_in_bytes"] > 0
+        and re.fullmatch("sha256:[0-9a-f]{64}", record["digest"] or "")
+        and not record["expired"],
         "Wrong or expired artifact",
     )
+    return record
+
+
+def artifact(run: str, t: Target, prefix: str, dest: Path) -> None:
+    record = artifact_record(run, t, prefix)
     path = Path(prefix + ".zip")
     with path.open("wb") as stream:
         subprocess.run(
@@ -277,6 +306,10 @@ def main(action: str) -> None:
             "Expected numeric rehearsal for promotion",
         )
         print(t.tag, t.revision, notes(t))
+    elif action == "windows-evidence":
+        from .readiness import validate
+
+        validate(t, run, prior)
     elif action == "ci":
         ci(t, True)
     elif action == "assemble":

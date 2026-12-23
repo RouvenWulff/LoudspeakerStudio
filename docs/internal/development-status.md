@@ -1,6 +1,9 @@
 # Current development status
 
 Windows Alpha 7 was published from d64a82c. The maintenance snapshot is internal only. The original Apple Silicon failure remains unresolved.
+The three focus regressions passed on Intel Cocoa with native activation
+and a separate inactive-window check. Windows evidence can finish while
+macOS is pending. Publication requires all six partitions.
 See [maintenance notes](../development/maintenance-832e.md).
 
 **0.1.0 Alpha 7** is the published Windows x64 prerelease.

@@ -1,5 +1,11 @@
 # LoudspeakerStudio project context
 
+[8.3.2-E](../development/maintenance-832e.md) keeps the shared property
+editors parented before show, the splash in the Windows launcher and the
+full public source companion. The Alpha 7 exception was for one release.
+Read-only Windows evidence and the full push matrix are separate mandatory
+checks for future publication.
+
 LoudspeakerStudio is a personal, AI-assisted open-source project under
 [GNU GPL v3.0](../../LICENSE). Its goal is a reliable offline-first desktop
 tool for professional loudspeaker engineering. The cross-platform

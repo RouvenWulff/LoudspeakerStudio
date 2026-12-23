@@ -72,6 +72,13 @@ def coil(qtbot: QtBot, tmp_path: Path) -> MainWindow:
     s.place_symbol(Tool.C, (17, 6))
     s.save(tmp_path / "local.lss")
     w = show(qtbot, s)
+    # A synthetic mouse click does not activate a background Cocoa window.
+    # Require real window-system activation before sending field gestures.
+    handle = w.windowHandle()
+    assert handle is not None
+    handle.requestActivate()
+    qtbot.waitUntil(lambda: handle.isExposed() and w.isActiveWindow())
+    assert QApplication.activeWindow() is w
     w.crossover.canvas.symbols[uid].setSelected(True)
     QApplication.processEvents()
     return w
@@ -150,6 +157,26 @@ def test_navigation_and_deactivation(coil: MainWindow) -> None:
     coil.workspace.click()
     n.setFocus()
     assert not scroll(n) and number(n) == "0.82"
+
+
+def test_other_window_disarms_numeric_wheel(coil: MainWindow, qtbot: QtBot) -> None:
+    field = coil.crossover.properties.nominal
+    QTest.mouseClick(field, LEFT)
+    assert field.hasFocus()
+    other = QWidget()
+    qtbot.addWidget(other)
+    other.show()
+    other.windowHandle().requestActivate()
+    qtbot.waitUntil(other.isActiveWindow)
+    assert not coil.isActiveWindow() and not field.hasFocus()
+    assert not scroll(field)
+    assert number(field) == "0.68" and not coil.session.modified
+    coil.windowHandle().requestActivate()
+    qtbot.waitUntil(coil.isActiveWindow)
+    field.setFocus()
+    assert field.hasFocus() and not scroll(field)
+    QTest.mouseClick(field, LEFT)
+    assert scroll(field) and number(field) == "0.82"
 
 
 def test_selection_version_and_reload_disarm(coil: MainWindow) -> None:
@@ -575,6 +602,7 @@ def test_scroll_area_delivery(coil: MainWindow) -> None:
     assert bar.value() > 0 and not coil.session.modified
     bar.setValue(0)
     QTest.mouseClick(n, LEFT)
+    assert n.hasFocus() and coil.isActiveWindow()
     start = bar.value()
     QTest.wheelEvent(win, n.mapTo(coil, n.rect().center()), QPoint(0, -120))
     QApplication.processEvents()

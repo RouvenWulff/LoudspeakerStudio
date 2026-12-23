@@ -6,6 +6,10 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
+- Review [8.3.2-E](../development/maintenance-832e.md) native startup,
+  mixed display scaling and hosted Windows evidence. Obtain an ARM trace
+  before classifying the Alpha 7 crash. Keep the six-job publication gate.
+
 Keep the [common return regression](../../tests/test_two_way_return.py)
 and original C5 controls. Repeat the private project check where the
 source is available. Preserve the separation of measured crossover loads

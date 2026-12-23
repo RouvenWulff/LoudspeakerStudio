@@ -49,6 +49,10 @@ jobs:
       - run: python -m tools.release.pipeline check
 
   validation:
+    permissions:
+      contents: read
+      actions: read
+      checks: read
     needs: target
     runs-on: ubuntu-24.04
     timeout-minutes: 310
@@ -97,16 +101,58 @@ jobs:
           retention-days: 7
           compression-level: 0
 
+  windows_validation:
+    name: Windows evidence and independent quality (no publication)
+    needs: [target, package]
+    if: >-
+      always() && !cancelled() && needs.target.result == 'success' &&
+      (needs.package.result == 'success' ||
+      (inputs.rehearsal != '' && needs.package.result == 'skipped'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+      checks: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            .github/workflows/release.yml
+      - name: Check quality independently of macOS availability
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install "pip>=25.1"
+          python -m pip install --only-binary=:all: --group dev
+          python -m pip install --editable .
+          python -m pip check
+          python -m ruff check .
+          python -m ruff format --check .
+          python -m mypy --strict src tests tools
+      - name: Inspect exact Windows CI and hosted package without downloading it
+        run: python -m tools.release.pipeline windows-evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   publication:
-    needs: [target, validation, package]
+    needs: [target, validation, package, windows_validation]
     if: >-
       always() && !cancelled() && inputs.publish &&
       needs.target.result == 'success' && needs.validation.result == 'success' &&
+      needs.windows_validation.result == 'success' &&
       (needs.package.result == 'success' ||
       (inputs.rehearsal != '' && needs.package.result == 'skipped'))
     runs-on: ubuntu-24.04
     permissions:
       actions: read
+      checks: read
       contents: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

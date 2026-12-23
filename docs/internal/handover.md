@@ -22,6 +22,17 @@ Use [project context](project-context.md) to find the authoritative specificatio
 Treat [archived instructions](history/README.md) as evidence of earlier
 decisions. Use current instructions for authorization and scope.
 
+## Maintenance follow-up
+
+The Windows evidence job is read-only. Keep the six-job publication gate.
+Both Windows and Intel partitions passed on 1967efe. Both ARM jobs had
+confirmed capacity cancellations. The earlier segmentation fault remains
+unclassified. On an available Apple Silicon runner capture the failing
+test ID, primary exception and native backtrace using the existing short
+tracebacks. The numeric focus fixture now requires native activation before
+interaction. See [review and validation](../development/maintenance-832e.md#maintenance-follow-up-on-the-technical-branch).
+Do not infer a hosted run of the updated workflow from the local rehearsal.
+
 ## Alpha 6 maintenance release
 
 The owner manually tested and approved [Smart-Guides and intermediate

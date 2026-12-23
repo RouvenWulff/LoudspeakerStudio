@@ -3,6 +3,38 @@
 The one-time Alpha 7 exception expired. All six successful partitions are required. The validation client now reports queues and stops waiting after 35 minutes. Earlier timings below describe historical runs.
 See [maintenance notes](../development/maintenance-832e.md).
 
+## Independent Windows evidence
+
+The read-only `windows_validation` job runs after verified assembly or
+on promotion of a successful rehearsal. It depends on target and package,
+independently of the full validation job. It checks dependencies, Ruff,
+formatting and strict mypy on Linux. It validates the exact main push,
+both complete Windows partitions (including solver and scientific cases)
+and the hosted seven-file artifact reference. The existing native Windows
+build, installer lifecycle, license inventory and source assembly remain
+mandatory. Assembly verifies bytes before upload. This additional check
+uses only the run ID, revision, non-expired artifact identity, size and
+GitHub SHA-256 metadata. Promotion downloads and verifies the bytes again.
+No source archive travels through a workstation.
+
+The check reports pending macOS jobs separately and waits up to 15 minutes
+for Windows after quality checks. A queue alone is not evidence of capacity.
+Only an unassigned ARM job with zero executed steps and the two reviewed
+provider annotations is classified as capacity. Unknown messages, missing
+records, truncated responses, unsuccessful tests and unexplained cancellations
+block the check. A Windows result is a snapshot while other jobs are active.
+A later failure still blocks the full publication gate.
+
+Publication requires this job **and** all six successful push partitions on
+the same revision. The full gate rechecks previous attempts on retries,
+including before making a draft public. Retry only failed jobs after
+confirmed capacity loss, then resume failed release jobs on the same run.
+A prior executed failure or unexplained cancellation remains blocking even
+if a later attempt passes. Investigate it and use a corrected revision
+with new evidence. Never start another run to hide the failure. No automatic
+exception is available. The read-only check can complete while the release
+is blocked. Existing cache rules and job limits are unchanged.
+
 ## Submit
 
 Use a reviewed clean main revision. Confirm the application version, Windows
