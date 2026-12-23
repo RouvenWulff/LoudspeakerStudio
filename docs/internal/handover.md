@@ -8,7 +8,7 @@ store private projects, credentials, personal paths or unpublished data here.
    and the current request. Inspect `git status --short --branch`. On clean
    `main` use `git pull --ff-only origin main`, then reread changed instructions.
    Preserve local edits, report divergence and never silently stash work.
-2. Alpha 6 uses `0.1.0a6`. Confirm the publication state, commit and assets
+2. Alpha 7 uses `0.1.0a7`. Confirm the publication state, commit and assets
    against [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
    and the matching [release workflow](../development/alpha-release.md).
    Preserve [Alpha 1–4 evidence](history/releases.md).
@@ -25,26 +25,68 @@ The owner manually tested and approved [Smart-Guides and intermediate
 wire contacts](../development/alpha-6-notes.md). The testing platform
 was not specified. Alpha 5 recognizes the integer ordinal in
 `v0.1.0-alpha.6`. The public Alpha 6 release retains schema 6 and existing circuit connectivity.
-The planned Enclosure milestone is Alpha 7. Follow the [current sequence](roadmap.md#enclosure-after-publication).
+Alpha 7 adds standalone Enclosure. Follow the [current sequence](roadmap.md#enclosure-after-publication).
 
 ## Where work stands
 
-Use the Alpha 7 integration branch for manual review. The development
-checkpoint includes [Smart-Guides – Auto Complete](../user-guide/schematic-editor.md#smart-guides)
-and lower-left feedback. Manual acceptance is pending. Test two grounded
-drivers, including an orthogonal branch from the first route. Check the
-prompt, ambiguous destinations, Undo, intermediate contacts and wiring
-with guides off. The accepted Alpha 6 interactions predate this change.
+Alpha 7 includes the [final current rounding check](../science/current-balance.md#alpha-7-final-current-rounding),
+the library import fix and standalone Enclosure through 8.3.2-D. Verify
+the tag, release and public hashes using the [release procedure](../development/alpha-release.md#alpha-7).
+Keep passive radiator acoustics and crossover merging separate. Do not
+start another phase without authorization.
 
-Phase 8.2.7 awaits native acceptance. Check Combined and each individual
-view, double-click editing and asymmetric side panels. Edit circular and
-rectangular ports in both views. Switch to a target in Simulation, verify
-read-only length and automatic displacement in Design, then check direct
-net volume, passive radiator masses and precision after reopening.
+Use the Alpha 7 integration branch for manual review. The owner
+[rejected Auto Complete](development-status.md#alpha-7-development-checkpoint--crossover)
+after manual evaluation. Keep [Smart-Guides](../user-guide/schematic-editor.md#smart-guides)
+for alignment. Review manual wiring, intermediate contacts, Undo and
+lower-left interaction feedback with guides enabled and disabled.
+
+The owner provisionally accepted [V6.5](../user-guide/enclosure.md).
+Phase 8.3.2-C is complete. Review 8.3.2-D on a native desktop before
+8.3.3. Start with Maximally Flat, scroll Target Fb, then Physical length,
+alternate edits, change diameter and verify Actual Fb after reopening.
+Compare the automatic bore with the available installation space. Check
+0.5 Ω versus zero and enable the 390 µF capacitor. Verify orange and blue
+limit dashes at normal levels and the priority of Xmech above both limits.
+Keep the six original AJHorn projects unchanged. Local comparisons with
+the prior solver cover their stored data only. The external check is open.
+As a regression check for 8.3.2-C, verify [source matching](../user-guide/driver-library.md#copy-and-transfer)
+after reopening and after duplication. Check empty recess, switching
+volume definitions, folded loss controls and retained panel overrides.
+Review [cutoffs and warnings](../user-guide/enclosure.md#read-the-curves)
+in light and dark themes. Compare dashed sources, hide Total and change
+voltage with the two lower Analysis plots aligned.
+Check the [new starting points](../user-guide/enclosure.md#choose-an-enclosure),
+type overrides before completing T/S inputs and the 1 + 2 Analysis reset.
+Compare the original three pairs with the separate 8.3.2-A projects.
+Test the vent fit, manual length, GHP and BRHP toggles, retained ESR,
+Undo and reopened copies. Do not start 8.3.3 before review.
+Check the new Butterworth preview, change volume directly and undo.
+Confirm the dependent dimension and Fixed Volume behavior of legacy designs.
+Compare [Bass Reflex](../science/bass-reflex.md) against the sealed control.
+Check contribution visibility, port speed, loss assumptions and the ideal
+case. The external research folder for 8.3.2 contains three portable AJHorn
+comparison projects and matching CSVs. The maintainer runs AJHorn.
+Record actual input mappings and discrepancies before deciding on changes. Use a disposable project and select
+a woofer with Fs, Qms, Qes, Re, Vas and Sd. Compare 20 and 30 litres,
+check 2.83 and 5.66 V RMS, nominal wiring, excursion limits and system
+delay. Check Z1k and Z10k separately and together. Reopen, undo and
+verify measurement isolation. See [physics](../science/closed-box.md)
+and [impedance decisions](../science/impedance-models.md). Start in Simulation. Use Enclosure Designs to add, duplicate,
+name and remove designs referencing the same driver. Check the two scrolling
+panels, preview lifetime, shared parameters, independent Drivers copies and
+Crossover order. Check that focus leaves rounded fields and stored values
+stable. In Cabinet Designer enter a direct net volume. Compare all three
+presets and views, narrow selection, missing data and impossible geometry.
+Review the achieved deviations before adoption and undo each design.
+In Cabinet Designer test linked net volume for every axis, deliberate
+transfer, rejection of impossible fits and Undo. Check P-32 through P-35
+with one and two radiators. Compare the independent Analysis layout with
+the two stacked diagrams on the other pages. Passive Radiator retains tuning only.
 Keep the [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
 and its cabinet positioning guides outside Alpha 7.
 
-Review [Design and Simulation](../user-guide/enclosure.md)
+Review [all three pages](../user-guide/enclosure.md)
 at compact and desktop sizes. Check shared selection, double-click editing,
 direct volume restoration, both tuning modes, plot preferences and restart.
 Use disposable projects to check [Quick Entry](../science/quick-entry.md),
@@ -59,12 +101,11 @@ hybrid without changing pure series or parallel intent. Preserve the
 
 The maintainer accepted the whole-library import dialog fix for Alpha 7.
 The acceptance platform was unspecified. No separate Alpha 6 patch is planned.
-The next planned phase is 8.3.1, subject to a separate request. Alpha 7
-requires standalone simulation and optional Crossover integration through 8.4.3.
+Do not start 8.3.3 without a separate request.
 Check [role filtering](enclosure.md#assignment-rules) and inactive overrides.
 Retain older originals before saving [schema 7](../development/project-format.md#schema-7).
 Keep the application version unchanged and work separate from Alpha 6.
-Graphical positioning and response simulation remain deferred.
+Graphical positioning remains deferred.
 
 
 Drivers manages measurements and manual Thiele–Small parameters. Crossover

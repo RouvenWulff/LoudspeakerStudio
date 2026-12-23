@@ -367,13 +367,6 @@ Undo and Redo include these edits.
 
 ### Direct wiring
 
-**Smart-Guides – Auto Complete** accepts a single validated, visible
-continuation by right-click or Enter during wiring only. Treat the
-destination as inferred when checking for a bypass. Recheck the preview
-on acceptance and commit the same path and intermediate contacts in one
-operation. With no unique offer keep the gesture active. Preserve manual
-wiring and ordinary contacts with the preference disabled.
-
 Click an available terminal or explicit junction to start a connection
 directly. A body click selects the component. Use forgiving targets at
 every zoom level. No Wire tool or W shortcut is required.
@@ -1517,18 +1510,24 @@ The CSV approval here covers purchasing data only.
 ## Enclosure workspace
 
 The [Enclosure requirements](enclosure.md) define the approved scope and
-[delivery sequence](roadmap.md#enclosure-after-publication). Phase 8.2.5 provides
-[shared Design and Simulation](../user-guide/enclosure.md), independent
+[delivery sequence](roadmap.md#enclosure-after-publication). V6.5 provides
+[Simulation, Cabinet Designer and Analysis](../user-guide/enclosure.md), independent
 variants, [classification-based assignment](enclosure.md#assignment-rules),
 [Quick Entry](../science/quick-entry.md), nominal wiring, preserved inactive
 settings and [volume definitions](enclosure.md#volume-definition).
-New variants use one volume. Keep earlier data recoverable.
+Manage designs in one list. Offer Compact, Floorstanding and Low Profile
+as geometric proposals with checked whole-millimetre dimensions and a
+single undoable adoption step. New variants use one volume. Keep earlier data recoverable. Preview a
+Closed Box without recording edits. Materialize it on the first change.
+Variants share active project driver identities. Only the Drivers workspace
+duplicates a project driver. Keep electrical assignment order independent
+of enclosure quantity and variant management.
 Keep **Drivers | Enclosure | Crossover** in one
 project. Enclosure is optional. Preserve measurement-only design without
 complete Thiele-Small data. Retain one Crossover workspace with optional
 [Low Frequency Extension](enclosure.md#low-frequency-extension) per driver
 and version, disabled by default. These features require separate development
-and scientific validation under [the Alpha 7 sequence](roadmap.md#enclosure-after-publication).
+and scientific validation under [the post-Alpha 7 integration plan](roadmap.md#enclosure-after-publication).
 
 For Phases 8.4.1 and 8.4.2, keep enclosure geometry and configuration exclusively
 in Enclosure. Crossover links an existing variant and chamber with direct navigation

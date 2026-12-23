@@ -1,4 +1,4 @@
-# LoudspeakerStudio 0.1.0 Alpha 6 für Windows x64
+# LoudspeakerStudio 0.1.0 Alpha 7 für Windows x64
 
 ## Start
 
@@ -27,7 +27,11 @@ bleiben erhalten. Deine Projekte liegen weiter am bisherigen Speicherort.
 Prüfe zuerst die neue Installation. Sichere persönliche Dateien aus dem
 alten Ordner, bevor du ihn bei Bedarf selbst entfernst.
 
-Alpha 6 verwendet dasselbe Projektformat wie Alpha 5. Gespeicherte Schaltungen
+Alpha 7 öffnet Projekte aus Alpha 6. Gespeicherte Gehäuseentwürfe
+erfordern Projektformat 7. Alpha 6 und ältere Versionen können diese
+Dateien nicht öffnen. Nutze **Save As…** für eine separate Kopie.
+
+Gespeicherte Schaltungen
 behalten ihre elektrischen Verbindungen. Prüfe ältere Leitungen, die über
 offene Anschlüsse laufen. Zeichne sie bei Bedarf neu, um die Anschlüsse
 elektrisch zu verbinden.
@@ -67,7 +71,7 @@ Vermeide paralleles Speichern desselben Projekts in mehreren Fenstern.
 
 1. Vergleiche die SHA-256-Prüfsumme der ZIP-Datei mit der vom Herausgeber.
    In PowerShell im Downloadordner genügt dafür
-   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.6-Windows-x64.zip`.
+   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.7-Windows-x64.zip`.
 2. Entpacke die komplette ZIP-Datei in einen eigenen Ordner. Lass den
    Unterordner `app` samt `_internal` neben `LoudspeakerStudio.exe` unverändert.
 3. Starte `LoudspeakerStudio.exe`. Die Alpha ist unsigniert. Falls Windows
@@ -115,6 +119,11 @@ ist zusammen mit dem Programm erhältlich.
   Systemoption gilt nur bei ausschließlich alten Treiberzuordnungen.
   Speichere Änderungen unter einem neuen Namen. Ältere Programme können
   das neue Projektformat mit individuellen Einstellungen nicht lesen.
+- In **Enclosure** kannst du geschlossene Gehäuse und Bassreflexsysteme
+  mit und ohne Serienkondensator simulieren. **Cabinet Designer** hilft
+  bei der Dimensionierung. Prüfe bei neuen Entwürfen den Vorwiderstand
+  von 0,5 Ω und die tatsächliche Einbautiefe. Passivmembranen unterstützen
+  die mechanische Abstimmung. Ihre akustische Simulation steht noch aus.
 - Wechsle zu **Crossover**. Platziere Bauteile über die Werkzeugleiste
   oder mit R, L, C, G und D. Ein Rechtsklick dreht die Vorschau. Ordne
   jedem Lautsprechersymbol den passenden Treiber zu. Verbinde die

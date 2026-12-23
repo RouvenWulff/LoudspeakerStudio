@@ -39,6 +39,14 @@ def test_alpha_five_discovers_schematic_maintenance_release() -> None:
     assert available_release(data, "0.1.0a6") is None
 
 
+def test_alpha_six_discovers_enclosure_release() -> None:
+    tag = "v0.1.0-alpha.7"
+    data = json.dumps([entry(tag), entry("v0.1.0-alpha.6")]).encode()
+    update = available_release(data, "0.1.0a6")
+    assert update and update.tag == tag and update.url == TAGS + tag
+    assert available_release(data, "0.1.0a7") is None
+
+
 def test_published_alphas_and_final() -> None:
     ten = "v0.1.0-alpha.10"
     assert version_key("0.1.0a10") == version_key(ten)

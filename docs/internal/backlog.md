@@ -6,22 +6,44 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
-Verify [Smart-Guides – Auto Complete](../user-guide/schematic-editor.md#smart-guides)
-on the two-driver branch and intermediate-contact examples. Check
-interaction messages at narrow widths in both themes.
+Keep the [common return regression](../../tests/test_two_way_return.py)
+and original C5 controls. Repeat the private project check where the
+source is available. Preserve the separation of measured crossover loads
+and standalone enclosure design after Alpha 7.
 
-Review [8.2.7](../user-guide/enclosure.md) in both views. Check shared
-port geometry, read-only target length, automatic displacement, full
-precision on focus, rear orientation and all dimension links. Retain
+Check manual wiring with [Smart-Guides](../user-guide/schematic-editor.md#smart-guides)
+on and off. Verify intermediate contacts and lower-left interaction
+messages at narrow widths in both themes.
+
+Review [initial choices, vent fits and series filters](../science/enclosure-alignment.md).
+Defer automatic GHP and BRHP optimization, joint capacitor, volume and
+Fb searches, real port products, taper, flares and rounded mouths.
+Check the straight-port screen against measurements and actual cabinet
+clearance. Count common resistance, ESR and capacitance only once in
+future Crossover integration.
+
+Before 8.3.3 review [Closed Box](../science/closed-box.md) and
+[Bass Reflex](../science/bass-reflex.md) together. Keep the roughly 11 Ω
+10–100 Hz RMS errors against digitized Scan-Speak traces, resonance
+differences, inconsistent catalogue parameters, missing physical cabinet
+measurements and missing AJHorn comparison open. No empirical corrections
+without controlled evidence. Manual review includes
+cross-page consistency and unchanged measured impedances. Retain the
+[separate measurement and alignment backlog](roadmap.md#free-air-impedance-measurement).
+Recheck [V6.5](../user-guide/enclosure.md) on all three pages. Check design
+selection, draft Undo, design-only duplication, independent Drivers copies,
+three cabinet proposals, clearance warnings, rounding, adoption Undo,
+explicit dimension transfer, P-32 through P-35, shared port geometry, bidirectional length and frequency, automatic displacement, full
+precision in storage, rear orientation and all dimension links. Retain
 the [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
 and its positioning guides for after Alpha 7. Also check
-the variant toolbar, diagram layout, combined and individual views,
+the design toolbar, diagram layout, combined and individual views,
 internal dimension edits, direct volume, port and radiator tuning,
 [Quick Entry](../science/quick-entry.md), replacement, partial displacements, balanced
 wiring after quantity changes and independent chart preferences.
 Check legacy data, assignment filters, Save As, Undo/Redo and a restart.
 Follow the [agreed roadmap](roadmap.md#enclosure-after-publication)
-for future scientific model definition in 8.3.1.
+for later enclosure work.
 Keep independent acoustic reference calculations ahead of simulation.
 
 

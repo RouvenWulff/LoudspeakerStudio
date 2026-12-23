@@ -3,6 +3,19 @@
 These Windows x64 pre-releases are listed in publication order, newest first.
 Each linked release includes its downloads and corresponding sources.
 
+## [0.1.0 Alpha 7](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.7)
+
+- Design enclosures in Simulation, Cabinet Designer and Analysis. Explore
+  Closed Box, Bass Reflex, GHP and BRHP with independent design variants.
+- Compare recommended alignments and preferred port bores. Edit tuning or
+  physical length and inspect the frequency achieved with whole millimetres.
+- Keep small crossover currents visible through the final rounding step.
+  Wiring feedback stays in the lower left. Whole-library import no longer
+  leaves a delayed progress window in front of Merge or Replace.
+- Projects with enclosure variants require format 7. Save a separate copy
+  for older versions. Passive radiator acoustics and low-frequency merging
+  with measured crossover responses remain future work.
+
 ## [0.1.0 Alpha 6](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.6)
 
 - Align terminals horizontally and vertically with Smart-Guides.

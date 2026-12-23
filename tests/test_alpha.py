@@ -23,7 +23,7 @@ from loudspeakerstudio.ui.driver_images import ICONS
 
 
 def test_build_identity(tmp_path: Path, qtbot: QtBot) -> None:
-    assert diag.VERSION == "0.1.0a6" and diag.DISPLAY_VERSION == "0.1.0 Alpha 6"
+    assert diag.VERSION == "0.1.0a7" and diag.DISPLAY_VERSION == "0.1.0 Alpha 7"
     assert diag.build_id() == "Development"
     w = show(qtbot, ProjectSession())
     with patch.object(sys, "_MEIPASS", str(tmp_path), create=True):
@@ -172,11 +172,11 @@ def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
     root = Path(__file__).resolve().parents[1]
     build = runpy.run_path(str(root / "tools/windows/windows_bundle.py"))
     name, resource = build["identity"]()
-    assert name == "LoudspeakerStudio-0.1.0-alpha.6-Windows-x64"
-    assert "filevers=(0, 1, 0, 6)" in resource and diag.DISPLAY_VERSION in resource
+    assert name == "LoudspeakerStudio-0.1.0-alpha.7-Windows-x64"
+    assert "filevers=(0, 1, 0, 7)" in resource and diag.DISPLAY_VERSION in resource
     launcher = runpy.run_path(str(root / "tools/windows/windows_launcher.py"))
     native = launcher["resources"](diag.VERSION)
-    assert "FILEVERSION 0,1,0,6" in native and "PRODUCTVERSION 0,1,0,6" in native
+    assert "FILEVERSION 0,1,0,7" in native and "PRODUCTVERSION 0,1,0,7" in native
     assert diag.DISPLAY_VERSION in native
     # Check the constructor contract even where PyInstaller cannot run.
     call = ast.parse(resource, mode="eval").body

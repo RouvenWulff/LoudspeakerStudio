@@ -1,5 +1,21 @@
 # Product decisions
 
+- **8.3.2-A.** Mark suggestions inside the existing type popup.
+  Choose Bass Reflex only when it is the sole recommendation at first
+  setup. Keep manual decisions. Start Analysis at 1 + 2. Allow one
+  optional capacitor under Signal, with no change to the base alignment.
+
+- **8.3.2.** Start new designs in Net Volume with Butterworth Target Qtc.
+  Preserve existing choices. A deliberate net or dependent dimension edit
+  changes to Fixed Volume in the same history entry. Retain the requested
+  alignment. Use the existing Curves control for Driver, Port and Total.
+  Automatic vent alignment followed in 8.3.2-A. Passive response is pending.
+
+- **8.3.1.** V6.5 is the provisional UI baseline. Closed Box uses
+  explicit fields only. An existing impedance trace may include a cabinet
+  load. Keep it independent even if described as free air. Defer
+  [dedicated free-air storage](roadmap.md#free-air-impedance-measurement).
+
 - **Implemented.** [GPL v3.0](../../LICENSE) and [offline-first desktop design](../development/architecture.md)
   keep the source available and local project work independent of cloud services.
 - **Approved.** One shared project, with Drivers, optional Enclosure and
@@ -28,8 +44,8 @@
   response simulation separate.
 - **Accepted for Alpha 7.** Include the whole-library progress dialog fix.
   No separate Alpha 6 maintenance release is planned.
-- **Alpha 7 scope.** Standalone simulation and optional low-frequency
-  integration in Crossover are both required. See the [sequence](roadmap.md#enclosure-after-publication).
+- **Alpha 7 scope.** Release standalone simulation through Bass Reflex.
+  Defer low-frequency integration and passive radiator acoustics. See the [sequence](roadmap.md#enclosure-after-publication).
 - **Alpha 5 scope.** Windows installer, portable ZIP and manual update
   discovery. See the [roadmap](roadmap.md#approved-sequence) for deferred updates.
 - **Earlier releases.** [Windows x64 releases](history/releases.md) through

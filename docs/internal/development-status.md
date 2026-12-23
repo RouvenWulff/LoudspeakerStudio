@@ -1,36 +1,81 @@
 # Current development status
 
-**0.1.0 Alpha 6** is the version prepared for a Windows x64 prerelease.
+**0.1.0 Alpha 7** is the version prepared for a Windows x64 prerelease.
 Check [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
 for actual publication and the [handover](handover.md) for session setup.
-The maintainer manually tested and approved Smart-Guides and automatic
-wire contacts. The platform was not specified. The maintenance release
-retains project schema 6. Enclosure is planned for Alpha 7.
+Alpha 6 retained schema 6 and introduced the accepted Smart-Guides and
+wire contacts. Alpha 7 includes [standalone Enclosure](../user-guide/enclosure.md)
+with schema 7 for saved variants, corrected library import and the
+[two-way solver fix](../science/current-balance.md#alpha-7-final-current-rounding).
+Independent cabinet measurements, AJHorn comparison and the original
+private C5 dataset remain open on the release machine. Earlier milestones
+below record their status at the time.
 
 ## Alpha 7 development checkpoint · Crossover
 
-[Smart-Guides – Auto Complete](../user-guide/schematic-editor.md#smart-guides)
-adds explicit acceptance of a unique continuation and bottom-left
-interaction feedback. Local checks cover orthogonal routing, a two-driver
-tap, electrical equivalence with hand-wired circuits, the L1/C1/R1/D1 bus,
-history, persistence, rejection and cancellation. Automated macOS Cocoa
-captures cover both themes. Owner review of Auto Complete and 8.2.7 is
-pending. The checkpoint retains version 0.1.0a6. No new release or
-acoustic simulation is included.
+The product owner rejected Smart-Guides Auto Complete after manual
+evaluation. The evaluation platform was not specified. The feature was
+removed. Manual acceptance of the restored wiring behavior is pending.
+[Smart-Guides](../user-guide/schematic-editor.md#smart-guides) still
+assist alignment. Manual wiring, automatic intermediate contacts and
+lower-left interaction feedback remain in place. Version 0.1.0a6 is unchanged.
 
-## Phase 8.2.7 · Native review pending
+## Phase 8.3.2-D · Manual acceptance pending
 
-[Design and Simulation](../user-guide/enclosure.md) share port geometry.
-Design exposes fixed length or a calculated target length and shows
-automatic displacement. Simulation owns target frequency and passive
-radiator mass. Volumes display two decimals without rounding stored data.
-Combined shows front, side section and rear at one scale.
+[Bidirectional tuning](../user-guide/enclosure.md#tune-a-bass-reflex-enclosure)
+keeps the active editor across direction changes. Check whole-mm lengths,
+preferred bores, actual Fb and both dashed limits. New designs use a
+common 0.5 Ω source and offer 390 µF on first enable. Old projects without
+the source field retain zero. See [derivation and scope](../science/enclosure-alignment.md#source-resistance).
+Review construction limits and external measurements before 8.3.3.
+The application version remains 0.1.0a6.
 
-Local validation covers five cabinet proportions at three window sizes
-in both macOS Cocoa themes, precision, file round trips and the existing
-tuning references. Maintainer acceptance is pending. The [interactive
-editor](enclosure.md#interactive-construction-after-alpha-7) and its
-Smart-Guides follow Alpha 7. Phase 8.3.1 has not started.
+## Phase 8.3.2-C · Implemented
+
+[Enclosure](../user-guide/enclosure.md#read-the-curves) uses local library
+source matching, optional recess, construction in Dimensions only and
+shared collapsible headers. The engineering plots identify total response
+cutoffs and limit crossings inside the canvas. Driver and port dashes
+differ in length. The models, project format and version are unchanged.
+Keep AJHorn and physical checks open. Wait for review before 8.3.3.
+
+## Phase 8.3.2-A · Manual acceptance pending
+
+New designs use [conservative recommendations and a bounded vent fit](../science/enclosure-alignment.md).
+A shared optional series capacitor supports GHP and BRHP. Analysis
+defaults to 1 + 2 for all principles. Earlier projects retain their
+inputs. The physical and AJHorn checks below remain open.
+
+## Phase 8.3.2 · Joint manual review pending
+
+[Bass Reflex](../science/bass-reflex.md) shares motor data, wiring,
+voltage and charts with Closed Box. New designs use direct net volume and
+[Butterworth tuning](../science/closed-box.md#target-qtc). Preserve older
+inputs as Fixed Volume. The next step is joint manual and scientific review
+with AJHorn. Physical measurement and acceptance are outstanding.
+The application version and release milestone are unchanged.
+
+## Phase 8.3.1 · Closed Box ready for manual review
+
+The product owner provisionally accepted the V6.5 workspace. The platform
+was unspecified. [Closed Box](../science/closed-box.md) now drives all
+three pages using explicit parameters. Review voltage, independent designs,
+wiring, limits, diagnostic text and the [coil decision](../science/impedance-models.md).
+Measurements remain exclusive to existing measurement workflows.
+No release or version change. Passive Radiator retains tuning only.
+
+## Enclosure V6.5 · UI baseline
+
+[Simulation, Cabinet Designer and Analysis](../user-guide/enclosure.md)
+share driver-specific variants, dimensions and tuning. Simulation separates
+Enclosure Designs and native driver parameters from the enclosure controls.
+Cabinet Designer previews three geometric proposals in direct volume mode.
+Whole-millimetre adoption rechecks the normal volume and tuning results.
+A driver without variants has an editable preview. One Undo reverses its
+first enclosure edit. Duplicating and deleting variants preserve the project
+drivers and electrical assignments. Existing schema 7 references retain
+legacy volumes and inactive radiator settings. The 8.2.7 cabinet views
+and port geometry remain available. Placement tools remain deferred.
 
 ## Phase 8.2.6 · Configuration
 
@@ -44,9 +89,9 @@ Local checks include factor pairs through 512 drivers, volume references,
 project history and a macOS Cocoa restart with isolated preferences.
 Manual acceptance remains open. Phase 8.3.1 has not started.
 
-## Phase 8.2.5 · Workspace foundation
+## Phase 8.2.5 · Earlier workspace foundation
 
-[Design and Simulation](../user-guide/enclosure.md) share one selected
+Before V6.3, Design and Simulation shared one selected
 variant. Two separate layout preferences, scaled cabinet views, editable
 dimensions, [Quick Entry](../science/quick-entry.md), quantity and nominal
 wiring are available. Configurable empty axes reserve space for simulation.
@@ -71,8 +116,9 @@ continues to protect electrical assignments. Direct net volume and
 dimensional inputs are retained separately. Keep the [input review](enclosure.md#simulation-input-review)
 open for scientific model definition.
 
-Full enclosure response, Crossover integration and merging remain planned. The [roadmap](roadmap.md#enclosure-after-publication)
-requires standalone simulation and optional Crossover integration for Alpha 7.
+Alpha 7 includes standalone Closed Box and Bass Reflex simulation.
+Passive radiator acoustics, Crossover integration and response merging
+remain on the [roadmap](roadmap.md#enclosure-after-publication).
 
 ## Release evidence
 

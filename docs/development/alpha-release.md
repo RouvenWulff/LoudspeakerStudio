@@ -33,6 +33,19 @@ It rechecks CI and verifies the same seven files before publication.
 A timeout or failure blocks publication. This authorization does not
 carry over to future versions.
 
+### Alpha 7
+
+The owner authorized publication of the current standalone Enclosure
+workspace and the current-balance fix after successful technical validation.
+Use one Windows build for this release. The installer and packaging
+mechanism are unchanged. Require all six main push partitions on that SHA,
+the hosted Windows launch and installation tests, verified assembly and
+the final independent publication checks. Preserve the prior releases.
+Do not infer physical Windows acceptance or independent cabinet measurements
+from automated checks. The authorization is specific to Alpha 7.
+
+### Promoting an existing rehearsal
+
 To promote, keep `main` at the accepted revision. Check the release name,
 tag, existing releases and artifact availability. Set `publish=true` and
 `rehearsal` to the successful run's numeric ID before its verified artifact

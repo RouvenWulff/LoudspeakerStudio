@@ -7,14 +7,20 @@
 
 Both downloads are unsigned. Windows may show a SmartScreen warning. Compare your download with its matching SHA-256 file and keep Windows protection enabled. See the [German setup guide](https://github.com/{repo}/releases/download/{tag}/README-DE.md).
 
-## What's new since Alpha 5
+## What's new since Alpha 6
 
-- **Smart-Guides** help you align components and drivers precisely. Dashed horizontal and vertical lines show which terminals line up as you place or move a part or draw a wire.
-- **Wire previews** highlight every intermediate terminal that will connect. Completing the wire connects those terminals in one edit. The editor warns you about unintended component bypasses and ambiguous connections before you finish.
+- **New Enclosure Workspace**. Save alternative designs for a project driver and compare Closed Box and Bass Reflex responses, impedance and cone excursion. Inspect port velocity and group delay in Analysis.
+- **Cabinet Designer**. Start with a net volume or dimensions, explore cabinet proposals and account for walls and displaced volume.
+- **Automatic recommendations and alignments**. Start from the driver's parameters, choose a preferred port bore or enter your own, then edit tuning frequency or physical length. Actual Fb shows the result with a buildable whole-millimetre length.
+- **Series resistance and capacitor simulation**. New designs start with 0.5 Ω of extra resistance. Enable a series capacitor for GHP or BRHP and adjust its value and ESR.
+- **Crossover**. Valid filters with strongly attenuated branches are less likely to stop with a current balance warning. Wiring hints stay at the lower left. Smart-Guides and intermediate wire contacts remain available.
+- **Driver Library**. The progress window no longer blocks Merge or Replace after importing a library.
 
-**Existing saved circuits retain their original electrical connectivity.** Review previously drawn wires that visually cross open component terminals. Redraw them where you intended a connection. Wire crossings without a junction remain separate.
+## Compatibility and limits
 
-Alpha 6 uses the same project format as Alpha 5. To upgrade an installed copy, close the application and run the new installer.
+Alpha 7 opens Alpha 6 projects. Saving enclosure designs requires project format 7, which older releases cannot read. Use **Save As…** to keep an older copy. To upgrade, close the application and run the new installer.
+
+Enclosure predictions use linear small-signal models and remain separate from the crossover. Check real port clearance, noise and excursion before building. Passive radiators support mechanical tuning only. Acoustic simulation and independent cabinet measurement comparisons are still pending.
 
 ## Moving from the Alpha 4 portable ZIP
 

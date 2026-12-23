@@ -18,6 +18,11 @@ Alpha 6 uses `0.1.0a6`, display version `0.1.0 Alpha 6`, Windows version
 one verified payload. See the [accepted scope](development/windows-installer.md#native-acceptance)
 and [Alpha 6 release procedure](development/alpha-release.md).
 
+[Alpha 6](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.6)
+points to `6cfaa57`. Alpha 7 uses `0.1.0a7`, display version
+`0.1.0 Alpha 7`, Windows version `0.1.0.7` and tag `v0.1.0-alpha.7`.
+See [publication safeguards](development/alpha-release.md#alpha-7).
+
 For subsequent builds run the [rehearsal](development/alpha-release.md) on the exact revision with
 `publish=false`. Keep Setup, both archives, all three SHA-256 files and README-DE.md
 together in the verified artifact. Record the run, attempt, artifact IDs,

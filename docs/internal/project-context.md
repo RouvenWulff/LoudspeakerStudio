@@ -11,15 +11,27 @@ architecture targets macOS, Windows and Linux. Check the
 Today a designer can maintain a personal Driver Library, import measurements, manage project drivers, edit
 and compare passive crossover versions, simulate electrical, acoustic
 and directional behavior, and export diagrams and bills of materials.
-The development branch includes [Smart-Guides – Auto Complete](../user-guide/schematic-editor.md#smart-guides)
-for Crossover and fixed lower-left interaction feedback.
+In Crossover, [Smart-Guides](../user-guide/schematic-editor.md#smart-guides)
+assist alignment. The user chooses each wire destination. The editor
+connects intermediate contacts and shows feedback at the lower left.
+Enclosure Designs is the sole design management list. Geometric proposals
+use the ordinary balance and tuning checks. Rounded construction sizes
+require deliberate adoption. Enclosure variants reference existing project drivers by UUID. Duplicate
+in Enclosure creates another variant. Duplicate in Drivers creates an
+independent driver. Unedited previews stay outside the project.
+[Starting choices and series filters](../science/enclosure-alignment.md)
+are independent of measured crossover data.
+[Closed Box](../science/closed-box.md) and [Bass Reflex](../science/bass-reflex.md)
+use explicit fields, optional
+[impedance anchors](../science/impedance-models.md) and per-design voltage.
 The development workspace also supports optional enclosure variants,
-[Quick Entry](../science/quick-entry.md), shared Design and Simulation
+[Quick Entry](../science/quick-entry.md), shared Simulation, Cabinet Designer and Analysis
 inputs, balanced nominal wiring, dimensional volume with optional
 displacements, direct net volume, shared port geometry, three cabinet
 views and [tuning](../science/enclosure-tuning.md). [Alpha 7](roadmap.md#enclosure-after-publication)
-requires standalone simulation and optional low-frequency integration into
-Crossover. The [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
+includes standalone simulation through Bass Reflex and the
+[current balance correction](../science/current-balance.md). Low-frequency
+integration into Crossover is deferred. The [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
 with Smart-Guides is planned after Alpha 7. Purchasing support and construction documentation remain future
 work. Measurement-based design must remain independent.
 

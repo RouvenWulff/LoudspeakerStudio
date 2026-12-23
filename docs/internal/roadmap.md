@@ -12,7 +12,8 @@ circuit simulator first.
 
 **Drivers** organizes project drivers and their acoustic and impedance
 measurements. **Enclosure** organizes optional design variants, independent
-chambers, geometry, volume balance, tuning and driver assignments. **Crossover** combines schematic editing, passive networks,
+chambers, geometry, volume balance, tuning, driver assignments and
+[sealed](../science/closed-box.md) and [vented](../science/bass-reflex.md) responses. **Crossover** combines schematic editing, passive networks,
 complex driver responses, coherent summation and directional analysis.
 Multiple versions support alternative designs. Six independently selectable
 diagrams can inspect shared simulation results. Available-domain, partial
@@ -40,10 +41,10 @@ mandatory manufacturer database, online service or cloud account.
    portable ZIP and manual GitHub release discovery.
 8. **Alpha 6 maintenance.** Smart-Guides and intermediate wire contacts
    passed manual acceptance. Keep the Alpha 5 project format.
-9. **Alpha 7.** Deliver standalone Enclosure simulation and optional low-frequency
-   integration into Crossover after Phase 8.4.3 validation. Include the accepted
-   library import dialog correction and [Smart-Guides – Auto Complete](../user-guide/schematic-editor.md#smart-guides)
-   with consistent schematic feedback here. No separate Alpha 6 patch is planned.
+9. **Alpha 7.** Deliver standalone Closed Box and Bass Reflex simulation,
+   the [current balance correction](../science/current-balance.md), library
+   import fix and lower-left schematic feedback. Keep enclosure integration
+   in Crossover and passive radiator acoustics for later releases.
 
 This order supersedes the earlier idea of starting 8.1 immediately alongside
 Alpha maintenance. No feedback quota is required. The earlier [Alpha plan](history/alpha-plan.md)
@@ -80,21 +81,25 @@ Measured crossover design stays independent of it.
 | 8.2.3-A.1 Contextual assignment | Separate active and passive choices per chamber. Only explicit edits change the principle. |
 | 8.2.3-B Volume and simulation preparation | Implemented, manual review pending. [Independent chamber definitions](enclosure.md#volume-definition) and a Qt-free input inventory. |
 | 8.2.4 Tuning | Implemented, manual review pending. [Port tuning and displacement, passive radiator mass and modes](../science/enclosure-tuning.md), independent layouts and visible management actions. |
-| 8.2.5 Enclosure V4 | Implemented, native acceptance pending. Shared Design and Simulation, two-column layouts, one active model per volume, preserved development variants, [Quick Entry](../science/quick-entry.md), nominal wiring, interactive dimensions and configurable empty axes. |
+| 8.2.5 Enclosure V4 | Layout superseded by V6.3 and V6.4. Introduced one active model per volume, preserved development variants, [Quick Entry](../science/quick-entry.md), nominal wiring, interactive dimensions and configurable empty axes. |
 | 8.2.6 Enclosure configuration | Implemented, native acceptance pending. Optional displacement, aligned inputs, balanced nominal connections and shared layout controls with independent chart preferences. |
 | 8.2.7 Design configuration | Implemented, native acceptance pending. Shared Bass Reflex geometry, calculated displacement, three synchronized cabinet views and two-decimal volume presentation. |
-| 8.3.1 Scientific model definition | Establish assumptions, equations, unit and phase conventions, operating ranges, independent references and a [validation strategy](enclosure.md#simulation). Resolve [input questions](enclosure.md#simulation-input-review) before imposing requirements. |
-| 8.3.2 Closed Box | Implement and independently validate the sealed model. |
-| 8.3.3 Bass Reflex | Validate the vented model, tuning and individual and total responses. |
-| 8.3.4 Passive Radiator | Validate passive motion, tuning and individual and total responses. |
-| 8.3.5 Graphs and engineering quantities | Individual driver SPL, port or passive radiator SPL, coherent complex total SPL, electrical impedance, acoustic and electrical phase, group delay, driver and passive radiator excursion, port air velocity, maximum SPL, operating limits, characteristic frequencies (including f3, f6 and f10) and Q factors. Retain variant comparison, voltage and power limits and warnings. |
-| 8.3.6 Radiation space | 2π Half Space, 4π Full Space and Simplified Baffle Step. Use cabinet width where available and accept manual baffle width for volume-only designs. Independently validate amplitude and phase. Defer detailed diffraction and omit any corresponding control or placeholder. |
+| V6.5 native workspace | Provisionally accepted by the product owner. [Enclosure Designs](../user-guide/enclosure.md), consistent display precision and [geometric cabinet proposals](../user-guide/enclosure.md#compare-cabinet-proposals). Preserve driver identity and independent manual volume. |
+| 8.3.1 Closed Box | [Model comparison](../science/impedance-models.md), manual impedance points, complex solver, live [sealed response](../science/closed-box.md) and independent verification. Implemented for manual review. |
+| 8.3.2 Bass Reflex | Implemented for manual review. [Vented response](../science/bass-reflex.md), complex total, per-port speed, losses and [sealed target Qtc](../science/closed-box.md#target-qtc). |
+| 8.3.2-A | [Starting recommendations, approximate flat vent tuning, GHP and BRHP](../science/enclosure-alignment.md) and 1 + 2 Analysis. Implemented for manual review. |
+| 8.3.2-C | Simplified controls, local driver reuse, cutoff markers and in-plot warnings. Complete. |
+| 8.3.2-D | [Source resistance and vent sizing](../science/enclosure-alignment.md), bidirectional tuning, whole-mm fabrication and stable focus. Manual review pending. |
+| Alpha 7 | Standalone Enclosure through 8.3.2-D, existing Crossover features and the corrected solver. Require technical release validation. |
+| Joint review before 8.3.3 | Manual acceptance, controlled Closed Box and Bass Reflex comparison with AJHorn and review of the [open evidence](backlog.md). |
+| 8.3.3 Passive Radiator | Separate active and passive contributions, coherent total and passive diaphragm excursion. |
+| 8.3.4 Engineering analysis | Extended analyses, characteristic quantities, operating limits and comprehensive scientific validation. |
+| 8.3.5 Radiation space | Half and full space and simplified baffle step. Independently validate magnitude and phase. Defer detailed diffraction. |
 | 8.4.1 Optional integration | [Low Frequency Extension](enclosure.md#low-frequency-extension) per driver and version, off by default. Link an explicit variant and chamber. |
 | 8.4.2 Response merging | Phase-aware merging of measured and simulated low frequencies, level alignment, interactive lower and upper boundaries, live updates and a separate simulated impedance overlay. |
 | 8.4.3 Validation and release preparation | Independent scientific validation, integration testing, performance checks and release preparation across both workspaces. |
-| Alpha 7 | Both capabilities are required. Retain native acceptance, release gates and explicit publication authorization. |
 
-### Crossover integration for Alpha 7
+### Crossover integration after Alpha 7
 
 Keep geometry and configuration in Enclosure with direct navigation from
 Crossover. Synchronize Component Properties with two draggable boundaries
@@ -110,6 +115,24 @@ merge frequency, visually distinct from complete network input impedance.
 Measured complex impedance remains the initial network basis. Changes to
 simulated loading therefore cannot update the electrical load seen by
 the filter. Flag this limitation when comparing alignments.
+
+### Later design tools
+
+Extend the bounded fit with additional justified families after review.
+Study separate GHP and BRHP optimizers and joint optimization of C,
+Vb and Fb. Plan a local product library, tapered ports, radiused ends
+and flared mouths. Validate measured losses, clearance and speed before
+extending the straight-bore screen. Assign one owner to each resistance
+and capacitor when integrating with Crossover.
+Keep automatic design proposals separate from the response solver.
+
+### Free-Air Impedance Measurement
+
+Plan a dedicated import with explicit mounting, excitation and temperature
+instructions. Store separately from Crossover impedance in the library
+and project, optionally in each. Offer Z1k and Z10k extraction with
+explicit acceptance, T/S and model identification, and measured versus
+simulated free-air comparison. None of these operations is enabled in 8.3.1.
 
 ### After Alpha 7
 

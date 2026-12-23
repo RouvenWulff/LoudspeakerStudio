@@ -1,5 +1,34 @@
 # Scientific decisions
 
+- **Alpha 7 crossover.** Retain the smallest-current balance test.
+  Check [actual final rounding tails](../science/current-balance.md#alpha-7-final-current-rounding)
+  only after refinement. Reject overlap with a missing branch. No source
+  replacement, physical regularization or general tolerance increase.
+
+- **8.3.2-D.** Include common ohmic resistance once in the
+  [array input](../science/enclosure-alignment.md#source-resistance).
+  Keep EBP intrinsic. Select the acoustic principle separately from
+  construction. Evaluate actual whole-mm ducts and use the proposed
+  operating point only for a linear screening comparison.
+
+- **8.3.2-A.** Use a [bounded shape fit](../science/enclosure-alignment.md)
+  with the actual coil and loss paths. Keep the optional common series
+  capacitor and its ESR out of that fit. Evaluate its complex loading and phase
+  derivative in the same determinant as the motor and cavity.
+
+- **8.3.2.** Use [one pressure node](../science/bass-reflex.md).
+  Ql, Qa and Qp refer to blocked geometric Fb. Default to an estimated
+  Ql of 7 alone. Treat 17 m/s as an adjustable peak speed guide.
+  [Target Qtc](../science/closed-box.md#target-qtc) inverts the resistive
+  sealed alignment. Preserve the earlier low-frequency discrepancies for
+  [joint review](backlog.md).
+
+- **8.3.1.** Use the [ideal shared air spring](../science/closed-box.md),
+  loaded moving mass and ideal compact 2π output. Retain complex RMS
+  quantities. Display one-way peak travel. Require a unique passive
+  [lossy coil estimate](../science/impedance-models.md) or report the
+  fallback. No automatic fit from measurements.
+
 - **Phase 8.1.1.** [Library specifications](../development/driver-library.md)
   retain partial manufacturer data, one-way Xmax and independent measurement
   provenance. Flag potential inconsistencies for review. Geometry, nominal

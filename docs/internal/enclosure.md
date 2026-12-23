@@ -1,10 +1,13 @@
 # Enclosure workspace requirements
 
-**Phase 8.2.7** shares physical port geometry between both views and
+**V6.5** extends Phase 8.2.7 with driver-specific selection and linked
+net volume. The workspace shares physical port geometry across pages and
 combines three projections. Phase 8.2.6 added balanced nominal wiring, partial displacement totals
 and shared chart controls. Phase 8.2.5 introduced the V4 workspace, [Quick Entry](../science/quick-entry.md)
 and shared access to [port and radiator tuning](../science/enclosure-tuning.md).
-Acoustic response simulation and resonance analysis remain future work under
+[Closed Box](../science/closed-box.md) provides the initial response model.
+[Bass Reflex](../science/bass-reflex.md) shares this motor. Passive radiator
+response and internal mode analysis remain future work under
 the [agreed sequence](roadmap.md#enclosure-after-publication).
 The current application supports [manual driver parameters](../development/architecture.md#manual-thiele-small-data)
 and measurement-based crossover design. No cabinet model is required for
@@ -34,15 +37,12 @@ the fourth row for implementation. Open the [Driver Library](product-requirement
 through its own tab under Drivers, even without loading a project. Keep the three project
 workspaces in the order above.
 
-The approved V4 workflow supersedes the earlier three-pane study.
-Design and Simulation share one editor, variant and domain model.
-Pin variant actions above configuration and use two independently
-resizable columns in each view. Design shows geometry and volume
-accounting. The collapsible Bass Reflex section shares geometry and
-fixed length with Simulation. Only Simulation controls the mode and
-target. Design shows the resulting length and the combined displacement
-as read-only values. Passive radiators remain individually assigned.
-Their added mass and target controls stay in Simulation.
+Keep the V6.4 Simulation split with Enclosure Designs above Driver Parameters.
+Expose one row per stored variant and a transient Closed Box preview for
+each unused active driver. Only the first enclosure change creates project
+data. Keep design commands on the list toolbar. Cabinet Designer and
+Analysis use the same complete design selector. Retain all legacy volumes,
+unassigned designs and repair actions. Keep passive assignments in tuning.
 Follow the [native layout](ui-design-guidelines.md#enclosure-workspace).
 
 ### Variants and chambers
@@ -57,7 +57,8 @@ A chamber has an explicit principle and zero or more independent instances
 of project drivers. Instances distinguish active drivers from passive
 radiators. Duplication keeps references to the same project drivers and
 renews all owned identities. Editing the shared driver in Drivers therefore
-affects every reference. Duplicate the project driver for independent data.
+affects every reference. The Enclosure toolbar duplicates or deletes only
+the variant. Use Drivers to duplicate the project driver for independent data.
 Connection specifies [equal series strings in parallel](../science/quick-entry.md#balanced-nominal-wiring)
 for identical active drivers. Keep pure choices across quantity changes.
 Clear a fixed pair when its product no longer matches the population.
@@ -93,8 +94,9 @@ visible until the user removes or explicitly replaces them. Do not
 derive a single load for mixed records or unspecified wiring.
 Preserve separate radiator identities, mass and inactive state.
 
-Both views offer direct project, independent library and Quick Entry
-paths. Only explicit saves in Drivers write library data. See the
+All three pages offer project, library and Quick Entry assignment.
+Simulation also offers project-only import and explicit Save to Library.
+Store only the independent driver definition. See the
 [parameter identities and limitations](../science/quick-entry.md).
 
 ## Interactive Numeric Input Fields
@@ -123,7 +125,10 @@ engineering constraints of the parameter.
 | Tuning frequency | 0.1 Hz | 1 Hz |
 | Added mass | 0.1 g | 1 g |
 | IHA volume | 0.1 L | 1 L |
-| Input voltage | 0.1 V | 1 V |
+| Input voltage | 0.01 V | 0.1 V |
+| Series resistance | 0.1 Ω | 1 Ω |
+| Series capacitor | 10 µF | 100 µF |
+| Capacitor ESR | 0.01 Ω | 0.1 Ω |
 | Input power | 1 W | 10 W |
 
 After an accepted edit, give immediate feedback for supported dependent
@@ -139,8 +144,8 @@ them. Keep all research and validation requirements below.
 Keep Thiele-Small parameters and related specifications on the project
 driver definition. Support Fs, Qms, Qes, Qts, Vas, Re, Le, Sd, Xmax, Mms,
 BL and Pe, plus scientifically justified inputs. Preserve entered values,
-units and provenance. Distinguish derived quantities, compute them where
-possible and flag inconsistent combinations. Use SI units internally and
+units and provenance. Keep Project Drivers manual. The existing optional
+derivations in Quick Entry remain separate pending scientific review. Use SI units internally and
 document conversions. Allow optional driver displacement and mechanical
 installation dimensions. Missing parameters may limit a specific model
 while leaving measured crossover work available.
@@ -157,14 +162,19 @@ research in [deferred features](product-requirements.md#deferred-features).
 
 ### Volume definition
 
-Dimensions is the default for each chamber. Net Volume takes the final
+New designs start in Net Volume with a [one-time choice](../science/enclosure-alignment.md)
+and either [Target Qtc](../science/closed-box.md#target-qtc) or a vented fit. Keep Fixed Volume on legacy chambers. Net Volume takes the final
 air volume in litres. Preserve both definitions across toggles and copies.
-Seed only the first visit from a valid, positive dimensional result.
+For legacy dimensional cabinets seed only the first visit from a valid, positive dimensional result.
 An unknown value stays blank. Replacing a previous manual value requires
 an explicit edit. A copied value is a fixed
 snapshot. Undo restores the previous definition in one step.
+In Dimensions, a net edit changes the selected axis. Keep Adjust and construction
+controls in Dimensions. Empty bottom recess means zero. Transfer from direct
+volume uses explicit adoption of a
+[geometric proposal](../science/enclosure-tuning.md#geometric-cabinet-proposals). See the [inverse and round-trip check](../science/enclosure-tuning.md#linked-cabinet-dimension).
 
-All three future models must use `models.volume.effective_volume` in m³.
+All three models must use `models.volume.effective_volume` in m³.
 A manual definition bypasses geometry and every displacement. In Dimensions,
 deduct only known active contributions. Missing displacement leaves a
 valid positive balance usable with recorded omissions. Keep volume
@@ -189,8 +199,8 @@ and right. Dashed elevation edges show clear space behind the surface.
 These projections make no joining or cutting assumptions.
 
 Store lengths in metres and volumes in cubic metres. Display millimetres
-and litres by multiplying each SI value by 1,000. Display litres to two
-decimals outside active editing. Keep full precision in the balance,
+and litres by multiplying each SI value by 1,000. Display gross and net litres to one decimal
+and displacements to two. Focus leaves formatting unchanged. Keep full precision in the balance,
 project, undo history and coupled solution. Gross volume is H × W × D.
 Subtract each active and passive instance once, then bracing, crossover
 and additional occupied space. A local instance value replaces its driver's
@@ -288,6 +298,8 @@ installation constraints and report port air velocity.
 
 ## Simulation input review
 
+See the [8.3.1 decisions](../science/closed-box.md) for the answers for sealed cabinets.
+The following inventory records the earlier design questions.
 Phase 8.2.3-B inventories active instances and volume through
 `models.enclosure_inputs.chamber_inputs`. No solver or eligibility threshold
 is defined. Invalid assignments retain their IDs for repair. Exclude dormant
@@ -351,7 +363,7 @@ frequency ranges and limitations for each result.
 
 ### Drive and limit displays
 
-For the future Simulation view, support choosing voltage or power as the
+The current implementation uses terminal voltage. Later support choosing voltage or power as the
 drive input. State RMS conventions, units and the electrical reference
 used to relate voltage and power. Define the reference level and crossing
 policy for f3 and the optional f6 and f10 markers. Predict absolute SPL only with sufficient
@@ -412,7 +424,7 @@ calibration, repeated baffle diffraction or crossover filtering, and double
 counting of driver and port output.
 
 For Alpha 7 use measured complex driver impedance for network calculations.
-Optionally overlay simulated driver impedance through the upper merge
+In the later integration phase optionally overlay simulated driver impedance through the upper merge
 frequency with a distinct line and legend. Keep it separate from whole
 crossover input impedance. The electrical transfer and load therefore still
 reflect the measured installation. Changes in simulated tuning or volume
