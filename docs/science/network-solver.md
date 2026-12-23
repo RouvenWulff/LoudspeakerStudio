@@ -235,9 +235,12 @@ A finite KCL violation triggers one [compensated refinement of the
 original branch equations](current-balance.md) on the affected samples
 only. The matrix and its scaling remain fixed. Current corrections
 include the residual of each original impedance equation. Final drops
-come from the returned node potentials. All limits above still apply to
-the returned binary64 values, including the independent source and ground
-checks. A remaining violation rejects the full request.
+come from the returned node potentials. If the final binary64 current sum fails,
+[check the actual last-addition tails](current-balance.md#alpha-7-final-current-rounding)
+against the original bound and require missing branches to remain
+distinguishable. All nodes including ground and all independent branch
+and source checks remain mandatory. An unexplained failure rejects the
+full request.
 
 The distinction between residuals, conditioning and forward error follows
 the [LAPACK Users' Guide on linear equation error bounds](https://netlib.org/lapack/lug/node81.html).

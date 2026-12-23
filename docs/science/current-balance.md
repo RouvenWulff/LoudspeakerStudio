@@ -4,7 +4,105 @@
 capacitance both worked in the original two-way project on a MacBook Air.
 Subsequent checks covered the [error presentation](../development/error-presentation.md) on the same machine.
 
-## Failure and scope
+## Alpha 7 final current rounding
+
+The [two-way regression](../../tests/test_two_way_return.py) uses 2.83 V RMS,
+a low-pass path with a shunt RC and series capacitor, and a high-pass path
+with a shunt LCR and a resistive pad. At 20 Hz with two 4 Ω loads the
+smallest return current is 2.06531119 × 10⁻¹⁰ A and the largest is
+0.36532478 A. After one correction the compensated sum of **returned**
+currents on Intel macOS was 4.81067 × 10⁻¹⁷ A. The original limit was
+3.07755 × 10⁻¹⁸ A. The 8 Ω version passed 20 Hz but failed at the next
+regular sample. Component conversion, ordering and backend can affect
+the last bits. The regression checks the solution, not a particular
+floating-point failure sequence.
+
+The [scaled matrix screen](network-solver.md#scaled-system-and-local-acceptance)
+limits normwise backward error and checks the smallest singular value.
+The componentwise matrix measure uses |Ax−b| divided entrywise by
+|A||x|+|b| (see [LAPACK](https://netlib.org/lapack/lug/node81.html)).
+At an incident-current equation the corresponding denominator is
+Σ|I|. A small ratio there still permits losing a weak branch. A fixed
+absolute current allowance would also depend on drive level. The
+absolute and relative convergence checks used for nonlinear iteration
+in [ngspice](https://mirrors.mit.edu/macports/distfiles/ngspice/ngspice-27-manual.pdf#page=40)
+address a different question. Neither test replaces local KCL here.
+
+Keep the initial solve and the existing compensated refinement below.
+On the refined subset alone let I be the original complex current,
+d the computed correction, J = fl(I+d) and t = (I+d)−J. Recover t with
+TwoSum independently on each axis using the existing subtraction-tail
+routine with operands I and −d. Under round-to-nearest and ordinary
+finite arithmetic, t is the actual addition remainder, at most half a
+local spacing per axis (see [Goldberg](https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html)
+and the arithmetic references below). It is bounded by the rounding of
+each individual update. It is never inferred from an observed KCL error.
+
+For each node including the return, use signs s, the existing local bound B
+(including the existing voltage-noise policy), and the smallest nonzero
+returned magnitude m. First accept an ordinary passing KCL as before.
+Only if that final comparison fails, require all three conditions
+
+~~~text
+R = B + Σ |t|
+|Σ s J| ≤ R
+|Σ s J + Σ s t| ≤ B
+2 R < m
+~~~
+
+Both sums use compensated arithmetic. The first inequality is the triangle
+bound on the displayed currents. The second tests the corrected currents
+before the last addition rounded away their low parts. The third keeps
+the disks of radius R around balance and around a missing contribution
+disjoint. It preserves the rejection of the 1 Ω / 2⁶⁰ Ω parallel case.
+No nonzero scale means no exception. The 4 Ω example gave 5.51162 × 10⁻¹⁷ A
+of absolute tails and 5.73 × 10⁻³⁰ A of remaining imbalance. The public
+complex128 values have **not** acquired that many significant digits.
+
+The original guards on branch underflow, the original ZI equation, lost
+voltage drops, source constraints, correction size, conditioning and both
+matrix residuals still apply. The test only attributes the last rounding
+step. It cannot certify arbitrary compensated errors in several branches,
+subnormal arithmetic or an ill-resolved input. Reject unexplained errors.
+No topology changes, added resistance, second correction or wider solve.
+
+### Independent checks for Alpha 7
+
+A separate 70-digit decimal series/parallel reduction rebuilt all RLC
+values from nominal SI quantities and evaluated both ladders, without
+matrix stamps, MNA or production impedance evaluation. It used the same
+driver load samples. Eleven cases covered 2, 4, 6, 8 and 16 Ω pairs,
+mixed loads, coil and capacitor losses, synthetic complex loads and
+[Speakerbench L16RNX data](impedance-models.md) on either path. For each
+of 958 frequencies use the original order and three seeded permutations
+of nodes and loads. Maximum differences on this Intel macOS run follow.
+Relative differences exclude exact zero. Absolute differences include it.
+
+| Quantity | Absolute | Relative |
+| --- | ---: | ---: |
+| Node potential | 3.57e-14 V | 1.41e-12 |
+| Branch current | 1.01e-14 A | 5.98e-12 |
+| Input current | 1.01e-14 A | 2.19e-14 |
+| Input impedance | 1.97e-13 Ω | 2.17e-14 |
+| Driver transfer | 1.27e-14 | 1.41e-12 |
+
+Worst magnitude and phase differences were below 5.18e-11 dB and
+1.94e-10 degrees. The maximum absolute node imbalance on returned
+currents was 1.07e-14 A or less. Maximum imbalance relative to total
+incident magnitude was below 3e-12. These measurements do not establish
+a general forward-error bound. The original private C5 archive was
+unavailable here. Its earlier results below are historical.
+
+In an additional fault injection run, 299 refined return samples across
+five pairs of loads exceeded the initial smallest-current bound. All
+passed the three tests above with independent real and imaginary sums.
+Holding the genuine tails fixed, the validator rejected the removal,
+addition of jI and imaginary bias of 10⁻⁷ |I| on
+each of 17 individual currents, and both signs of a 4R source perturbation.
+This covers 15,847 individual rejections. Errors below the permitted
+local residual and correlated faults can evade a balance test.
+
+## Original correction and scope
 
 A valid two-way filter with a newly inserted series capacitor exposed a
 historical failure at the common return. The wire split and electrical
@@ -118,7 +216,7 @@ of roundoff repair. The final scaled solution is checked against the
 original right-hand side. Branch drops are recomputed from **returned**
 potentials. A lost drop cannot be rescued by returning an incompatible
 nonzero current. The final complex128 values must pass the original
-constitutive, excitation, range and all-node KCL checks. Stagnation
+constitutive, excitation, range and all-node KCL checks, with the final rounding rule above in Alpha 7. Stagnation
 or any remaining violation ends the request with a diagnostic mapped
 back to the original batch index. No point is omitted or interpolated.
 
@@ -138,8 +236,7 @@ large real currents within their physical accuracy, their sum near ±1 A
 is a multiple of 2⁻⁵³ A. No such multiple can cancel the small term
 to the required accuracy. No voltage noise exception applies. Additional
 internal precision cannot fix this output lattice. The regression
-requires rejection. Changing the output representation or the physical
-policy would require a separate decision.
+requires rejection. The Alpha 7 disjoint-disk guard also rejects this case.
 
 ## Validation
 

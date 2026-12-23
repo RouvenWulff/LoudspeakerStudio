@@ -218,6 +218,7 @@ def _validate(
     currents: Complex,
     *,
     failed: NDArray[np.bool_] | None = None,
+    update_tail: Complex | None = None,
 ) -> None:
     """Check returned quantities independently of the scaled solve.
 
@@ -249,7 +250,15 @@ def _validate(
     _check(abs(source_drop - sources) > limit, "source_constraint")
 
     _check_balance(
-        potentials, positive, negative, z, sources, drops, currents, failed=failed
+        potentials,
+        positive,
+        negative,
+        z,
+        sources,
+        drops,
+        currents,
+        failed=failed,
+        update_tail=update_tail,
     )
 
 
@@ -263,6 +272,7 @@ def _check_balance(
     currents: Complex,
     *,
     failed: NDArray[np.bool_] | None = None,
+    update_tail: Complex | None = None,
 ) -> None:
     """Check each node within its independent block, including ground."""
     loads = z.shape[1]
@@ -310,10 +320,28 @@ def _check_balance(
                 allowance = np.minimum(noise, tol * remaining)
                 bound = np.where(largest <= noise, noise, np.maximum(bound, allowance))
             _check(~np.isfinite(imbalance) | ~np.isfinite(bound), "current_balance")
-            if failed is None:
-                _check(imbalance > bound, "current_balance")
+            rejected = imbalance > bound
+            if failed is not None:
+                failed |= rejected
+            elif update_tail is None or not rejected.any():
+                _check(rejected, "current_balance")
             else:
-                failed |= imbalance > bound
+                # Only a final update can supply actual TwoSum remainders.
+                # Require the pre-rounding balance to pass the same local
+                # test AND disjoint error disks for a missing contribution.
+                tails = [
+                    update_tail[:, k] if positive[k] == node else -update_tail[:, k]
+                    for k in edges
+                ]
+                radius = np.abs(tails).sum(axis=0) + bound
+                corrected = abs(_sum(terms + tails, bound))
+                explained = (
+                    (2 * radius < smallest)
+                    & (largest > 0)
+                    & (imbalance <= radius)
+                    & (corrected <= bound)
+                )
+                _check(rejected & ~explained, "current_balance")
 
 
 def _refine(
@@ -376,17 +404,31 @@ def _refine(
     dv = np.zeros_like(potentials)
     dv[:, :nodes] = delta[:, :nodes]
     potentials += dv
-    currents[:, loads:] += delta[:, nodes:]
-    currents[:, :loads] += (
+    increment = np.empty_like(currents)
+    increment[:, loads:] = delta[:, nodes:]
+    increment[:, :loads] = (
         defect + (dv[:, positive[:loads]] - dv[:, negative[:loads]]) / z
     )
+    updated = currents + increment
+    update_tail = voltage_tail(currents, -increment, updated)
+    _check(~np.isfinite(update_tail), "current_balance")
+    currents = updated
     drops = potentials[:, positive] - potentials[:, negative]
     # A more accurate current cannot rescue a voltage difference lost on
     # conversion to the public pair of binary64 node potentials.
     _check((drops[:, :loads] == 0) & (currents[:, :loads] != 0), "current_balance")
     scaled = np.concatenate((potentials[:, :nodes], currents[:, loads:]), axis=1) * col
     _check_residual(a, envelope, rhs, scaled, budget)
-    _validate(potentials, positive, negative, z, sources, drops, currents)
+    _validate(
+        potentials,
+        positive,
+        negative,
+        z,
+        sources,
+        drops,
+        currents,
+        update_tail=update_tail,
+    )
     return potentials, drops, currents
 
 
