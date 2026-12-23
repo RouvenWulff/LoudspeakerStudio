@@ -100,6 +100,15 @@ def encode_enclosures(designs: Enclosures) -> Object:
                             "port": _port_data(c.port),
                             "radiator_mode": c.radiator_mode.value,
                             "radiator_target_hz": c.radiator_target_hz,
+                            **(
+                                {
+                                    "radiator_ql": c.radiator_ql,
+                                    "radiator_qa": c.radiator_qa,
+                                }
+                                if c.radiator_ql is not None
+                                or c.radiator_qa is not None
+                                else {}
+                            ),
                         },
                         "instances": [
                             {
@@ -181,8 +190,15 @@ def _optional(raw: object) -> float | None:
     return None if raw is None else scalar(raw)
 
 
-def _tuning(raw: object) -> tuple[Port, TuningMode, float | None]:
-    config = fields(raw, "port radiator_mode radiator_target_hz")
+def _tuning(
+    raw: object,
+) -> tuple[Port, TuningMode, float | None, float | None, float | None]:
+    losses = isinstance(raw, dict) and "radiator_ql" in raw
+    config = fields(
+        raw,
+        "port radiator_mode radiator_target_hz"
+        + (" radiator_ql radiator_qa" if losses else ""),
+    )
     raw_port = config["port"]
     port = fields(
         raw_port,
@@ -210,6 +226,8 @@ def _tuning(raw: object) -> tuple[Port, TuningMode, float | None]:
         Port(**data),
         TuningMode(config["radiator_mode"]),
         _optional(config["radiator_target_hz"]),
+        _optional(config.get("radiator_ql")),
+        _optional(config.get("radiator_qa")),
     )
 
 
@@ -246,8 +264,10 @@ def decode_enclosures(value: object) -> Enclosures:
                 + (" connection" if tuned and "connection" in item else ""),
             )
             cabinet = _cabinet(c["cabinet"]) if extended else Cabinet()
-            port, mode, target = (
-                _tuning(c["tuning"]) if tuned else (Port(), TuningMode.FIXED, None)
+            port, mode, target, pr_ql, pr_qa = (
+                _tuning(c["tuning"])
+                if tuned
+                else (Port(), TuningMode.FIXED, None, None, None)
             )
             instances = []
             for record in sequence(c["instances"], 512):
@@ -282,6 +302,8 @@ def decode_enclosures(value: object) -> Enclosures:
                     _sealed(c["sealed"]) if "sealed" in c else SealedTuning(),
                     ReflexMode(c.get("reflex_mode", "manual")),
                     c.get("initial", False),
+                    pr_ql,
+                    pr_qa,
                 )
             )
         selected = _id(v["selected"]) if v["selected"] is not None else None

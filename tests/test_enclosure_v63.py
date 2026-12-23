@@ -262,11 +262,11 @@ def test_p32_to_p35(qtbot: QtBot, tmp_path: Path) -> None:
     assert e.designs.chamber and e.browser.list.count() == 1
     assert e.rows[0].driver is None and not s.project.electrical_drivers
     first = e.designs.chamber.instances[0]
-    enter(e.tuning.inputs[first.id], "20")
+    enter(e.tuning.inputs["added_kg"], "20")
     assert radiator_result(e.designs.chamber, s.project).fb_hz == pytest.approx(
         28.408640920285347, rel=TOL
     )
-    e.radiator_counts[first.driver_id].stepUp()
+    e.radiator_quantity.stepUp()
     second = e.designs.chamber.instances[1]
     assert second.id != first.id and second.added_kg == 0.02
     assert radiator_result(e.designs.chamber, s.project).fb_hz == pytest.approx(
@@ -282,8 +282,9 @@ def test_p32_to_p35(qtbot: QtBot, tmp_path: Path) -> None:
     assert "negative" in e.tuning.message.text()
     s.undo()
     e.tuning.mode.setCurrentIndex(0)
-    enter(e.tuning.inputs[second.id], "10")
-    assert not e.tuning.mode.isEnabled()
+    enter(e.tuning.inputs["added_kg"], "10")
+    assert e.tuning.mode.isEnabled()
+    assert [x.added_kg for x in e.designs.chamber.radiators] == [0.01, 0.01]
     e.inputs.volume_mode.setCurrentIndex(0)
     e.inputs.expand.setChecked(True)
     e.inputs.displacement.setChecked(True)
@@ -302,10 +303,10 @@ def test_p32_to_p35(qtbot: QtBot, tmp_path: Path) -> None:
     with patch.object(
         QMessageBox, "question", return_value=QMessageBox.StandardButton.Cancel
     ):
-        e.radiator_counts[first.driver_id].stepDown()
+        e.radiator_quantity.stepDown()
         assert e.designs == saved
-    e.remove_buttons[second.id].click()
-    assert e.designs == saved.unassign(second.id)
+    e.remove_buttons[first.id].click()
+    assert e.designs == saved.clear_radiators()
     s.undo()
     assert e.designs == saved
 

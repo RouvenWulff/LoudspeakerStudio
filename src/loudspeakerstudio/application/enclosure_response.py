@@ -12,9 +12,11 @@ from loudspeakerstudio.models.enclosure import (
     WiringState,
 )
 from loudspeakerstudio.models.ports import PortResult
-from loudspeakerstudio.models.volume import resolve_port
+from loudspeakerstudio.models.tuning import radiator_result
+from loudspeakerstudio.models.volume import effective_volume, resolve_port
 from loudspeakerstudio.simulation.bass_reflex import Vent
 from loudspeakerstudio.simulation.closed_box import Drive, Prediction, predict
+from loudspeakerstudio.simulation.passive import Diaphragm, Load, passive_response
 
 
 @dataclass(frozen=True, slots=True)
@@ -24,6 +26,28 @@ class Response:
     xmax: float | None = None
     xmech: float | None = None
     velocity_limit: float | None = None
+
+
+def passive_load(project: Project, chamber: Chamber) -> Load:
+    if chamber.legacy_radiators:
+        raise ValueError("Legacy radiators · Select one model or remove assignments.")
+    result = radiator_result(chamber, project)
+    if result.error:
+        raise ValueError(result.error)
+    definition = project.get_driver(chamber.radiators[0].driver_id).definition
+    t = definition.thiele_small
+    row = result.rows[0]
+    if not (row.total_kg and row.compliance and row.area_m2):
+        raise ValueError("Check passive radiator parameters.")
+    unit = Diaphragm(
+        row.total_kg,
+        row.compliance,
+        row.area_m2,
+        row.resistance,
+        float(t.xmax_m) if t and t.xmax_m is not None else None,
+        definition.specifications.xmech_m,
+    )
+    return Load(unit, len(chamber.radiators), chamber.radiator_ql, chamber.radiator_qa)
 
 
 def response(
@@ -37,8 +61,6 @@ def response(
 ) -> Response:
     if chamber is None:
         return Response("Check cabinet inputs")
-    if chamber.principle == Principle.PASSIVE:
-        return Response("Passive Radiator\nSimulation pending")
     vent = None
     if chamber.principle == Principle.REFLEX:
         geometry = port or resolve_port(chamber, project)
@@ -65,6 +87,11 @@ def response(
         return Response("Select driver connection")
     if not net_m3 or net_m3 <= 0:
         return Response("Enter positive net volume")
+    if (
+        chamber.principle == Principle.PASSIVE
+        and effective_volume(chamber, project).net_m3 != net_m3
+    ):
+        return Response("Check passive radiator tuning and net volume")
     if voltage is None:
         return Response("Enter positive input voltage")
     if capacitor is None or resistance_ohm is None:
@@ -85,17 +112,18 @@ def response(
     d = project.get_driver(uid).definition
     t = d.thiele_small or ThieleSmallParameters()
     try:
-        p = predict(
-            t,
-            Drive(
-                float(net_m3),
-                voltage,
-                wiring.series,
-                wiring.parallel,
-                capacitor if capacitor.enabled else Capacitor(),
-                resistance_ohm,
-            ),
-            vent,
+        drive = Drive(
+            float(net_m3),
+            voltage,
+            wiring.series,
+            wiring.parallel,
+            capacitor if capacitor.enabled else Capacitor(),
+            resistance_ohm,
+        )
+        p = (
+            passive_response(t, drive, passive_load(project, chamber))
+            if chamber.principle == Principle.PASSIVE
+            else predict(t, drive, vent)
         )
     except ValueError as exc:
         return Response(str(exc))

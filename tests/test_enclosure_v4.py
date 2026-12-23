@@ -199,13 +199,21 @@ def test_quick_cancel_and_passive(qtbot: QtBot, tmp_path: Path) -> None:
     assert e.create_copy(q.definition, Role.RADIATOR, "Quick Entry")
     assert e.designs.chamber and e.designs.chamber.instances[0].role == Role.RADIATOR
     assert not w.session.project.electrical_drivers
-    assert e.create_copy(
-        DriverDefinition(classification="Passive Radiator"),
-        Role.RADIATOR,
-        "Quick Entry",
+    previous = w.session.project
+    new = DriverDefinition(classification="Passive Radiator")
+    with patch.object(
+        QMessageBox, "exec", return_value=QMessageBox.StandardButton.Cancel
+    ):
+        assert not e.create_copy(new, Role.RADIATOR, "Quick Entry")
+    assert w.session.project is previous
+    with patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes):
+        assert e.create_copy(new, Role.RADIATOR, "Quick Entry")
+    assert len(e.designs.chamber.instances) == 1
+    assert len(w.session.project.drivers) == 2
+    assert (
+        e.designs.chamber.instances[0].driver_id
+        == w.session.project.drivers[-1].driver_id
     )
-    assert len(e.designs.chamber.instances) == 2
-    assert not e.tuning.mode.isEnabled()
     w.session.undo()
     assert len(w.session.project.drivers) == 1
     assert not (tmp_path / "test.db").exists()

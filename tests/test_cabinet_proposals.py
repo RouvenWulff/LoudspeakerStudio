@@ -150,8 +150,11 @@ def test_multiple_drivers_radiators_and_overrides() -> None:
             replace(y, added_kg=0.02, displacement_m3=0.0001),
         ),
     )
-    designs = designs.override(a.id, 0.00025).override(y.id, 0.0001)
-    s.edit_enclosure(designs.set_tuning(c), "Example")
+    # Load legacy independent masses directly. New tuning edits cannot create them.
+    variant = designs.variant
+    assert variant
+    historic = replace(designs, variants=(replace(variant, chambers=(c,)),))
+    s.edit_enclosure(historic, "Example")
     before = s.project
     for p in proposals(c, before):
         assert not p.error and p.result and p.result.geometry.outer and p.result.net

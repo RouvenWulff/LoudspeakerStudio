@@ -167,8 +167,15 @@ principle and shape changes. Only inputs are serialized.
   `count` up to 1,000,000, and nullable SI numbers `diameter_m`, `width_m`,
   `height_m`, `wall_m`, `length_m`, `correction_m` and `target_hz`.
 - `tuning.radiator_mode` and `tuning.radiator_target_hz` hold the separate
-  fixed or target choice and optional target. The mass is owned by the
-  instance UUID. Derived lengths, mass and tuning values are recomputed.
+  fixed or target choice and optional target. A shared mass edit updates
+  all radiator `added_kg` slots together. Quantity is the number of placements.
+  Distinct driver UUIDs or unequal stored trims indicate a legacy group.
+  Read and write these records unchanged until explicit repair. Computed
+  trims in target mode are transient until switching to fixed mode.
+- In 8.3.3 optional `tuning.radiator_ql` and `tuning.radiator_qa` are
+  written as a pair when either loss is set. Each is positive or null.
+  Both absent means ideal box paths. Original Alpha 7 readers reject the
+  extra keys. No change to vent losses, inactive placements or schema number.
 - Nonzero tuning quantities use the same numerical bounds as the cabinet.
   Zero is allowed for wall thickness, manual total correction and added
   mass. These storage bounds do not certify physical feasibility.

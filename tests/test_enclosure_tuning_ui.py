@@ -126,23 +126,25 @@ def test_instance_edits(qtbot: QtBot, tmp_path: Path) -> None:
     e.assign_existing(uid, Role.RADIATOR)
     e.assign_existing(uid, Role.RADIATOR)
     t = e.tuning
-    a, b = list(t.inputs.values())
-    enter(a, "20")
-    assert not t.mode.isEnabled() and "Coupled" in t.result.text()
-    enter(b, "20")
+    assert e.designs.chamber
+    enter(t.inputs["added_kg"], "20")
+    assert e.designs.chamber and [i.added_kg for i in e.designs.chamber.radiators] == [
+        0.02,
+        0.02,
+    ]
     assert t.mode.isEnabled()
     assert "34.52 Hz" in t.result.text()
     t.mode.setCurrentIndex(1)
     enter(t.inputs["radiator_target_hz"], "99")
     assert "negative" in t.message.text() and "Fb" not in t.result.text()
     enter(t.inputs["radiator_target_hz"], "28")
-    assert all("each" in line.text() for line in t.mass_lines.values())
+    assert t.mass_line and "each" in t.mass_line.text()
     t.mode.setCurrentIndex(0)
     assert e.designs.chamber
     saved = e.designs.chamber
     assert saved.instances[0].added_kg == saved.instances[1].added_kg
     assert saved.instances[0].added_kg != 0.02
-    assert len(next(iter(t.inputs.values())).text()) <= 10
+    assert len(t.inputs["added_kg"].text()) <= 10
     s.undo()
     assert e.designs.chamber.radiator_mode == TuningMode.TARGET
     s.redo()

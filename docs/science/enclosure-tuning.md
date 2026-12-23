@@ -2,7 +2,8 @@
 
 The geometry stage estimates small-signal tuning only. The
 [Bass Reflex response](bass-reflex.md) consumes the resolved values and
-introduces losses separately. Assume a rigid enclosure,
+introduces losses separately. The [passive radiator response](passive-radiator.md)
+uses the same volume and a separate mechanical branch. Assume a rigid enclosure,
 uniform pressure, linear restoring forces, negligible loss and wavelengths
 long compared with the relevant dimensions. Hold active diaphragms fixed.
 No SPL, impedance, damping, response peak, system cutoff, excursion or
@@ -191,10 +192,10 @@ target-tuned circular and rectangular ducts. See
 ## Passive radiators
 
 Use project moving mass Mms including its stated air load, suspension
-compliance Cms, and effective area Sd. Each instance has additional
-mass m ≥ 0. No second air mass is added. A new instance starts unloaded.
+compliance Cms, and effective area Sd. Use one model and the same additional
+mass m ≥ 0 per unit. No second air mass is added. The first unit starts unloaded.
 A cleared mass is unknown. The source parameters and limits remain intact.
-Free-air Fs, Rms, Qms, Xmax, Xmech and Vas are descriptive here.
+The response resolves missing parameters and checks travel separately.
 See [Klippel application note 57](https://pearl-hifi.com/06_Lit_Archive/15_Mfrs_Publications/24_Klippel/Application_Notes/AN_57_Passive_Radiator_Measurement.pdf)
 for the diaphragm and pressure model and [SB Acoustics on added mass](https://sbacoustics.com/wp-content/uploads/2018/05/Adding-mass-to-passive-radiator.pdf)
 for mass loading. The following lossless reduction follows from force balance.
@@ -213,11 +214,10 @@ Fb is the natural frequency of the loaded radiator and cavity with active
 diaphragms blocked. Free-air resonance excludes the chamber stiffness.
 The inverse gives **added mass per radiator**. Reject negative mass. At
 the exact unloaded frequency preserve zero. Never silently force unequal
-loads to match. Require matching manufacturer, model, mechanical data and
-stored loading for the common inverse. Differing parameter records are
-handled conservatively, even if they have similar names.
+loads to match. Require one project driver UUID and one stored trim.
+Keep different historical assignments unchanged until explicit repair.
+The legacy calculation below supports regression checks only.
 
-For different radiators or independent loads retain the fixed inputs.
 Let Mᵢ = Mmsᵢ + mᵢ. In mass-normalized coordinates the squared angular
 frequencies are eigenvalues of
 

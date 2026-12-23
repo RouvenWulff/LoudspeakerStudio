@@ -199,7 +199,9 @@ def test_shared_response(qtbot: QtBot, tmp_path: Path, width: int, height: int) 
     assert e.graphs.plots[Position.TOP_LEFT].curves
     for index in (1, 2):
         e.principle.setCurrentIndex(index)
-        assert e.signal.isVisible() == (index == 1)
+        assert e.signal.isVisible()
+        if index == 2:
+            assert "Assign a passive radiator" in e.graphs.result.message
         assert all(bool(p.curves) == (index == 1) for p in e.graphs.plots.values())
     e.principle.setCurrentIndex(0)
     s.edit_driver_field(uid, "qts", "0.8")

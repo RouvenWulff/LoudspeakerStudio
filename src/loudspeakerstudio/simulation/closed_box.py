@@ -6,12 +6,16 @@ RMS phasors with exp(+jωt). See docs/science/closed-box.md.
 from dataclasses import dataclass
 from functools import lru_cache
 from math import isfinite, pi, sqrt, tau
+from typing import TYPE_CHECKING
 
 import numpy as np
 
 from loudspeakerstudio.models.drivers import ThieleSmallParameters
 from loudspeakerstudio.models.enclosure import Capacitor
 from loudspeakerstudio.models.ports import AIR_DENSITY
+
+if TYPE_CHECKING:
+    from .passive import PassiveResult
 
 from .bass_reflex import Contributions, Vent, VentedTransfer, vented_transfer
 from .driver_parameters import BULK, NAMES, Resolution, effective_qts, resolve
@@ -72,6 +76,7 @@ class Spectrum:
     zmax_hz: float
     cutoffs: tuple[float | None, ...]
     reflex: Contributions | None = None
+    passive: "PassiveResult | None" = None
 
     @property
     def input_w(self) -> Real:

@@ -15,10 +15,13 @@ from PySide6.QtWidgets import (
 )
 
 from loudspeakerstudio.application.box_alignment import port_advice
-from loudspeakerstudio.models.enclosure import Chamber, Principle, Role
+from loudspeakerstudio.application.enclosure_response import Response
+from loudspeakerstudio.models.enclosure import Chamber, Principle
 from loudspeakerstudio.models.ports import Ends, Port, PortResult, Shape, TuningMode
 from loudspeakerstudio.models.tuning import radiator_result, switch_tuning
 from loudspeakerstudio.models.volume import resolve_port
+from loudspeakerstudio.simulation.closed_box import Prediction
+from loudspeakerstudio.simulation.passive import balanced_mass
 from loudspeakerstudio.simulation.port_design import BORES_MM
 
 from .appearance import secondary_font, title_font
@@ -36,9 +39,10 @@ from .enclosure_selection import EnclosureEdits
 from .numeric_edit import NumericEdit
 from .recommendation import Recommendation
 
-type Key = str | UUID
+type Key = str
 _LOSSES = {"ql": "Leakage Ql", "qa": "Absorption Qa", "qp": "Port Qp"}
-_ASSUMPTIONS = (*_LOSSES, "velocity_limit")
+_PR_LOSSES = {"radiator_ql": "Leakage Ql", "radiator_qa": "Absorption Qa"}
+_ASSUMPTIONS = (*_LOSSES, *_PR_LOSSES, "velocity_limit")
 
 
 def _number(value: float | Decimal | None, scale: int = 1) -> str:
@@ -68,11 +72,11 @@ def _scale(key: Key) -> int:
 
 
 def _value(c: Chamber, key: Key) -> float | None:
-    if isinstance(key, UUID):
-        return next(i.added_kg for i in c.instances if i.id == key)
+    if key == "added_kg":
+        return c.radiators[0].added_kg
     if key == "radiator_target_hz":
         return c.radiator_target_hz
-    value: float | None = getattr(c.port, key)
+    value: float | None = getattr(c if key in _PR_LOSSES else c.port, key)
     return value
 
 
@@ -86,16 +90,14 @@ def _changed(c: Chamber, key: Key, raw: Decimal | None) -> Chamber:
             raise ValueError("Enter a positive whole port count.")
         return replace(c, port=replace(c.port, count=int(raw), auto_size=False))
     value = None if raw is None else float(raw / _scale(key))
-    if isinstance(key, UUID):
-        return replace(
-            c,
-            radiator_mode=TuningMode.FIXED,
-            instances=tuple(
-                replace(i, added_kg=value) if i.id == key else i for i in c.instances
-            ),
-        )
+    if key == "added_kg":
+        return c.with_added_mass(value)
     if key == "radiator_target_hz":
-        return replace(c, radiator_target_hz=value)
+        return replace(c, radiator_target_hz=value, radiator_mode=TuningMode.TARGET)
+    if key == "radiator_ql":
+        return replace(c, radiator_ql=value)
+    if key == "radiator_qa":
+        return replace(c, radiator_qa=value)
     if key == "length_m":
         return replace(
             c.manual(), port=replace(c.port, mode=TuningMode.FIXED, length_m=value)
@@ -243,6 +245,10 @@ class TuningInputs(QWidget):
             "Manual keeps the current values."
         )
         self.alignment.currentIndexChanged.connect(self._align)
+        self.proposed: object = None
+        self.request: tuple[Prediction, float, float | None, float | None] | None = None
+        self.last_request: object = None
+        self.suggested: float | None = None
         self.mode = Choice("Tuning mode")
         self.mode.fit_choices = True
         self.mode_row = QWidget()
@@ -261,7 +267,7 @@ class TuningInputs(QWidget):
         self.message.setFont(secondary_font())
         self.outer.addWidget(self.message)
         self.expanded = False
-        self.mass_lines: dict[UUID, QLabel] = {}
+        self.mass_line: QLabel | None = None
 
     def _feedback(
         self, text: str, *, warning: bool = False, missing: bool = False
@@ -296,7 +302,7 @@ class TuningInputs(QWidget):
         editor.boundary.connect(self.session.gesture_boundary)
         editor.history_changed.connect(self.history_changed.emit)
 
-    def _advanced(self) -> None:
+    def _advanced(self, passive: bool = False) -> None:
         button = section_toggle("Advanced Loss Parameters")
         self.grid.setVerticalSpacing(SECTION_SPACING)
         self.grid.addWidget(button, self.grid.rowCount(), 0, 1, 3)
@@ -305,14 +311,19 @@ class TuningInputs(QWidget):
         self.grid = QGridLayout(panel)
         self.grid.setVerticalSpacing(SECTION_SPACING)
         self.grid.setContentsMargins(0, 0, 0, 0)
-        note = QLabel("Assumed at Fb. Clear all Q fields for ideal box and ports.")
+        note = QLabel(
+            "At ideal Fb. Leave blank to disable a loss."
+            if passive
+            else "Assumed at Fb. Clear all Q fields for ideal box and ports."
+        )
         note.setWordWrap(True)
         note.setFont(secondary_font())
         self.grid.addWidget(note, 0, 0, 1, 3)
-        for key, label in _LOSSES.items():
+        for key, label in (_PR_LOSSES if passive else _LOSSES).items():
             self._field(key, label, "")
             self.inputs[key].setPlaceholderText("Ideal")
-        self._field("velocity_limit", "Port velocity limit (peak)", "m/s")
+        if not passive:
+            self._field("velocity_limit", "Port velocity limit (peak)", "m/s")
 
         def toggle(opened: bool) -> None:
             self.expanded = opened
@@ -331,11 +342,11 @@ class TuningInputs(QWidget):
         self.grid.addLayout(choice_row(name, box), row, 0, 1, 3)
         return box
 
-    def _form(self, c: Chamber, target: bool) -> None:
+    def _form(self, c: Chamber) -> None:
         self.panel.hide()
         self.panel.deleteLater()
         self.inputs.clear()
-        self.mass_lines.clear()
+        self.mass_line = None
         self.panel = QWidget()
         self.outer.insertWidget(self.outer.indexOf(self.mode_row) + 1, self.panel)
         self.grid = QGridLayout(self.panel)
@@ -384,18 +395,14 @@ class TuningInputs(QWidget):
             self._advanced()
         else:
             self.title.setText("Passive Radiator Tuning")
-            if target:
-                self._field("radiator_target_hz", "Target Fb", "Hz")
-            for n, i in enumerate(c.active_instances, 1):
-                if i.role != Role.RADIATOR:
-                    continue
-                if not target:
-                    self._field(i.id, f"{n} · Added mass", "g")
-                line = QLabel()
+            self._field("radiator_target_hz", "Target Fb", "Hz")
+            if c.radiators and not c.legacy_radiators:
+                self._field("added_kg", "Added mass each", "g")
+                line = self.mass_line = QLabel()
                 line.setFont(secondary_font())
                 line.setWordWrap(True)
-                self.mass_lines[i.id] = line
                 self.grid.addWidget(line, self.grid.rowCount(), 0, 1, 3)
+            self._advanced(True)
         self.panel.show()
 
     def _current(self) -> Chamber:
@@ -421,10 +428,81 @@ class TuningInputs(QWidget):
             designs.set_reflex(index == 0), "Change Reflex Alignment"
         )
 
+    def offer(self, c: Chamber, result: Response) -> None:
+        """Suggest once per assignment. Recalculate later only by explicit request."""
+        pr = radiator_result(c, self.session.project)
+        if not pr.can_target:
+            self.request = None
+            self.mode.setToolTip("Only identical, equally loaded units share a target.")
+            if self.mode.count() > 2:
+                with QSignalBlocker(self.mode):
+                    self.mode.removeItem(2)
+            return
+        if self.pending is not None:
+            return
+        model = result.prediction
+        original = pr.rows[0].original_kg
+        self.request = None
+        if model and model.spectrum and original and pr.rows[0].resistance:
+            self.request = (model, original, result.xmax, result.xmech)
+        if self.request is None:
+            if self.mode.count() > 2:
+                with QSignalBlocker(self.mode):
+                    self.mode.removeItem(2)
+            self.mode.setToolTip(
+                "A balanced proposal needs complete data including losses."
+            )
+            return
+        key = (c.id, c.radiators[0].driver_id, c.drivers[0].driver_id)
+        if self.mode.count() < 3:
+            self.suggested = None
+            self.mode.addItem("Find balanced mass")
+        if key != self.proposed:
+            self.proposed = key
+            self._suggest()
+        elif self.last_request != self.request or self.suggested is None:
+            self.suggested = None
+            self.mode.setItemText(2, "Find balanced mass")
+            hint = "Calculate a new proposal at this volume and drive."
+            self.mode.setToolTip(hint)
+            self.mode.setItemData(2, hint, Qt.ItemDataRole.ToolTipRole)
+
+    def _suggest(self) -> float | None:
+        if not self.request:
+            return None
+        self.last_request = self.request
+        try:
+            mass = balanced_mass(*self.request)
+        except (ArithmeticError, ValueError):
+            mass = None
+        self.suggested = mass
+        label = (
+            f"Balanced · +{_mass(mass)} g each"
+            if mass is not None
+            else "No feasible proposal"
+        )
+        self.mode.setItemText(2, label)
+        tip = label + ". For this volume and input. Check trim and peak travel."
+        self.mode.setToolTip(tip)
+        self.mode.setItemData(2, tip, Qt.ItemDataRole.ToolTipRole)
+        return mass
+
     def _select_mode(self, index: int) -> None:
         self.finish()
         c = self._current()
         try:
+            if index == 2:
+                with QSignalBlocker(self.mode):
+                    self.mode.setCurrentIndex(int(c.radiator_mode == TuningMode.TARGET))
+                known = self.suggested is not None and self.request == self.last_request
+                mass = self.suggested if known else self._suggest()
+                if mass is None or not known:
+                    self._feedback(self.mode.toolTip(), warning=True)
+                    return
+                if not radiator_result(c, self.session.project).can_target:
+                    return
+                self._save(c.with_added_mass(mass))
+                return
             self._save(switch_tuning(c, self.session.project, tuple(TuningMode)[index]))
         except ValueError as exc:
             self.refresh(c)
@@ -458,6 +536,11 @@ class TuningInputs(QWidget):
         if key == "target_hz" and c.port.mode == TuningMode.FIXED:
             hz = resolve_port(c, self.session.project).fb_hz
             return Decimal(str(hz)) if hz else None
+        if key == "radiator_target_hz" and c.radiator_mode == TuningMode.FIXED:
+            hz = radiator_result(c, self.session.project).fb_hz
+            return Decimal(str(hz)) if hz else None
+        if key == "added_kg" and c.radiator_mode == TuningMode.TARGET:
+            c = switch_tuning(c, self.session.project, TuningMode.FIXED)
         v = _value(c, key)
         return Decimal(str(v)) * _scale(key) if v is not None else None
 
@@ -477,6 +560,12 @@ class TuningInputs(QWidget):
                         else precision(previous)
                         if c.port.mode == TuningMode.FIXED
                         else number(previous, 0)
+                    ):
+                        return c
+                elif key == "added_kg" or key == "radiator_target_hz":
+                    prior = self._independent(c, key)
+                    if prior is not None and raw == Decimal(
+                        number(prior, 1 if key == "added_kg" else 2)
                     ):
                         return c
                 elif _value(c, key) is not None and raw == Decimal(
@@ -564,12 +653,11 @@ class TuningInputs(QWidget):
             c.principle,
             c.port.shape,
             c.port.ends == Ends.MANUAL,
-            target if not reflex else False,
-            tuple(i.id for i in c.active_instances) if not reflex else (),
+            bool(c.radiators and not c.legacy_radiators) if not reflex else False,
         )
         if self.structure != structure:
             self.structure = structure
-            self._form(c, target)
+            self._form(c)
         self.mode_row.setVisible(not reflex)
         if not reflex:
             with QSignalBlocker(self.mode):
@@ -577,6 +665,7 @@ class TuningInputs(QWidget):
                     self.mode.addItems(["Fixed added mass", "Target tuning frequency"])
                 self.mode.setCurrentIndex(int(target))
                 self.mode.setEnabled(enabled)
+                self.inputs["radiator_target_hz"].setEnabled(enabled)
         if reflex:
             with QSignalBlocker(self.shape), QSignalBlocker(self.ends):
                 self.shape.setCurrentIndex(tuple(Shape).index(c.port.shape))
@@ -618,7 +707,7 @@ class TuningInputs(QWidget):
                 2
                 if key in ("target_hz", "radiator_target_hz", *_ASSUMPTIONS)
                 else 1
-                if isinstance(key, UUID) or key in ("wall_m", "correction_m")
+                if key == "added_kg" or key in ("wall_m", "correction_m")
                 else 0
             )
             if value is None:
@@ -633,7 +722,9 @@ class TuningInputs(QWidget):
                     else number(scaled, places),
                 )
 
-            if key in _LOSSES:
+            if key in _PR_LOSSES:
+                editor.setToolTip("At blocked-driver Fb. Leave blank to disable.")
+            elif key in _LOSSES:
                 editor.setToolTip(
                     "Assumed Q at geometric Fb. Empty disables this loss. "
                     "Default Ql 7 estimates combined losses. Avoid double counting."
@@ -649,9 +740,9 @@ class TuningInputs(QWidget):
         """Return the short central caption while updating the detailed results."""
         self.result.clear()
         self._feedback("")
-        for label in self.mass_lines.values():
-            label.clear()
-            label.setToolTip("")
+        if self.mass_line is not None:
+            self.mass_line.clear()
+            self.mass_line.setToolTip("")
         if not c or c.principle == Principle.CLOSED:
             return ""
         if c.principle == Principle.REFLEX:
@@ -697,20 +788,40 @@ class TuningInputs(QWidget):
                 self._feedback("Note · " + " ".join(port.warnings), warning=True)
             return f"Fb {fb} Hz  ·  Port {length} mm" if port.fb_hz else ""
         pr = radiator_result(c, self.session.project)
-        installed = {i.id: (n, i) for n, i in enumerate(c.active_instances, 1)}
-        for row in pr.rows:
-            line = self.mass_lines.get(row.id)
-            if line is None:
-                continue
-            position, i = installed[row.id]
+        if c.legacy_radiators:
+            self._feedback(
+                "Legacy radiators · Select one model or remove assignments.",
+                warning=True,
+            )
+            return ""
+        target = pr.can_target and c.radiator_mode == TuningMode.TARGET
+        fb_field = self.inputs["radiator_target_hz"]
+        if not target and self.pending != "radiator_target_hz":
+            fb_field.bind(
+                "Blocked driver, ideal chamber. Edit to set equal mass per unit.",
+                number(pr.fb_hz, 2) if pr.can_target and pr.fb_hz else "",
+            )
+        if target:
+            fb_field.setToolTip(
+                pr.error or "Sets the required added mass per radiator."
+            )
+        if not pr.can_target:
+            fb_field.setToolTip("Requires identical, equally loaded radiators.")
+        line = self.mass_line
+        if line is not None and pr.rows:
+            row = pr.rows[0]
+            i = c.radiators[0]
             d = self.session.project.get_driver(i.driver_id).definition
             ts = d.thiele_small
             detail = (
                 f"Mms {_number(row.original_kg, 1000)} g  ·  "
-                f"Total {_number(row.total_kg, 1000)} g"
+                f"Total {_mass(row.total_kg)} g each"
             )
-            if pr.can_target and c.radiator_mode == TuningMode.TARGET:
-                detail = f"{position} · Add {_mass(row.added_kg)} g each\n" + detail
+            if target and self.pending != "added_kg":
+                self.inputs["added_kg"].bind(
+                    "Edit to fix the added mass per unit.",
+                    _mass(row.added_kg) if row.added_kg is not None else "",
+                )
             detail += (
                 f"\nSd {_number(row.area_m2, 10000)} cm²  ·  "
                 f"Cms {_number(row.compliance, 1000)} mm/N"
@@ -719,28 +830,29 @@ class TuningInputs(QWidget):
                 f"\nXmax {_number(getattr(ts, 'xmax_m', None), 1000)} mm  ·  "
                 f"Xmech {_number(d.specifications.xmech_m, 1000)} mm"
             )
+            if row.resistance is None and row.loaded_fs:
+                detail += "\nLossless reference · Rms unknown"
             line.setText(detail)
+            original = replace(row, added_kg=0)
             line.setToolTip(
                 "Project Mms includes air load. "
-                f"Free-air Fs {_number(getattr(ts, 'fs_hz', None))} Hz · "
-                f"Qms {_number(getattr(ts, 'qms', None))} · "
-                f"Rms {_number(getattr(ts, 'rms_kg_per_s', None))} kg/s"
+                f"Free-air Fs {_number(original.loaded_fs)} Hz · "
+                f"Qms {_number(original.loaded_q)} · "
+                f"Rms {_number(row.resistance)} kg/s"
+                f"\nLoaded free Fs {_number(row.loaded_fs)} Hz "
+                f"· Qms {_number(row.loaded_q)}"
+                + ("\nDerived · " + ", ".join(row.derived) if row.derived else "")
+                + (
+                    "\nCheck redundant data · " + ", ".join(row.checks)
+                    if row.checks
+                    else ""
+                )
             )
         if pr.error:
             self._feedback(
                 pr.error,
                 missing=pr.error.startswith(("Assign ", "Enter ", "Complete ")),
             )
-        elif not pr.can_target:
-            self._feedback(
-                "Target requires identical, equally loaded radiators.",
-                warning=True,
-            )
-        if len(pr.modes_hz) > 1:
-            self.result.setText(
-                "Coupled modes (Hz) · " + ", ".join(number(f, 2) for f in pr.modes_hz)
-            )
-            return "Multiple coupled modes"
 
         if pr.fb_hz is None:
             return ""

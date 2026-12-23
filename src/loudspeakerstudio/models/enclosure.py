@@ -239,6 +239,8 @@ class Chamber:
     sealed: SealedTuning = SealedTuning()
     reflex_mode: ReflexMode = ReflexMode.MANUAL
     initial: bool = False
+    radiator_ql: float | None = None
+    radiator_qa: float | None = None
 
     @property
     def automatic(self) -> bool:
@@ -279,6 +281,31 @@ class Chamber:
     @property
     def drivers(self) -> tuple[Instance, ...]:
         return tuple(i for i in self.instances if i.role == Role.DRIVER)
+
+    @property
+    def radiators(self) -> tuple[Instance, ...]:
+        return tuple(i for i in self.instances if i.role == Role.RADIATOR)
+
+    @property
+    def legacy_radiators(self) -> bool:
+        """Only legacy files may carry independent models or mass values."""
+        return len({(i.driver_id, i.added_kg) for i in self.radiators}) > 1
+
+    def with_added_mass(self, kg: float | None) -> "Chamber":
+        if (
+            self.principle != Principle.PASSIVE
+            or not self.radiators
+            or self.legacy_radiators
+        ):
+            raise ValueError("Select one passive radiator model first.")
+        return replace(
+            self,
+            radiator_mode=TuningMode.FIXED,
+            instances=tuple(
+                replace(i, added_kg=kg) if i.role == Role.RADIATOR else i
+                for i in self.instances
+            ),
+        )
 
     @property
     def mixed(self) -> bool:
@@ -344,6 +371,8 @@ class Chamber:
         ):
             raise ValueError("Unknown tuning settings.")
         quantity(self.radiator_target_hz)
+        quantity(self.radiator_ql)
+        quantity(self.radiator_qa)
         if self.volume is not None and not isinstance(self.volume, VolumeDefinition):
             raise TypeError("Invalid volume definition")
         if not isinstance(self.cabinet, Cabinet):
@@ -587,6 +616,8 @@ class Enclosures:
                 port=current.port,
                 radiator_mode=current.radiator_mode,
                 radiator_target_hz=current.radiator_target_hz,
+                radiator_ql=current.radiator_ql,
+                radiator_qa=current.radiator_qa,
                 instances=tuple(
                     replace(new, added_kg=old.added_kg)
                     for old, new in zip(
@@ -597,6 +628,12 @@ class Enclosures:
             != current
         ):
             raise ValueError("Select the original enclosure first.")
+        if (chamber.legacy_radiators or current.legacy_radiators) and (
+            current.radiators != chamber.radiators
+            or current.radiator_mode != chamber.radiator_mode
+            or current.radiator_target_hz != chamber.radiator_target_hz
+        ):
+            raise ValueError("Confirm one radiator model and a common mass first.")
         if chamber.automatic and (
             chamber.port.mode != TuningMode.TARGET
             or chamber.port.target_hz != current.port.target_hz
@@ -645,20 +682,24 @@ class Enclosures:
         return self._edit(c.with_instances(items + extra))
 
     def radiator_quantity(self, driver_id: UUID, count: int) -> "Enclosures":
-        """Grow from the last local setup, retaining every surviving identity."""
+        """Preserve retained overrides. Only the added mass is shared."""
         c = self._chamber()
-        group = [
-            i
-            for i in c.instances
-            if i.role == Role.RADIATOR and i.driver_id == driver_id
-        ]
-        if c.principle != Principle.PASSIVE or not group:
-            raise ValueError("Select an assigned passive radiator first.")
+        group = c.radiators
+        if (
+            c.principle != Principle.PASSIVE
+            or not group
+            or c.legacy_radiators
+            or group[0].driver_id != driver_id
+        ):
+            raise ValueError("Select one passive radiator model first.")
         if type(count) is not int or not 1 <= count <= 512:
             raise ValueError("Choose a quantity between 1 and 512.")
         removed = {i.id for i in group[count:]}
         items = tuple(i for i in c.instances if i.id not in removed)
-        extra = tuple(replace(group[-1], id=uuid4()) for _ in range(count - len(group)))
+        extra = tuple(
+            Instance(driver_id, Role.RADIATOR, added_kg=group[0].added_kg)
+            for _ in range(count - len(group))
+        )
         return self._edit(c.with_instances(items + extra))
 
     def connect(self, connection: Topology) -> "Enclosures":
@@ -683,9 +724,43 @@ class Enclosures:
                 for i in c.instances
             )
             return self._edit(c.with_instances(items))
-        if role == Role.RADIATOR and c.principle != Principle.PASSIVE:
-            raise ValueError("Select the Passive Radiator principle first.")
+        if role == Role.RADIATOR:
+            if c.principle != Principle.PASSIVE:
+                raise ValueError("Select the Passive Radiator principle first.")
+            if c.radiators:
+                if not c.legacy_radiators and c.radiators[0].driver_id == driver_id:
+                    return self.radiator_quantity(driver_id, len(c.radiators) + 1)
+                if not replace_model:
+                    raise ValueError(
+                        "Confirm replacement of the passive radiator model first."
+                    )
+                items = tuple(
+                    replace(
+                        i,
+                        driver_id=driver_id,
+                        added_kg=0.0,
+                        displacement_m3=i.displacement_m3
+                        if i.driver_id == driver_id
+                        else None,
+                    )
+                    if i.role == Role.RADIATOR
+                    else i
+                    for i in c.instances
+                )
+                return self._edit(
+                    replace(
+                        c.with_instances(items),
+                        radiator_mode=TuningMode.FIXED,
+                        radiator_target_hz=None,
+                    )
+                )
         return self._edit(c.with_instances((*c.instances, Instance(driver_id, role))))
+
+    def clear_radiators(self) -> "Enclosures":
+        c = self._chamber()
+        if c.principle != Principle.PASSIVE:
+            raise ValueError("Select the Passive Radiator principle first.")
+        return self._edit(c.with_instances(c.drivers))
 
     def unassign(self, uid: UUID) -> "Enclosures":
         c = self._chamber()

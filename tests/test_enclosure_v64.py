@@ -108,17 +108,16 @@ def test_three_designs_one_driver(qtbot: QtBot, tmp_path: Path) -> None:
         )
     )
     assert e.assign_existing(pr, Role.RADIATOR)
-    e.radiator_counts[pr].setValue(2)
-    a, b = list(e.tuning.inputs.values())
-    type_value(a, "10")
-    type_value(b, "20")
+    e.radiator_quantity.setValue(2)
+    assert e.designs.chamber
+    type_value(e.tuning.inputs["added_kg"], "20")
     variants = e.designs.variants
     assert all(v.driver_ids == {uid} for v in variants)
     assert len(s.project.electrical_drivers) == 1 and e.browser.list.count() == 3
     assert all(row.driver == uid for row in e.rows)
     assert variants[1].chamber and variants[1].chamber.port == ROUND
     passive = variants[2].chamber
-    assert passive and [i.added_kg for i in passive.instances[1:]] == [0.01, 0.02]
+    assert passive and [i.added_kg for i in passive.instances[1:]] == [0.02, 0.02]
     type_value(e.properties.fields["fs_hz"], "31,25")
     for index in (1, 0, 2, 0):
         e.design_box.setCurrentIndex(index)

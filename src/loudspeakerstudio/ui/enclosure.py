@@ -366,13 +366,23 @@ class EnclosureWorkspace(QWidget):
         self.nominal.setAlignment(Qt.AlignmentFlag.AlignRight)
         load.addWidget(self.nominal, 1)
         form.addWidget(self.load_row)
-        self.radiator_counts: dict[UUID, Quantity] = {}
+        self.radiator_quantity = Quantity()
+        self.radiator_quantity.valueChanged.connect(self._radiator_count)
+        self.radiator_batch = QWidget()
+        grid = QGridLayout(self.radiator_batch)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.addWidget(QLabel("Quantity"), 0, 0)
+        grid.setColumnStretch(0, 1)
+        grid.addWidget(
+            self.radiator_quantity.control("Passive radiator quantity"), 0, 1
+        )
         for section in (self.drivers, self.radiators):
             section.requested.connect(self._request)
         self.tuning = TuningInputs(self.edits)
         self.tuning.preview.connect(self._preview)
         self.tuning.history_changed.connect(self.history_changed.emit)
         self.tuning.outer.insertWidget(1, self.radiators)
+        self.tuning.outer.insertWidget(2, self.radiator_batch)
         self.tuning.title.setObjectName("driverSection")
         form.addWidget(self.tuning)
         form.addWidget(self.tuning.result)
@@ -714,14 +724,26 @@ class EnclosureWorkspace(QWidget):
         c = self.designs.chamber
         if not c or self.designs.variant not in self.selection.variants:
             return False
-        if role != Role.DRIVER or not any(i.driver_id != uid for i in c.drivers):
+        passive = role == Role.RADIATOR
+        group = c.radiators if passive else c.drivers
+        if not (passive and c.legacy_radiators) and not any(
+            i.driver_id != uid for i in group
+        ):
             return True
         dialog = QMessageBox(self.window())
         dialog.setTextFormat(Qt.TextFormat.PlainText)
-        dialog.setWindowTitle("Replace Driver")
-        dialog.setText(f"Replace all {len(c.drivers)} active instances with “{name}”?")
+        dialog.setWindowTitle(
+            "Replace Passive Radiator" if passive else "Replace Driver"
+        )
+        kind = "passive" if passive else "active"
+        dialog.setText(f"Replace all {len(group)} {kind} instances with “{name}”?")
         dialog.setInformativeText(
-            "Quantity is retained. Displacement overrides for replaced models "
+            (
+                "The target is cleared and added mass resets to 0 g each. "
+                if passive
+                else ""
+            )
+            + "Quantity is retained. Displacement overrides for replaced models "
             "are cleared. Project drivers are kept."
         )
         b = QMessageBox.StandardButton
@@ -779,7 +801,9 @@ class EnclosureWorkspace(QWidget):
 
     def _remove(self, uid: UUID) -> None:
         c = self.designs.chamber
-        if c and not c.mixed and len(c.drivers) > 1 and c.drivers[0].id == uid:
+        if c and not c.legacy_radiators and c.radiators and c.radiators[0].id == uid:
+            self._edit("Unassign Radiators", self.designs.clear_radiators)
+        elif c and not c.mixed and len(c.drivers) > 1 and c.drivers[0].id == uid:
             designs = self.designs
             self._edit("Unassign Drivers", designs.clear_drivers)
         else:
@@ -810,7 +834,10 @@ class EnclosureWorkspace(QWidget):
             bool(chamber and chamber.principle == Principle.REFLEX)
         )
         if caption.startswith("Fb ") and chamber:
-            if not {"target_hz", "radiator_target_hz"}.intersection(self.tuning.inputs):
+            if (
+                chamber.principle == Principle.PASSIVE
+                or "target_hz" not in self.tuning.inputs
+            ):
                 self.tuning.result.setText(caption.partition("  ·")[0])
         self.tuning.result.setVisible(bool(self.tuning.result.text()))
         source = chamber or (
@@ -828,7 +855,7 @@ class EnclosureWorkspace(QWidget):
         )
         if issue:
             net = None
-        if source and source.principle != Principle.PASSIVE and self.signal.issue:
+        if source and self.signal.issue:
             issue = self.signal.issue
         result_view = (
             Response(issue)
@@ -844,6 +871,8 @@ class EnclosureWorkspace(QWidget):
             )
         )
         self.graphs.publish(result_view)
+        if chamber and chamber.principle == Principle.PASSIVE:
+            self.tuning.offer(chamber, result_view)
         if source:
             parts: list[str] = []
             detail = litres(net, full=True)
@@ -861,7 +890,23 @@ class EnclosureWorkspace(QWidget):
                 self.inputs.summary.setText(note)
                 self.inputs.summary.setVisible(bool(note))
                 detail += "\n" + note
-            if source.principle != Principle.PASSIVE:
+            if source.principle == Principle.PASSIVE:
+                prediction = result_view.prediction
+                spectrum = prediction.spectrum if prediction else None
+                if spectrum and spectrum.passive:
+                    pr = spectrum.passive
+                    detail += "\n1 m · 2π · RMS · peak travel per unit"
+                    detail += "\nElectrical peaks (Hz) · " + ", ".join(
+                        f"{h:.2f}" for h in pr.peaks
+                    )
+                    detail += "\nActive travel minima (Hz) · " + ", ".join(
+                        f"{h:.2f}" for h in pr.dips
+                    )
+                    detail += f"\nInput minimum at {spectrum.zmin_hz:.2f} Hz"
+                    if prediction and prediction.coil:
+                        detail += "\n" + prediction.coil.model
+                self.signal.title.setToolTip(detail)
+            else:
                 p = result_view.prediction
                 info = ["1 m · 2π · 20 µPa RMS"]
                 if self.signal.capacitor.enabled:
@@ -997,28 +1042,27 @@ class EnclosureWorkspace(QWidget):
             lambda: adopt(self.edits.project, selected),
         )
 
-    def _radiator_count(self, uid: UUID, count: int) -> None:
+    def _radiator_count(self, count: int) -> None:
         designs = self.designs
         c = designs.chamber
-        if not c:
+        if not c or not c.radiators or c.legacy_radiators:
             return
-        group = [
-            i for i in c.instances if i.role == Role.RADIATOR and i.driver_id == uid
-        ]
+        group = c.radiators
+        uid = group[0].driver_id
         if count < len(group):
             button = QMessageBox.StandardButton
             answer = QMessageBox.question(
                 self,
                 "Reduce radiator quantity",
                 f"Remove the last {len(group) - count} radiator(s) of this model, "
-                "including their added masses and displacement overrides?",
+                "including their displacement overrides?",
                 button.Yes | button.Cancel,
                 button.Cancel,
             )
             if designs is not self.designs:
                 return
             if answer != button.Yes:
-                field = self.radiator_counts[uid]
+                field = self.radiator_quantity
                 with QSignalBlocker(field):
                     field.setValue(len(group))
                 return
@@ -1042,13 +1086,14 @@ class EnclosureWorkspace(QWidget):
             else (),
             c.principle if c else None,
             c.volume_mode if c else None,
+            c.legacy_radiators if c else False,
             c.connection if c else None,
             project.drivers,
         )
         if self._shown == key:
             return
         self._shown = key
-        self.radiator_counts.clear()
+        shown_radiators: set[UUID] = set()
         self.remove_buttons.clear()
         self.parameter_buttons.clear()
         for section in (self.drivers.rows, self.radiators.rows):
@@ -1061,8 +1106,15 @@ class EnclosureWorkspace(QWidget):
                 widget.deleteLater()
         enabled = bool(c and c.principle == Principle.PASSIVE)
         self.radiators.setVisible(enabled)
+        self.radiator_batch.setVisible(
+            bool(enabled and c and c.radiators and not c.legacy_radiators)
+        )
         if enabled and c:
-            count = sum(i.role == Role.RADIATOR for i in c.active_instances)
+            count = len(c.radiators)
+            if count and not c.legacy_radiators:
+                with QSignalBlocker(self.radiator_quantity):
+                    self.radiator_quantity.setRange(1, 512 - len(c.instances) + count)
+                    self.radiator_quantity.setValue(count)
             self.radiators.title.setText(f"Radiators ({count})")
         names = driver_names(project)
         self.drivers.tools["new"].setEnabled(bool(project.electrical_drivers))
@@ -1109,23 +1161,10 @@ class EnclosureWorkspace(QWidget):
                 or names[d.driver_id]
             )
             passive = i.role == Role.RADIATOR
-            if passive and c and i.driver_id not in self.radiator_counts:
-                count = sum(
-                    x.driver_id == i.driver_id and x.role == Role.RADIATOR
-                    for x in c.instances
-                )
-                field = self.radiator_counts[i.driver_id] = Quantity()
-                field.setRange(1, 512 - len(c.instances) + count)
-                field.setValue(count)
-                field.valueChanged.connect(partial(self._radiator_count, i.driver_id))
-                controls = QWidget()
-                bar = QHBoxLayout(controls)
-                bar.setContentsMargins(0, 0, 0, 0)
-                label = InstanceLabel(f"Quantity · {d.name}")
-                label.setToolTip(d.name)
-                bar.addWidget(label, 1)
-                bar.addWidget(field.control(f"{d.name} quantity"))
-                self.radiators.rows.addWidget(controls)
+            if passive:
+                if i.driver_id in shown_radiators:
+                    continue
+                shown_radiators.add(i.driver_id)
             role = (
                 "Passive radiator"
                 if passive
@@ -1183,7 +1222,9 @@ class EnclosureWorkspace(QWidget):
             for value, font in (
                 (title, title_font()),
                 (
-                    f"{idx} · {role}" if passive or (c and c.mixed) else role,
+                    f"{idx} · {role}"
+                    if c and (c.legacy_radiators if passive else c.mixed)
+                    else role,
                     secondary_font(),
                 ),
             ):
@@ -1192,6 +1233,18 @@ class EnclosureWorkspace(QWidget):
                 line.setToolTip(
                     f"<p>{escape(names[d.driver_id])} · {escape(value)}</p>"
                 )
+                if passive and c and c.legacy_radiators:
+                    line.setToolTip(
+                        line.toolTip()
+                        + "\n"
+                        + ", ".join(
+                            f"#{n} · {r.added_kg * 1000:g} g"
+                            if r.added_kg is not None
+                            else f"#{n} · missing"
+                            for n, r in enumerate(c.instances, 1)
+                            if r.role == Role.RADIATOR and r.driver_id == i.driver_id
+                        )
+                    )
                 text.addWidget(line)
             layout.addLayout(text, 1)
             for image, tooltip, buttons, callback in (
@@ -1203,7 +1256,11 @@ class EnclosureWorkspace(QWidget):
                 ),
                 (
                     "delete",
-                    "Unassign all active instances and keep driver"
+                    "Unassign all radiators and keep project driver"
+                    if passive and c and not c.legacy_radiators
+                    else f"Unassign legacy instance {idx} and keep driver"
+                    if passive
+                    else "Unassign all active instances and keep driver"
                     if grouped and not passive
                     else "Unassign instance and keep driver",
                     self.remove_buttons,
@@ -1291,7 +1348,7 @@ class EnclosureWorkspace(QWidget):
         self.tuning.refresh(c)
         self.tuning.setVisible(bool(c and c.principle != Principle.CLOSED))
         self.inputs.presentation(index != 1)
-        self.signal.setVisible(bool(c and c.principle != Principle.PASSIVE))
+        self.signal.setVisible(bool(c))
         self.signal.bind(self.designs.variant)
         self.inputs.refresh(c)
         if not c:

@@ -197,16 +197,17 @@ def test_radiator_controls(qtbot: QtBot, tmp_path: Path) -> None:
     assert "(2)" in e.radiators.title.text() and e.view.values[2].text() == "0.14 L"
     assert e.tuning.isVisible() and e.radiators.isVisible()
     e.tabs.setCurrentIndex(0)
-    enter(e.tuning.inputs[first.id], "12.5")
-    enter(e.tuning.inputs[second.id], "12.5")
+    enter(e.tuning.inputs["added_kg"], "12.5")
     e.tuning.mode.setCurrentIndex(1)
     enter(e.tuning.inputs["radiator_target_hz"], "28")
     before = e.designs
     e.tabs.setCurrentIndex(1)
     assert e.tuning.isVisible() and e.inputs.inputs[second.id].text() == "0.14"
     e.tabs.setCurrentIndex(0)
-    assert e.designs == before and all(
-        "each" in line.text() for line in e.tuning.mass_lines.values()
+    assert (
+        e.designs == before
+        and e.tuning.mass_line
+        and "each" in e.tuning.mass_line.text()
     )
 
 

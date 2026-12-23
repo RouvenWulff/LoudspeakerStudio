@@ -205,14 +205,22 @@ class EnclosureDiagram(ResultDiagram):
             hz = data.hz
             phase = np.zeros_like(hz)
             if kind == DiagramType.RESPONSE:
+                from loudspeakerstudio.simulation.enclosure_grid import Complex
+
+                sources: list[tuple[str, Complex]] = []
                 if data.reflex:
-                    for slot, (name, pressure) in enumerate(
-                        (
-                            ("Driver", data.reflex.driver_pressure),
-                            ("Port", data.reflex.port_pressure),
-                        ),
-                        1,
-                    ):
+                    sources = [
+                        ("Driver", data.reflex.driver_pressure),
+                        ("Port", data.reflex.port_pressure),
+                    ]
+                if data.passive:
+                    system = data.passive
+                    sources = [
+                        ("Driver", system.driver_pressure),
+                        ("Passive radiator", system.passive_pressure),
+                    ]
+                if sources:
+                    for slot, (name, pressure) in enumerate(sources, 1):
                         # A true motion zero has no finite level or phase.
                         valid = np.abs(pressure) > 0
                         level = 20 * np.log10(
@@ -230,10 +238,14 @@ class EnclosureDiagram(ResultDiagram):
                         )
                 curves.append(
                     Curve(
-                        "Total" if data.reflex else "SPL · 1 m · 2π",
+                        "Total" if sources else "SPL · 1 m · 2π",
                         hz,
                         data.spl,
-                        np.angle(data.pressure, deg=True),
+                        np.where(
+                            abs(data.pressure) > 0,
+                            np.angle(data.pressure, deg=True),
+                            np.nan,
+                        ),
                         total=True,
                     )
                 )
@@ -267,13 +279,23 @@ class EnclosureDiagram(ResultDiagram):
                             exceeded=bool(speed.max() > guide),
                         )
                     )
+            elif kind == DiagramType.RADIATOR and not data.passive:
+                message = "Select Passive Radiator"
             elif data.excursion_peak is None:
                 message = "Missing driver parameter · Sd"
             else:
-                mm = data.excursion_peak * 1000
-                curves.append(Curve("Peak per driver", hz, mm, phase, total=True))
+                if kind == DiagramType.RADIATOR and data.passive:
+                    mm = data.passive.peak * 1000
+                    unit = data.passive.load.unit
+                    limits = unit.xmax, unit.xmech
+                    title = "Peak per radiator"
+                else:
+                    mm = data.excursion_peak * 1000
+                    limits = result.xmax, result.xmech
+                    title = "Peak per driver"
+                curves.append(Curve(title, hz, mm, phase, total=True))
                 for i, (name, limit) in enumerate(
-                    (("Xmax", result.xmax), ("Xmech", result.xmech)), 1
+                    (("Xmax", limits[0]), ("Xmech", limits[1])), 1
                 ):
                     if limit is None:
                         continue
@@ -475,15 +497,20 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
             panel.selector.install(panel.picker.button)
             for action in self.cutoffs.actions.values():
                 action.toggled.connect(panel.annotations)
-            if self.principle == Principle.REFLEX:
+            if self.principle in (Principle.REFLEX, Principle.PASSIVE):
                 prefs = Presentation(self.store, pos, Kind.SPL)
-                prefs.prefix = self.prefix + f"reflex/{pos}/response/"
+                section = "reflex" if self.principle == Principle.REFLEX else "passive"
+                prefs.prefix = self.prefix + f"{section}/{pos}/response/"
                 panel.picker.hidden = prefs.names()
                 panel.picker.save_selection = prefs.save_hidden
                 panel.plot_legend = PlotLegend(panel, prefs, group_sources=False)
                 # Keep the low-frequency knee clear on compact grids.
                 if not self.store.contains(panel.plot_legend.key + "position"):
                     panel.plot_legend.anchor = (0.55, 1.0)
+        if kind == DiagramType.RADIATOR:
+            prefs = Presentation(self.store, pos, Kind.SPL)
+            prefs.prefix = self.prefix + f"passive/{pos}/excursion/"
+            panel.plot_legend = PlotLegend(panel, prefs, group_sources=False)
         panel.publish(kind, self.result)
         menu = panel.selector.title.choices
         group = QActionGroup(menu)

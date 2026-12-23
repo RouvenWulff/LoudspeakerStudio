@@ -6,7 +6,8 @@ from uuid import UUID
 
 import numpy as np
 
-from .enclosure import Chamber, Principle, Role
+from .drivers import ThieleSmallParameters
+from .enclosure import Chamber, Principle
 from .ports import AIR_DENSITY, SOUND_SPEED, TuningMode, quantity
 from .project import Project
 from .volume import effective_volume, resolve_port
@@ -19,6 +20,21 @@ class Radiator:
     added_kg: float | None
     area_m2: float | None
     compliance: float | None
+    resistance: float | None = None
+    derived: tuple[str, ...] = ()
+    checks: tuple[str, ...] = ()
+
+    @property
+    def loaded_fs(self) -> float | None:
+        if self.total_kg and self.compliance:
+            return 1 / (2 * pi * sqrt(self.total_kg * self.compliance))
+        return None
+
+    @property
+    def loaded_q(self) -> float | None:
+        if self.total_kg and self.compliance and self.resistance:
+            return sqrt(self.total_kg / self.compliance) / self.resistance
+        return None
 
     @property
     def total_kg(self) -> float | None:
@@ -36,30 +52,67 @@ class RadiatorResult:
     error: str = ""
 
 
+def mechanical(
+    uid: UUID, t: ThieleSmallParameters | None, added: float | None
+) -> Radiator:
+    """Keep the original mechanical basis ahead of rounded redundant values."""
+    from loudspeakerstudio.simulation.driver_parameters import NAMES, resolve
+
+    ts = t or ThieleSmallParameters()
+    only = ThieleSmallParameters(
+        fs_hz=ts.fs_hz,
+        sd_m2=ts.sd_m2,
+        mms_kg=ts.mms_kg,
+        cms_m_per_n=ts.cms_m_per_n,
+        vas_m3=ts.vas_m3,
+        rms_kg_per_s=ts.rms_kg_per_s,
+        qms=ts.qms,
+    )
+    base = replace(
+        only,
+        fs_hz=None if ts.mms_kg and ts.cms_m_per_n else ts.fs_hz,
+        vas_m3=None
+        if ts.sd_m2 and (ts.cms_m_per_n or (ts.mms_kg and ts.fs_hz))
+        else ts.vas_m3,
+        qms=None if ts.rms_kg_per_s and ts.mms_kg and ts.cms_m_per_n else ts.qms,
+    )
+    solved = resolve(base)
+    x = solved.parameters
+    m = ts.mms_kg or x.mms_kg
+    cm = ts.cms_m_per_n or x.cms_m_per_n
+    resistance = ts.rms_kg_per_s or x.rms_kg_per_s
+    if not ts.rms_kg_per_s and ts.qms and m and cm:
+        resistance = sqrt(m / cm) / ts.qms
+    return Radiator(
+        uid,
+        float(m) if m else None,
+        added,
+        float(x.sd_m2) if x.sd_m2 else None,
+        float(cm) if cm else None,
+        float(resistance) if resistance else None,
+        tuple(NAMES[k] for k in solved.derived if getattr(ts, k) is None),
+        tuple(NAMES[k] for k in resolve(only).conflicts),
+    )
+
+
 def radiator_result(c: Chamber, project: Project) -> RadiatorResult:
     """Restrict the inverse to identical radiators with an equal loading policy."""
     if c.principle != Principle.PASSIVE:
         raise ValueError("Select Passive Radiator first.")
-    rows = []
-    identities = set()
-    for i in c.active_instances:
-        if i.role != Role.RADIATOR:
-            continue
+    # Keep historical mode inspection separate from the shared-load solver.
+    rows: list[Radiator] = []
+    installed = c.radiators
+    equal = bool(installed) and not c.legacy_radiators
+    for i in installed[:1] if equal else installed:
         d = project.get_driver(i.driver_id).definition
         if not d.passive:
             return RadiatorResult((), False, error="Resolve incompatible assignments.")
-        ts = d.thiele_small
-        identities.add((d.manufacturer, d.model, ts, i.added_kg))
-        rows.append(
-            Radiator(
-                i.id,
-                float(ts.mms_kg) if ts and ts.mms_kg is not None else None,
-                i.added_kg,
-                float(ts.sd_m2) if ts and ts.sd_m2 is not None else None,
-                float(ts.cms_m_per_n) if ts and ts.cms_m_per_n is not None else None,
-            )
-        )
-    equal = len(identities) == 1
+        try:
+            rows.append(mechanical(i.id, d.thiele_small, i.added_kg))
+        except (ValueError, ArithmeticError) as exc:
+            return RadiatorResult((), False, error=str(exc))
+    if equal:
+        rows.extend(replace(rows[0], id=i.id) for i in installed[1:])
     inverse = equal and c.radiator_mode == TuningMode.TARGET
     data = tuple(replace(r, added_kg=None) if inverse else r for r in rows)
     result = RadiatorResult(data, equal)
@@ -68,7 +121,7 @@ def radiator_result(c: Chamber, project: Project) -> RadiatorResult:
     if any(None in (r.original_kg, r.area_m2, r.compliance) for r in data):
         return replace(result, error="Enter Mms, Sd and Cms in Project Drivers.")
     if not inverse and any(r.added_kg is None for r in rows):
-        return replace(result, error="Enter each added mass, including zero.")
+        return replace(result, error="Enter the common added mass, including zero.")
     volume = effective_volume(c, project).net_m3
     if volume is None:
         return replace(result, error="Complete the net air volume.")

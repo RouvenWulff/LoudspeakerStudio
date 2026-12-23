@@ -63,6 +63,8 @@ def _summary(chamber: Chamber, project: Project) -> str:
         fb = (
             resolve_port(chamber, project).fb_hz
             if chamber.principle == Principle.REFLEX
+            else None
+            if chamber.legacy_radiators
             else radiator_result(chamber, project).fb_hz
         )
         parts.append(number(fb, 2) + " Hz" if fb else "— Hz")

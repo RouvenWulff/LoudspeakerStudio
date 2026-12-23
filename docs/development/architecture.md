@@ -156,9 +156,13 @@ that dimensional solution or direct air volume. `models.tuning` resolves
 passive radiator modes and adopts valid tuning results. These [estimates](../science/enclosure-tuning.md)
 are independent of the Crossover response pipeline. `ui.tuning` reuses
 numeric draft gestures and rebuilds fields only on structural changes.
-Design exposes the same port editor behind a disclosure button. The mode
-selector, target input and radiator masses belong to Simulation. Target
-length and combined port displacement are outputs of the existing port
+The passive model resolves one shared trim and one quantity per chamber.
+`application.enclosure_response` checks volume and converts placements to
+one immutable load. The Qt-independent [pressure solver](../science/passive-radiator.md)
+returns one per-unit motion and the combined radiator pressure. The
+existing chart layer handles both excursion views. Legacy mixed groups
+are preserved for explicit repair. A first proposal is read-only until
+selected. Port length and combined port displacement are outputs of the port
 resolver. They have no commit path. `ui.enclosure_form` formats litres
 for display only. Focused inputs keep their round-trip digits, and Quick
 Entry validates its original draft even when showing a rounded value.

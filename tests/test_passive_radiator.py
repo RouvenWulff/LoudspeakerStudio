@@ -351,12 +351,8 @@ def test_mixed_chambers(
     s.redo()
     for _ in range(2):
         e.assign_existing(ids[1], Role.RADIATOR)
-    assert len(e.radiator_counts) == 1
-    assert e.radiator_counts[ids[1]].value() == 3
-    assert (
-        e.radiators.rows.count() == 3 + len(e.radiator_counts)
-        and e.drivers.rows.count() == 1
-    )
+    assert e.radiator_quantity.value() == 3
+    assert e.radiators.rows.count() == 1 and e.drivers.rows.count() == 1
     latest = e.designs.chamber.instances[-1]
     assert latest.driver_id == ids[1]
     e._select_instance(latest.id)
@@ -372,9 +368,9 @@ def test_mixed_chambers(
     w.enclosure_button.click()
     assert e.designs == saved.configure(Principle.CLOSED)
     e.principle.setCurrentIndex(2)
-    assert e.designs == saved and latest.id in e.remove_buttons
-    e.remove_buttons[latest.id].click()
-    assert e.designs == saved.unassign(latest.id)
+    assert e.designs == saved and imported.id in e.remove_buttons
+    e.remove_buttons[imported.id].click()
+    assert e.designs == saved.clear_radiators()
     s.undo()
     assert e.designs == saved
 
