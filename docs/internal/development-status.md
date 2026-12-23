@@ -1,5 +1,17 @@
 # Current development status
 
+## Alpha 8 development · 8.3.3
+
+The [comparison decision](project-context.md#enclosure-comparison-decision--832-g)
+retains the prior models. [Passive Radiator](../science/passive-radiator.md)
+is implemented on `integration/enclosure-alpha8` above the 8.3.2-E snapshot.
+One model per chamber, shared mass per unit and explicit legacy repair.
+Native Qt automation on Intel macOS and Windows 11 covered live curves,
+layouts, trim and history. Manual owner acceptance and physical
+measurements are pending. No version change or publication.
+
+## Published baseline
+
 Windows Alpha 7 was published from d64a82c. The maintenance snapshot is internal only. The original Apple Silicon failure remains unresolved.
 The three focus regressions passed on Intel Cocoa with native activation
 and a separate inactive-window check. Windows evidence can finish while
@@ -13,7 +25,7 @@ Alpha 6 retained schema 6 and introduced the accepted Smart-Guides and
 wire contacts. Alpha 7 includes [standalone Enclosure](../user-guide/enclosure.md)
 with schema 7 for saved variants, corrected library import and the
 [two-way solver fix](../science/current-balance.md#alpha-7-final-current-rounding).
-Independent cabinet measurements, AJHorn comparison and the original
+Independent cabinet measurements and the original
 private C5 dataset remain open on the release machine. Earlier milestones
 below record their status at the time.
 
@@ -33,7 +45,7 @@ keeps the active editor across direction changes. Check whole-mm lengths,
 preferred bores, actual Fb and both dashed limits. New designs use a
 common 0.5 Ω source and offer 390 µF on first enable. Old projects without
 the source field retain zero. See [derivation and scope](../science/enclosure-alignment.md#source-resistance).
-Review construction limits and external measurements before 8.3.3.
+Review construction limits and external measurements separately.
 The application version remains 0.1.0a6.
 
 ## Phase 8.3.2-C · Implemented
@@ -43,7 +55,7 @@ source matching, optional recess, construction in Dimensions only and
 shared collapsible headers. The engineering plots identify total response
 cutoffs and limit crossings inside the canvas. Driver and port dashes
 differ in length. The models, project format and version are unchanged.
-Keep AJHorn and physical checks open. Wait for review before 8.3.3.
+See the subsequent comparison decision above. Physical checks remain open.
 
 ## Phase 8.3.2-A · Manual acceptance pending
 
@@ -123,7 +135,7 @@ dimensional inputs are retained separately. Keep the [input review](enclosure.md
 open for scientific model definition.
 
 Alpha 7 includes standalone Closed Box and Bass Reflex simulation.
-Passive radiator acoustics, Crossover integration and response merging
+Crossover integration and response merging
 remain on the [roadmap](roadmap.md#enclosure-after-publication).
 
 ## Release evidence

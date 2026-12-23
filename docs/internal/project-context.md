@@ -12,6 +12,21 @@ tool for professional loudspeaker engineering. The cross-platform
 architecture targets macOS, Windows and Linux. Check the
 [development status](development-status.md) for actual platform evidence.
 
+## Enclosure comparison decision · 8.3.2-G
+
+The maintainer closed the comparison. Retain the Closed Box, Bass Reflex,
+GHP and BRHP models, automatic coil selection including Leach, existing
+loss paths, the vented Ql default of 7, common series resistance and
+alignment methods. The evidence did not justify recalibration. The
+empirical D.A.U. AJHorn rule β1 = (Sd / Sport) × 70, with both areas
+in the same units, is a future comparison hypothesis only. It has no
+role in the solver. [Kiano](https://www.roul-diy.de/kiano/) with Reckhorn
+W-132 is a possible future real reference, outside this study.
+
+For [8.3.3](../science/passive-radiator.md) use one radiator UUID and
+equal trim per physical unit in each volume. Keep placements for local
+displacements and old project recovery. Never average dissimilar records.
+
 ## What exists and where it is going
 
 Today a designer can maintain a personal Driver Library, import measurements, manage project drivers, edit

@@ -1,6 +1,7 @@
 # Product direction and roadmap
 
-Phase 8.3.2-E covers startup and release reliability. Keep 8.3.3 on hold pending acceptance.
+Alpha 8 development includes the 8.3.2-E maintenance work and 8.3.3.
+Native owner review is pending. The published version remains Alpha 7.
 See [maintenance notes](../development/maintenance-832e.md).
 
 LoudspeakerStudio aims to make loudspeaker development scientifically
@@ -16,7 +17,8 @@ circuit simulator first.
 **Drivers** organizes project drivers and their acoustic and impedance
 measurements. **Enclosure** organizes optional design variants, independent
 chambers, geometry, volume balance, tuning, driver assignments and
-[sealed](../science/closed-box.md) and [vented](../science/bass-reflex.md) responses. **Crossover** combines schematic editing, passive networks,
+[sealed](../science/closed-box.md), [vented](../science/bass-reflex.md) and
+[passive radiator](../science/passive-radiator.md) responses in development. **Crossover** combines schematic editing, passive networks,
 complex driver responses, coherent summation and directional analysis.
 Multiple versions support alternative designs. Six independently selectable
 diagrams can inspect shared simulation results. Available-domain, partial
@@ -94,8 +96,8 @@ Measured crossover design stays independent of it.
 | 8.3.2-C | Simplified controls, local driver reuse, cutoff markers and in-plot warnings. Complete. |
 | 8.3.2-D | [Source resistance and vent sizing](../science/enclosure-alignment.md), bidirectional tuning, whole-mm fabrication and stable focus. Manual review pending. |
 | Alpha 7 | Standalone Enclosure through 8.3.2-D, existing Crossover features and the corrected solver. Require technical release validation. |
-| Joint review before 8.3.3 | Manual acceptance, controlled Closed Box and Bass Reflex comparison with AJHorn and review of the [open evidence](backlog.md). |
-| 8.3.3 Passive Radiator | Separate active and passive contributions, coherent total and passive diaphragm excursion. |
+| 8.3.2-G | [Comparison decision](project-context.md#enclosure-comparison-decision--832-g) complete. Keep existing models. |
+| 8.3.3 Passive Radiator | [Coupled solution](../science/passive-radiator.md), one model and common trim per unit, summed radiation and individual travel. Implemented for manual review. |
 | 8.3.4 Engineering analysis | Extended analyses, characteristic quantities, operating limits and comprehensive scientific validation. |
 | 8.3.5 Radiation space | Half and full space and simplified baffle step. Independently validate magnitude and phase. Defer detailed diffraction. |
 | 8.4.1 Optional integration | [Low Frequency Extension](enclosure.md#low-frequency-extension) per driver and version, off by default. Link an explicit variant and chamber. |

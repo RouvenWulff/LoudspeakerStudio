@@ -22,6 +22,17 @@ Use [project context](project-context.md) to find the authoritative specificatio
 Treat [archived instructions](history/README.md) as evidence of earlier
 decisions. Use current instructions for authorization and scope.
 
+## Current development · 8.3.3
+
+Use `integration/enclosure-alpha8` based on technical snapshot `c4f336d`.
+The [8.3.2-G decision](project-context.md#enclosure-comparison-decision--832-g)
+keeps the existing models. Review [Passive Radiator](../user-guide/enclosure.md#tune-passive-radiators)
+in Simulation and Analysis. Check one card, Quantity, shared trim, target
+and negative mass, balanced proposal, travel limits, filtered drive and
+both legacy repair paths with Cancel and Undo. Retain originals when
+saving new loss settings. Automated native checks are separate from
+owner acceptance. No subsequent phase or publication is authorized.
+
 ## Maintenance follow-up
 
 The Windows evidence job is read-only. Keep the six-job publication gate.
@@ -49,21 +60,20 @@ the tag, release and public hashes using the [release procedure](../development/
 Keep passive radiator acoustics and crossover merging separate. Do not
 start another phase without authorization.
 
-Use the Alpha 7 integration branch for manual review. The owner
+For historical Alpha 7 checks use its release revision. The owner
 [rejected Auto Complete](development-status.md#alpha-7-development-checkpoint--crossover)
 after manual evaluation. Keep [Smart-Guides](../user-guide/schematic-editor.md#smart-guides)
 for alignment. Review manual wiring, intermediate contacts, Undo and
 lower-left interaction feedback with guides enabled and disabled.
 
 The owner provisionally accepted [V6.5](../user-guide/enclosure.md).
-Phase 8.3.2-C is complete. Review 8.3.2-D on a native desktop before
-8.3.3. Start with Maximally Flat, scroll Target Fb, then Physical length,
+Phase 8.3.2-C is complete. Review 8.3.2-D on a native desktop. Start with Maximally Flat, scroll Target Fb, then Physical length,
 alternate edits, change diameter and verify Actual Fb after reopening.
 Compare the automatic bore with the available installation space. Check
 0.5 Ω versus zero and enable the 390 µF capacitor. Verify orange and blue
 limit dashes at normal levels and the priority of Xmech above both limits.
 Keep the six original AJHorn projects unchanged. Local comparisons with
-the prior solver cover their stored data only. The external check is open.
+the prior solver cover their stored data only. See the review decision above.
 As a regression check for 8.3.2-C, verify [source matching](../user-guide/driver-library.md#copy-and-transfer)
 after reopening and after duplication. Check empty recess, switching
 volume definitions, folded loss controls and retained panel overrides.
@@ -74,7 +84,7 @@ Check the [new starting points](../user-guide/enclosure.md#choose-an-enclosure),
 type overrides before completing T/S inputs and the 1 + 2 Analysis reset.
 Compare the original three pairs with the separate 8.3.2-A projects.
 Test the vent fit, manual length, GHP and BRHP toggles, retained ESR,
-Undo and reopened copies. Do not start 8.3.3 before review.
+Undo and reopened copies.
 Check the new Butterworth preview, change volume directly and undo.
 Confirm the dependent dimension and Fixed Volume behavior of legacy designs.
 Compare [Bass Reflex](../science/bass-reflex.md) against the sealed control.
@@ -96,7 +106,7 @@ Review the achieved deviations before adoption and undo each design.
 In Cabinet Designer test linked net volume for every axis, deliberate
 transfer, rejection of impossible fits and Undo. Check P-32 through P-35
 with one and two radiators. Compare the independent Analysis layout with
-the two stacked diagrams on the other pages. Passive Radiator retains tuning only.
+the two stacked diagrams on the other pages.
 Keep the [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
 and its cabinet positioning guides outside Alpha 7.
 
@@ -115,7 +125,6 @@ hybrid without changing pure series or parallel intent. Preserve the
 
 The maintainer accepted the whole-library import dialog fix for Alpha 7.
 The acceptance platform was unspecified. No separate Alpha 6 patch is planned.
-Do not start 8.3.3 without a separate request.
 Check [role filtering](enclosure.md#assignment-rules) and inactive overrides.
 Retain older originals before saving [schema 7](../development/project-format.md#schema-7).
 Keep the application version unchanged and work separate from Alpha 6.

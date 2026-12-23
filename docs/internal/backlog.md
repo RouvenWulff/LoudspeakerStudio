@@ -26,11 +26,17 @@ Check the straight-port screen against measurements and actual cabinet
 clearance. Count common resistance, ESR and capacitance only once in
 future Crossover integration.
 
-Before 8.3.3 review [Closed Box](../science/closed-box.md) and
-[Bass Reflex](../science/bass-reflex.md) together. Keep the roughly 11 Ω
+Review [passive radiator](../science/passive-radiator.md) measurements
+including pressure, per-unit displacement, leakage, absorption, suspension
+creep and actual trim limits. Check both kinds of legacy repair and Undo.
+Keep [Kiano](https://www.roul-diy.de/kiano/) with Reckhorn W-132 and
+the D.A.U. rule for future comparison only.
+
+Retain the [Closed Box](../science/closed-box.md) and
+[Bass Reflex](../science/bass-reflex.md) controls. Keep the roughly 11 Ω
 10–100 Hz RMS errors against digitized Scan-Speak traces, resonance
 differences, inconsistent catalogue parameters, missing physical cabinet
-measurements and missing AJHorn comparison open. No empirical corrections
+measurements and external transferability open. The AJHorn review is closed. No empirical corrections
 without controlled evidence. Manual review includes
 cross-page consistency and unchanged measured impedances. Retain the
 [separate measurement and alignment backlog](roadmap.md#free-air-impedance-measurement).

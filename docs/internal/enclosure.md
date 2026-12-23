@@ -6,8 +6,8 @@ combines three projections. Phase 8.2.6 added balanced nominal wiring, partial d
 and shared chart controls. Phase 8.2.5 introduced the V4 workspace, [Quick Entry](../science/quick-entry.md)
 and shared access to [port and radiator tuning](../science/enclosure-tuning.md).
 [Closed Box](../science/closed-box.md) provides the initial response model.
-[Bass Reflex](../science/bass-reflex.md) shares this motor. Passive radiator
-response and internal mode analysis remain future work under
+[Bass Reflex](../science/bass-reflex.md) shares this motor. [Passive Radiator](../science/passive-radiator.md)
+adds a pressure-coupled mechanical load. Internal mode analysis remains future work under
 the [agreed sequence](roadmap.md#enclosure-after-publication).
 The current application supports [manual driver parameters](../development/architecture.md#manual-thiele-small-data)
 and measurement-based crossover design. No cabinet model is required for
@@ -92,7 +92,11 @@ undoable assignment. Reuse matching instances and clear displacement
 overrides only on changed models. Keep mixed legacy rows individually
 visible until the user removes or explicitly replaces them. Do not
 derive a single load for mixed records or unspecified wiring.
-Preserve separate radiator identities, mass and inactive state.
+Use a single radiator model, quantity and shared trim per unit in each
+volume. Preserve placement identities, local displacement and inactive
+state. Group cards by project model. Preserve unequal legacy assignments
+until the owner removes units or explicitly confirms replacement.
+Disable common tuning and curves while these differences remain.
 
 All three pages offer project, library and Quick Entry assignment.
 Simulation also offers project-only import and explicit Save to Library.

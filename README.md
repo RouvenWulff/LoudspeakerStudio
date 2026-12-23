@@ -46,7 +46,9 @@ Use **Help → Check for Updates…** to check GitHub manually.
   Keep drivers, measurements and crossover versions in a single `.lss` project.
 - Create [enclosure designs](docs/user-guide/enclosure.md), estimate cabinet
   dimensions and simulate Closed Box and Bass Reflex with optional series
-  resistance and capacitance. Passive radiators support mechanical tuning only.
+  resistance and capacitance. This development branch also simulates
+  [Passive Radiator](docs/user-guide/enclosure.md#tune-passive-radiators)
+  systems with a shared trim mass per unit. Windows Alpha 7 offers tuning only.
   Crossover continues to use measured driver data. Save a separate copy for
   Alpha 6 before adding enclosure designs.
 - Align terminals with [Smart-Guides](docs/user-guide/schematic-editor.md#smart-guides).

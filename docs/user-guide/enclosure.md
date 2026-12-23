@@ -40,8 +40,10 @@ Impedance is below it on the left and Cone Excursion on the right.
 Choose Group Delay from a title, or Port Velocity for Bass Reflex.
 Select **2 × 2** for a fourth simultaneous quantity.
 Your diagram choices are remembered separately for each enclosure type.
-Closed Box and Bass Reflex have live curves. Passive Radiator still shows
-tuning only. Internal resonance analysis remains pending.
+Passive Radiator adds **Passive Radiator Excursion** as the fourth
+default view in 2 × 2. Select it from a chart title in any arrangement.
+The passive response is available in development after Alpha 7.
+Internal resonance analysis remains pending.
 
 ### Read the curves
 
@@ -50,7 +52,7 @@ start disabled. Each switch applies across all three Enclosure pages
 on this computer. It leaves project data, undo history and the calculation
 unchanged. The points identify the calculated rising crossings of the
 complete response, including an enabled series capacitor. Hide **Total**
-in Bass Reflex to hide its points temporarily. A missing crossing has no
+in Bass Reflex or Passive Radiator to hide its points temporarily. A missing crossing has no
 marker. A resolved value beyond the plotted range can read **Outside view**.
 
 Short orange dashes mark Xmax and the port speed guide. Long blue
@@ -221,12 +223,22 @@ Project drivers remain available. Choosing a replacement requires confirmation. 
 and local overrides for replaced drivers are cleared. Cancel keeps the
 original assignments and creates no copy.
 
-Add passive radiators individually or increase the quantity of an assigned
-model to copy its last instance. Reducing the quantity asks for confirmation
-before removing the last instances with their local settings. The heading counts
-the installed units. Each row shows available details such as diameter
-and displacement. Each instance retains its own override and added mass. Switching enclosure type keeps inactive settings and excludes
-inactive radiators from the balance. The pencil opens shared project data.
+Select one passive radiator model per volume. **Quantity** changes
+the number of identical units. They share a card and a trim value in
+grams per unit. Reducing quantity asks before dropping trailing units.
+Individual displacement overrides remain available in Dimensions.
+The pencil opens shared project data. The bin unassigns the group.
+Replacing a model asks for confirmation, retains quantity, clears the
+target, resets trim to zero and clears displacement overrides on replaced
+units. The original project drivers remain available. Switching principle
+retains inactive radiator settings and excludes them from the balance.
+
+Earlier designs can hold different radiator models or masses. Opening,
+copying and saving keeps those assignments intact. The response and
+common controls wait for repair. Hover over the legacy card for instance
+numbers and trim values. Remove the indicated instance or select one model
+from Project and confirm replacement of the group. Use **Undo** to recover
+the exact former values. Save a copy before repairing an original.
 Only electrically driven chassis are eligible for Crossover.
 
 ### Quick Entry
@@ -452,21 +464,40 @@ with care for long ducts or narrow slots.
 
 ## Tune passive radiators
 
-Select **Passive Radiator** and assign the diaphragms on any page.
-Use **Fixed added mass** to enter grams on each numbered
-instance. Individually assigned units start with
-zero extra weight. Clearing a mass makes it unknown. **Mms** comes from
-the project driver. **Total** includes that instance’s extra weight.
-Hover over the mechanical details for free-air Fs, Qms and Rms.
+Select **Passive Radiator**, assign a model and set the available net
+volume. **Added mass each** sets **Fixed added mass** for every unit.
+Enter zero for an unweighted diaphragm. Clearing the field leaves the
+mass unknown. **Total** includes the original moving mass and trim of
+one unit. Hover over the mechanical details for the free resonances
+before and after loading, mechanical Q, derived values and data checks.
 
-**Target tuning frequency** calculates equal additional mass per unit for
-identical, equally loaded radiators. Different models or individual loads
-keep manual control and may have several coupled frequencies. Set equal
-loads on matching units to enable the common target. If the target needs
-negative mass, lower it or review the enclosure design. Enter missing Mms,
-Sd or Cms in Project Drivers. Check the physical trim and excursion limits
-independently. Fb describes the radiator and air spring with active
-diaphragms held still. See the [model limitations](../science/enclosure-tuning.md).
+Edit **Target Fb** to solve for the grams to add to **each** radiator.
+A negative requirement means the chosen target is too high. Lower it
+or reconsider the design. Editing mass switches back to fixed loading.
+Quantity or volume changes keep the independent input. Fb describes
+ideal tuning with the active cones held still. Hover over **Signal** for
+the observed impedance peaks, minimum input impedance frequency and
+local minima of active travel. These frequencies need not coincide.
+
+With sufficient data the tuning menu offers **Balanced** and the proposed
+mass. Select it to apply. After manual edits choose **Find balanced mass**
+to calculate a fresh proposal, then select the displayed value to apply.
+The estimate uses the current volume, drive and travel limits. Check
+actual trim hardware, available clearance and excursion. It cannot certify
+safe loading or guarantee a flat response.
+
+**Advanced Loss Parameters** accepts leakage Ql and absorption Qa
+at ideal Fb. Blank means that loss path is disabled. Missing mechanical
+damping gives a labelled lossless reference and no balanced proposal.
+Source voltage, resistance and any series capacitor with ESR act on
+the entire active array.
+
+Frequency Response shows both groups and their phase-correct total.
+Each excursion plot shows one diaphragm's peak travel. At an ideal
+cancellation the total level and delay have no finite reading. Cutoffs
+use the last rising crossing above the loaded free resonance in the
+calculation band, avoiding a separate low-frequency lobe. See the
+[model and its limits](../science/passive-radiator.md).
 
 Arrow keys and the focused wheel step lengths and bore dimensions by
 1 mm, count by one, wall and correction by 0.1 mm, mass by 0.1 g and
@@ -479,5 +510,6 @@ selection. Drawing view and entry convention are display choices.
 
 Projects with variants require [format 7](../development/project-format.md#schema-7).
 Alpha 6 and earlier cannot read them. Choose **Save As…** to keep an older
-original. Earlier development readers may reject new volume, tuning
+original. Alpha 7 may reject files with new passive loss fields.
+Earlier development readers may reject new volume, tuning
 or balanced wiring records. Removing every variant restores the ordinary project format rules.
