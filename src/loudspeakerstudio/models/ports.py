@@ -50,16 +50,29 @@ class Port:
     length_m: float | None = None
     correction_m: float | None = None
     target_hz: float | None = None
+    # Alignment assumptions at the lossless geometric Fb. Empty Q disables a path.
+    ql: float | None = 7.0
+    qa: float | None = None
+    qp: float | None = None
+    velocity_limit: float = 17.0
+    whole_mm: bool = False
+    auto_size: bool = False
 
     def __post_init__(self) -> None:
         if (
-            not isinstance(self.shape, Shape)
+            type(self.whole_mm) is not bool
+            or type(self.auto_size) is not bool
+            or not isinstance(self.shape, Shape)
             or not isinstance(self.ends, Ends)
             or not isinstance(self.mode, TuningMode)
         ):
             raise ValueError("Unknown port setting.")
         if type(self.count) is not int or not 1 <= self.count <= 1_000_000:
             raise ValueError("Enter a positive whole port count up to 1,000,000.")
+        if self.velocity_limit is None:
+            raise ValueError("Enter a positive port velocity limit.")
+        for value in (self.ql, self.qa, self.qp, self.velocity_limit):
+            quantity(value)
         for field in fields(self):
             if field.name.endswith(("_m", "_hz")):
                 quantity(
@@ -81,6 +94,7 @@ class PortResult:
     error: str = ""
     impossible: bool = False
     warnings: tuple[str, ...] = ()
+    fits: bool = True
 
 
 def port_result(
@@ -89,6 +103,29 @@ def port_result(
     """Use either final air volume or the balance before deducting the duct."""
     with localcontext(prec=50):
         return _solve(port, cabinet, volume_m3, direct)
+
+
+def _fabricate(
+    p: Port, cabinet: Cabinet, v: Decimal, direct: bool, length: Decimal
+) -> PortResult:
+    """Compare actual forward solutions, including each candidate's displacement."""
+    mm = length * 1000
+    lower = int(mm)
+    candidates = []
+    for n in (lower, lower + 1) if mm != lower else (lower,):
+        if not n:
+            continue
+        fixed = replace(p, mode=TuningMode.FIXED, length_m=n / 1000)
+        actual = _solve(fixed, cabinet, v, direct)
+        if actual.fb_hz and (direct or actual.fits):
+            candidates.append(actual)
+    if not candidates:
+        return PortResult(
+            error="No adjacent whole-mm length fits the cabinet.",
+            impossible=True,
+            fits=False,
+        )
+    return min(candidates, key=lambda x: abs((x.fb_hz or 0) - (p.target_hz or 0)))
 
 
 def _solve(p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool) -> PortResult:
@@ -165,6 +202,8 @@ def _solve(p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool) -> PortRe
                 impossible=True,
                 error="Required length outside the supported range.",
             )
+        if p.whole_mm:
+            return _fabricate(p, cabinet, v, direct, length)
     else:
         if p.length_m is None:
             return replace(result, error="Enter the physical port length.")
@@ -177,6 +216,7 @@ def _solve(p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool) -> PortRe
         notes.append("Shorter than the front panel. Check mounting.")
     clear = cabinet.geometry().clear
     if clear and inside is not None and inside >= exact(clear.depth):
+        result = replace(result, fits=False)
         notes.append("Straight port reaches the rear wall.")
     if (
         clear
@@ -188,6 +228,7 @@ def _solve(p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool) -> PortRe
             or outer_total > exact(clear.width) * exact(clear.height)
         )
     ):
+        result = replace(result, fits=False)
         notes.append("Check port footprint against the clear front area.")
     if length < min(w, h) and p.ends != Ends.MANUAL:
         notes.append("Short duct. Separate end corrections may be inaccurate.")

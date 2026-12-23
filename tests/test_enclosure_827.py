@@ -36,13 +36,13 @@ def test_design_ports_and_history(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     t = e.tuning
     s = w.session
     s.edit_enclosure(Enclosures().add_variant().set_cabinet(BOX), "Box")
-    assert not e.port_section.isVisible()
+    assert not t.isVisible()
     e.principle.setCurrentIndex(1)
-    assert e.port_section.isVisible() and not t.isVisible()
-    e.port_section.click()
+    assert t.isVisible()
     e.inputs.displacement.click()
     assert not t.mode.isVisible() and t.shape.isVisible()
     assert e.inputs.port_volume.isVisible() and e.inputs.port_volume.text() == "—"
@@ -54,8 +54,8 @@ def test_design_ports_and_history(qtbot: QtBot, tmp_path: Path) -> None:
         e.inputs.port_volume.text() == "0.45"
         and "geometry" in e.inputs.port_volume.toolTip()
     )
-    assert e.view.values[2].text() == "0.45 L" and e.view.values[-1].text() == "34.55 L"
-    assert "34.6788" in e.brief.text()
+    assert e.view.values[2].text() == "0.45 L" and e.view.values[-1].text() == "34.5 L"
+    assert "34.68 Hz" in e.view.values[4].text()
     enter(t.inputs["count"], "1.2")
     assert e.designs.chamber == c and t.message.isVisible()
     enter(t.inputs["count"], "2")
@@ -65,18 +65,18 @@ def test_design_ports_and_history(qtbot: QtBot, tmp_path: Path) -> None:
     occupied = 2 * pi * 32**2 * 141 / 1e9
     assert float(b.net or 0) == pytest.approx(0.035 - occupied, abs=1e-14)
     assert e.inputs.port_volume.text() == "0.91"
-    e.tabs.setCurrentIndex(1)
-    assert not e.port_section.isVisible() and t.mode.isVisible()
+    e.tabs.setCurrentIndex(0)
+    assert not e.view.isVisible() and not t.mode.isVisible()
     assert t.inputs["count"].text() == "2" and t.readout.cells[-1][1].text() == "0.91 L"
     enter(t.inputs["length_m"], "180")
-    e.tabs.setCurrentIndex(0)
+    e.tabs.setCurrentIndex(1)
     assert t.inputs["length_m"].text() == "180"
     s.undo()
     assert e.designs.chamber == c
     s.redo()
     assert t.inputs["length_m"].text() == "180"
     t.shape.setCurrentIndex(1)
-    assert e.inputs.port_volume.text() == "—" and e.view.values[-1].text() == "35.00 L"
+    assert e.inputs.port_volume.text() == "—" and e.view.values[-1].text() == "35.0 L"
     enter(t.inputs["width_m"], "45")
     enter(t.inputs["height_m"], "40")
     enter(t.inputs["length_m"], "160")
@@ -100,8 +100,9 @@ def test_design_ports_and_history(qtbot: QtBot, tmp_path: Path) -> None:
     modified = e.designs
     for index in (0, 2):
         e.principle.setCurrentIndex(index)
-        assert not e.port_section.isVisible() and not e.inputs.port_volume.isVisible()
-        assert not t.isVisible()
+        assert not e.inputs.port_volume.isVisible()
+        assert t.isVisible() == (index == 2)
+        assert not t.shape.isVisible() if index == 0 else "diameter_m" not in t.inputs
     e.principle.setCurrentIndex(1)
     assert e.designs == modified
     s.save(tmp_path / "ports.lss")
@@ -117,56 +118,54 @@ def test_design_target_length(qtbot: QtBot, tmp_path: Path) -> None:
     w.enclosure_button.click()
     s = w.session
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     t = e.tuning
     d = Enclosures().add_variant().configure(Principle.REFLEX).set_cabinet(BOX)
     assert d.chamber
     s.edit_enclosure(d.set_tuning(replace(d.chamber, port=ROUND)), "Duct")
-    e.tabs.setCurrentIndex(1)
-    t.mode.setCurrentIndex(1)
-    enter(t.inputs["target_hz"], "38")
     e.tabs.setCurrentIndex(0)
-    e.port_section.click()
-    assert (
-        not t.mode.isVisible()
-        and "target_hz" not in t.inputs
-        and "length_m" not in t.inputs
-    )
-    length = t.calculated_length
-    assert isinstance(length, QLabel) and length.text() == "125.517"
-    assert "target tuning frequency" in length.toolTip()
+    enter(t.inputs["target_hz"], "38")
+    e.tabs.setCurrentIndex(1)
+    assert not t.mode.isVisible() and "target_hz" in t.inputs and "length_m" in t.inputs
+    length = t.inputs["length_m"]
+    assert length.text() == "126" and not length.isReadOnly()
     original = e.designs
     enter(t.inputs["diameter_m"], "65")
-    assert length.text() not in ("—", "125.517")
+    assert length.text() not in ("—", "126")
     c = e.designs.chamber
     assert c and c.port.mode == TuningMode.TARGET and c.port.target_hz == 38
     assert original.chamber and c.port.length_m == original.chamber.port.length_m
     r = resolve_port(c, s.project)
-    assert r.fb_hz == 38 and r.net_m3 == effective_volume(c, s.project).net_m3
-    assert float(length.text()) == pytest.approx(
-        float(r.physical_m or 0) * 1000, abs=0.00051
+    assert (
+        r.fb_hz
+        and r.fb_hz != 38
+        and t.readout.cells[2][1].text() == f"{r.fb_hz:.2f} Hz"
+        and r.net_m3 == effective_volume(c, s.project).net_m3
     )
+    assert length.text() == str(round(float(r.physical_m or 0) * 1000))
     enter(t.inputs["diameter_m"], "500")
-    assert length.text() == "—" and t.message.text() and t.message.isVisible()
+    assert length.text() == "" and t.message.text() and t.message.isVisible()
     assert e.designs.chamber and e.designs.chamber.port.target_hz == 38
     s.undo()
     assert e.designs.chamber == c
-    e.tabs.setCurrentIndex(1)
+    e.tabs.setCurrentIndex(0)
     assert (
-        t.inputs["target_hz"].text() == "38" and t.inputs["diameter_m"].text() == "65"
+        t.inputs["target_hz"].text() == "38.00"
+        and t.inputs["diameter_m"].text() == "65"
     )
     e.inputs.volume_mode.setCurrentIndex(1)
     manual = Decimal(".035123456789123456789123456789")
     s.edit_enclosure(
         e.designs.set_volume(VolumeDefinition(VolumeMode.NET, manual)), "Manual"
     )
-    e.tabs.setCurrentIndex(0)
+    e.tabs.setCurrentIndex(1)
     assert not e.inputs.port_row.isVisible() and t.isVisible()
     enter(t.inputs["wall_m"], "3")
     assert (
         e.designs.chamber
         and resolve_port(e.designs.chamber, s.project).net_m3 == manual
     )
-    assert e.net_value.text() == "35.12 L"
+    assert e.manual_view.target.text() == "Target 35.1 L"
     assert e.designs.chamber.port.target_hz == 38
 
 
@@ -175,6 +174,7 @@ def test_radiator_controls(qtbot: QtBot, tmp_path: Path) -> None:
     w.enclosure_button.click()
     s = w.session
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     uid = s.add_from_library(
         DriverDefinition(
             classification="Passive Radiator",
@@ -195,16 +195,16 @@ def test_radiator_controls(qtbot: QtBot, tmp_path: Path) -> None:
     first, second = d.chamber.instances
     s.edit_enclosure(d.override(second.id, 0.00014), "Radiators")
     assert "(2)" in e.radiators.title.text() and e.view.values[2].text() == "0.14 L"
-    assert not e.tuning.isVisible() and not e.port_section.isVisible()
-    e.tabs.setCurrentIndex(1)
+    assert e.tuning.isVisible() and e.radiators.isVisible()
+    e.tabs.setCurrentIndex(0)
     enter(e.tuning.inputs[first.id], "12.5")
     enter(e.tuning.inputs[second.id], "12.5")
     e.tuning.mode.setCurrentIndex(1)
     enter(e.tuning.inputs["radiator_target_hz"], "28")
     before = e.designs
-    e.tabs.setCurrentIndex(0)
-    assert not e.tuning.isVisible() and e.inputs.inputs[second.id].text() == "0.14"
     e.tabs.setCurrentIndex(1)
+    assert e.tuning.isVisible() and e.inputs.inputs[second.id].text() == "0.14"
+    e.tabs.setCurrentIndex(0)
     assert e.designs == before and all(
         "each" in line.text() for line in e.tuning.mass_lines.values()
     )
@@ -213,18 +213,18 @@ def test_radiator_controls(qtbot: QtBot, tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("m3", "result"),
     [
-        (".043549608", "43.55 L"),
-        (".041799608", "41.80 L"),
-        (".00014", "0.14 L"),
-        (".05", "50.00 L"),
-        (".000000002", "0.00 L"),
-        (".012344999999999999999999999999999999", "12.34 L"),
+        (".043549608", "43.5 L"),
+        (".041799608", "41.8 L"),
+        (".00014", "0.1 L"),
+        (".05", "50.0 L"),
+        (".000000002", "2.00e-6 L"),
+        (".012344999999999999999999999999999999", "12.3 L"),
     ],
 )
 def test_volume_format(m3: str, result: str) -> None:
     assert litres(Decimal(m3)) == result
-    with localcontext(prec=64):
-        assert Decimal(litres(Decimal(m3), full=True).split()[0]) / 1000 == Decimal(m3)
+    with localcontext(prec=12):
+        assert Decimal(litres(Decimal(m3), full=True).split()[0]) / 1000 == +Decimal(m3)
 
 
 def test_precision_survives_focus_history_and_reload(
@@ -234,6 +234,7 @@ def test_precision_survives_focus_history_and_reload(
     w.enclosure_button.click()
     s = w.session
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     uid = s.add_driver()
     value = Decimal(".04354960812345678901234567890123456789")
     d = (
@@ -250,24 +251,24 @@ def test_precision_survives_focus_history_and_reload(
     s.edit_enclosure(d, "Precise")
     f = e.inputs.inputs["net_volume"]
     assert (
-        e.net_value.text() == "43.55 L"
-        and e.net_value.toolTip() == "43.54960812345678901234567890123456789 L"
+        e.manual_view.target.text() == "Target 43.5 L"
+        and e.manual_view.target.toolTip() == "43.5496081235 L"
     )
     for _ in range(5):
         e.inputs.volume_mode.setCurrentIndex(0)
         e.inputs.displacement.setChecked(True)
         assert (
             e.inputs.inputs[key].text() == "0.14"
-            and e.inputs.inputs["bracing"].text() == "0.00"
+            and e.inputs.inputs["bracing"].text() == "1.23e-6"
         )
         for field in (e.inputs.inputs[key], e.inputs.inputs["bracing"]):
             field.setFocus()
-            e.variant.box.setFocus()
-        e.tabs.setCurrentIndex(1)
-        e.inputs.volume_mode.setCurrentIndex(1)
+            e.design_box.setFocus()
         e.tabs.setCurrentIndex(0)
+        e.inputs.volume_mode.setCurrentIndex(1)
+        e.tabs.setCurrentIndex(1)
         f.setFocus()
-        e.variant.box.setFocus()
+        e.design_box.setFocus()
         assert e.designs == d
     path = tmp_path / "exact.lss"
     s.save(path)
@@ -287,7 +288,7 @@ def test_quick_entry_displacement(qtbot: QtBot) -> None:
     field.setFocus()
     QTest.keyClicks(field, "0,00123")
     dialog.fields["model"].setFocus()
-    assert field.text() == "0.00"
+    assert field.text() == "1.23e-3"
     dialog.fields["model"].setText("Second edit")
     assert dialog.definition.specifications.displacement_m3 == 0.00000123
     field.setFocus()
@@ -301,7 +302,10 @@ def test_three_views(qtbot: QtBot, tmp_path: Path, size: tuple[int, int]) -> Non
     w.resize(*size)
     w.enclosure_button.click()
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     e.create_button.click()
+    e.closed.mode.setCurrentIndex(0)
+    e.inputs.volume_mode.setCurrentIndex(0)
     v = e.view
     assert [v.views.itemText(i) for i in range(4)] == [
         "Combined",
@@ -389,6 +393,7 @@ def test_dimension_links(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     w.session.edit_enclosure(Enclosures().add_variant().set_cabinet(REFERENCE), "Box")
     for index in (0, 1, 2, 3, 0):
         e.view.views.setCurrentIndex(index)
@@ -424,8 +429,9 @@ def test_narrow_drawing_keeps_selector(qtbot: QtBot, tmp_path: Path) -> None:
     w.resize(820, 600)
     w.enclosure_button.click()
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     w.session.edit_enclosure(Enclosures().add_variant().set_cabinet(REFERENCE), "Box")
-    e.panes.moveSplitter(534, 1)
+    e.panes.moveSplitter(340, 2)
     view = e.view
     bar = view.drawing_scroll.horizontalScrollBar()
     qtbot.waitUntil(lambda: bar.maximum() > 0)
@@ -437,5 +443,6 @@ def test_narrow_drawing_keeps_selector(qtbot: QtBot, tmp_path: Path) -> None:
     qtbot.waitUntil(lambda: bar.maximum() == 0)
     assert view.drawing.view == 2
     view.views.setCurrentIndex(0)
-    e.panes.moveSplitter(296, 1)
+    w.resize(1440, 900)
+    e.panes.moveSplitter(320, 2)
     qtbot.waitUntil(lambda: bar.maximum() == 0)

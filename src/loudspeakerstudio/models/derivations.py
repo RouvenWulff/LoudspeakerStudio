@@ -7,6 +7,15 @@ from math import isclose, isfinite, tau
 from .drivers import ThieleSmallParameters
 
 
+def interval(value: float, exponent: int = 0) -> tuple[float, float]:
+    """Half a unit of the last retained decimal place in the entry unit."""
+    number = Decimal(str(value)).scaleb(-exponent).normalize()
+    digit = number.as_tuple().exponent
+    assert isinstance(digit, int)
+    radius = float(Decimal("0.5").scaleb(min(0, digit) + exponent))
+    return max(value / 2, value - radius), value + radius
+
+
 @dataclass(frozen=True)
 class Suggestions:
     derived: dict[str, float]
@@ -23,12 +32,21 @@ def suggestions(parameters: ThieleSmallParameters | None) -> Suggestions:
     conflicts: set[str] = set()
     proposed: dict[str, float] = {}
 
+    def rounded_total(candidate: float) -> bool:
+        # Keep the one-pass proposal checks strict for inferred Q values.
+        if not all(k in raw for k in ("qms", "qes", "qts")):
+            return False
+        lo, hi = interval(float(raw["qts"]))
+        return lo <= candidate <= hi
+
     def offer(key: str, value: Decimal) -> None:
         candidate = float(value)
         if not isfinite(candidate) or candidate <= 0:
             conflicts.add(key)
             return
         if key in raw:
+            if key == "qts" and rounded_total(candidate):
+                return
             if not isclose(float(raw[key]), candidate, rel_tol=1e-12):
                 conflicts.add(key)
         elif key in proposed and not isclose(proposed[key], candidate, rel_tol=1e-12):
@@ -99,7 +117,10 @@ def suggestions(parameters: ThieleSmallParameters | None) -> Suggestions:
         electrical_q = raw.get("qes") or proposed.get("qes")
         if qt and mechanical and electrical_q:
             a, b = Decimal(str(mechanical)), Decimal(str(electrical_q))
-            if not isclose(float(qt), float(a * b / (a + b)), rel_tol=1e-12):
+            total = float(a * b / (a + b))
+            if not rounded_total(total) and not isclose(
+                float(qt), total, rel_tol=1e-12
+            ):
                 conflicts.add("qts")
     return Suggestions(
         {k: v for k, v in proposed.items() if k not in conflicts}, frozenset(conflicts)

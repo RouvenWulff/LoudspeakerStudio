@@ -1,5 +1,6 @@
 """Mouse-transparent annotations in logical pixels, outside the plot layout."""
 
+from dataclasses import dataclass
 from math import isfinite, isnan, log10
 from typing import TYPE_CHECKING
 
@@ -65,6 +66,8 @@ def _free_label(
     height: int,
     marker: QPointF | None,
     right: bool,
+    *,
+    guide: bool = False,
 ) -> QRectF:
     """Search clear rows near the marker or the preferred upper corner."""
     area = bounds.toRect()
@@ -75,11 +78,17 @@ def _free_label(
     y = 0
     if marker is not None:
         x = max(0, min(xmax, round(marker.x() - area.left() - width / 2)))
-        y = max(0, min(ymax, round(marker.y() - area.top() - height - 12)))
+        y = max(
+            0, min(ymax, round(marker.y() - area.top() - height - (7 if guide else 12)))
+        )
     region = mask[area.top() : area.bottom() + 1, area.left() : area.right() + 1]
     # A clear preferred rectangle is the unique zero-cost placement.
     if not region[y : y + height, x : x + width].any():
         return QRectF(area.left() + x, area.top() + y, width, height)
+    if guide and marker is not None:
+        below = round(marker.y() - area.top() + 6)
+        if below <= ymax and not region[below : below + height, x : x + width].any():
+            return QRectF(area.left() + x, area.top() + below, width, height)
     # One cumulative count per column makes each candidate row independent
     # of the number of samples in the plotted curves.
     rows = np.cumsum(region != 0, axis=0, dtype=np.int32)
@@ -142,6 +151,18 @@ def _place(
     return rect
 
 
+@dataclass(frozen=True)
+class Annotation:
+    """One point, or a horizontal guide when no frequency is specified."""
+
+    text: str
+    hz: float | None
+    value: float | None
+    color: QColor
+    exceeded: bool = False
+    series: str = ""
+
+
 class Overlay(QWidget):
     """Project cached values on each paint so resize cannot displace markers."""
 
@@ -151,6 +172,7 @@ class Overlay(QWidget):
         self.highlight = CurveHighlight(diagram)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.theme = DARK
+        self.annotations: list[Annotation] = []
         self.extrema: list[tuple[str, float, float, QColor]] = []
         self._layout_key: tuple[object, ...] | None = None
         self.labels: list[tuple[str, QRectF, QPointF | None]] = []
@@ -209,7 +231,12 @@ class Overlay(QWidget):
         self.update()
 
     def _layout_labels(
-        self, bounds: QRectF, metrics: QFontMetrics, positions: list[QPointF | None]
+        self,
+        bounds: QRectF,
+        metrics: QFontMetrics,
+        positions: list[QPointF | None],
+        marks: list[Annotation],
+        legend: QRectF,
     ) -> None:
         """Reserve the rendered traces once per plot change, never per mouse move."""
         key = (
@@ -217,6 +244,8 @@ class Overlay(QWidget):
             metrics.height(),
             metrics.horizontalAdvance("0"),
             tuple(positions),
+            legend,
+            tuple(m.text for m in marks),
         )
         if self._layout_key == key:
             return
@@ -228,13 +257,23 @@ class Overlay(QWidget):
         image.fill(0)
         with QPainter(image) as p:
             p.setPen(QPen(Qt.GlobalColor.white, 9))
-            for view in (self.diagram.view, self.diagram.phase_view):
+            if not legend.isEmpty():
+                p.fillRect(legend.adjusted(-4, -4, 4, 4), Qt.GlobalColor.white)
+            views = [self.diagram.view]
+            if self.diagram.phase_overlay:
+                views.append(self.diagram.phase_view)
+            for view in views:
                 for item in view.childGroup.childItems():
                     if not isinstance(item, pg.PlotDataItem) or not item.isVisible():
                         continue
                     if item.opts["pen"] is not None:
                         curve = item.curve
-                        p.drawPath(curve.sceneTransform().map(curve.getPath()))
+                        path = curve.sceneTransform().map(curve.getPath())
+                        # Leave room between closely spaced horizontal limits.
+                        if self.annotations and path.boundingRect().height() == 0:
+                            p.strokePath(path, QPen(Qt.GlobalColor.white, 3))
+                        else:
+                            p.drawPath(path)
                     if item.scatter.isVisible():
                         # Isolated samples and points-only plots have no line.
                         xs, ys = item.getData()
@@ -243,32 +282,80 @@ class Overlay(QWidget):
                         transform = item.sceneTransform()
                         for x, y in zip(xs[visible], ys[visible], strict=True):
                             p.drawPoint(transform.map(QPointF(x, y)))
-            for pos in positions:
-                if pos is not None:
+            for pos, mark in zip(positions, marks, strict=True):
+                if pos is not None and mark.hz is not None:
                     p.drawEllipse(pos, 3, 3)
         mask = np.frombuffer(image.bits(), dtype=np.uint8).reshape(
             image.height(), image.bytesPerLine()
         )
         # If one label consumes the only space for its neighbor, retry
         # with the other one first, then try opposite corners on narrow plots.
-        for order, corners in (((0, 1), False), ((1, 0), False), ((0, 1), True)):
+        orderings = [(tuple(range(len(marks))), False)]
+        if self.extrema:
+            orderings.extend([((1, 0), False), ((0, 1), True)])
+        for order, corners in orderings:
             blocked = mask.copy()
             placed = []
             for index in order:
-                label, hz, value, _ = self.extrema[index]
+                mark = marks[index]
                 pos = positions[index]
-                text = f"{label}: {number(value)} Ω\n{frequency(hz)}"
+                text = mark.text
                 if pos is None:
                     text += "\nOutside view"
                 lines = text.splitlines()
-                width = max(map(metrics.horizontalAdvance, lines)) + 10
+                width = max(map(metrics.horizontalAdvance, lines)) + (
+                    16 if mark.hz is None else 10
+                )
                 height = metrics.height() * len(lines) + 6
                 right = index == 1
                 if corners and pos is not None:
                     right = pos.x() > bounds.center().x()
-                box = _free_label(
-                    blocked, bounds, width, height, None if corners else pos, right
-                )
+                anchor = None if corners else pos
+                if self.annotations and pos is not None and mark.hz is not None:
+                    # Spread nearby roots on either side of the response knee.
+                    side = 1 if index == 0 else -1
+                    anchor = pos + QPointF(
+                        side * (width / 2 + 12), height + 24 if index == 2 else 0
+                    )
+                box = QRectF()
+                if self.annotations and anchor is not None:
+                    # Search locally before scanning a potentially maximized plot.
+                    nearby = bounds.intersected(
+                        QRectF(
+                            anchor.x() - width * 1.5,
+                            anchor.y() - 3 * height,
+                            width * 3,
+                            5 * height,
+                        )
+                    )
+                    box = _free_label(
+                        blocked,
+                        nearby,
+                        width,
+                        height,
+                        anchor,
+                        right,
+                        guide=mark.hz is None,
+                    )
+                if box.isEmpty():
+                    box = _free_label(
+                        blocked,
+                        bounds,
+                        width,
+                        height,
+                        anchor,
+                        right,
+                        guide=mark.hz is None,
+                    )
+                if box.isEmpty() and mark.exceeded and " · " in text:
+                    text = text.replace(" · ", "\n")
+                    lines = text.splitlines()
+                    width = max(map(metrics.horizontalAdvance, lines)) + 16
+                    height = metrics.height() * len(lines) + 6
+                    box = _free_label(
+                        blocked, bounds, width, height, anchor, right, guide=True
+                    )
+
                 if not box.isEmpty():
                     reserved = (
                         box.adjusted(-3, -3, 3, 3).toRect().intersected(image.rect())
@@ -285,7 +372,12 @@ class Overlay(QWidget):
                 break
 
     def paintEvent(self, event: QPaintEvent) -> None:
-        if not self.extrema and self.hz is None and self.highlight.current is None:
+        if (
+            not self.annotations
+            and not self.extrema
+            and self.hz is None
+            and self.highlight.current is None
+        ):
             return
         state = self.diagram.state
         left, right = state.log_frequency
@@ -296,7 +388,12 @@ class Overlay(QWidget):
             return
         with QPainter(self) as painter:
             self.highlight.paint(painter)
-            if not self.extrema and self.hz is None and not self.text:
+            if (
+                not self.annotations
+                and not self.extrema
+                and self.hz is None
+                and not self.text
+            ):
                 return
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             font = QFont(self.font())
@@ -334,18 +431,52 @@ class Overlay(QWidget):
                     painter.drawLine(start, end)
                 if self.dot:
                     cursor_dot = self.point(x, self.dot[0])
-            positions = []
-            for label, hz, value, color in self.extrema:
+            marks = self.annotations or [
+                Annotation(
+                    f"{label}: {number(value)} Ω\n{frequency(hz)}", hz, value, color
+                )
+                for label, hz, value, color in self.extrema
+            ]
+            legend = QRectF()
+            key = getattr(self.diagram, "plot_legend", None)
+            if self.annotations and key is not None and key.isVisible():
+                legend = QRectF(key.geometry().translated(-self.pos()))
+                occupied.append(legend)
+            if self.annotations and self.highlight.layers:
+                # The highest priority warning is first. Paint its stroke last.
+                for mark in reversed(marks):
+                    if mark.exceeded and mark.value is not None:
+                        item = self.highlight.layers[0][0]
+                        y = self.point(left, mark.value).y()
+                        if item.isVisible() and y > view.top():
+                            painter.save()
+                            clip = QRectF(view)
+                            clip.setBottom(min(y, view.bottom()))
+                            painter.setClipRect(clip)
+                            painter.setPen(QPen(mark.color, 2.1))
+                            painter.setBrush(Qt.BrushStyle.NoBrush)
+                            painter.drawPath(
+                                item.curve.sceneTransform().map(item.curve.getPath())
+                            )
+                            painter.restore()
+            positions: list[QPointF | None] = []
+            for mark in marks:
                 pos = None
-                if self.in_view(hz, value):
-                    pos = self.point(log10(hz), value)
-                    dot(pos, color)
+                if mark.value is None:
+                    positions.append(None)
+                    continue
+                if mark.hz is None:
+                    y = self.point(left, mark.value).y()
+                    if low <= mark.value <= high:
+                        pos = QPointF(bounds.right() - 12, y)
+                elif self.in_view(mark.hz, mark.value):
+                    pos = self.point(log10(mark.hz), mark.value)
+                    dot(pos, mark.color)
                 positions.append(pos)
             if positions:
-                self._layout_labels(bounds, metrics, positions)
-            for (_, rect, pos), (_, _, _, color) in zip(
-                self.labels, self.extrema, strict=True
-            ):
+                self._layout_labels(bounds, metrics, positions, marks, legend)
+            for (_, rect, pos), mark in zip(self.labels, marks, strict=True):
+                color = mark.color
                 if rect.isEmpty():
                     continue
                 if pos is not None:
@@ -358,9 +489,11 @@ class Overlay(QWidget):
                     painter.setPen(QPen(ink, 1))
                     painter.drawLine(pos, end)
                 occupied.append(rect.adjusted(-3, -3, 3, 3))
-            for text, rect, _ in self.labels:
+            for (text, rect, _), mark in zip(self.labels, marks, strict=True):
                 if not rect.isEmpty():
-                    self._draw(painter, text, rect)
+                    self._draw(
+                        painter, text, rect, mark.color if mark.hz is None else None
+                    )
             if cursor_dot is not None and self.dot:
                 dot(cursor_dot, self.dot[1])
             if self.text:

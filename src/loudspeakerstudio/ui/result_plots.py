@@ -62,6 +62,12 @@ class Curve:
         return self.metric, self.angle, self.path
 
     @property
+    def long_dash(self) -> bool:
+        return self.slot == 1 and (
+            self.index or (self.angle is not None and self.angle < 0)
+        )
+
+    @property
     def pen_style(self) -> Qt.PenStyle:
         style = Qt.PenStyle
         if self.slot:

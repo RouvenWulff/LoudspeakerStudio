@@ -3,13 +3,35 @@
 from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from enum import StrEnum
-from math import isfinite
+from math import isfinite, sqrt
 from uuid import UUID, uuid4
 
 from ._identity import validate_id
-from .cabinet import Cabinet, check_quantity
+from ._numeric import finite_scalar
+from .cabinet import AXES, Cabinet, check_quantity
 from .drivers import is_radiator
 from .ports import Port, TuningMode, quantity
+
+
+class ReflexMode(StrEnum):
+    NEW = "new"
+    FLAT = "flat"
+    MANUAL = "manual"
+
+
+@dataclass(frozen=True, slots=True)
+class Capacitor:
+    """One optional series element ahead of the complete driver array."""
+
+    enabled: bool = False
+    farads: float | None = None
+    esr: float = 0.0
+
+    def __post_init__(self) -> None:
+        if type(self.enabled) is not bool or self.esr is None:
+            raise ValueError("Invalid series capacitor.")
+        quantity(self.farads)
+        quantity(self.esr, zero=True)
 
 
 class Principle(StrEnum):
@@ -163,6 +185,43 @@ class Instance:
             raise ValueError("Unknown enclosure role")
 
 
+class Alignment(StrEnum):
+    CRITICAL = "critical"
+    BESSEL = "bessel"
+    BUTTERWORTH = "butterworth"
+    USER = "user"
+
+    @property
+    def qtc(self) -> float | None:
+        return {
+            Alignment.CRITICAL: 0.5,
+            Alignment.BESSEL: 1 / sqrt(3),
+            Alignment.BUTTERWORTH: 1 / sqrt(2),
+            Alignment.USER: None,
+        }[self]
+
+
+@dataclass(frozen=True, slots=True)
+class SealedTuning:
+    target: bool = False
+    alignment: Alignment = Alignment.BUTTERWORTH
+    custom: float | None = None
+    axis: str = "height"
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.target) is not bool
+            or not isinstance(self.alignment, Alignment)
+            or self.axis not in AXES
+        ):
+            raise ValueError("Invalid closed-box tuning.")
+        quantity(self.custom)
+
+    @property
+    def qtc(self) -> float | None:
+        return self.alignment.qtc if self.alignment != Alignment.USER else self.custom
+
+
 @dataclass(frozen=True, slots=True)
 class Chamber:
     name: str
@@ -177,6 +236,45 @@ class Chamber:
     radiator_target_hz: float | None = None
 
     connection: Topology | None = None
+    sealed: SealedTuning = SealedTuning()
+    reflex_mode: ReflexMode = ReflexMode.MANUAL
+    initial: bool = False
+
+    @property
+    def automatic(self) -> bool:
+        return (
+            self.principle == Principle.REFLEX and self.reflex_mode == ReflexMode.FLAT
+        )
+
+    @property
+    def linked(self) -> bool:
+        return self.targeting or self.automatic
+
+    def manual(self) -> "Chamber":
+        if self.automatic:
+            return replace(self, reflex_mode=ReflexMode.MANUAL)
+        if self.targeting:
+            return replace(
+                self, sealed=replace(self.sealed, target=False), initial=False
+            )
+        return replace(self, initial=False)
+
+    def choose(self, principle: Principle) -> "Chamber":
+        if principle == Principle.REFLEX and self.reflex_mode == ReflexMode.NEW:
+            return replace(
+                self,
+                principle=principle,
+                initial=False,
+                reflex_mode=ReflexMode.FLAT,
+                port=Port(
+                    wall_m=0.002, mode=TuningMode.TARGET, whole_mm=True, auto_size=True
+                ),
+            )
+        return replace(self, principle=principle, initial=False)
+
+    @property
+    def targeting(self) -> bool:
+        return self.principle == Principle.CLOSED and self.sealed.target
 
     @property
     def drivers(self) -> tuple[Instance, ...]:
@@ -233,6 +331,14 @@ class Chamber:
             self.connection, (Connection, Balanced)
         ):
             raise ValueError("Unknown driver connection.")
+        if type(self.initial) is not bool or not isinstance(
+            self.reflex_mode, ReflexMode
+        ):
+            raise ValueError("Invalid enclosure initialization.")
+        if self.initial and not self.targeting:
+            raise ValueError("Invalid initial alignment.")
+        if not isinstance(self.sealed, SealedTuning):
+            raise ValueError("Invalid closed-box settings.")
         if not isinstance(self.port, Port) or not isinstance(
             self.radiator_mode, TuningMode
         ):
@@ -264,6 +370,7 @@ class Chamber:
         return replace(
             self,
             name=name,
+            initial=False,
             id=uuid4(),
             instances=tuple(replace(x, id=uuid4()) for x in self.instances),
         )
@@ -281,11 +388,26 @@ class Variant:
     selected: UUID | None
     id: UUID = field(default_factory=uuid4)
 
+    voltage_rms_v: float = 2.83
+    capacitor: Capacitor = Capacitor(farads=390e-6)
+    resistance_ohm: float = 0.5
+
     def __post_init__(self) -> None:
+        if self.resistance_ohm is None:
+            raise ValueError("Missing series resistance.")
+        quantity(self.resistance_ohm, zero=True)
+        if not isinstance(self.capacitor, Capacitor):
+            raise ValueError("Invalid series capacitor.")
+        if finite_scalar("Input voltage", self.voltage_rms_v) <= 0:
+            raise ValueError("Enter a positive RMS voltage.")
         validate_id("variant", self.id)
         _name(self.name)
         _validate(self.chambers, Chamber, 256)
         _selection(tuple(c.id for c in self.chambers), self.selected)
+
+    @property
+    def driver_ids(self) -> frozenset[UUID]:
+        return frozenset(i.driver_id for c in self.chambers for i in c.drivers)
 
     @property
     def chamber(self) -> Chamber | None:
@@ -364,11 +486,27 @@ class Enclosures:
                 ),
                 None,
             )
-            new = Variant(_unique(source.name, names, copy=True), chambers, selected)
+            new = Variant(
+                _unique(source.name, names, copy=True),
+                chambers,
+                selected,
+                voltage_rms_v=source.voltage_rms_v,
+                capacitor=source.capacitor,
+                resistance_ohm=source.resistance_ohm,
+            )
         else:
             first = Chamber("Chamber 1")
             new = Variant(_unique("Variant", names), (first,), first.id)
         return Enclosures((*self.variants, new), new.id)
+
+    def set_capacitor(self, capacitor: Capacitor) -> "Enclosures":
+        return self._update(replace(self._variant(), capacitor=capacitor))
+
+    def set_resistance(self, ohms: float) -> "Enclosures":
+        return self._update(replace(self._variant(), resistance_ohm=ohms))
+
+    def set_voltage(self, voltage: float) -> "Enclosures":
+        return self._update(replace(self._variant(), voltage_rms_v=voltage))
 
     def rename_variant(self, name: str) -> "Enclosures":
         return self._update(replace(self._variant(), name=name))
@@ -402,10 +540,42 @@ class Enclosures:
         )
 
     def configure(self, principle: Principle) -> "Enclosures":
-        return self._edit(replace(self._chamber(), principle=principle))
+        return self._edit(self._chamber().choose(principle))
 
-    def set_volume(self, definition: VolumeDefinition) -> "Enclosures":
-        return self._edit(replace(self._chamber(), volume=definition))
+    def set_sealed(self, settings: SealedTuning) -> "Enclosures":
+        return self._edit(replace(self._chamber(), sealed=settings, initial=False))
+
+    def start_design(self) -> "Enclosures":
+        return self._edit(
+            replace(self._chamber(), initial=True, reflex_mode=ReflexMode.NEW)
+        )
+
+    def set_reflex(self, auto: bool) -> "Enclosures":
+        c = self._chamber()
+        if c.principle != Principle.REFLEX:
+            raise ValueError("Select Bass Reflex.")
+        return self._edit(
+            replace(
+                c,
+                reflex_mode=ReflexMode.FLAT if auto else ReflexMode.MANUAL,
+                port=replace(c.port, mode=TuningMode.TARGET, whole_mm=True)
+                if auto
+                else c.port,
+            )
+        )
+
+    def unlink(self) -> "Enclosures":
+        return self._edit(self._chamber().manual())
+
+    def set_volume(
+        self, definition: VolumeDefinition, *, keep_target: bool = False
+    ) -> "Enclosures":
+        chamber = self._chamber()
+        if not keep_target and definition != chamber.volume:
+            chamber = chamber.manual()
+        elif keep_target:
+            chamber = replace(chamber, initial=False)
+        return self._edit(replace(chamber, volume=definition))
 
     def set_tuning(self, chamber: Chamber) -> "Enclosures":
         current = self._chamber()
@@ -427,10 +597,16 @@ class Enclosures:
             != current
         ):
             raise ValueError("Select the original enclosure first.")
+        if chamber.automatic and (
+            chamber.port.mode != TuningMode.TARGET
+            or chamber.port.target_hz != current.port.target_hz
+            or chamber.port.length_m != current.port.length_m
+        ):
+            chamber = chamber.manual()
         return self._edit(chamber)
 
     def set_cabinet(self, cabinet: Cabinet) -> "Enclosures":
-        return self._edit(replace(self._chamber(), cabinet=cabinet))
+        return self._edit(replace(self._chamber(), cabinet=cabinet, initial=False))
 
     def override(self, uid: UUID, value: float | None) -> "Enclosures":
         chamber = self._chamber()
@@ -466,6 +642,23 @@ class Enclosures:
             Instance(drivers[0].driver_id, Role.DRIVER)
             for _ in range(count - len(drivers))
         )
+        return self._edit(c.with_instances(items + extra))
+
+    def radiator_quantity(self, driver_id: UUID, count: int) -> "Enclosures":
+        """Grow from the last local setup, retaining every surviving identity."""
+        c = self._chamber()
+        group = [
+            i
+            for i in c.instances
+            if i.role == Role.RADIATOR and i.driver_id == driver_id
+        ]
+        if c.principle != Principle.PASSIVE or not group:
+            raise ValueError("Select an assigned passive radiator first.")
+        if type(count) is not int or not 1 <= count <= 512:
+            raise ValueError("Choose a quantity between 1 and 512.")
+        removed = {i.id for i in group[count:]}
+        items = tuple(i for i in c.instances if i.id not in removed)
+        extra = tuple(replace(group[-1], id=uuid4()) for _ in range(count - len(group)))
         return self._edit(c.with_instances(items + extra))
 
     def connect(self, connection: Topology) -> "Enclosures":

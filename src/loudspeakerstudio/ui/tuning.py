@@ -6,7 +6,7 @@ from functools import partial
 from uuid import UUID
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
-from PySide6.QtGui import QFocusEvent, QResizeEvent
+from PySide6.QtGui import QKeyEvent, QResizeEvent, QWheelEvent
 from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
@@ -14,18 +14,31 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.application.box_alignment import port_advice
 from loudspeakerstudio.models.enclosure import Chamber, Principle, Role
-from loudspeakerstudio.models.ports import Ends, Port, Shape, TuningMode
+from loudspeakerstudio.models.ports import Ends, Port, PortResult, Shape, TuningMode
 from loudspeakerstudio.models.tuning import radiator_result, switch_tuning
 from loudspeakerstudio.models.volume import resolve_port
+from loudspeakerstudio.simulation.port_design import BORES_MM
 
 from .appearance import secondary_font, title_font
 from .driver_assignment import Choice
-from .enclosure_form import choice_row, litres, numeric_row
+from .enclosure_form import (
+    SECTION_SPACING,
+    choice_row,
+    litres,
+    number,
+    numeric_row,
+    section_toggle,
+)
+from .enclosure_form import detail as precision
+from .enclosure_selection import EnclosureEdits
 from .numeric_edit import NumericEdit
+from .recommendation import Recommendation
 
 type Key = str | UUID
+_LOSSES = {"ql": "Leakage Ql", "qa": "Absorption Qa", "qp": "Port Qp"}
+_ASSUMPTIONS = (*_LOSSES, "velocity_limit")
 
 
 def _number(value: float | Decimal | None, scale: int = 1) -> str:
@@ -34,8 +47,24 @@ def _number(value: float | Decimal | None, scale: int = 1) -> str:
     return f"{float(value) * scale:.6g}"
 
 
+def _port_value(value: Decimal | None, scale: int) -> str:
+    return number(value * scale, 2) if value is not None else "—"
+
+
+def _length(m: Decimal | None) -> str:
+    return number(m * 1000, 0) if m is not None else "—"
+
+
+def _mass(kg: float | None) -> str:
+    return "—" if kg is None else number(kg * 1000, 1)
+
+
 def _scale(key: Key) -> int:
-    return 1 if key in ("count", "target_hz", "radiator_target_hz") else 1000
+    return (
+        1
+        if key in ("count", "target_hz", "radiator_target_hz", *_ASSUMPTIONS)
+        else 1000
+    )
 
 
 def _value(c: Chamber, key: Key) -> float | None:
@@ -55,7 +84,7 @@ def _changed(c: Chamber, key: Key, raw: Decimal | None) -> Chamber:
     if key == "count":
         if not raw or raw != int(raw):
             raise ValueError("Enter a positive whole port count.")
-        return replace(c, port=replace(c.port, count=int(raw)))
+        return replace(c, port=replace(c.port, count=int(raw), auto_size=False))
     value = None if raw is None else float(raw / _scale(key))
     if isinstance(key, UUID):
         return replace(
@@ -67,43 +96,75 @@ def _changed(c: Chamber, key: Key, raw: Decimal | None) -> Chamber:
         )
     if key == "radiator_target_hz":
         return replace(c, radiator_target_hz=value)
+    if key == "length_m":
+        return replace(
+            c.manual(), port=replace(c.port, mode=TuningMode.FIXED, length_m=value)
+        )
+    if key == "target_hz":
+        return replace(
+            c.manual(),
+            port=replace(
+                c.port, mode=TuningMode.TARGET, target_hz=value, whole_mm=True
+            ),
+        )
     data = asdict(c.port)
+    if key in ("diameter_m", "width_m", "height_m"):
+        data["auto_size"] = False
     data[key] = value
     return replace(c, port=Port(**data))
 
 
 class TuningEdit(NumericEdit):
-    """Show the leading digits at rest. Edit the entire stored value on focus."""
+    """Focus changes never replace the displayed value or edit the model."""
 
-    full = ""
-    resting: str | None = None
-
-    def bind(self, full: str, resting: str | None = None) -> None:
-        self.full = full
-        self.resting = resting
-        self.setToolTip(full)
-        display = full if self.hasFocus() or len(full) <= 9 else f"{Decimal(full):.7g}"
-        if resting is not None and not self.hasFocus():
-            display = resting
+    def bind(self, tooltip: str, display: str) -> None:
+        self.setToolTip(tooltip)
         if self.text() != display:
+            start, end, pos = (
+                self.selectionStart(),
+                self.selectionEnd(),
+                self.cursorPosition(),
+            )
             self.setText(display)
+            if self.hasFocus():
+                if start >= 0:
+                    anchor = min(end if pos == start else start, len(display))
+                    self.setSelection(anchor, min(pos, len(display)) - anchor)
+                else:
+                    self.setCursorPosition(min(pos, len(display)))
 
-    def focusInEvent(self, event: QFocusEvent) -> None:
-        if not self.isModified():
-            self.setText(self.full)
-        super().focusInEvent(event)
 
-    def focusOutEvent(self, event: QFocusEvent) -> None:
-        super().focusOutEvent(event)
-        if not self.isModified():
-            if self.resting is None:
-                self.bind(self.full)
-            elif self.text() != self.resting:
-                self.setText(self.resting)
+class BoreChoice(Choice):
+    """Offer stock bores with exactly the same numeric editor as a custom size."""
+
+    def __init__(self, editor: TuningEdit) -> None:
+        super().__init__("Inner diameter")
+        self.fit_choices = True
+        self.addItems([str(n) for n in BORES_MM])
+        self.setEditable(True)
+        self.setInsertPolicy(self.InsertPolicy.NoInsert)
+        self.setLineEdit(editor)
+        # Qt accepts a null completer to disable prefix completion.
+        self.setCompleter(None)  # type: ignore[arg-type]
+        self.editor = editor
+        editor.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.marker = Recommendation(self)
+
+    def wheelEvent(self, event: QWheelEvent) -> None:
+        self.editor.wheelEvent(event)
+
+    def keyPressEvent(self, event: QKeyEvent) -> None:
+        if (
+            event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down)
+            and not self.view().isVisible()
+        ):
+            self.editor.keyPressEvent(event)
+        else:
+            super().keyPressEvent(event)
 
 
 class PortReadout(QWidget):
-    """Keep derived dimensions together below the plots at both widths."""
+    """Keep derived port dimensions together in the tuning controls."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -116,7 +177,7 @@ class PortReadout(QWidget):
         for label in (
             "Open area",
             "End correction",
-            "Port length",
+            "Actual Fb",
             "Effective length",
             "Inside enclosure",
             "Displacement",
@@ -127,7 +188,7 @@ class PortReadout(QWidget):
             value = QLabel()
             value.setFont(title_font())
             self.cells.append((title, value))
-        self._arrange(3)
+        self._arrange(2)
 
     def _arrange(self, columns: int) -> None:
         if columns == self.columns:
@@ -145,7 +206,7 @@ class PortReadout(QWidget):
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
-        self._arrange(6 if self.width() >= 800 else 3)
+        self._arrange(6 if self.width() >= 800 else 3 if self.width() >= 320 else 2)
 
     def bind(self, values: tuple[str, ...]) -> None:
         for (_, label), text in zip(self.cells, values, strict=True):
@@ -153,10 +214,11 @@ class PortReadout(QWidget):
 
 
 class TuningInputs(QWidget):
+    grid: QGridLayout
     preview = Signal(object)
     history_changed = Signal()
 
-    def __init__(self, session: ProjectSession) -> None:
+    def __init__(self, session: EnclosureEdits) -> None:
         super().__init__()
         self.session = session
         self.pending: Key | None = None
@@ -169,13 +231,23 @@ class TuningInputs(QWidget):
         self.title = QLabel()
         self.title.setFont(title_font())
         self.outer.addWidget(self.title)
+        self.alignment = Choice("Bass reflex alignment")
+        self.alignment.addItems(["Maximally Flat", "Manual"])
+        self.alignment.fit_choices = True
+        self.alignment_row = QWidget()
+        self.alignment_row.setLayout(choice_row("Alignment", self.alignment))
+        self.outer.addWidget(self.alignment_row)
+        self.alignment.setToolTip(
+            "Maximally Flat approximates a fourth-order Butterworth shape "
+            "with the selected losses and coil. The series capacitor is excluded. "
+            "Manual keeps the current values."
+        )
+        self.alignment.currentIndexChanged.connect(self._align)
         self.mode = Choice("Tuning mode")
         self.mode.fit_choices = True
         self.mode_row = QWidget()
         self.mode_row.setLayout(choice_row("Tuning mode", self.mode))
         self.outer.addWidget(self.mode_row)
-        self.design = False
-        self.calculated_length: QLabel | None = None
         self.mode.currentIndexChanged.connect(self._select_mode)
         self.panel = QWidget()
         self.outer.addWidget(self.panel)
@@ -188,6 +260,7 @@ class TuningInputs(QWidget):
         self.message.setWordWrap(True)
         self.message.setFont(secondary_font())
         self.outer.addWidget(self.message)
+        self.expanded = False
         self.mass_lines: dict[UUID, QLabel] = {}
 
     def _feedback(
@@ -211,12 +284,44 @@ class TuningInputs(QWidget):
         editor = TuningEdit()
         self.inputs[key] = editor
         editor.setAccessibleName(label)
-        numeric_row(self.grid, row, label, editor, unit)
+        if key == "diameter_m":
+            self.bore = BoreChoice(editor)
+            self.bore.activated.connect(self._bore)
+            numeric_row(self.grid, row, label, self.bore, unit)
+        else:
+            numeric_row(self.grid, row, label, editor, unit)
         editor.textEdited.connect(partial(self._typed, key))
         editor.editingFinished.connect(partial(self._commit, key))
         editor.stepped.connect(partial(self._step, key))
         editor.boundary.connect(self.session.gesture_boundary)
         editor.history_changed.connect(self.history_changed.emit)
+
+    def _advanced(self) -> None:
+        button = section_toggle("Advanced Loss Parameters")
+        self.grid.setVerticalSpacing(SECTION_SPACING)
+        self.grid.addWidget(button, self.grid.rowCount(), 0, 1, 3)
+        panel = QWidget()
+        self.grid.addWidget(panel, self.grid.rowCount(), 0, 1, 3)
+        self.grid = QGridLayout(panel)
+        self.grid.setVerticalSpacing(SECTION_SPACING)
+        self.grid.setContentsMargins(0, 0, 0, 0)
+        note = QLabel("Assumed at Fb. Clear all Q fields for ideal box and ports.")
+        note.setWordWrap(True)
+        note.setFont(secondary_font())
+        self.grid.addWidget(note, 0, 0, 1, 3)
+        for key, label in _LOSSES.items():
+            self._field(key, label, "")
+            self.inputs[key].setPlaceholderText("Ideal")
+        self._field("velocity_limit", "Port velocity limit (peak)", "m/s")
+
+        def toggle(opened: bool) -> None:
+            self.expanded = opened
+            panel.setVisible(opened)
+
+        button.setChecked(self.expanded)
+        toggle(self.expanded)
+        button.toggled.connect(toggle)
+        self.advanced = button
 
     def _choice(self, name: str, items: list[str]) -> Choice:
         box = Choice(name)
@@ -231,9 +336,8 @@ class TuningInputs(QWidget):
         self.panel.deleteLater()
         self.inputs.clear()
         self.mass_lines.clear()
-        self.calculated_length = None
         self.panel = QWidget()
-        self.outer.insertWidget(2, self.panel)
+        self.outer.insertWidget(self.outer.indexOf(self.mode_row) + 1, self.panel)
         self.grid = QGridLayout(self.panel)
         self.grid.setContentsMargins(0, 0, 0, 0)
         if c.principle == Principle.REFLEX:
@@ -275,21 +379,11 @@ class TuningInputs(QWidget):
             self.ends.currentIndexChanged.connect(self._ends)
             if c.port.ends == Ends.MANUAL:
                 self._field("correction_m", "Total correction", "mm")
-            if target and self.design:
-                self.calculated_length = QLabel("—")
-                numeric_row(
-                    self.grid,
-                    self.grid.rowCount(),
-                    "Physical length",
-                    self.calculated_length,
-                    "mm",
-                )
-            elif target:
-                self._field("target_hz", "Target Fb", "Hz")
-            else:
-                self._field("length_m", "Physical length", "mm")
+            self._field("target_hz", "Target Fb", "Hz")
+            self._field("length_m", "Physical length", "mm")
+            self._advanced()
         else:
-            self.title.setText("Passive Radiators · Tuning")
+            self.title.setText("Passive Radiator Tuning")
             if target:
                 self._field("radiator_target_hz", "Target Fb", "Hz")
             for n, i in enumerate(c.active_instances, 1):
@@ -311,9 +405,20 @@ class TuningInputs(QWidget):
         return c
 
     def _save(self, c: Chamber, key: Key | None = None) -> None:
-        designs = self.session.project.enclosures.set_tuning(c)
+        designs = self.session.project.enclosures
+        current = designs.chamber
+        if current and current.automatic and not c.automatic:
+            designs = designs.set_reflex(False)
+        designs = designs.set_tuning(c)
         self.session.edit_enclosure(
             designs, "Edit Tuning", (c.id, key) if key is not None else None
+        )
+
+    def _align(self, index: int) -> None:
+        self.finish()
+        designs = self.session.project.enclosures
+        self.session.edit_enclosure(
+            designs.set_reflex(index == 0), "Change Reflex Alignment"
         )
 
     def _select_mode(self, index: int) -> None:
@@ -325,22 +430,60 @@ class TuningInputs(QWidget):
             self.refresh(c)
             self._feedback(str(exc))
 
+    def _bore(self, index: int) -> None:
+        if index >= 0:
+            self.pending = None
+            c = self._current()
+            value = BORES_MM[index]
+            if c.port.diameter_m != value / 1000:
+                self._save(_changed(c, "diameter_m", Decimal(value)))
+
     def _shape(self, index: int) -> None:
         self.finish()
         c = self._current()
-        self._save(replace(c, port=replace(c.port, shape=tuple(Shape)[index])))
+        self._save(
+            replace(c, port=replace(c.port, shape=tuple(Shape)[index], auto_size=False))
+        )
 
     def _ends(self, index: int) -> None:
         self.finish()
         c = self._current()
         self._save(replace(c, port=replace(c.port, ends=tuple(Ends)[index])))
 
+    def _independent(self, c: Chamber, key: Key) -> Decimal | None:
+        """Seed direction changes from the resolved dimension."""
+        if key == "length_m" and c.port.mode == TuningMode.TARGET:
+            m = resolve_port(c, self.session.project).physical_m
+            return m * 1000 if m else None
+        if key == "target_hz" and c.port.mode == TuningMode.FIXED:
+            hz = resolve_port(c, self.session.project).fb_hz
+            return Decimal(str(hz)) if hz else None
+        v = _value(c, key)
+        return Decimal(str(v)) * _scale(key) if v is not None else None
+
     def _parse(self, key: Key) -> Chamber:
         text = self.inputs[key].text().strip().replace(",", ".")
         if "_" in text or len(text) > 64:
             raise ValueError("Enter a number.")
         try:
-            return _changed(self._current(), key, Decimal(text) if text else None)
+            c = self._current()
+            raw = Decimal(text) if text else None
+            if raw is not None and raw.is_finite():
+                if key in ("length_m", "target_hz"):
+                    previous = self._independent(c, key)
+                    if previous is not None and raw == Decimal(
+                        number(previous, 2)
+                        if key == "target_hz"
+                        else precision(previous)
+                        if c.port.mode == TuningMode.FIXED
+                        else number(previous, 0)
+                    ):
+                        return c
+                elif _value(c, key) is not None and raw == Decimal(
+                    str(_value(c, key))
+                ) * _scale(key):
+                    return c
+            return _changed(c, key, raw)
         except DecimalException as exc:
             raise ValueError("Enter a number.") from exc
 
@@ -364,14 +507,18 @@ class TuningInputs(QWidget):
         self.pending = None
         editor = self.inputs[key]
         try:
-            self._save(self._parse(key))
+            parsed = self._parse(key)
+            changed = parsed != self._current()
+            self._save(parsed)
         except ValueError as exc:
             self.refresh(self._current())
             self.preview.emit(self._current())
             self._feedback(f"{exc} Previous value restored.")
         else:
-            self.refresh(self._current())
-            self.preview.emit(self._current())
+            # Successful project changes have already refreshed both fields.
+            if not changed:
+                self.refresh(self._current())
+                self.preview.emit(self._current())
         editor.end_draft()
         editor.confirmed()
 
@@ -384,7 +531,9 @@ class TuningInputs(QWidget):
             if key in ("count", "diameter_m", "width_m", "height_m", "length_m")
             else Decimal(".1")
         )
-        value = Decimal(str(_value(c, key) or 0)) * _scale(key)
+        value = self._independent(c, key) or Decimal(0)
+        if key == "target_hz" and (c.automatic or c.port.mode == TuningMode.FIXED):
+            value = Decimal(number(value, 2))
         try:
             updated = _changed(c, key, value + count * step * (10 if coarse else 1))
         except ValueError as exc:
@@ -392,11 +541,6 @@ class TuningInputs(QWidget):
             return
         self._save(updated, key)
         self.inputs[key].confirmed()
-
-    def presentation(self, design: bool) -> None:
-        self.design = design
-        self.mode_row.setVisible(not design)
-        self.title.setVisible(not design)
 
     def refresh(self, c: Chamber | None) -> None:
         self.pending = None
@@ -408,6 +552,9 @@ class TuningInputs(QWidget):
             self.hide()
             return
         reflex = c.principle == Principle.REFLEX
+        self.alignment_row.setVisible(reflex)
+        with QSignalBlocker(self.alignment):
+            self.alignment.setCurrentIndex(int(not c.automatic))
         enabled = reflex or radiator_result(c, self.session.project).can_target
         target = (
             enabled
@@ -417,41 +564,90 @@ class TuningInputs(QWidget):
             c.principle,
             c.port.shape,
             c.port.ends == Ends.MANUAL,
-            target,
-            self.design and reflex and target,
+            target if not reflex else False,
             tuple(i.id for i in c.active_instances) if not reflex else (),
         )
         if self.structure != structure:
             self.structure = structure
             self._form(c, target)
-        with QSignalBlocker(self.mode):
-            fixed = "Fixed port length" if reflex else "Fixed added mass"
-            if self.mode.itemText(0) != fixed:
-                self.mode.clear()
-                self.mode.addItems([fixed, "Target tuning frequency"])
-            self.mode.setCurrentIndex(int(target))
-            self.mode.setEnabled(enabled)
+        self.mode_row.setVisible(not reflex)
+        if not reflex:
+            with QSignalBlocker(self.mode):
+                if not self.mode.count():
+                    self.mode.addItems(["Fixed added mass", "Target tuning frequency"])
+                self.mode.setCurrentIndex(int(target))
+                self.mode.setEnabled(enabled)
         if reflex:
             with QSignalBlocker(self.shape), QSignalBlocker(self.ends):
                 self.shape.setCurrentIndex(tuple(Shape).index(c.port.shape))
                 self.ends.setCurrentIndex(tuple(Ends).index(c.port.ends))
                 self.ends.setToolTip(self.ends.currentData(Qt.ItemDataRole.ToolTipRole))
         for key, editor in self.inputs.items():
+            if reflex and (
+                (key == "target_hz" and not target) or (key == "length_m" and target)
+            ):
+                continue
             value = _value(c, key)
-            display = (
-                ""
-                if value is None
-                else str((Decimal(str(value)) * _scale(key)).normalize())
+            if key == "diameter_m":
+                suggested = port_advice(c, self.session.project)
+                with QSignalBlocker(self.bore):
+                    self.bore.setCurrentIndex(
+                        self.bore.findText(precision(Decimal(str(value)) * 1000))
+                        if value
+                        else -1
+                    )
+                    tip = (
+                        "Maximally Flat · " + suggested.summary
+                        if suggested
+                        else "Enter a custom bore or choose a preferred size."
+                    )
+                    self.bore.setToolTip(tip)
+                    for i, mm in enumerate(BORES_MM):
+                        star = bool(
+                            suggested and suggested.port.diameter_m == mm / 1000
+                        )
+                        self.bore.setItemData(
+                            i,
+                            "Recommended" if star else "",
+                            Qt.ItemDataRole.AccessibleDescriptionRole,
+                        )
+                        self.bore.setItemData(
+                            i, tip if star else f"{mm} mm", Qt.ItemDataRole.ToolTipRole
+                        )
+            places = (
+                2
+                if key in ("target_hz", "radiator_target_hz", *_ASSUMPTIONS)
+                else 1
+                if isinstance(key, UUID) or key in ("wall_m", "correction_m")
+                else 0
             )
-            if "E+" in display:
-                display = format(Decimal(display), "f")
-            editor.bind(display)
+            if value is None:
+                editor.bind("", "")
+            else:
+                scaled = Decimal(str(value)) * _scale(key)
+                editor.bind(
+                    precision(scaled),
+                    precision(scaled)
+                    if key
+                    in ("correction_m", "diameter_m", "width_m", "height_m", "length_m")
+                    else number(scaled, places),
+                )
 
-    def show_results(self, c: Chamber | None) -> str:
+            if key in _LOSSES:
+                editor.setToolTip(
+                    "Assumed Q at geometric Fb. Empty disables this loss. "
+                    "Default Ql 7 estimates combined losses. Avoid double counting."
+                )
+            elif key == "velocity_limit":
+                editor.setToolTip(
+                    "m/s peak per port. A guide only. Noise depends on shape and drive."
+                )
+
+    def show_results(
+        self, c: Chamber | None, geometry: PortResult | None = None
+    ) -> str:
         """Return the short central caption while updating the detailed results."""
         self.result.clear()
-        if self.calculated_length is not None:
-            self.calculated_length.setText("—")
         self._feedback("")
         for label in self.mass_lines.values():
             label.clear()
@@ -459,32 +655,44 @@ class TuningInputs(QWidget):
         if not c or c.principle == Principle.CLOSED:
             return ""
         if c.principle == Principle.REFLEX:
-            port = resolve_port(c, self.session.project)
-            length = _number(port.physical_m, 1000)
-            fb = _number(port.fb_hz)
-            if self.calculated_length is not None:
-                self.calculated_length.setText(length if not port.error else "—")
-                tip = (
-                    "Length is determined by the target tuning frequency in Simulation."
+            port = geometry or resolve_port(c, self.session.project)
+            length = (
+                number(port.physical_m * 1000, 0)
+                if port.physical_m is not None
+                else "—"
+            )
+            fb = number(port.fb_hz, 2) if port.fb_hz else "—"
+            if c.port.mode == TuningMode.TARGET and self.pending != "length_m":
+                self.inputs["length_m"].bind(
+                    "Edit to fix physical length.", length if not port.error else ""
                 )
-                self.calculated_length.setToolTip(
-                    tip + ("\n" + port.error if port.error else "")
+            if c.port.mode == TuningMode.FIXED and self.pending != "target_hz":
+                self.inputs["target_hz"].bind(
+                    "Edit to specify a target frequency.", fb if port.fb_hz else ""
                 )
             self.readout.cells[-1][1].setToolTip(
                 litres(port.displacement_m3, full=True)
             )
             self.readout.bind(
                 (
-                    f"{_number(port.area_m2, 10000)} cm²",
-                    f"{_number(port.correction_m, 1000)} mm",
-                    f"{length} mm",
-                    f"{_number(port.effective_m, 1000)} mm",
-                    f"{_number(port.inside_m, 1000)} mm",
-                    litres(port.displacement_m3),
+                    f"{_port_value(port.area_m2, 10000)} cm²",
+                    f"{_port_value(port.correction_m, 1000)} mm",
+                    f"{fb} Hz",
+                    f"{_length(port.effective_m)} mm",
+                    f"{_length(port.inside_m)} mm",
+                    litres(port.displacement_m3, places=2),
                 )
             )
             if port.error:
-                self._feedback(port.error, missing=not port.impossible)
+                self._feedback(
+                    port.error
+                    + (
+                        " Change the port area or tune manually."
+                        if port.impossible
+                        else ""
+                    ),
+                    missing=not port.impossible,
+                )
             elif port.warnings:
                 self._feedback("Note · " + " ".join(port.warnings), warning=True)
             return f"Fb {fb} Hz  ·  Port {length} mm" if port.fb_hz else ""
@@ -494,7 +702,7 @@ class TuningInputs(QWidget):
             line = self.mass_lines.get(row.id)
             if line is None:
                 continue
-            number, i = installed[row.id]
+            position, i = installed[row.id]
             d = self.session.project.get_driver(i.driver_id).definition
             ts = d.thiele_small
             detail = (
@@ -502,9 +710,7 @@ class TuningInputs(QWidget):
                 f"Total {_number(row.total_kg, 1000)} g"
             )
             if pr.can_target and c.radiator_mode == TuningMode.TARGET:
-                detail = (
-                    f"{number} · Add {_number(row.added_kg, 1000)} g each\n" + detail
-                )
+                detail = f"{position} · Add {_mass(row.added_kg)} g each\n" + detail
             detail += (
                 f"\nSd {_number(row.area_m2, 10000)} cm²  ·  "
                 f"Cms {_number(row.compliance, 1000)} mm/N"
@@ -532,13 +738,13 @@ class TuningInputs(QWidget):
             )
         if len(pr.modes_hz) > 1:
             self.result.setText(
-                "Coupled modes (Hz) · " + ", ".join(_number(f) for f in pr.modes_hz)
+                "Coupled modes (Hz) · " + ", ".join(number(f, 2) for f in pr.modes_hz)
             )
             return "Multiple coupled modes"
 
         if pr.fb_hz is None:
             return ""
-        caption = f"Fb {_number(pr.fb_hz)} Hz"
+        caption = f"Fb {number(pr.fb_hz, 2)} Hz"
         if pr.can_target:
-            caption += f"  ·  +{_number(pr.rows[0].added_kg, 1000)} g each"
+            caption += f"  ·  +{_mass(pr.rows[0].added_kg)} g each"
         return caption

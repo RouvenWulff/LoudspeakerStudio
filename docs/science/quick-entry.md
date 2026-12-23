@@ -24,7 +24,10 @@ Passive radiators use only the mechanical identities.
 
 Read only the original inputs in each formula. Never substitute another
 suggestion as input. Compare alternative results and entered values with
-relative tolerance 10⁻¹² solely for numerical agreement. Disagreement
+relative tolerance 10⁻¹² solely for numerical agreement.
+For three explicit Qs also accept a total that rounds to the entered Qts
+at its last retained display digit. This covers P-19 without altering
+strict adoption checks for inferred parameters. Disagreement
 may reflect datasheet rounding or different test conditions. Flag it,
 preserve all entered values and disable adoption. Reject nonfinite or
 nonpositive estimates. Work in SI using decimal intermediates at 50
@@ -53,7 +56,7 @@ Exclude passive radiators. Do not combine mixed models or substitute Re
 for an unknown rating. This calculation supplies no frequency-dependent
 complex impedance or connection to Crossover.
 
-Defer Vas, Sd and compliance conversion through air properties until
-the reference environment and conventions are settled in Phase 8.3.1.
+Quick Entry leaves conversion of Vas, Sd and compliance through air
+properties to the separate [sealed solver](closed-box.md).
 Do not infer excursion limits, power, nominal impedance, inductance,
 displacement or enclosure response. No solver uses suggestions implicitly.

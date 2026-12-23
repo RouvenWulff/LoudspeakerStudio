@@ -29,6 +29,7 @@ from loudspeakerstudio.models.schematic import (
 )
 
 from . import component_fields, schematic, wiring
+from .box_alignment import tune_project
 from .driver_fields import edit_field
 from .editing import History, State
 from .measurement_target import MeasurementTarget
@@ -67,6 +68,7 @@ class ProjectSession:
 
     def __init__(self, project: Project | None = None) -> None:
         self._project = project if project is not None else _start(Project())
+        self.library_sources: dict[UUID, UUID] = {}
         self._modified = False
         self._path: Path | None = None
         self.simulation = WorkspaceSimulation(self.project.project_id)
@@ -149,6 +151,7 @@ class ProjectSession:
         *,
         recovered: bool = False,
     ) -> None:
+        self.library_sources.clear()
         self.history = History()
         self.reference = None
         self.comparisons = ()
@@ -211,6 +214,11 @@ class ProjectSession:
     def _apply(
         self, updated: Project, label: str = "Edit Project", key: object = None
     ) -> None:
+        if (
+            updated.enclosures is not self.project.enclosures
+            or updated.drivers is not self.project.drivers
+        ):
+            updated = tune_project(updated, self.project)
         if updated == self.project:
             return
         before = self.state()
@@ -568,13 +576,15 @@ class ProjectSession:
         role: Role | None = None,
     ) -> UUID:
         """Adopt one independent definition with fresh project defaults."""
-        return self.create_driver_copy(
+        driver_id = self.create_driver_copy(
             definition,
             "Add from Library",
+            source=definition.definition_id,
             role=role,
             to_chamber=to_chamber,
             replace_model=replace_model,
         )
+        return driver_id
 
     def create_driver_copy(
         self,
@@ -582,6 +592,7 @@ class ProjectSession:
         label: str,
         *,
         role: Role | None,
+        source: UUID | None = None,
         to_chamber: bool = True,
         replace_model: bool = False,
     ) -> UUID:
@@ -604,6 +615,8 @@ class ProjectSession:
             project = project.assign_to_chamber(
                 driver.driver_id, role=role, replace_model=replace_model
             )
+        if source is not None:
+            self.library_sources[driver.driver_id] = source
         self._apply(project, label)
         return driver.driver_id
 
@@ -618,6 +631,8 @@ class ProjectSession:
             definition=replace(source.definition, definition_id=uuid4()),
             settings=source.settings,
         )
+        if driver_id in self.library_sources:
+            self.library_sources[copy.driver_id] = self.library_sources[driver_id]
         self._apply(self.project.add_driver(copy), "Duplicate Driver")
         return copy.driver_id
 

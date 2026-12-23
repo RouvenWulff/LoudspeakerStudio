@@ -1,4 +1,4 @@
-"""Sample-based impedance annotations in final plot coordinates."""
+"""Sample-based curve annotations in final plot coordinates."""
 
 from dataclasses import dataclass
 
@@ -17,10 +17,12 @@ class Peak:
     name: str
     index: int
     hz: float
-    ohm: float
+    ohm: float | None = None
 
     @property
     def text(self) -> str:
+        if self.ohm is None:
+            return self.name
         return f"{self.name}: {number(self.ohm)} Ω\n{frequency(self.hz)}"
 
 
@@ -94,11 +96,13 @@ def annotate(
     box: QRectF,
     fm: QFontMetricsF,
     legend: QRectF | None,
+    reserved: tuple[QRectF, ...] = (),
 ) -> tuple[Annotation, ...]:
     """Prefer nearby clear labels, then the least crowded in-bounds option."""
     labels: list[Annotation] = []
     points = [QPointF(main.x[v.index], main.y[v.index]) for v in peaks]
     obstacles = [QRectF(p.x() - 5, p.y() - 5, 10, 10) for p in points]
+    obstacles.extend(reserved)
     if legend is not None:
         obstacles.append(legend)
     for peak, point in zip(peaks, points, strict=True):

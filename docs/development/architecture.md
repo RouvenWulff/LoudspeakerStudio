@@ -75,17 +75,61 @@ reset write or remove these preferences. This covers Crossover width, all
 three Drivers columns and the Measurements plot/inventory split. The
 expanded properties height remains a separate logical-pixel preference.
 
-Enclosure keeps a single editor mounted beside either drawings or plots.
-Use separate `workspace/enclosureDesign` and `workspace/enclosureSimulation`
-weights, initially 1:3 with a minimum 296 logical pixels for configuration.
-Reserve `workspace/enclosureResonances`. Ignore obsolete three-pane and
-compact settings. The selector stays above a scrolling form. The shared `ParameterForm` measures captions across sections.
-The main toolbar's `LayoutPicker` targets the active `DiagramArea`.
-Both workspaces share maximize gestures, the grid, selection header and
-interactive axes. Enclosure defaults to 10–1000 Hz for display only. Store layout, divider proportions, per-principle types
-and position/type ranges under `enclosure/diagrams/`. Prepare response
-contributions by principle. A future total requires complex coherent
-summation before level conversion. The adapter has no acoustic data source.
+Enclosure reuses the native `ProjectDrivers` list, `DriverProperties`
+scroll area, `ParameterForm` and one configuration across three pages.
+`DriverSelection` indexes existing instance UUID references. Its
+per-driver selection history and adjustable axes are local UI state.
+The Simulation list and parameter editor use the separate
+`workspace/enclosureDriverRows` split. The editor shares the native
+field definitions and commit behavior with Drivers. `EnclosureEdits`
+overlays a provisional Closed Box on the immutable project only for the
+enclosure views. The first change passes the whole updated design to
+`ProjectSession.edit_enclosure` once. The draft stays outside project
+storage, history and crossover selection until then.
+
+Enclosure Designs maps each variant to one list row. The two other pages
+share a synchronized design dropdown. An unused driver has a preview row.
+Generated variant names remain compatible with existing projects.
+`models.proposals` shares the inverse volume budget and the forward port
+and balance logic. The native `CabinetProposals` comparison owns no project
+geometry. Adoption revalidates the preview before one history edit.
+Duplication
+renews variant, volume and instance identities while retaining project
+driver UUIDs. Drivers duplicates only a project driver. The session tracks library UUIDs for independent
+imports and duplicates. Local `librarySources` preferences associate them
+with project, driver and definition UUIDs across reopen. They provide no
+live library link and require no project schema change. Only eligible
+drivers with the same known source are candidates for reuse in Enclosure.
+
+The shared inspection overlay paints published cutoff samples and limit
+labels without adding plot rows. Changes to `enclosure/markers` update only
+the overlay. The legend and graphics renderer use the same curve pen
+definitions. The export dialog still selects Crossover content.
+
+Under `workspace/`, keep `simulationColumns`, `cabinetColumns` and
+`analysisColumns` separate from Drivers. Each page has a `SimulationPlots`
+instance and uses the main `LayoutPicker`. Layout, grid proportions,
+per-principle quantities and axis ranges use `enclosure/simulation/`,
+`enclosure/cabinet/` and `enclosure/analysis/`. Visible inspection
+objects share a frequency group. The [enclosure adapter](../../src/loudspeakerstudio/application/enclosure_response.py)
+takes the effective net volume and validated wiring. Immutable motor
+parameters, a drive and optionally a resolved parallel duct load reach
+the Qt-free solver. Bounded caches separate
+resolution and coil selection from geometry, unit transfer and voltage.
+Each active page publishes the current arrays into reusable ResultDiagram
+layers. Invalid requests clear data synchronously. [Bass Reflex](../science/bass-reflex.md)
+adds complex flows before conversion to level. TraceMenu filters the
+published contributions locally. [Closed Box alignment](../science/closed-box.md#target-qtc)
+updates dependent inputs in the originating edit. Preview resolution
+does not edit project history.
+
+[Starting recommendations and vent fits](../science/enclosure-alignment.md)
+use the same T/S resolution, blocked coil, cavity terms and geometry.
+The bounded fit cache holds intrinsic motor, coil and loss inputs. The
+session applies the first choice and linked edits together. Display
+preferences are local. Only Analysis defaults to a full-width response
+above impedance and cone excursion. The optional series element enters
+the drive once at the array terminals, outside the alignment search.
 
 The Qt-independent rectangular model in `models.cabinet` supplies the
 projection and `models.volume` balance. In `ui.cabinet_drawing`,
@@ -1013,6 +1057,7 @@ limit calculation is performed.
 | --- | --- | --- |
 | `fs_hz` | Resonance frequency | Hz |
 | `re_ohm`, `le_h` | DC resistance, voice coil inductance | Ω, H |
+| `z1k_ohm`, `z10k_ohm` | Optional free-air total impedance magnitudes | Ω |
 | `qms`, `qes`, `qts` | Mechanical, electrical and total quality factors | Dimensionless |
 | `vas_m3`, `sd_m2` | Equivalent compliance volume, effective diaphragm area | m³, m² |
 | `mms_kg`, `cms_m_per_n` | Moving mass including air load, suspension compliance | kg, m/N |
@@ -1259,21 +1304,9 @@ and limit the overlay to twelve lines. Only the view paints guides, behind
 connection feedback. The local `schematic/smartGuides` preference defaults
 to enabled. Only an explicit toggle writes it.
 
-Smart-Guides – Auto Complete uses the same sorted rows and columns. From
-a free pointer position, inspect straight ahead and on either side of the
-last leg. Check at most two successive stops per direction. A blocked leg
-cannot be skipped and a second eligible destination makes the choice
-ambiguous. Already traversed pins remain intermediate contacts. A wire
-crossing without an anchor is never a suggested target. Retain all turns
-through the pointer and reject inferred shunts even when a manual remote
-link could be deliberate. No candidate evaluation constructs a project
-or runs a simulation.
-
-The foreground records the displayed offer. Recheck the current document,
-gesture, snapped path, unique visible target and contacts before calling
-the ordinary session wire command. The view caches one wrapped text layout
-at the lower left in viewport coordinates. Draw errors last, independently
-of persistent diagnostics and status bar messages.
+The view draws one wrapped interaction message at the bottom left in
+viewport coordinates. Rejections take priority over instructions. The
+status bar and persistent circuit diagnostics remain independent.
 
 Double-clicking a clear wire or empty space records the snapped origin
 and whether it is a free start in the view. Commit the tap or free anchor

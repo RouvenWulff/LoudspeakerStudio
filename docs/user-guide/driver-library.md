@@ -16,6 +16,12 @@ computer and works offline. Switching tabs keeps the current project,
 independent selections, search, filters and detail view. Changing tabs
 never copies a driver. A pending Library draft offers Save, Discard or Cancel.
 
+For active drivers **Z1k** and **Z10k** are optional total electrical
+impedance magnitudes in ohms at 1 and 10 kHz. Use suitable free-air data.
+Empty is unknown. A single point is saved independently. See
+[Closed Box](enclosure.md#closed-box-simulation) for model selection.
+No measurement is read into these fields.
+
 Before first use, close older application instances and allow space for
 a backup. Opening a version 1 or 2 library creates a verified backup next
 to the database and upgrades the local store to version 3. Keep the backup
@@ -61,7 +67,9 @@ Q, and measurement controls are hidden. Switching back restores the stored
 values and recordings. A project copy can have a different classification
 from the library entry. When opened from [Enclosure](enclosure.md#assign-drivers),
 the library offers only the chassis allowed in the selected section.
-Choose the enclosure type explicitly in Design or Simulation.
+The Enclosure Designs toolbar uses **Add to Project** for an active
+driver. Reusing an existing driver recalls its design or preview.
+**Save driver data to Library** saves the driver definition alone. Choose the enclosure type explicitly.
 
 Search by part of a name, classification or nominal impedance. Combine
 manufacturer and classification filters. Sort by manufacturer, model,
@@ -156,9 +164,16 @@ phase where present and frequency samples. Measurements remain optional.
 ## Copy and transfer
 
 - In **Project Drivers**, choose **Add from Library**, select a driver and choose
-  **Add to Project**. This saves any valid current draft and adds an independent
-  project driver with a unique name and initial simulation settings. Project
-  Undo and Redo apply to that addition.
+  **Add to Project**. This saves any valid current library draft. A new copy
+  receives a unique project name and initial simulation settings. Undo and
+  Redo apply to that addition. Use Drivers for another independent copy.
+- In **Enclosure**, a known library entry opens its existing project copy
+  with current project values. A menu appears only for multiple matches.
+  Matching uses the library entry ID and local records for the project,
+  driver and definition IDs. Names and parameters never establish identity.
+  Older projects and other computers may lack these records. Without a
+  known match the action adds an independent copy. Use **Add from Project**
+  to select a known driver directly when assigning a chamber.
 - **Save to Library** creates a new entry from the selected project driver.
   Its project name, level, delay, distance and simulation choices stay in the
   project. Source text and URLs transfer with the definition. PDFs stay in

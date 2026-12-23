@@ -28,6 +28,17 @@ class NumericField:
     exponent: int = 0
     optional: bool = True
 
+    @property
+    def tooltip(self) -> str:
+        if self.key in ("z1k_ohm", "z10k_ohm"):
+            return (
+                f"Electrical driver impedance magnitude at {self.label[1:-1]} kHz "
+                "from a suitable datasheet or free-air measurement. "
+                "Enter the total magnitude, not nominal impedance or DC resistance. "
+                "Both points are needed for a lossy coil estimate."
+            )
+        return ""
+
     def parse(self, text: str) -> float | None:
         """Convert once to float64, rejecting overflow and lost nonzero inputs."""
         raw = text.strip()
@@ -77,6 +88,8 @@ PARAMETERS = (
     NumericField("cms_m_per_n", "Cms", "mm/N", -3),
     NumericField("rms_kg_per_s", "Rms", "kg/s"),
     NumericField("bl_n_per_a", "Bl", "Tm"),
+    NumericField("z1k_ohm", "Z1k", "Ω"),
+    NumericField("z10k_ohm", "Z10k", "Ω"),
     NumericField("xmax_m", "Xmax", "mm", -3),
 )
 MECHANICAL = (

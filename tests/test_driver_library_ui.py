@@ -9,7 +9,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 from pytestqt.qtbot import QtBot
 from test_measurement_management import SAMPLE
 from test_wiring import routed_network
@@ -265,7 +265,10 @@ def test_navigation_and_independence(qtbot: QtBot, tmp_path: Path) -> None:
     ):
         w.workspace.click()
     assert w.pages.currentWidget() is c and c.dirty
-    c.add.click()
+    with patch.object(
+        QInputDialog, "getItem", return_value=("Add an independent project copy", True)
+    ):
+        c.add.click()
     assert w.pages.currentWidget() is w.drivers
     copied = s.project.drivers[-1]
     assert copied.settings == m.DriverSimulationSettings()

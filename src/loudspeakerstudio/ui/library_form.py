@@ -272,6 +272,8 @@ class Form(QWidget):
         line.setAlignment(Qt.AlignmentFlag.AlignRight)
         self.lines[prefix + f.key] = line
         self._setup(line, f.label + " " + f.unit)
+        if f.tooltip:
+            line.setToolTip(f.tooltip)
         r, c = divmod(i, 2)
         name = label(f.label)
         name.setBuddy(line)

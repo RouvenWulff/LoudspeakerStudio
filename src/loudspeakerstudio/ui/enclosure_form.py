@@ -9,28 +9,72 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QSpinBox,
+    QToolButton,
+    QVBoxLayout,
     QWidget,
 )
 
+from .appearance import title_font
 from .driver_assignment import Choice
 
-
-def volume_number(m3: Decimal, *, full: bool = False) -> str:
-    """Format litres without truncating manual inputs or coupled solutions."""
-    with localcontext(prec=max(64, len(m3.as_tuple().digits))):
-        value = m3.scaleb(3)
-        if full:
-            normalized = value.normalize()
-            return (
-                format(normalized, "f")
-                if -10 <= normalized.adjusted() <= 12
-                else str(normalized)
-            )
-        return f"{value:.2f}"
+SECTION_SPACING = 6
 
 
-def litres(m3: Decimal | None, *, full: bool = False) -> str:
-    return "—" if m3 is None else volume_number(m3, full=full) + " L"
+def section_toggle(name: str) -> QToolButton:
+    button = QToolButton()
+    button.setText(name)
+    button.setFont(title_font())
+    button.setCheckable(True)
+    button.setArrowType(Qt.ArrowType.RightArrow)
+    button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+    button.toggled.connect(
+        lambda on: button.setArrowType(
+            Qt.ArrowType.DownArrow if on else Qt.ArrowType.RightArrow
+        )
+    )
+    return button
+
+
+def collapsible_section(
+    layout: QVBoxLayout, name: str
+) -> tuple[QToolButton, QVBoxLayout]:
+    button = section_toggle(name)
+    layout.addWidget(button)
+    panel = QWidget()
+    form = QVBoxLayout(panel)
+    form.setSpacing(SECTION_SPACING)
+    form.setContentsMargins(0, 0, 0, 0)
+    layout.addWidget(panel)
+    panel.hide()
+    button.toggled.connect(panel.setVisible)
+    return button, form
+
+
+def number(value: Decimal | float, places: int) -> str:
+    """Fixed engineering precision, retaining tiny non-zero quantities."""
+    n = Decimal(str(value))
+    rounded = f"{n:.{places}f}"
+    return f"{n:.2e}" if n and not Decimal(rounded) else rounded
+
+
+def detail(value: Decimal | float) -> str:
+    """Extra digits for inspection, never a source for the next edit."""
+    n = Decimal(str(value))
+    with localcontext(prec=12):
+        return (
+            format(n.normalize(), "f")
+            if -8 <= n.adjusted() <= 10
+            else str(n.normalize())
+        )
+
+
+def volume_number(m3: Decimal, *, full: bool = False, places: int = 1) -> str:
+    value = m3.scaleb(3)
+    return detail(value) if full else number(value, places)
+
+
+def litres(m3: Decimal | None, *, full: bool = False, places: int = 1) -> str:
+    return "—" if m3 is None else volume_number(m3, full=full, places=places) + " L"
 
 
 class ParameterForm(QWidget):
@@ -75,7 +119,7 @@ def numeric_row(
     grid: QGridLayout,
     row: int,
     caption: str,
-    editor: QLineEdit | QSpinBox | QLabel,
+    editor: QLineEdit | QSpinBox | QLabel | Choice,
     suffix: str = "",
 ) -> None:
     title = QLabel(caption)
@@ -86,7 +130,8 @@ def numeric_row(
         editor.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
     else:
         title.setBuddy(editor)
-        editor.setAlignment(Qt.AlignmentFlag.AlignRight)
+        if not isinstance(editor, Choice):
+            editor.setAlignment(Qt.AlignmentFlag.AlignRight)
     editor.setFixedWidth(110)
     unit = QLabel(suffix)
     unit.setObjectName("driverUnit")

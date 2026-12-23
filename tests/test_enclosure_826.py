@@ -286,8 +286,8 @@ def test_shared_columns(qtbot: QtBot, tmp_path: Path, size: tuple[int, int]) -> 
     assert [e.connection.itemText(i) for i in range(4)] == [
         "Parallel — 1.33 Ω",
         "2S × 3P — 5.33 Ω",
-        "3S × 2P — 12 Ω",
-        "Series — 48 Ω",
+        "3S × 2P — 12.00 Ω",
+        "Series — 48.00 Ω",
     ]
     e.connection.setCurrentIndex(1)
     assert "3 parallel branches" in e.connection.toolTip()
@@ -295,7 +295,7 @@ def test_shared_columns(qtbot: QtBot, tmp_path: Path, size: tuple[int, int]) -> 
     assert e.connection.currentIndex() == -1 and e.connection.count() == 3
     w.session.undo()
     assert e.connection.currentIndex() == 1
-    for tab in (0, 1):
+    for tab in (0, 1, 2):
         e.tabs.setCurrentIndex(tab)
         QApplication.processEvents()
         e.inputs.expand.setChecked(True)
@@ -315,7 +315,18 @@ def test_shared_columns(qtbot: QtBot, tmp_path: Path, size: tuple[int, int]) -> 
                     assert x - label.mapTo(e, QPoint()).x() - label.width() >= 8
                     coords.add((x, box.width()))
             assert coords == {(origin, e.principle.width())}
-            numbers = [e.quantity, *e.inputs.inputs.values(), *e.tuning.inputs.values()]
+            assert e.quantity.width() < e.inputs.inputs["net_volume"].width()
+            # Compare the outer field including the bore dropdown's arrow.
+            numbers = [
+                *e.inputs.inputs.values(),
+                *(
+                    e.tuning.bore if key == "diameter_m" else field
+                    for key, field in e.tuning.inputs.items()
+                ),
+                e.signal.field,
+                e.signal.resistance,
+            ]
+            assert e.tuning.bore.lineEdit() is e.tuning.inputs["diameter_m"]
             assert (
                 len(
                     {
@@ -330,7 +341,11 @@ def test_shared_columns(qtbot: QtBot, tmp_path: Path, size: tuple[int, int]) -> 
     ends = e.tuning.ends
     assert ends.currentText() == "One flanged" and "baffle" in ends.toolTip()
     assert all(ends.itemData(i, Qt.ItemDataRole.ToolTipRole) for i in range(4))
-    assert "50.00 L" in e.inputs.summary.text() and "zero" in e.inputs.summary.toolTip()
+    assert (
+        "50.0" in e.inputs.inputs["net_volume"].text()
+        and "zero" in e.inputs.info.toolTip()
+        and not e.inputs.summary.isVisible()
+    )
     e.principle.setCurrentIndex(2)
     assert e.designs.chamber and e.designs.chamber.connection == Balanced(2, 3)
     e.quantity.setValue(1)
@@ -344,11 +359,13 @@ def test_independent_toolbar_and_axes(qtbot: QtBot, tmp_path: Path) -> None:
     w.enclosure_button.click()
     e = w.enclosure
     e.create_button.click()
-    assert not w.layout_picker.isVisible()
-    e.tabs.setCurrentIndex(1)
+    QApplication.processEvents()
+    assert w.layout_picker.isVisible()
+    assert e.graphs.arrangement == Arrangement.TWO
+    e.tabs.setCurrentIndex(2)
     g = e.graphs
     pos = Position.TOP_LEFT
-    assert g.arrangement.name == Arrangement.FOUR.name
+    assert g.arrangement.name == Arrangement.ONE_TWO.name
     assert all(
         p.state.frequency == (10, 1000) and p.state.log_frequency == (1, 3)
         for p in g.plots.values()
@@ -367,8 +384,10 @@ def test_independent_toolbar_and_axes(qtbot: QtBot, tmp_path: Path) -> None:
     panel.apply_view(replace(panel.state, frequency=(15, 760)))
     QApplication.processEvents()
     QTest.mouseDClick(panel.header, Qt.MouseButton.RightButton, pos=QPoint(1, 10))
+    QTest.mouseRelease(panel.header, Qt.MouseButton.RightButton, pos=QPoint(1, 10))
     assert not g.maximum
     QTest.mouseDClick(panel.header, Qt.MouseButton.LeftButton, pos=QPoint(1, 10))
+    QTest.mouseRelease(panel.header, Qt.MouseButton.LeftButton, pos=QPoint(1, 10))
     assert g.maximum == pos and len(g.plots) == 1
     QTest.keyClick(panel.plot, Qt.Key.Key_Escape)
     assert not g.maximum and len(g.plots) == 3
@@ -376,6 +395,8 @@ def test_independent_toolbar_and_axes(qtbot: QtBot, tmp_path: Path) -> None:
     assert panel.max_action.text() == "Restore Diagram"
     w.reset_diagrams.trigger()
     assert not g.maximum and len(g.plots) == 3
+    assert g.kinds[pos] == DiagramType.RESPONSE
+    g.select(pos, DiagramType.CONE)
     w.workspace.click()
     w.layout_picker.buttons[Arrangement.GRID].click()
     assert (
@@ -386,7 +407,7 @@ def test_independent_toolbar_and_axes(qtbot: QtBot, tmp_path: Path) -> None:
     other = window(qtbot, tmp_path)
     other.enclosure_button.click()
     other.enclosure.create_button.click()
-    other.enclosure.tabs.setCurrentIndex(1)
+    other.enclosure.tabs.setCurrentIndex(2)
     saved = other.enclosure.graphs
     assert (
         other.diagrams.arrangement == Arrangement.GRID

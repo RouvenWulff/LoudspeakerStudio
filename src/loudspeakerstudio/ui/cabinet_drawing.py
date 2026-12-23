@@ -30,7 +30,7 @@ from loudspeakerstudio.models.volume import Balance, VolumeIssue
 
 from .appearance import DARK, Theme, secondary_font, title_font
 from .driver_assignment import Choice
-from .enclosure_form import litres
+from .enclosure_form import litres, number
 
 _CENTER = Qt.AlignmentFlag.AlignCenter
 
@@ -70,7 +70,7 @@ def projection(
         clear.height * scale,
     )
     labels = tuple(
-        f"{length * 1000:.7g} mm"
+        f"{number(length * 1000, 0)} mm"
         for length in (width, outer.height, span, clear.height)
     )
     return Projection(rect, air, labels, rect.bottom() - scale * cabinet.recess)
@@ -443,7 +443,7 @@ class CabinetView(QWidget):
         theme = self.drawing.theme
         self.legend.setText(
             f'External　 ·　<span style="color:{theme.symbol_accent}">'
-            f"Internal clear</span>　 ·　Recess {c.recess * 1000:.6g} mm"
+            f"Internal clear</span>　 ·　Recess {number(c.recess * 1000, 0)} mm"
         )
         self.legend.setVisible(self.drawing.geometry_data.outer is not None)
 
@@ -466,7 +466,12 @@ class CabinetView(QWidget):
             ),
             strict=True,
         ):
-            label.setText(litres(amount))
+            label.setText(
+                litres(
+                    amount,
+                    places=1 if label in (self.values[0], self.values[-1]) else 2,
+                )
+            )
             label.setToolTip("" if amount is None else litres(amount, full=True))
         if result.omission_note:
             for label in (*self.values[1:4], self.values[-1]):

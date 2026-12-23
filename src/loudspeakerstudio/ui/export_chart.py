@@ -23,7 +23,7 @@ from .appearance import Theme
 from .diagram_axes import frequency_grid, frequency_labels, linear_grid, ticks
 from .diagram_legend import Entry, entry
 from .diagram_view import DiagramView, Limits, Samples
-from .export_extrema import Annotation, annotate, extrema
+from .export_extrema import Annotation, Peak, annotate, extrema
 from .export_legend import AUTO, Legend, Stroke, placement
 from .result_plots import SolvedDiagram, SpinoramaDiagram, _samples
 from .sonogram import SonogramDiagram, palette
@@ -39,6 +39,7 @@ class Trace:
     secondary: bool
     redundant: bool = False
     primary_impedance: bool = False
+    markers: tuple[Peak, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -81,6 +82,21 @@ def capture(panel: SolvedDiagram, title: str, theme: Theme, slots: set[int]) -> 
             continue
         name = panel.legend_name(i)
         if left.isVisible():
+            markers = []
+            for mark in panel.inspection.overlay.annotations:
+                if mark.value is None or mark.series != c.name:
+                    continue
+                if mark.hz is None:
+                    # Keep guide labels near the visible right edge.
+                    index = (
+                        int(np.searchsorted(c.hz, state.frequency[1], side="right")) - 1
+                    )
+                else:
+                    index = int(np.searchsorted(c.hz, mark.hz))
+                if 0 <= index < len(c.hz) and panel.inspection.overlay.in_view(
+                    float(c.hz[index]), mark.value
+                ):
+                    markers.append(Peak(mark.text, index, float(c.hz[index])))
             lines.append(
                 Trace(
                     entry(c, name, theme),
@@ -95,6 +111,7 @@ def capture(panel: SolvedDiagram, title: str, theme: Theme, slots: set[int]) -> 
                     and c.angle is None
                     and c.name in ("Sum", "System"),
                     primary_impedance=state.impedance and c.slot == 0,
+                    markers=tuple(markers),
                 )
             )
             if isinstance(panel, SpinoramaDiagram) and c.index and not state.di_only:
@@ -186,7 +203,19 @@ def plan_chart(
 
     def marks(obstacle: QRectF | None = None) -> tuple[Annotation, ...]:
         if primary is None:
-            return ()
+            labels: tuple[Annotation, ...] = ()
+            for line, stroke in zip(chart.traces, strokes, strict=True):
+                if line.markers:
+                    labels += annotate(
+                        list(line.markers),
+                        stroke,
+                        strokes,
+                        box,
+                        fm,
+                        obstacle,
+                        tuple(r for item in labels for r in item.reserved()),
+                    )
+            return labels
         trace = chart.traces[primary]
         peaks = extrema(trace.hz, trace.values, chart.state, minimum, maximum)
         return annotate(peaks, strokes[primary], strokes, box, fm, obstacle)

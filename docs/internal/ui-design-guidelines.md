@@ -190,38 +190,34 @@ displays **No component selected**.
 ### Enclosure workspace
 
 Place [Enclosure](enclosure.md#one-project-and-four-conceptual-views)
-between Drivers and Crossover. The approved V4 workflow replaces the
-three-pane V3 study. Keep Design and Simulation enabled and Resonances
-disabled. Pin the variant name and four Crossover-style icons for Create,
-Duplicate, Rename and Delete in a single row. Keep unavailable actions
-visible. Show the legacy volume choice only when required. Use one
-scrolling configuration form and a content pane with a 25/75 starting
-split per view. Align parameter choices to one measured label column,
-wrapping long captions together in compact panes. Right-align numbers
-and reserve the unit column even for counts. Keep the variant row separate.
-Preserve the shared layout of both Drivers views.
+between Drivers and Crossover. Keep only Simulation, Cabinet Designer and
+Analysis in secondary navigation. Use Enclosure Designs for management
+and a shared design dropdown on the other pages. Reserve additional
+volume selection for legacy designs. Preserve the global Layout picker.
 
-Design shows Front, Side Section and Rear on one scale and baseline in
-Combined. Show each dimension once and offer all three individual views.
-Keep dimension text legible when resizing. Double-click selects the
-matching field. Display volumes to two decimals with full precision
-available on focus or hover. Use a collapsible Bass Reflex section for
-shared port geometry, with read-only physical length under target tuning.
-Show combined port displacement in Displacement. Keep mode selection,
-target frequency, added mass and empty plots in Simulation.
-Use the main Layout picker, shared header, double-click
-and Escape gestures, context menu and draggable boundaries. Default to
-2 × 2 with logarithmic axes from 10 Hz to 1 kHz. Keep ranges and divider
-preferences independent of Crossover.
-Group engineering results below each view. Keep missing data neutral,
-engineering cautions distinct and invalid entries red. For both roles
-use plus, library and lightning-plus icons for direct assignment.
-See [Quick Entry](../user-guide/enclosure.md#quick-entry).
+Simulation starts at 25/25/50. Split the left column 42/58 between the
+native design list and Driver Parameters. Scroll each independently.
+Remember the divider and reset it on double-click. Keep Advanced Parameters
+and Mechanical open. Reserve the middle column for enclosure configuration
+and the right half for two stacked diagrams. Prefer aligned labels and numeric fields, with accessible
+minus and plus controls around editable quantities. Show the resulting
+nominal impedance separately. Place radiator assignment within its tuning
+section. Display gross and net litres to one decimal, displacements,
+nominal impedance and tuning to two. Keep the same precision on focus.
+Use an information icon for omissions. Reserve messages for real issues.
 
-Use **Define by** in the Cabinet section. In Net Volume mode retain
-assignment controls, hide cabinet dimensions and displacement edits, and replace
-the drawing and metrics with the manual volume. Keep the plot layout.
-No assumed cabinet or unavailable diffraction option is shown.
+Cabinet Designer compares three proposals in direct volume mode. Use a
+common baseline and scale, with a selector for narrow columns. Keep
+diagrams visible and show achieved volume and deviation before adoption.
+Combined shows Front, Side Section and Rear at common scale. Retain the
+individual views and double-click dimension editing. In direct mode,
+show manual volume and require explicit transfer to fit a dimension.
+Keep two stacked plots in Cabinet Designer and start Analysis at 1 + 2.
+Use a wide response above impedance and cone excursion. Reset Diagram
+Layout restores that starting point in Analysis. Mark recommended choices
+only inside the Enclosure type popup.
+Share the graphical picker and maximize gestures with Crossover. Keep
+each page's ranges and split preferences independent.
 
 ### Driver Library
 
@@ -425,12 +421,12 @@ rules](product-requirements.md#driver-assignment-in-phase-64).
 Use the [schematic gestures](../user-guide/schematic-editor.md). A dashed path and rings
 show a pending wire and its targets. Show a solid interrupted conductor,
 the oriented symbol and rings at both pins for series insertion. Show
-amber at a pin that consumes a free end and remains open. Keep interaction text at the bottom left inside the viewport, with
-12 logical pixels of horizontal and 9 of vertical inset. Wrap long
-instructions, prioritize errors and keep persistent diagnostics separate.
-For Smart-Guides – Auto Complete use a solid continuation in the theme
-accent, an emphasized destination ring and the normal intermediate contact
-rings. Keep ambiguous alignments as plain guides. Show a selected wire with a heavier stroke.
+amber at a pin that consumes a free end and remains open. Keep interaction
+text at the bottom left inside the viewport, with 12 logical pixels of
+horizontal and 9 of vertical inset. Wrap long instructions and keep
+persistent diagnostics separate. Reject ambiguous hits with a message.
+Errors take priority over instructions. Show a selected wire with a
+heavier stroke.
 
 Single-click selects a wire. Double-click starts a provisional branch
 on a clear wire. While idle, double-click empty space to start at a snapped

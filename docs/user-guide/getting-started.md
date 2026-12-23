@@ -143,9 +143,9 @@ Click empty positions for optional bends. Double-click empty space
 to finish with a free end. Click another terminal, end or clear wire to
 connect. Double-click a wire to start a branch. Ordinary crossings and
 bends have no dot. Removing a branch cleans up redundant junctions.
-With [Smart-Guides](schematic-editor.md#smart-guides) enabled, a solid
-continuation and a prompt let you right-click or press Enter to finish
-at a unique destination. Escape cancels the pending wire.
+[Smart-Guides](schematic-editor.md#smart-guides) help you align the wire.
+Larger rings mark intermediate contacts, even with guides off. Press
+Escape to cancel the pending wire.
 
 Look for contact rings when placing pins on a wire, terminal, junction
 or free end. **Branch on wire** keeps the conductor continuous.

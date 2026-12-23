@@ -1,6 +1,8 @@
 # Enclosure tuning
 
-Phase 8.2.4 estimates small-signal tuning only. Assume a rigid enclosure,
+The geometry stage estimates small-signal tuning only. The
+[Bass Reflex response](bass-reflex.md) consumes the resolved values and
+introduces losses separately. Assume a rigid enclosure,
 uniform pressure, linear restoring forces, negligible loss and wavelengths
 long compared with the relevant dimensions. Hold active diaphragms fixed.
 No SPL, impedance, damping, response peak, system cutoff, excursion or
@@ -103,6 +105,88 @@ span of at least one radian over the largest bore dimension or effective
 length as screening hints only. These are engineering flags, not validated
 accuracy boundaries. Do not model flares, folds, shared walls, corners,
 finite baffles, nearby boundaries, standing waves or leakage.
+
+### Fabrication length
+
+For a new target compute the continuous solution first. Compare positive
+integer millimetres immediately below and above it. For each one solve
+the fixed-length forward problem including its own displacement when
+the cabinet sets the volume. Reject invalid candidates and known
+dimensional collisions. Minimize absolute frequency error, preferring
+the shorter length on an exact tie. Retain the requested frequency.
+Use the realized net volume, length and Fb everywhere downstream.
+The continuous residual check above applies to legacy continuous targets.
+Physical inputs already stored as fractions remain unchanged. See
+[automatic screening](enclosure-alignment.md#port-screen).
+
+### Linked cabinet dimension
+
+For requested net air volume V, add the known installed displacements
+and the entire active port displacement to obtain required gross volume.
+For target tuning evaluate the direct port equation above at V first.
+Divide gross volume by the product of the other two fixed clear dimensions.
+Add the two panel allowances for the chosen axis and, for height, the bottom
+recess. Missing optional displacements follow the normal balance policy.
+Missing required port geometry prevents a fit.
+
+Run the ordinary dimensional balance on the stored candidate. Reject
+invalid geometry, failed tuning, rear-wall or footprint violations and a
+relative volume discrepancy above 1e-12. This also rejects a solution on
+the wrong coupled root. This consistency check cannot certify placement or
+clearance between individual components. Direct volume remains independent
+until explicit transfer.
+
+### Geometric cabinet proposals
+
+The V6.5 product study defines the visual comparison and the illustrative
+placement assumptions. The approved refinement uses these dimensionless
+starting proportions for **clear** H, W and D. They are interface presets
+chosen to give visibly different proportions. They imply no acoustic
+optimization, required ratio or construction standard.
+
+| Preset | H | W | D |
+| --- | ---: | ---: | ---: |
+| Compact | 1.20 | 0.85 | 1.04 |
+| Floorstanding | 2.70 | 0.59 | 0.63 |
+| Low Profile | 0.60 | 1.65 | 1.01 |
+
+1. Use the same required gross volume as the linked dimension fit.
+   Add known active displacements to the prescribed air volume, including
+   the straight port evaluated at that target. Missing optional displacement
+   contributes zero. Keep the existing front panel penetration, end
+   correction and branch checks.
+2. Assume one vertical stack of active drivers on the front and a
+   separate stack of radiators on the rear. Low Profile uses horizontal
+   rows. For known outside diameters reserve 8 mm around and between
+   openings in the clear face. Place the front ports in a row below the
+   active drivers including the duct walls. Require one internal opening
+   width behind the duct. Check available depth for each known mounting
+   depth measured from its outer panel. These are illustrative layout
+   bounds from the study. They do not prove a collision-free assembly.
+   No dimensions are inferred from acoustic data. Unspecified hardware
+   leaves the check incomplete. Check opposing components, wiring, joints,
+   cutouts, bracing and manufacturer clearances separately.
+3. Scale free dimensions by the common factor whose power equals the
+   remaining volume divided by the product of free ratios. The exponent
+   is the number of free axes. If a minimum binds, fix the most restrictive
+   axis at its bound and repeat on the remaining axes. Add the actual
+   panel allowances and bottom recess to obtain the outside solution.
+4. Evaluate the at most eight adjacent integer-millimetre combinations
+   that respect the bounds. Prefer the closest gross volume. Recompute
+   the actual balance and tuning with the normal forward calculation.
+   Block invalid fits and relative net deviations above **0.5%**. This
+   construction preview limit allows half a millimetre on a 100 mm
+   clear axis with the other axes fixed. The final check covers all
+   axes and coupled port effects together. It changes no solver tolerance.
+   Show the actual deviation even within this limit.
+5. The comparison never writes geometry. Adoption rechecks the proposal,
+   switches to Dimensions and keeps the original direct volume, enclosure
+   and instance IDs, electrical connection, overrides and tuning inputs.
+
+Independent regression references use integer millimetre volumes for
+5, 10, 20, 35, 50, 80 and 120 L. A separate frequency bisection verifies
+target-tuned circular and rectangular ducts. See
+[proposal tests](../../tests/test_cabinet_proposals.py).
 
 ## Passive radiators
 

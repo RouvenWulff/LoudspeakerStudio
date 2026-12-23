@@ -39,9 +39,9 @@ from loudspeakerstudio.models.drivers import PASSIVE_RADIATOR
 from loudspeakerstudio.models.enclosure import Role
 
 from .appearance import Theme, secondary_font
-from .cabinet_inputs import _section
 from .driver_assignment import Choice, driver_names
 from .driver_images import FILES, picture
+from .enclosure_form import SECTION_SPACING, collapsible_section, number
 
 
 class _VolumeDraft(QLineEdit):
@@ -65,7 +65,7 @@ class _VolumeDraft(QLineEdit):
         super().focusOutEvent(event)
         if self.raw.strip() and self.valid:
             # The field has passed the normal numeric and domain validation.
-            rounded = f"{Decimal(self.raw.strip().replace(',', '.')):.2f}"
+            rounded = number(Decimal(self.raw.strip().replace(",", ".")), 2)
             if len(rounded) <= self.maxLength():
                 with QSignalBlocker(self):
                     self.setText(rounded)
@@ -91,7 +91,7 @@ class ProjectPicker(QDialog):
             label = " ".join(filter(None, (definition.manufacturer, definition.model)))
             info = definition.classification or "Unclassified"
             if role == Role.DRIVER and specs.nominal_ohm:
-                info += f" · {specs.nominal_ohm:g} Ω"
+                info += f" · {number(specs.nominal_ohm, 2)} Ω"
             title = names[d.driver_id]
             if label and label != title:
                 title += f" · {label}"
@@ -138,6 +138,7 @@ class QuickEntry(QDialog):
         scroll.setFrameShape(QScrollArea.Shape.NoFrame)
         body = QWidget()
         form = QVBoxLayout(body)
+        form.setSpacing(SECTION_SPACING)
         form.setContentsMargins(2, 2, 2, 2)
         scroll.setWidget(body)
         outer.addWidget(scroll)
@@ -170,7 +171,7 @@ class QuickEntry(QDialog):
             PARAMETERS[-1],
             RATED,
         )
-        advanced: tuple[NumericField, ...] = (*PARAMETERS[8:12], XMECH, MECHANICAL[-1])
+        advanced: tuple[NumericField, ...] = (*PARAMETERS[8:-1], XMECH, MECHANICAL[-1])
         if passive:
             basic = tuple(f for f in (*basic, *advanced) if f.key not in ELECTRICAL)
             advanced = ()
@@ -180,7 +181,7 @@ class QuickEntry(QDialog):
                 continue
             target = form
             if group is advanced:
-                self.advanced, target = _section(form, "Advanced Parameters")
+                self.advanced, target = collapsible_section(form, "Advanced Parameters")
             grid = QGridLayout()
             target.addLayout(grid)
             for i, field in enumerate(group):
@@ -264,7 +265,7 @@ class QuickEntry(QDialog):
             editor.setToolTip(
                 f"{editor.raw} L"
                 if isinstance(editor, _VolumeDraft) and editor.raw and editor.valid
-                else state
+                else "\n".join(filter(None, (field.tooltip, state)))
             )
             editor.setAccessibleDescription(state)
             editor.setPlaceholderText(hint)

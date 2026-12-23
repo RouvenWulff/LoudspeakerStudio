@@ -7,13 +7,17 @@ from uuid import UUID
 
 from loudspeakerstudio.models.cabinet import Cabinet
 from loudspeakerstudio.models.enclosure import (
+    Alignment,
     Balanced,
+    Capacitor,
     Chamber,
     Connection,
     Enclosures,
     Instance,
     Principle,
+    ReflexMode,
     Role,
+    SealedTuning,
     Topology,
     Variant,
     VolumeDefinition,
@@ -34,12 +38,35 @@ def _connection(raw: object) -> Topology:
     return Balanced(series, parallel)
 
 
+_ACOUSTIC = ("ql", "qa", "qp", "velocity_limit", "whole_mm", "auto_size")
+
+
+def _port_data(port: Port) -> Object:
+    data = asdict(port)
+    defaults = Port()
+    for key in _ACOUSTIC:
+        if data[key] == getattr(defaults, key):
+            del data[key]
+    return data
+
+
 def encode_enclosures(designs: Enclosures) -> Object:
     return {
         "selected": str(designs.selected),
         "variants": [
             {
                 "id": str(v.id),
+                **({"resistance_ohm": v.resistance_ohm} if v.resistance_ohm else {}),
+                **(
+                    {"voltage_rms_v": v.voltage_rms_v}
+                    if v.voltage_rms_v != 2.83
+                    else {}
+                ),
+                **(
+                    {"capacitor": asdict(v.capacitor)}
+                    if v.capacitor != Capacitor(farads=390e-6)
+                    else {}
+                ),
                 "name": v.name,
                 "selected": str(v.selected) if v.selected else None,
                 "chambers": [
@@ -57,9 +84,20 @@ def encode_enclosures(designs: Enclosures) -> Object:
                             if c.connection
                             else {}
                         ),
+                        **(
+                            {"reflex_mode": c.reflex_mode.value}
+                            if c.reflex_mode != ReflexMode.MANUAL
+                            else {}
+                        ),
+                        **({"initial": True} if c.initial else {}),
                         **_encode_volume(c.volume),
+                        **(
+                            {"sealed": asdict(c.sealed)}
+                            if c.sealed != SealedTuning()
+                            else {}
+                        ),
                         "tuning": {
-                            "port": asdict(c.port),
+                            "port": _port_data(c.port),
                             "radiator_mode": c.radiator_mode.value,
                             "radiator_target_hz": c.radiator_target_hz,
                         },
@@ -124,13 +162,38 @@ def _cabinet(value: object) -> Cabinet:
     return Cabinet(**data)
 
 
+def _capacitor(raw: object) -> Capacitor:
+    d = fields(raw, "enabled farads esr")
+    return Capacitor(d["enabled"], _optional(d["farads"]), scalar(d["esr"]))
+
+
+def _sealed(raw: object) -> SealedTuning:
+    data = fields(raw, "target alignment custom axis")
+    return SealedTuning(
+        data["target"],
+        Alignment(data["alignment"]),
+        _optional(data["custom"]),
+        data["axis"],
+    )
+
+
 def _optional(raw: object) -> float | None:
     return None if raw is None else scalar(raw)
 
 
 def _tuning(raw: object) -> tuple[Port, TuningMode, float | None]:
     config = fields(raw, "port radiator_mode radiator_target_hz")
-    port = fields(config["port"], " ".join(f.name for f in attributes(Port)))
+    raw_port = config["port"]
+    port = fields(
+        raw_port,
+        " ".join(
+            f.name
+            for f in attributes(Port)
+            if f.name not in _ACOUSTIC
+            or isinstance(raw_port, dict)
+            and f.name in raw_port
+        ),
+    )
     data = asdict(Port())
     for name, value in port.items():
         if name == "shape":
@@ -139,7 +202,7 @@ def _tuning(raw: object) -> tuple[Port, TuningMode, float | None]:
             data[name] = Ends(value)
         elif name == "mode":
             data[name] = TuningMode(value)
-        elif name == "count":
+        elif name in ("count", "whole_mm", "auto_size"):
             data[name] = value
         else:
             data[name] = _optional(value)
@@ -154,7 +217,18 @@ def decode_enclosures(value: object) -> Enclosures:
     data = fields(value, "selected variants")
     variants = []
     for row in sequence(data["variants"], 256):
-        v = fields(row, "id name selected chambers")
+        voltage = isinstance(row, dict) and "voltage_rms_v" in row
+        v = fields(
+            row,
+            "id name selected chambers"
+            + (
+                " resistance_ohm"
+                if isinstance(row, dict) and "resistance_ohm" in row
+                else ""
+            )
+            + (" voltage_rms_v" if voltage else "")
+            + (" capacitor" if isinstance(row, dict) and "capacitor" in row else ""),
+        )
         chambers = []
         for item in sequence(v["chambers"], 256):
             extended = isinstance(item, dict) and "cabinet" in item
@@ -165,6 +239,9 @@ def decode_enclosures(value: object) -> Enclosures:
                 "id name principle instances"
                 + (" cabinet" if extended else "")
                 + (" volume" if has_volume else "")
+                + (" initial" if extended and "initial" in item else "")
+                + (" reflex_mode" if extended and "reflex_mode" in item else "")
+                + (" sealed" if extended and "sealed" in item else "")
                 + (" tuning" if tuned else "")
                 + (" connection" if tuned and "connection" in item else ""),
             )
@@ -202,9 +279,24 @@ def decode_enclosures(value: object) -> Enclosures:
                     mode,
                     target,
                     _connection(c["connection"]) if "connection" in c else None,
+                    _sealed(c["sealed"]) if "sealed" in c else SealedTuning(),
+                    ReflexMode(c.get("reflex_mode", "manual")),
+                    c.get("initial", False),
                 )
             )
         selected = _id(v["selected"]) if v["selected"] is not None else None
-        variants.append(Variant(v["name"], tuple(chambers), selected, _id(v["id"])))
+        variants.append(
+            Variant(
+                v["name"],
+                tuple(chambers),
+                selected,
+                _id(v["id"]),
+                scalar(v.get("voltage_rms_v", 2.83)),
+                _capacitor(v["capacitor"])
+                if "capacitor" in v
+                else Capacitor(farads=390e-6),
+                scalar(v.get("resistance_ohm", 0)),
+            )
+        )
     check(bool(variants), "Schema 7 requires an enclosure variant")
     return Enclosures(tuple(variants), _id(data["selected"]))

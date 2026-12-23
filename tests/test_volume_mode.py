@@ -264,14 +264,16 @@ def test_native_net_edits(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     e.create_button.click()
     s = w.session
-    s.edit_enclosure(e.designs.set_cabinet(REFERENCE), "Cabinet")
+    # First switch of a legacy design without a previous manual value.
+    s.edit_enclosure(Enclosures().add_variant().set_cabinet(REFERENCE), "Cabinet")
     controls = e.inputs
     controls.volume_mode.setCurrentIndex(1)
     f = controls.inputs["net_volume"]
-    assert f.text() == "43.55" and e.net_value.text() == "43.55 L"
-    assert e.net_value.toolTip() == "43.549608 L"
+    assert f.text() == "43.5" and e.manual_view.target.text() == "Target 43.5 L"
+    assert e.manual_view.target.toolTip() == "43.549608 L"
     assert not hasattr(controls, "adopt")
     f.setFocus()
     f.selectAll()
@@ -280,35 +282,35 @@ def test_native_net_edits(qtbot: QtBot, tmp_path: Path) -> None:
     assert e.designs.chamber and e.designs.chamber.volume == VolumeDefinition(
         NET, Decimal(".012345678901234567890123456789012345")
     )
-    assert e.net_value.toolTip() == "12.345678901234567890123456789012345 L"
+    assert e.manual_view.target.toolTip() == "12.3456789012 L"
     for bad in ("0", "-1", "nan", "inf", "1e-500"):
         f.selectAll()
         QTest.keyClicks(f, bad)
-        assert e.net_value.text() == "Invalid entry"
+        assert e.manual_view.target.text() == "Enter net volume"
         QTest.keyClick(f, Qt.Key.Key_Return)
-        assert f.text().startswith("12.345") and controls.error.isVisible()
+        assert f.text() == "12.3" and controls.error.isVisible()
     f.selectAll()
     QTest.keyClicks(f, "7.25")
-    assert e.net_value.text() == "7.25 L"
+    assert e.manual_view.target.text() == "Target 7.2 L"
     QTest.keyClick(f, Qt.Key.Key_Return)
     QTest.keyClick(f, Qt.Key.Key_Up)
-    assert f.text() == "7.35"
+    assert f.text() == "7.4"
     QTest.keyClick(f, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
-    assert f.text() == "6.35"
+    assert f.text() == "6.4"
     QTest.mouseClick(f, Qt.MouseButton.LeftButton)
     wheel(f)
-    assert f.text() == "6.45"
+    assert f.text() == "6.4"
     wheel(f, -120, Qt.KeyboardModifier.ShiftModifier)
-    assert f.text() == "5.45"
+    assert f.text() == "5.4"
     controls.volume_mode.setCurrentIndex(0)
     controls.volume_mode.setCurrentIndex(1)
-    assert f.text() == "5.45"
+    assert f.text() == "5.4"
     f.selectAll()
     QTest.keyClick(f, Qt.Key.Key_Backspace)
     controls.volume_mode.setCurrentIndex(0)
     assert e.view.isVisible() and not e.manual_view.isVisible()
     controls.volume_mode.setCurrentIndex(1)
-    assert not f.text() and e.net_value.text() == "Unspecified"
+    assert not f.text() and e.manual_view.target.text() == "Enter net volume"
 
 
 def test_mixed_volume_layout(qtbot: QtBot, tmp_path: Path) -> None:
@@ -331,6 +333,7 @@ def test_mixed_volume_layout(qtbot: QtBot, tmp_path: Path) -> None:
     designs = designs.add_chamber().set_cabinet(REFERENCE)
     s.edit_enclosure(designs, "Mixed modes")
     w.enclosure_button.click()
+    e.tabs.setCurrentIndex(1)
     assert designs.variant
     for size, theme in [((820, 600), DARK), ((1440, 900), LIGHT)]:
         w.resize(*size)
@@ -340,7 +343,10 @@ def test_mixed_volume_layout(qtbot: QtBot, tmp_path: Path) -> None:
             QApplication.processEvents()
             manual = i != 2
             assert e.manual_view.isVisible() == manual and e.view.isVisible() != manual
-            assert e.inputs.inputs["net_volume"].isVisible() == manual
+            assert (
+                e.inputs.inputs["net_volume"].isVisible()
+                and e.inputs.axis.isVisible() != manual
+            )
             assert e.inputs.displacement.isVisible() != manual
             assert e.inputs.mode.isVisible() != manual
             assert e.inputs.volume_mode.currentIndex() == int(manual)
@@ -348,21 +354,23 @@ def test_mixed_volume_layout(qtbot: QtBot, tmp_path: Path) -> None:
             assert e.designs.chamber and e.designs.chamber.volume == original.volume
             before = e.designs
             section = e.radiators if i == 1 else e.drivers
-            e._assign(s.project.drivers[int(i == 1)].driver_id, section.role)
+            e.assign_existing(s.project.drivers[int(i == 1)].driver_id, section.role)
             assert (
                 e.designs.chamber.id == original.id
                 and e.designs.chamber.principle == original.principle
             )
             assert e.designs.unassign(e.designs.chamber.instances[-1].id) == before
             if manual:
-                assert not e.inputs.driver_keys
+                assert not e.inputs.displacement.isVisible()
                 assert effective_volume(e.designs.chamber, s.project).net_m3 == (
                     PRECISE if i == 0 else Decimal(".02")
                 )
                 assert (
-                    e.net_value.width()
-                    >= e.net_value.fontMetrics().horizontalAdvance(e.net_value.text())
+                    e.manual_view.target.width()
+                    >= e.manual_view.target.fontMetrics().horizontalAdvance(
+                        e.manual_view.target.text()
+                    )
                 )
-            e.tabs.setCurrentIndex(1)
+            e.tabs.setCurrentIndex(2)
             assert all(not tuple(p.samples()) for p in e.graphs.plots.values())
-            e.tabs.setCurrentIndex(0)
+            e.tabs.setCurrentIndex(1)

@@ -25,6 +25,7 @@ _TS = (
     "fs_hz re_ohm le_h qms qes qts vas_m3 sd_m2 mms_kg "
     "cms_m_per_n rms_kg_per_s bl_n_per_a xmax_m"
 )
+_COIL = " z1k_ohm z10k_ohm"
 _SETTINGS = "level_adjustment_db time_offset_s target_distance_m"
 _TEXT = "manufacturer model classification notes"
 _PARTS: dict[type[m.Component], tuple[str, str]] = {
@@ -260,7 +261,12 @@ def definition_data(
     row: Object = {
         "id": str(definition.definition_id),
         **_values(definition, _TEXT),
-        "thiele_small": _values(ts, _TS) if ts else None,
+        "thiele_small": _values(
+            ts,
+            _TS + (_COIL if ts.z1k_ohm is not None or ts.z10k_ohm is not None else ""),
+        )
+        if ts
+        else None,
         "acoustic": [
             records.setdefault(r, len(records))
             for r in definition.acoustic_measurements
@@ -315,6 +321,9 @@ def read_definitions(
             impedance = lookup(records, row["impedance"])
             used.add(row["impedance"])
         ts = row["thiele_small"]
+        keys = _TS
+        if isinstance(ts, dict):
+            keys += "".join(" " + k for k in _COIL.split() if k in ts)
         values = {key: row[key] for key in _TEXT.split()}
         values.update(acoustic_measurements=acoustic, impedance_measurement=impedance)
         definitions.append(
@@ -323,7 +332,7 @@ def read_definitions(
                 specifications=_specs(archive, number, row["specifications"])
                 if extended
                 else Specifications(),
-                thiele_small=m.ThieleSmallParameters(**_numbers(ts, _TS))
+                thiele_small=m.ThieleSmallParameters(**_numbers(ts, keys))
                 if ts is not None
                 else None,
                 **values,

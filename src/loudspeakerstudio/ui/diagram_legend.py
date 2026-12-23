@@ -68,8 +68,7 @@ def entry(curve: "Curve", title: str, theme: Theme, phase: bool = False) -> Entr
         curve.color(theme),
         curve.pen_style,
         curve.width(theme),
-        curve.slot == 1
-        and (curve.index or (curve.angle is not None and curve.angle < 0)),
+        curve.long_dash,
     )
 
 
@@ -156,11 +155,18 @@ def arrange(keys: list[Key], area: QRect, fm: QFontMetricsF, step: int) -> list[
 
 
 class PlotLegend(QWidget):
-    def __init__(self, panel: "SolvedDiagram", prefs: "Presentation") -> None:
+    def __init__(
+        self,
+        panel: "SolvedDiagram",
+        prefs: "Presentation",
+        *,
+        group_sources: bool = True,
+    ) -> None:
         # PlotCache captures the entire plot subtree. Like the inspection
         # overlay, stay outside it so moving the widget exposes cached pixels.
         super().__init__(panel)
         self.panel = panel
+        self.group_sources = group_sources
         self.store = prefs.store
         self.key = prefs.prefix + "legend/"
         self.mode = self.store.value(self.key + "visibility")
@@ -292,7 +298,11 @@ class PlotLegend(QWidget):
             if show
         ]
         self.items = tuple(item for _, item in visible)
-        self.sources = sources(visible, p.active_label) if self.has_overlay else []
+        self.sources = (
+            sources(visible, p.active_label)
+            if self.has_overlay and self.group_sources
+            else []
+        )
         self.details.hide()
         self.details.setEnabled(bool(self.items))
         self.setAccessibleName("\n".join(i.text for i in self.items))
@@ -327,7 +337,7 @@ class PlotLegend(QWidget):
         self.step = max(14, ceil(fm.height()) + 2)
         keys = (
             self.sources
-            if self.mode == "auto"
+            if self.mode == "auto" and self.group_sources
             else [Key(i.text, (i,)) for i in self.items]
         )
         self.cells = arrange(keys, area, fm, self.step)

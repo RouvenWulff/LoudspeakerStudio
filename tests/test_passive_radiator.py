@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QMessageBox
+from PySide6.QtWidgets import QInputDialog, QMessageBox
 from pytestqt.qtbot import QtBot
 from test_cabinet import REFERENCE
 from test_driver_library import populated, same
@@ -247,7 +247,10 @@ def test_section_constraints(principle: Principle) -> None:
     assert c and c.principle == principle and c.instances[0].role == Role.DRIVER
 
 
-def test_mixed_chambers(qtbot: QtBot, tmp_path: Path) -> None:
+def test_mixed_chambers(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(QInputDialog, "getItem", lambda *args: (args[3][-1], True))
     db = Library(tmp_path / "test.db")
     woofer = m.DriverDefinition(model="Low", classification="Woofer")
     other = m.DriverDefinition(model="Other")
@@ -278,7 +281,7 @@ def test_mixed_chambers(qtbot: QtBot, tmp_path: Path) -> None:
             for j in range(picker.list.count())
         ] == electrical
         before = e.designs
-        e._assign(ids[0], Role.DRIVER)
+        e.assign_existing(ids[0], Role.DRIVER)
         assert e.designs.chamber
         installed = e.designs.chamber.instances[-1]
         assert installed.driver_id == ids[0] and installed.role == Role.DRIVER
@@ -293,6 +296,7 @@ def test_mixed_chambers(qtbot: QtBot, tmp_path: Path) -> None:
         assert not lib.list.rows.items and not lib.add.isEnabled()
         lib.search.clear()
         assert lib.add.isEnabled()
+        lib.search.setText("Other")
         before_copy = s.project
         with patch.object(
             QMessageBox, "exec", return_value=QMessageBox.StandardButton.Cancel
@@ -304,7 +308,7 @@ def test_mixed_chambers(qtbot: QtBot, tmp_path: Path) -> None:
         ):
             lib.add.click()
         new = s.project.drivers[-1]
-        electrical.append(new.driver_id)
+        assert new.driver_id == ids[2] and s.project.drivers == before_copy.drivers
         assert new.definition.definition_id not in {
             woofer.definition_id,
             other.definition_id,
@@ -336,7 +340,7 @@ def test_mixed_chambers(qtbot: QtBot, tmp_path: Path) -> None:
     w.library.add.click()
     assert e.designs.chamber and e.designs.chamber.id == middle.id
     imported = e.designs.chamber.instances[-1]
-    assert imported.role == Role.RADIATOR and imported.driver_id not in ids
+    assert imported.role == Role.RADIATOR and imported.driver_id == ids[1]
     assert (
         s.project.get_driver(imported.driver_id).definition.definition_id
         != RADIATOR.definition_id
@@ -346,8 +350,13 @@ def test_mixed_chambers(qtbot: QtBot, tmp_path: Path) -> None:
     assert s.project == before_import
     s.redo()
     for _ in range(2):
-        e._assign(ids[1], Role.RADIATOR)
-    assert e.radiators.rows.count() == 3 and e.drivers.rows.count() == 1
+        e.assign_existing(ids[1], Role.RADIATOR)
+    assert len(e.radiator_counts) == 1
+    assert e.radiator_counts[ids[1]].value() == 3
+    assert (
+        e.radiators.rows.count() == 3 + len(e.radiator_counts)
+        and e.drivers.rows.count() == 1
+    )
     latest = e.designs.chamber.instances[-1]
     assert latest.driver_id == ids[1]
     e._select_instance(latest.id)
@@ -382,7 +391,7 @@ def test_empty_assignment_section(
     w.session.add_from_library(definition)
     w.enclosure_button.click()
     e = w.enclosure
-    e.create_button.click()
+    e._command("new")
     e.principle.setCurrentIndex(2)
     empty = e.drivers if radiators_only else e.radiators
     assert empty.isVisible() and not empty.tools["new"].isEnabled()

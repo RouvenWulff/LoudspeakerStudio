@@ -1,10 +1,10 @@
 """Evaluate the occupied volume of one chamber without acoustic assumptions."""
 
-from dataclasses import dataclass
-from decimal import Decimal
+from dataclasses import dataclass, replace
+from decimal import Decimal, localcontext
 from enum import StrEnum
 
-from .cabinet import EXTRAS, Geometry, exact
+from .cabinet import AXES, EXTRAS, Cabinet, Geometry, exact
 from .enclosure import (
     Chamber,
     Enclosures,
@@ -210,7 +210,7 @@ def switch_volume(project: Project, mode: VolumeMode) -> Enclosures:
     value = (
         chamber.volume.manual_m3 if chamber.volume else balance(chamber, project).net
     )
-    return designs.set_volume(VolumeDefinition(mode, value))
+    return designs.set_volume(VolumeDefinition(mode, value), keep_target=True)
 
 
 def adopt_calculated(project: Project) -> Enclosures:
@@ -231,10 +231,75 @@ def resolve_port(chamber: Chamber, project: Project) -> PortResult:
     if chamber.volume_mode == VolumeMode.NET:
         return port_result(
             chamber.port,
-            chamber.cabinet,
+            Cabinet(front=chamber.cabinet.panel("front"))
+            if chamber.port.whole_mm
+            else chamber.cabinet,
             effective_volume(chamber, project).net_m3,
             direct=True,
         )
     result = balance(chamber, project).port
     assert result is not None
     return result
+
+
+def required_gross(c: Chamber, project: Project, target: Decimal) -> Decimal:
+    """Invert only known displacements, resolving port geometry at the target."""
+    cabinet = c.cabinet
+    before = balance(c, project)
+    if VolumeIssue.ASSIGNMENT_CONFLICT in before.issues:
+        raise ValueError("Resolve incompatible enclosure assignments.")
+    gross = target + sum(
+        v
+        for v in (before.drivers, before.radiators, before.additional)
+        if v is not None
+    )
+    if c.principle == Principle.REFLEX:
+        port = port_result(c.port, cabinet, target, direct=True)
+        if port.error or port.displacement_m3 is None:
+            raise ValueError(
+                port.error or "Check port wall and front panel penetration."
+            )
+        gross += port.displacement_m3
+    return gross
+
+
+def fit_net_volume(project: Project, target: Decimal, axis: str) -> Enclosures:
+    """Solve for one outer dimension, checking the ordinary forward branch."""
+    designs = project.enclosures
+    c = designs.chamber
+    if not c or axis not in AXES:
+        raise ValueError("Choose the dimension to adjust.")
+    fitted = fit_dimension(c, project, target, axis)
+    return switch_volume(project, VolumeMode.DIMENSIONS).set_cabinet(fitted.cabinet)
+
+
+def fit_dimension(c: Chamber, project: Project, target: Decimal, axis: str) -> Chamber:
+    """Resolve a dependent axis without editing the selected design."""
+    VolumeDefinition(VolumeMode.NET, target)
+    cabinet = c.cabinet
+    with localcontext(prec=50):
+        area = Decimal(1)
+        for key in AXES:
+            allowance = cabinet.allowance(key)
+            if allowance is None:
+                raise ValueError("Enter panel thickness first.")
+            if key != axis:
+                outer = cabinet.dimension(key, False)
+                if outer is None or exact(outer) <= allowance:
+                    raise ValueError(f"Enter a valid fixed {key} first.")
+                area *= exact(outer) - allowance
+        gross = required_gross(c, project, target)
+        extra = cabinet.allowance(axis)
+        assert extra is not None
+        fitted = replace(c, cabinet=cabinet.change(axis, float(gross / area + extra)))
+        check = balance(fitted, project)
+        if check.port and (check.port.error or not check.port.fits):
+            raise ValueError(
+                check.port.error or "The port does not fit the proposed cabinet."
+            )
+        if check.net is None or abs(check.net - target) > target * Decimal("1e-12"):
+            raise ValueError(
+                check.geometry.error
+                or "Cannot reproduce this volume with the current settings."
+            )
+        return fitted

@@ -32,6 +32,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMainWindow,
+    QMenu,
     QMessageBox,
     QPlainTextEdit,
     QSizePolicy,
@@ -208,6 +209,8 @@ class MainWindow(QMainWindow):
             self.layout_entry, self.compare_controls
         )
         self.session.confirm_clear = self._confirm_clear
+        self._source_ids: tuple[object, ...] = ()
+        self._sync_library_sources()
         self.session.on_change = self._refresh
         app = QApplication.instance()
         assert isinstance(app, QApplication)
@@ -219,7 +222,15 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.drivers)
         self.enclosure = EnclosureWorkspace(self.session, settings)
         self.pages.addWidget(self.enclosure)
-        self.enclosure.graphs.layout_changed.connect(self.layout_picker.sync)
+        for plots in self.enclosure.pages:
+            plots.layout_changed.connect(self.layout_picker.sync)
+        self.enclosure.properties.rejected.connect(
+            lambda message: self.statusBar().showMessage(message, 8000)
+        )
+        self.enclosure.browser.from_library.clicked.connect(self._choose_project_driver)
+        self.enclosure.browser.to_library.clicked.connect(self._save_to_library)
+        self.enclosure.selection_changed.connect(self._workspace_status)
+        self._project_target: UUID | None = None
         self.enclosure.tabs.currentChanged.connect(
             lambda: self._diagram_context(self.pages.currentWidget())
         )
@@ -227,7 +238,6 @@ class MainWindow(QMainWindow):
         self.enclosure.parameters_requested.connect(self._driver_parameters)
         self.enclosure.history_changed.connect(self._edit_actions)
         self._library_target: tuple[UUID, UUID, Role] | None = None
-        self._drivers_initialized = False
         self._crossover_initialized = False
         central = QWidget()
         layout = QVBoxLayout(central)
@@ -644,7 +654,93 @@ class MainWindow(QMainWindow):
             assert variant
             self.library.set_assignment_role(role, variant.name)
 
+    def _choose_project_driver(self) -> None:
+        self._library()
+        if self.library and self.pages.currentWidget() is self.library:
+            self._project_target = self.session.project.project_id
+            self.library.set_assignment_role(Role.DRIVER, "Project")
+            self.library.add.setText("Add to Project")
+
+    def _sync_library_sources(self) -> None:
+        """Keep local provenance across reopen without changing portable files."""
+        project = self.session.project
+        ids = tuple((d.driver_id, d.definition.definition_id) for d in project.drivers)
+        key = (self.session.simulation, project.project_id, ids)
+        if key == self._source_ids:
+            return
+        self._source_ids = key
+        sources = self.session.library_sources
+        settings = self.files.settings
+        for uid, definition in ids:
+            path = f"librarySources/{project.project_id}/{uid}/{definition}"
+            if uid in sources:
+                if settings.value(path) != str(sources[uid]):
+                    settings.setValue(path, str(sources[uid]))
+            elif settings.contains(path):
+                try:
+                    sources[uid] = UUID(str(settings.value(path)))
+                except ValueError:
+                    settings.remove(path)
+
     def _from_library(self, definition: DriverDefinition) -> None:
+        target = self._project_target, self._library_target
+        if target == (None, None):
+            uid = self.session.add_from_library(definition)
+            self.drivers.refresh(uid)
+            self._navigate(self.drivers)
+            return
+        project = self.session.project
+        matches = [
+            d
+            for d in project.drivers
+            if d.definition.passive == definition.passive
+            and self.session.library_sources.get(d.driver_id)
+            == definition.definition_id
+        ]
+        if len(matches) < 2:
+            self._use_library_driver(
+                definition, matches[0].driver_id if matches else None
+            )
+            return
+        library = self.library
+        if library is None:
+            return
+        menu = QMenu(library.add)
+        menu.setObjectName("chooseProjectCopy")
+        menu.addSection("Use project driver")
+        for i, driver in enumerate(matches, 1):
+            action = menu.addAction(f"{i} · {driver.name.replace('&', '&&')}")
+            action.setData(driver.driver_id)
+
+        def choose(action: QAction) -> None:
+            if (
+                self.pages.currentWidget() is library
+                and project is self.session.project
+                and target == (self._project_target, self._library_target)
+                and library.draft.definition_id == definition.definition_id
+            ):
+                self._use_library_driver(definition, action.data())
+
+        menu.triggered.connect(choose)
+        menu.aboutToHide.connect(menu.deleteLater)
+        menu.popup(library.add.mapToGlobal(library.add.rect().bottomLeft()))
+
+    def _use_library_driver(
+        self, definition: DriverDefinition, existing: UUID | None
+    ) -> None:
+        if self._project_target is not None:
+            if (
+                definition.passive
+                or self._project_target != self.session.project.project_id
+            ):
+                QMessageBox.warning(
+                    self, "Driver Library", "Select an active driver for this project."
+                )
+                return
+            uid = existing or self.session.add_from_library(definition)
+            self._navigate(self.enclosure)
+            self.enclosure.select_driver(uid)
+            return
         if self._library_target is not None:
             project_id, chamber_id, role = self._library_target
             project = self.session.project
@@ -658,27 +754,41 @@ class MainWindow(QMainWindow):
                     self, "Driver Library", "Select the target enclosure again."
                 )
                 return
-            if not self.enclosure.create_copy(definition, role, "Add from Library"):
+            if Role.for_classification(definition.classification) != role:
+                return
+            if existing:
+                if not self.enclosure.assign_existing(existing, role):
+                    return
+            elif not self.enclosure.create_copy(
+                definition, role, "Add from Library", from_library=True
+            ):
                 return
             self.drivers.refresh(self.drivers.editor.driver_id)
             self._navigate(self.enclosure)
             return
-        uid = self.session.add_from_library(definition)
-        self.drivers.refresh(uid)
-        self._navigate(self.drivers)
 
     def _save_to_library(self) -> None:
-        self.drivers.editor.finish()
-        uid = self.drivers.editor.driver_id
+        editor = (
+            self.enclosure.properties
+            if self.pages.currentWidget() is self.enclosure
+            else self.drivers.editor
+        )
+        editor.finish()
+        uid = editor.driver_id
         if uid is None:
             return
         d = self.session.project.get_driver(uid).definition
         self._library()
         if self.library and self.library.approve():
-            self.library.append(replace(d, definition_id=uuid4()))
+            exported = replace(d, definition_id=uuid4())
+            self.library.append(exported)
+            if self.library.draft.definition_id == exported.definition_id:
+                self.session.library_sources.setdefault(uid, exported.definition_id)
+                self._source_ids = ()
+                self._sync_library_sources()
 
     def _diagram_context(self, page: QWidget | None) -> None:
-        simulation = page is self.enclosure and self.enclosure.tabs.currentIndex() == 1
+        simulation = page is self.enclosure
         charts = simulation or page is self.splitter
         target = self.enclosure.graphs if simulation else self.diagrams
         if self.layout_picker.diagrams is not target:
@@ -689,7 +799,7 @@ class MainWindow(QMainWindow):
         self.layout_entry.setVisible(charts)
         self.compare_entry.setVisible(page is self.splitter)
         self.layout_action.setEnabled(charts)
-        self.reset_diagrams.setEnabled(page is not self.enclosure or simulation)
+        self.reset_diagrams.setEnabled(True)
         self.axis_menu.setEnabled(page is not self.enclosure)
         self._fit_toolbar()
 
@@ -707,6 +817,7 @@ class MainWindow(QMainWindow):
             self.drivers_button.setChecked(True)
             return
         if self.library and page is not self.library:
+            self._project_target = None
             self._library_target = None
             self.library.set_assignment_role(None)
         drivers = page is self.drivers or page is self.library
@@ -722,10 +833,9 @@ class MainWindow(QMainWindow):
         self.enclosure_button.setChecked(page is self.enclosure)
         self._diagram_context(page)
         self.properties_action.setEnabled(page is self.splitter)
-        if page is self.drivers and not self._drivers_initialized:
-            self.drivers.refresh()
+        if page is self.drivers:
+            self.drivers.refresh(self.drivers.editor.driver_id)
             self.pages.setCurrentWidget(page)
-            self._drivers_initialized = True
         else:
             self.pages.setCurrentWidget(page)
             if page is self.splitter:
@@ -739,8 +849,14 @@ class MainWindow(QMainWindow):
             self.enclosure.panes.restore()
             if self.enclosure.create_button.isVisible():
                 self.enclosure.create_button.setFocus()
+            elif self.enclosure.edits.transient:
+                self.enclosure.principle.setFocus()
             else:
-                self.enclosure.variant.box.setFocus()
+                (
+                    self.enclosure.design_box
+                    if self.enclosure.tabs.currentIndex()
+                    else self.enclosure.browser.list
+                ).setFocus()
         self._workspace_status()
         self._edit_actions()
 
@@ -839,8 +955,7 @@ class MainWindow(QMainWindow):
             importer.apply_theme(theme)
 
     def _finish_edits(self) -> None:
-        self.enclosure.inputs.finish()
-        self.enclosure.tuning.finish()
+        self.enclosure.finish()
         self.drivers.editor.finish()
         self.crossover.properties.finish()
 
@@ -865,6 +980,7 @@ class MainWindow(QMainWindow):
         dialog.deleteLater()
 
     def _refresh(self) -> None:
+        self._sync_library_sources()
         project = self.session.project
         self.assignment_warning.setVisible(bool(project.assignment_conflicts))
         if self.results.model is not self.session.simulation:
@@ -928,11 +1044,21 @@ class MainWindow(QMainWindow):
         project = self.session.project
         if self.pages.currentWidget() is self.enclosure:
             designs = project.enclosures
-            chamber = designs.chamber
-            variant = designs.variant
-            self.active.setText(f"  ·  {variant.name}" if variant else "")
+            variant = (
+                designs.variant
+                if designs.variant in self.enclosure.selection.variants
+                else None
+            )
+            chamber = self.enclosure.designs.chamber
+            title = self.enclosure.design_box.currentText() if variant else ""
+            title = self.active.fontMetrics().elidedText(
+                title, Qt.TextElideMode.ElideRight, 260
+            )
+            if self.enclosure.edits.transient:
+                title = "Default preview"
+            self.active.setText(f"  ·  {title}" if title else "")
             self.counts.setText(
-                f"Variants  {len(designs.variants)}     ·     "
+                f"Designs  {len(designs.variants)}     ·     "
                 f"Drivers  {len(chamber.drivers) if chamber else 0}"
             )
             return

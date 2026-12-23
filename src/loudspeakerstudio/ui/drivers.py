@@ -1,5 +1,6 @@
 """Project driver selection and commands within the main window."""
 
+from collections.abc import Sequence
 from html import escape
 from uuid import UUID
 
@@ -55,14 +56,23 @@ def _panel(title: str, content: QWidget) -> QWidget:
 
 
 class _DriverDelegate(QStyledItemDelegate):
-    """Use the list style for selection and paint three independently elided lines."""
+    """Paint the same project fields with an optional wrapping enclosure summary."""
+
+    @staticmethod
+    def _lines(text: str, width: int) -> list[str]:
+        lines = text.split("\n")
+        if len(lines) == 4 and width < 290 and " · " in lines[3]:
+            lines[3:] = lines[3].split(" · ", 1)
+        return lines
 
     theme = DARK
 
     def sizeHint(
         self, option: QStyleOptionViewItem, index: QModelIndex | QPersistentModelIndex
     ) -> QSize:
-        return QSize(1, 3 * option.fontMetrics.height() + 16)
+        width = option.widget.width() if option.widget else option.rect.width()
+        lines = self._lines(index.data() or "", width)
+        return QSize(1, len(lines) * option.fontMetrics.height() + 16)
 
     def paint(
         self,
@@ -82,13 +92,21 @@ class _DriverDelegate(QStyledItemDelegate):
         painter.setClipRect(opt.rect)
         rect = opt.rect.adjusted(48, 8, -6, 0)
         rect.setHeight(opt.fontMetrics.height())
-        for i, line in enumerate(index.data().split("\n")):
+        for i, line in enumerate(self._lines(index.data(), widget.width())):
             font = QFont(opt.font)
             font.setBold(i == 0)
             if i and font.pointSizeF() > 0:
                 font.setPointSizeF(max(1, font.pointSizeF() - 1))
             painter.setFont(font)
-            painter.setPen(QColor(self.theme.muted if i == 2 else self.theme.text))
+            painter.setPen(
+                QColor(
+                    self.theme.symbol_accent
+                    if i >= 3
+                    else self.theme.muted
+                    if i == 2
+                    else self.theme.text
+                )
+            )
             text = QFontMetrics(font).elidedText(
                 line, Qt.TextElideMode.ElideRight, rect.width()
             )
@@ -119,6 +137,141 @@ def _describe(item: QListWidgetItem, driver: ProjectDriver) -> None:
     item.setToolTip("<p>" + escape(text).replace("\n", "<br>") + "</p>")
 
 
+class ProjectDrivers(QWidget):
+    """Native list, with context-specific commands in Enclosure."""
+
+    def __init__(self, *, designs: bool = False) -> None:
+        super().__init__()
+        self.layout_column = layout = QVBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        title = "Enclosure Designs" if designs else "Project Drivers"
+        if designs:
+            layout.addWidget(column_heading(title))
+        bar = DriverToolbar(title + " toolbar")
+        self.buttons: dict[str, QToolButton] = {}
+        actions = [
+            ("new", "Add Driver"),
+            ("duplicate", "Duplicate Driver"),
+            ("delete", "Remove Driver"),
+        ]
+        if designs:
+            actions = [
+                ("new", "Add enclosure design…"),
+                ("rename", "Rename enclosure design…"),
+                ("duplicate", "Duplicate enclosure design"),
+                ("delete", "Remove enclosure design…"),
+            ]
+        for icon, label in actions:
+            if icon == "duplicate" and not designs:
+                bar.reserve_action()
+            button = bar.add_button(label)
+            self.buttons[icon] = button
+        bar.row.addStretch()
+        self.from_library = bar.add_button("Add from Library")
+        self.to_library = bar.add_button("Save to Library")
+        if designs:
+            self.to_library.setToolTip("Save driver data to Library")
+            self.to_library.setAccessibleName(self.to_library.toolTip())
+        layout.addWidget(bar)
+        self.list = QListWidget()
+        self.list.setIconSize(QSize(36, 36))
+        self.delegate = _DriverDelegate(self.list)
+        self.list.setItemDelegate(self.delegate)
+        self.list.setUniformItemSizes(True)
+        self.list.setAccessibleName(title)
+        self.list.setFrameShape(QFrame.Shape.NoFrame)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding
+        )
+        self.hint = QLabel(
+            "Use + to add a design." if designs else "Use + to add a driver."
+        )
+        self.hint.setObjectName("driverHint")
+        self.hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.hint.setWordWrap(True)
+        self.hint.setSizePolicy(
+            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding
+        )
+        layout.addWidget(self.hint)
+        layout.addWidget(self.list)
+
+    def populate(
+        self,
+        drivers: Sequence[ProjectDriver],
+        selected: UUID | None,
+    ) -> None:
+        with QSignalBlocker(self.list):
+            role = Qt.ItemDataRole.UserRole
+            if self.list.count() != len(drivers) or any(
+                self.list.item(i).data(role) != d.driver_id
+                for i, d in enumerate(drivers)
+            ):
+                self.list.clear()
+                for driver in drivers:
+                    QListWidgetItem(self.list).setData(role, driver.driver_id)
+            for i, driver in enumerate(drivers):
+                item = self.list.item(i)
+                _describe(item, driver)
+                if driver.driver_id == selected:
+                    self.list.setCurrentItem(item)
+            if drivers and all(d.driver_id != selected for d in drivers):
+                self.list.setCurrentRow(0)
+        self.hint.setVisible(not drivers)
+        self.list.setVisible(bool(drivers))
+
+        self.enable_actions(bool(self.list.selectedItems()))
+
+    def enable_actions(self, enabled: bool) -> None:
+        for icon, button in self.buttons.items():
+            button.setEnabled(icon == "new" or enabled)
+        self.to_library.setEnabled(enabled)
+
+    def confirm_removal(self, session: ProjectSession, driver_id: UUID) -> bool:
+        project = session.project
+        versions = project.versions_using_driver(driver_id)
+        dialog = QMessageBox(self)
+        dialog.setTextFormat(Qt.TextFormat.PlainText)
+        dialog.setWindowTitle("Remove Driver")
+        dialog.setIcon(QMessageBox.Icon.Warning)
+        chambers = project.chambers_using_driver(driver_id)
+        if chambers:
+            dialog.setText(
+                "Unassign this driver from these enclosures before removing it."
+            )
+            dialog.setInformativeText("\n".join(chambers))
+            dialog.exec()
+            dialog.deleteLater()
+            return False
+        if versions:
+            dialog.setText("This driver is used by the following crossover versions.")
+            dialog.setInformativeText(
+                "\n".join(f"#{v.number}  {v.name}" for v in versions)
+            )
+            dialog.exec()
+            dialog.deleteLater()
+            return False
+        dialog.setText(
+            f"Remove “{project.get_driver(driver_id).name}” from this project?"
+        )
+        dialog.setInformativeText("You can undo this deletion during this session.")
+        dialog.setStandardButtons(
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
+        )
+        dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
+        confirmed = dialog.exec() == QMessageBox.StandardButton.Yes
+        dialog.deleteLater()
+        return confirmed and project is session.project
+
+    def apply_theme(self, theme: Theme) -> None:
+        self.from_library.setIcon(symbol("library", theme))
+        self.to_library.setIcon(symbol("store", theme))
+        self.delegate.theme = theme
+        for icon, button in self.buttons.items():
+            button.setIcon(symbol(icon, theme))
+
+
 class DriversWorkspace(QSplitter):
     """Three resizable panels sharing a single session with Crossover."""
 
@@ -134,7 +287,22 @@ class DriversWorkspace(QSplitter):
         self.measurements = DriverMeasurements(session)
         self.measurements.changed.connect(self.changed)
         self.measurements.rejected.connect(self.editor.rejected)
-        self.addWidget(self._browser())
+        self.browser = ProjectDrivers()
+        self.buttons = self.browser.buttons
+        self.list = self.browser.list
+        self.hint = self.browser.hint
+        self.from_library = self.browser.from_library
+        self.to_library = self.browser.to_library
+        self.buttons["new"].clicked.connect(self._add)
+        self.buttons["duplicate"].clicked.connect(self._duplicate)
+        self.buttons["delete"].clicked.connect(self._remove)
+        self.list.itemSelectionChanged.connect(self._select)
+        self.list.itemDoubleClicked.connect(self._focus_name)
+        self.clear_polarity = QToolButton()
+        self.clear_polarity.setText("Clear unused polarity…")
+        self.clear_polarity.clicked.connect(self._clear_polarity)
+        self.browser.layout_column.addWidget(self.clear_polarity)
+        self.addWidget(self.browser)
         self.properties = QStackedWidget()
         empty = QLabel("No driver selected")
         empty.setObjectName("driverHint")
@@ -145,70 +313,8 @@ class DriversWorkspace(QSplitter):
         self.addWidget(_panel("Measurements", self.measurements))
         self.refresh()
 
-    def _browser(self) -> QWidget:
-        browser = QWidget()
-        layout = QVBoxLayout(browser)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        bar = DriverToolbar("Project Drivers toolbar")
-        self.buttons: dict[str, QToolButton] = {}
-        for icon, label, slot in (
-            ("new", "Add Driver", self._add),
-            ("duplicate", "Duplicate Driver", self._duplicate),
-            ("delete", "Remove Driver", self._remove),
-        ):
-            if icon == "duplicate":
-                bar.reserve_action()  # Edit is available only in the library.
-            button = bar.add_button(label)
-            button.clicked.connect(slot)
-            self.buttons[icon] = button
-        bar.row.addStretch()
-        self.from_library = bar.add_button("Add from Library")
-        self.to_library = bar.add_button("Save to Library")
-        layout.addWidget(bar)
-        self.list = QListWidget()
-        self.list.setIconSize(QSize(36, 36))
-        self.delegate = _DriverDelegate(self.list)
-        self.list.setItemDelegate(self.delegate)
-        self.list.setUniformItemSizes(True)
-        self.list.setAccessibleName("Project Drivers")
-        self.list.setFrameShape(QFrame.Shape.NoFrame)
-        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.list.setSizePolicy(
-            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding
-        )
-        self.list.itemSelectionChanged.connect(self._select)
-        self.list.itemDoubleClicked.connect(self._focus_name)
-        self.hint = QLabel("Use + to add a driver.")
-        self.hint.setObjectName("driverHint")
-        self.hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.hint.setWordWrap(True)
-        self.hint.setSizePolicy(
-            QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding
-        )
-        layout.addWidget(self.hint)
-        layout.addWidget(self.list)
-        self.clear_polarity = QToolButton()
-        self.clear_polarity.setText("Clear unused polarity…")
-        self.clear_polarity.clicked.connect(self._clear_polarity)
-        layout.addWidget(self.clear_polarity)
-        return browser
-
     def refresh(self, selected: UUID | None = None) -> None:
-        """Rebuild the list after project replacement or membership changes."""
-        drivers = self.session.project.drivers
-        with QSignalBlocker(self.list):
-            self.list.clear()
-            for driver in drivers:
-                item = QListWidgetItem(self.list)
-                item.setData(Qt.ItemDataRole.UserRole, driver.driver_id)
-                _describe(item, driver)
-                if driver.driver_id == selected:
-                    self.list.setCurrentItem(item)
-            if drivers and self.list.currentItem() is None:
-                self.list.setCurrentRow(0)
-        self.hint.setVisible(not drivers)
-        self.list.setVisible(bool(drivers))
+        self.browser.populate(self.session.project.drivers, selected)
         self._display()
 
     def _select(self) -> None:
@@ -222,9 +328,7 @@ class DriversWorkspace(QSplitter):
             driver = self.session.project.get_driver(
                 selected[0].data(Qt.ItemDataRole.UserRole)
             )
-        for icon, button in self.buttons.items():
-            button.setEnabled(icon == "new" or driver is not None)
-        self.to_library.setEnabled(driver is not None)
+        self.browser.enable_actions(driver is not None)
         self.editor.show_driver(driver)
         self.properties.setCurrentIndex(int(driver is not None))
         self._details(driver)
@@ -303,40 +407,7 @@ class DriversWorkspace(QSplitter):
         driver_id = self.editor.driver_id
         if driver_id is None:
             return
-        project = self.session.project
-        versions = project.versions_using_driver(driver_id)
-        dialog = QMessageBox(self)
-        dialog.setTextFormat(Qt.TextFormat.PlainText)
-        dialog.setWindowTitle("Remove Driver")
-        dialog.setIcon(QMessageBox.Icon.Warning)
-        chambers = project.chambers_using_driver(driver_id)
-        if chambers:
-            dialog.setText(
-                "Unassign this driver from these enclosures before removing it."
-            )
-            dialog.setInformativeText("\n".join(chambers))
-            dialog.exec()
-            dialog.deleteLater()
-            return
-        if versions:
-            dialog.setText("This driver is used by the following crossover versions.")
-            dialog.setInformativeText(
-                "\n".join(f"#{v.number}  {v.name}" for v in versions)
-            )
-            dialog.exec()
-            dialog.deleteLater()
-            return
-        dialog.setText(
-            f"Remove “{project.get_driver(driver_id).name}” from this project?"
-        )
-        dialog.setInformativeText("You can undo this deletion during this session.")
-        dialog.setStandardButtons(
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel
-        )
-        dialog.setDefaultButton(QMessageBox.StandardButton.Cancel)
-        confirmed = dialog.exec() == QMessageBox.StandardButton.Yes
-        dialog.deleteLater()
-        if confirmed:
+        if self.browser.confirm_removal(self.session, driver_id):
             row = self.list.row(self.list.selectedItems()[0])
             self.session.remove_driver(driver_id)
             drivers = self.session.project.drivers
@@ -346,12 +417,7 @@ class DriversWorkspace(QSplitter):
             self.changed.emit()
 
     def apply_theme(self, theme: Theme) -> None:
-        """Apply local control colors without rebuilding the list or editor."""
-        self.from_library.setIcon(symbol("library", theme))
-        self.to_library.setIcon(symbol("store", theme))
-        self.delegate.theme = theme
-        for icon, button in self.buttons.items():
-            button.setIcon(symbol(icon, theme))
+        self.browser.apply_theme(theme)
         self.setStyleSheet(driver_style(theme))
         self.editor.apply_theme(theme)
         self.measurements.apply_theme(theme)

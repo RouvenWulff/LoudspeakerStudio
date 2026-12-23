@@ -1,5 +1,6 @@
 """Scrollable editor for the selected project driver."""
 
+from decimal import Decimal
 from functools import partial
 from html import escape
 from uuid import UUID
@@ -38,6 +39,7 @@ from loudspeakerstudio.models.drivers import PASSIVE_RADIATOR, is_radiator
 
 from .appearance import DARK, Theme, header_height, symbol, title_font
 from .dropdown import Dropdown
+from .enclosure_form import detail, number
 
 _CLASSIFICATIONS = (
     "Tweeter",
@@ -58,20 +60,24 @@ class DriverProperties(QScrollArea):
     edited = Signal()
     rejected = Signal(str)
 
-    def __init__(self, session: ProjectSession) -> None:
+    def __init__(self, session: ProjectSession, *, enclosure: bool = False) -> None:
         super().__init__()
         self.session = session
         self._theme = DARK
         self.driver_id: UUID | None = None
+        self.committing = False
         self._shown: dict[str, str] = {}
-        self.notes = QPlainTextEdit()
+        self.enclosure = enclosure
+        if not enclosure:
+            self.notes = QPlainTextEdit()
         self.fields: dict[str, QLineEdit] = {}
         self.setWidgetResizable(True)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         body = QWidget()
         layout = QVBoxLayout(body)
-        layout.setContentsMargins(12, 8, 12, 12)
+        margin = 8 if enclosure else 12
+        layout.setContentsMargins(margin, 8, margin, 12)
         layout.setSpacing(6)
 
         self._settings: list[QWidget] = []
@@ -86,13 +92,13 @@ class DriverProperties(QScrollArea):
             if group is not None:
                 group.append(heading)
             grid = QGridLayout()
-            grid.setHorizontalSpacing(7)
+            grid.setHorizontalSpacing(5 if enclosure else 7)
             grid.setVerticalSpacing(4)
             grid.setColumnStretch(1, 1)
             layout.addLayout(grid)
             return grid
 
-        info = section("Driver Information")
+        info = section("Driver Parameters" if enclosure else "Driver Information")
         for row, (key, label) in enumerate(INFORMATION.items()):
             info.addWidget(QLabel(label), row, 0)
             if key == "classification":
@@ -104,43 +110,80 @@ class DriverProperties(QScrollArea):
         self._grid = section("Thiele-Small Parameters")
         self._passive = False
         self._columns = 0
-        self._parameters = (*PARAMETERS, NOMINAL, RATED)
+        advanced_keys = {
+            "z1k_ohm",
+            "z10k_ohm",
+            "mms_kg",
+            "cms_m_per_n",
+            "rms_kg_per_s",
+            "bl_n_per_a",
+        }
+        basic = (
+            tuple(f for f in PARAMETERS if f.key not in advanced_keys | {"xmax_m"})
+            if enclosure
+            else PARAMETERS
+        )
+        self._parameters = (*basic, NOMINAL, RATED)
         self._cells = [self._numeric(field) for field in self._parameters]
         self._arrange(1)
+        mechanics: tuple[NumericField, ...] = RADIATOR_SPECS
+        numeric_grids = [self._grid]
+        if enclosure:
+            advanced = section("Advanced Parameters")
+            numeric_grids.append(advanced)
+            for row, field in enumerate(
+                f for f in PARAMETERS if f.key in advanced_keys
+            ):
+                for column, widget in enumerate(self._numeric(field)):
+                    advanced.addWidget(widget, row, column)
+            xmax = next(f for f in PARAMETERS if f.key == "xmax_m")
+            mechanics = (xmax, *RADIATOR_SPECS)
         mechanical = section("Mechanical")
-        for row, field in enumerate(RADIATOR_SPECS):
+        for row, field in enumerate(mechanics):
             for column, widget in enumerate(self._numeric(field)):
-                if field.key not in ("xmech_m", "displacement_m3"):
+                if not enclosure and field.key not in ("xmech_m", "displacement_m3"):
                     self._mechanical.append(widget)
                 mechanical.addWidget(widget, row, column)
-        settings = section("Project Adjustments", self._settings)
-        for row, field in enumerate(ADJUSTMENTS):
-            for column, widget in enumerate(self._numeric(field)):
-                self._settings.append(widget)
-                settings.addWidget(widget, row, column)
-        self._visibility(False)
-        distance = self.fields["target_distance_m"]
-        distance.setToolTip(
-            "Optional target across versions. Original distances stay unchanged."
-        )
-        self.notes_toggle = QPushButton("Notes")
-        self.notes_toggle.setAccessibleName("Notes")
-        self.notes_toggle.setCheckable(True)
-        self.notes_toggle.setChecked(True)
-        self.notes_toggle.setFixedHeight(header_height())
-        self.notes_toggle.setFont(title_font())
-        # A click must not finish an in-progress edit before the section folds.
-        self.notes_toggle.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.notes_toggle.installEventFilter(self)
-        self.notes_toggle.toggled.connect(self._show_notes)
-        layout.addWidget(self.notes_toggle)
-        self.notes.setAccessibleName("Notes")
-        self.notes.setTabChangesFocus(True)
-        self.notes.setFixedHeight(5 * self.notes.fontMetrics().lineSpacing() + 16)
-        self.notes.installEventFilter(self)
-        layout.addWidget(self.notes)
+        if enclosure:
+            numeric_grids.append(mechanical)
+            for column in (0, 2):
+                width = max(
+                    self.fontMetrics().horizontalAdvance(
+                        field.label if column == 0 else field.unit
+                    )
+                    for field in (*PARAMETERS, NOMINAL, RATED, *RADIATOR_SPECS)
+                )
+                for grid in numeric_grids:
+                    grid.setColumnMinimumWidth(column, width)
+        else:
+            settings = section("Project Adjustments", self._settings)
+            for row, field in enumerate(ADJUSTMENTS):
+                for column, widget in enumerate(self._numeric(field)):
+                    self._settings.append(widget)
+                    settings.addWidget(widget, row, column)
+            distance = self.fields["target_distance_m"]
+            distance.setToolTip(
+                "Optional target across versions. Original distances stay unchanged."
+            )
+            self.notes_toggle = QPushButton("Notes")
+            self.notes_toggle.setAccessibleName("Notes")
+            self.notes_toggle.setCheckable(True)
+            self.notes_toggle.setChecked(True)
+            self.notes_toggle.setFixedHeight(header_height())
+            self.notes_toggle.setFont(title_font())
+            # A click must not finish an in-progress edit before the section folds.
+            self.notes_toggle.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            self.notes_toggle.installEventFilter(self)
+            self.notes_toggle.toggled.connect(self._show_notes)
+            layout.addWidget(self.notes_toggle)
+            self.notes.setAccessibleName("Notes")
+            self.notes.setTabChangesFocus(True)
+            self.notes.setFixedHeight(5 * self.notes.fontMetrics().lineSpacing() + 16)
+            self.notes.installEventFilter(self)
+            layout.addWidget(self.notes)
+            self._show_notes(True)
         layout.addStretch()
-        self._show_notes(True)
+        self._visibility(False)
         self.setWidget(body)
         self.setMinimumWidth(
             max(
@@ -154,7 +197,7 @@ class DriverProperties(QScrollArea):
         line = QLineEdit()
         line.setAccessibleName(label)
         line.setMinimumHeight(header_height())
-        line.setMinimumWidth(64)
+        line.setMinimumWidth(56 if self.enclosure else 64)
         line.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         line.setMaxLength(2**31 - 1)
         line.installEventFilter(self)
@@ -191,6 +234,8 @@ class DriverProperties(QScrollArea):
     def apply_theme(self, theme: Theme) -> None:
         """Match the collapsible header and selector to the workspace."""
         self._theme = theme
+        if self.enclosure:
+            return
         self.notes_toggle.setIcon(
             symbol("down" if self.notes_toggle.isChecked() else "right", theme)
         )
@@ -206,6 +251,8 @@ class DriverProperties(QScrollArea):
 
     def _numeric(self, field: NumericField) -> tuple[QLabel, QLineEdit, QLabel]:
         line = self._line(field.key, f"{field.label} {field.unit}".strip())
+        if field.tooltip:
+            line.setToolTip(field.tooltip)
         line.setAlignment(Qt.AlignmentFlag.AlignRight)
         unit = QLabel(field.unit)
         unit.setObjectName("driverUnit")
@@ -241,10 +288,10 @@ class DriverProperties(QScrollArea):
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
         # Reflow whole label/value/unit groups without rebuilding the editors.
-        pair = self.fontMetrics().horizontalAdvance("Xmax  mm/N") + 96
-        self._arrange(
-            2 if self.viewport().width() >= 2 * pair + 24 + _COLUMN_GAP else 1
-        )
+        self._arrange(2)
+        # Measure actual translated labels and units, including nominal impedance.
+        if self._grid.minimumSize().width() + 24 > self.viewport().width():
+            self._arrange(1)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
         if event.type() == QEvent.Type.Wheel and watched is self.classification:
@@ -260,16 +307,22 @@ class DriverProperties(QScrollArea):
                 backwards = key_code == Qt.Key.Key_Backtab or bool(
                     event.modifiers() & Qt.KeyboardModifier.ShiftModifier
                 )
-                for before, control, after in (
-                    (self.fields["model"], self.classification, self.fields["fs_hz"]),
-                    (
-                        self.fields[
-                            "displacement_m3" if self._passive else "target_distance_m"
-                        ],
-                        self.notes_toggle,
-                        self.notes,
-                    ),
-                ):
+                paths: list[tuple[QWidget, QWidget, QWidget]] = [
+                    (self.fields["model"], self.classification, self.fields["fs_hz"])
+                ]
+                if not self.enclosure:
+                    paths.append(
+                        (
+                            self.fields[
+                                "displacement_m3"
+                                if self._passive
+                                else "target_distance_m"
+                            ],
+                            self.notes_toggle,
+                            self.notes,
+                        )
+                    )
+                for before, control, after in paths:
                     if watched is (after if backwards else before):
                         control.setFocus(
                             Qt.FocusReason.BacktabFocusReason
@@ -290,11 +343,11 @@ class DriverProperties(QScrollArea):
                     if watched is line:
                         self._set(key, self._shown[key])
                         return True
-                if watched is not self.notes:
+                if self.enclosure or watched is not self.notes:
                     return False
                 self._set("notes", self._shown["notes"])
                 return True
-        if watched is self.notes:
+        if not self.enclosure and watched is self.notes:
             if event.type() == QEvent.Type.FocusIn:
                 # The scroll area's default focus handling reveals only the caret.
                 self.ensureVisible(self.notes.x(), self.notes.geometry().bottom(), 0, 6)
@@ -324,6 +377,18 @@ class DriverProperties(QScrollArea):
                 combo.setToolTip(f"<p>{escape(text)}</p>" if text else "")
             self._visibility(is_radiator(text))
         else:
+            if self.enclosure and key not in INFORMATION:
+                value = Decimal(text) if text else None
+                if key not in ("z1k_ohm", "z10k_ohm"):
+                    self.fields[key].setToolTip(
+                        detail(value) if value is not None else ""
+                    )
+                if value is not None:
+                    text = (
+                        number(value, 2)
+                        if key in ("nominal_ohm", "displacement_m3")
+                        else detail(value)
+                    )
             self.fields[key].setText(text)
             self.fields[key].setCursorPosition(0)
         # Qt can normalize line endings in the notes editor.
@@ -335,14 +400,17 @@ class DriverProperties(QScrollArea):
         self.classification.hidePopup()
         self._shown.clear()
         values = display_fields(driver) if driver else {}
-        for key in (*self.fields, "classification", "notes"):
+        keys = [*self.fields, "classification"]
+        if not self.enclosure:
+            keys.append("notes")
+        for key in keys:
             self._set(key, values.get(key, ""))
         self.driver_id = driver.driver_id if driver else None
         self.verticalScrollBar().setValue(0)
 
     def finish(self) -> None:
         """Finish all drafts, including folded notes, before changing context."""
-        for key in self._shown:
+        for key in tuple(self._shown):
             self._finish_field(key)
 
     def _finish_field(self, key: str) -> None:
@@ -355,7 +423,11 @@ class DriverProperties(QScrollArea):
         if text == previous:
             return
         try:
-            self.session.edit_driver_field(driver_id, key, text)
+            self.committing = True
+            try:
+                self.session.edit_driver_field(driver_id, key, text)
+            finally:
+                self.committing = False
         except ValueError as error:
             self._set(key, previous)
             if key == "classification":
@@ -368,6 +440,8 @@ class DriverProperties(QScrollArea):
             reason = str(error).removeprefix(f"{key} ").rstrip(".")
             self.rejected.emit(f"{label} — {reason}. Previous value restored.")
         else:
+            if self.driver_id != driver_id:
+                return
             current = self.session.project.get_driver(driver_id)
             self._set(key, display_fields(current)[key])
             self.edited.emit()

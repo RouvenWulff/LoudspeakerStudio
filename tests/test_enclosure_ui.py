@@ -41,16 +41,24 @@ def test_empty_and_switching(
         and e.create_button.isVisible()
         and not e.details.isVisible()
     )
-    assert e.tabs.isTabEnabled(1) and not e.tabs.isTabEnabled(2)
+    assert e.tabs.currentIndex() == 0 and all(e.tabs.isTabEnabled(i) for i in range(3))
+    assert [e.tabs.tabText(i) for i in range(3)] == [
+        "Simulation",
+        "Cabinet Designer",
+        "Analysis",
+    ]
     assert w.drivers_button.x() < w.enclosure_button.x() < w.workspace.x()
     assert all(
         x.isVisible() for x in (w.drivers_button, w.enclosure_button, w.workspace)
     )
     assert w.width() == size[0] and w.height() == size[1]
     widths = e.panes.sizes()
-    assert len(widths) == 2
-    assert widths[0] == pytest.approx(max(296, 0.25 * sum(widths)), abs=2)
-    assert e.variant.controls.y() == e.variant.box.y()
+    assert widths[2] == 0 and all(widths[i] > 0 for i in (0, 1, 3))
+    if size[0] >= 1440:
+        assert widths == pytest.approx(
+            [sum(widths) * x for x in (0.25, 0.25, 0, 0.50)], abs=2
+        )
+    assert not e.design_box.isVisible() and not hasattr(e, "variant")
     assert not e.legacy.isVisible()
     assert w.library is None and not (tmp_path / "test.db").exists()
     initial = w.session.project
@@ -85,17 +93,17 @@ def test_manage_design(qtbot: QtBot, tmp_path: Path) -> None:
     w.drivers.refresh(second)
     w.enclosure_button.click()
     e = w.enclosure
-    e.create_button.click()
+    e._command("new")
     with patch.object(QInputDialog, "getText", return_value=("Monitor", True)):
-        e.variant.buttons["rename"].trigger()
-    e._assign(first, Role.DRIVER)
+        e.browser.buttons["rename"].click()
+    assert e.selection.driver == first
     c = e.designs.chamber
     assert c and c.instances[0].driver_id == first
-    assert e.variant.box.currentText() == "Monitor"
+    assert e.design_box.currentText().startswith("Monitor · ")
     assert not e.legacy.isVisible()
     e.principle.setCurrentIndex(2)
     assert e.radiators.isVisible()
-    e._assign(second, Role.RADIATOR)
+    e.assign_existing(second, Role.RADIATOR)
     assert e.designs.variant and e.designs.variant.name == "Monitor"
     assert e.designs.chamber and e.designs.chamber.id == c.id
     assert e.designs.chamber.instances[-1].role == Role.RADIATOR
@@ -110,23 +118,23 @@ def test_manage_design(qtbot: QtBot, tmp_path: Path) -> None:
     assert w.session.project.get_driver(second)
     e.principle.setCurrentIndex(1)
     assert e.designs.chamber.principle == Principle.REFLEX
-    e.variant.buttons["duplicate"].trigger()
-    assert e.variant.box.count() == 2
-    e.variant.box.setCurrentIndex(0)
+    e.browser.buttons["duplicate"].click()
+    assert e.design_box.count() == 2
+    e.design_box.setCurrentIndex(0)
     assert e.designs.chamber.id == c.id
     assert e.designs.variant and len(e.designs.variant.chambers) == 1
     with patch.object(
         QMessageBox, "exec", return_value=QMessageBox.StandardButton.Cancel
     ):
-        e.variant.buttons["delete"].trigger()
-    assert e.variant.box.count() == 2
+        e.browser.buttons["delete"].click()
+    assert e.design_box.count() == 2
     with patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes):
-        e.variant.buttons["delete"].trigger()
-        assert e.variant.box.count() == 1
+        e.browser.buttons["delete"].click()
+        assert e.design_box.count() == 1
     w.undo_action.trigger()
-    assert e.variant.box.count() == 2
+    assert e.design_box.count() == 2
     w.redo_action.trigger()
-    assert e.variant.box.count() == 1
+    assert e.design_box.count() == 1
     w.drivers_button.click()
     assert w.drivers.editor.driver_id == second
     w.drivers.refresh(first)
@@ -220,7 +228,7 @@ def test_measured_crossover_and_reference_survive(qtbot: QtBot, tmp_path: Path) 
     with patch.object(s.simulation, "refresh", wraps=s.simulation.refresh) as refresh:
         w.enclosure_button.click()
         w.enclosure.create_button.click()
-        w.enclosure._assign(drivers[0].driver_id, Role.DRIVER)
+        w.enclosure.assign_existing(drivers[0].driver_id, Role.DRIVER)
         w.workspace.click()
         QApplication.processEvents()
         refresh.assert_not_called()

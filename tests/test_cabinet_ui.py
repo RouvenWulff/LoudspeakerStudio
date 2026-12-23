@@ -13,7 +13,6 @@ from pytestqt.qtbot import QtBot
 from test_cabinet import REFERENCE
 from test_enclosure_ui import window
 
-from loudspeakerstudio.models.enclosure import Role
 from loudspeakerstudio.ui.cabinet_drawing import projection
 
 
@@ -44,9 +43,12 @@ def test_numeric_draft_and_navigation(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     e.create_button.click()
     fields = e.inputs.inputs
     s = w.session
+    e.closed.mode.setCurrentIndex(0)
+    e.inputs.volume_mode.setCurrentIndex(0)
     s.edit_enclosure(e.designs.set_cabinet(REFERENCE), "Dimensions")
     path = tmp_path / "draft.lss"
     s.save(path)
@@ -78,17 +80,17 @@ def test_numeric_draft_and_navigation(qtbot: QtBot, tmp_path: Path) -> None:
         w.undo_action.trigger()
         assert not s.modified and d.geometry_data.gross == Decimal(".043549608")
         w.redo_action.trigger()
-        assert f.text() == "810.5"
+        assert f.text() == "810" and f.toolTip() == "810.5"
         QTest.keyClick(f, Qt.Key.Key_Up)
-        assert f.text() == "811.5"
+        assert f.text() == "812"
         QTest.keyClick(f, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
-        assert f.text() == "801.5"
+        assert f.text() == "802"
         e.inputs.mode.setCurrentIndex(1)
-        assert f.text() == "733.5"
+        assert f.text() == "734"
         g = fields["thickness"]
         g.setFocus()
         QTest.keyClick(g, Qt.Key.Key_Up, Qt.KeyboardModifier.ShiftModifier)
-        assert g.text() == "24" and f.text() == "733.5"
+        assert g.text() == "24" and f.text() == "734"
         assert e.designs.chamber.cabinet.height == 0.8115
         e.inputs.panels.click()
         fields["front"].stepped.emit(1, False)
@@ -117,19 +119,22 @@ def test_override_and_driver_navigation(qtbot: QtBot, tmp_path: Path) -> None:
     s.add_driver()
     w.enclosure_button.click()
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     e.create_button.click()
+    e.closed.mode.setCurrentIndex(0)
+    e.inputs.volume_mode.setCurrentIndex(0)
     s.edit_enclosure(e.designs.set_cabinet(REFERENCE), "Dimensions")
-    e._assign(uid, Role.DRIVER)
+    assert uid == e.selection.driver
     assert e.designs.chamber
     key = e.designs.chamber.instances[0].id
     e.inputs.displacement.click()
     field = e.inputs.inputs[key]
     assert field.placeholderText() == "Unknown"
-    assert e.view.values[-1].text() == "43.55 L"
+    assert e.view.values[-1].text() == "43.5 L"
     assert "driver" in e.view.values[-1].toolTip() and e.view.values[1].text() == "—"
     field.setFocus()
     QTest.keyClicks(field, "0")
-    assert e.view.values[-1].text() == "43.55 L"
+    assert e.view.values[-1].text() == "43.5 L"
     QTest.keyClick(field, Qt.Key.Key_Return)
     assert e.designs.chamber.instances[0].displacement_m3 == 0
     assert (
@@ -164,15 +169,15 @@ def test_pane_preferences_and_resize_cycles(qtbot: QtBot, tmp_path: Path) -> Non
     for _ in range(4):
         w.resize(820, 600)
         QApplication.processEvents()
-        assert panes.sizes()[0] >= 296
-        assert e.variant.controls.isVisible()
-        e.tabs.setCurrentIndex(1)
+        assert panes.sizes()[1] >= 300
+        assert e.browser.buttons["new"].isVisible()
+        e.tabs.setCurrentIndex(2)
         QApplication.processEvents()
-        assert len(e.graphs.plots) == 4
+        assert len(e.graphs.plots) == 3
         for plot in e.graphs.plots.values():
             assert plot.empty.isVisible() and not tuple(plot.samples())
             plot.adjust(1, False)
-            assert plot.empty.text() == "No enclosure simulation"
+            assert plot.empty.text() == "Select a driver"
         e.tabs.setCurrentIndex(0)
         w.resize(1440, 900)
         QApplication.processEvents()

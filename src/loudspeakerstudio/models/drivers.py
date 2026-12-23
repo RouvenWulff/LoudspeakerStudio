@@ -14,7 +14,18 @@ PASSIVE_RADIATOR = "Passive Radiator"
 
 
 ELECTRICAL = frozenset(
-    {"nominal_ohm", "re_ohm", "le_h", "bl_n_per_a", "qes", "qts", "rated_w", "peak_w"}
+    {
+        "nominal_ohm",
+        "re_ohm",
+        "le_h",
+        "z1k_ohm",
+        "z10k_ohm",
+        "bl_n_per_a",
+        "qes",
+        "qts",
+        "rated_w",
+        "peak_w",
+    }
 )
 
 
@@ -36,7 +47,8 @@ class ThieleSmallParameters:
     volume, sd_m2 effective diaphragm area and mms_kg moving mass including
     air load. cms_m_per_n is suspension compliance, rms_kg_per_s mechanical
     resistance and bl_n_per_a force factor magnitude. xmax_m is the maximum
-    linear excursion in one direction from rest.
+    linear excursion in one direction from rest. z1k_ohm and z10k_ohm are
+    free-air terminal impedance magnitudes, including motion.
 
     None means unknown. Values must be finite and positive, except that
     inductance and excursion may be explicitly zero. Each value is validated
@@ -55,6 +67,8 @@ class ThieleSmallParameters:
     cms_m_per_n: Scalar | None = None
     rms_kg_per_s: Scalar | None = None
     bl_n_per_a: Scalar | None = None
+    z1k_ohm: Scalar | None = None
+    z10k_ohm: Scalar | None = None
     xmax_m: Scalar | None = None
 
     def __post_init__(self) -> None:

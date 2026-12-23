@@ -8,13 +8,14 @@ from html import escape
 from uuid import UUID
 
 from PySide6.QtCore import QSettings, QSignalBlocker, QSize, Qt, Signal
-from PySide6.QtGui import QAction, QIcon, QResizeEvent, QWheelEvent
+from PySide6.QtGui import QIcon, QResizeEvent, QWheelEvent
 from PySide6.QtWidgets import (
     QFrame,
     QGridLayout,
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QListWidgetItem,
     QMessageBox,
     QPushButton,
     QScrollArea,
@@ -26,6 +27,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from loudspeakerstudio.application.box_alignment import advice, aligned
+from loudspeakerstudio.application.enclosure_response import Response, response
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import DriverDefinition
 from loudspeakerstudio.models.cabinet import Geometry
@@ -39,7 +42,9 @@ from loudspeakerstudio.models.enclosure import (
     VolumeMode,
     connections,
 )
-from loudspeakerstudio.models.volume import balance, effective_volume
+from loudspeakerstudio.models.proposals import adopt
+from loudspeakerstudio.models.volume import balance, effective_volume, resolve_port
+from loudspeakerstudio.simulation.driver_parameters import NAMES
 
 from .appearance import (
     DARK,
@@ -51,21 +56,28 @@ from .appearance import (
     title_font,
 )
 from .cabinet_drawing import CabinetView
-from .cabinet_inputs import CabinetInputs, section_toggle
+from .cabinet_inputs import CabinetInputs
+from .cabinet_proposals import CabinetProposals
 from .driver_assignment import Choice, driver_names
 from .driver_images import picture
 from .driver_measurements import tab_style
-from .drivers import driver_style
-from .enclosure_form import ParameterForm, choice_row, litres, numeric_row
-from .enclosure_layout import EnclosureLayout, SimulationPlots
+from .driver_properties import DriverProperties
+from .drivers import ProjectDrivers, driver_style
+from .enclosure_form import ParameterForm, choice_row, litres, number
+from .enclosure_layout import Cutoffs, DriverColumn, EnclosureLayout, SimulationPlots
+from .enclosure_selection import (
+    PRINCIPLES,
+    DesignRow,
+    DriverSelection,
+    EnclosureEdits,
+    custom_name,
+    new_design,
+)
+from .enclosure_signal import SignalInput
 from .quick_entry import ProjectPicker, QuickEntry
+from .recommendation import Recommendation
+from .sealed_tuning import ClosedTuning
 from .tuning import TuningInputs
-
-PRINCIPLES = {
-    Principle.CLOSED: "Closed Box",
-    Principle.REFLEX: "Bass Reflex",
-    Principle.PASSIVE: "Passive Radiator",
-}
 
 
 def _menu(label: str) -> Choice:
@@ -73,60 +85,6 @@ def _menu(label: str) -> Choice:
     box.fit_choices = True
     box.setFixedHeight(header_height())
     return box
-
-
-class Selector(QWidget):
-    """Keep the four variant actions pinned beside the selector."""
-
-    command = Signal(str)
-
-    def __init__(self, title: str) -> None:
-        super().__init__()
-        self.grid = QGridLayout(self)
-        self.grid.setContentsMargins(0, 0, 0, 0)
-        self.grid.setSpacing(2)
-        self.box = _menu(title)
-        self.grid.addWidget(self.box, 0, 0)
-        self.grid.setColumnStretch(0, 1)
-        self.buttons: dict[str, QAction] = {}
-        self.controls = QWidget()
-        bar = QHBoxLayout(self.controls)
-        bar.setContentsMargins(0, 0, 0, 0)
-        bar.setSpacing(2)
-        for key, label in (
-            ("new", "Create"),
-            ("duplicate", "Duplicate"),
-            ("rename", "Rename"),
-            ("delete", "Delete"),
-        ):
-            action = QAction(
-                f"{label} {title}" + ("…" if key in ("rename", "delete") else ""), self
-            )
-            action.triggered.connect(partial(self.command.emit, key))
-            self.buttons[key] = action
-            button = QToolButton()
-            button.setDefaultAction(action)
-            button.setAutoRaise(True)
-            button.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
-            button.setFixedSize(header_height(), header_height())
-            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-            button.setToolTip(action.text().rstrip("…"))
-            button.setAccessibleName(action.text())
-            bar.addWidget(button)
-        self.grid.addWidget(self.controls, 0, 1)
-
-    def populate(self, choices: list[tuple[str, UUID]], selected: UUID | None) -> None:
-        with QSignalBlocker(self.box):
-            self.box.clear()
-            for index, (text, uid) in enumerate(choices):
-                self.box.addItem(text, uid)
-                if selected == uid:
-                    self.box.setCurrentIndex(index)
-        self.box.setEnabled(bool(choices))
-        self.box.setPlaceholderText("None")
-        self.box.setToolTip(self.box.currentText())
-        for icon, button in self.buttons.items():
-            button.setEnabled(bool(choices) or icon == "new")
 
 
 class InstanceLabel(QLabel):
@@ -151,6 +109,33 @@ class InstanceLabel(QLabel):
 
 class Quantity(QSpinBox):
     """Scrolling through a form must never discard instances."""
+
+    def control(self, name: str) -> QWidget:
+        self.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.setAccessibleName(name)
+        self.setKeyboardTracking(False)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setFixedWidth(54)
+        panel = QWidget()
+        row = QHBoxLayout(panel)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(3)
+        for label, tip, action in (
+            ("−", "Decrease", self.stepDown),
+            ("+", "Increase", self.stepUp),
+        ):
+            button = QToolButton()
+            button.setText(label)
+            button.setFixedSize(header_height(), header_height())
+            button.setAccessibleName(f"{tip} {name}")
+            button.setToolTip(button.accessibleName())
+            button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            button.clicked.connect(action)
+            row.addWidget(button)
+            if label == "−":
+                row.addWidget(self)
+        return panel
 
     def wheelEvent(self, event: QWheelEvent) -> None:
         event.ignore()
@@ -203,6 +188,7 @@ class EnclosureWorkspace(QWidget):
     library_requested = Signal(object)
     parameters_requested = Signal(object)
     history_changed = Signal()
+    selection_changed = Signal()
 
     def __init__(self, session: ProjectSession, settings: QSettings) -> None:
         super().__init__()
@@ -214,49 +200,92 @@ class EnclosureWorkspace(QWidget):
         self.tabs.setDocumentMode(True)
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)
-        for name in ("Design", "Simulation", "Resonances"):
+        for name in ("Simulation", "Cabinet Designer", "Analysis"):
             self.tabs.addTab(name)
-        self.tabs.setTabEnabled(2, False)
-        layout.addWidget(self.tabs)
+        nav = QHBoxLayout()
+        nav.setContentsMargins(4, 2, 4, 2)
+        nav.addWidget(self.tabs)
+        nav.addStretch()
+        layout.addLayout(nav)
         self.theme = DARK
+        self.selection = DriverSelection()
+        self.edits = EnclosureEdits(session)
+        self.browser = ProjectDrivers(designs=True)
+        self.rows: list[DesignRow] = []
+        self.browser.list.setUniformItemSizes(False)
+        self.browser.list.setResizeMode(self.browser.list.ResizeMode.Adjust)
+        self.browser.list.currentRowChanged.connect(self._select_design)
+        self.browser.list.itemDoubleClicked.connect(self._focus_name)
+        self.browser.buttons["new"].clicked.connect(self._add_design)
+        for key in ("duplicate", "rename", "delete"):
+            self.browser.buttons[key].clicked.connect(partial(self._command, key))
+        self.properties = DriverProperties(session, enclosure=True)
+        self.driver_column = DriverColumn(self.browser, self.properties, settings)
         self.editor = self._editor()
-        self.graphs = SimulationPlots(settings)
+        self.charts = QWidget()
+        charts = QVBoxLayout(self.charts)
+        charts.setContentsMargins(0, 0, 0, 0)
+        charts.setSpacing(0)
+        cutoffs = Cutoffs(settings)
+        self.pages = [
+            SimulationPlots(settings, name, cutoffs)
+            for name in ("simulation", "cabinet", "analysis")
+        ]
         self.centre = self._canvas()
-        self.panes = EnclosureLayout(self.editor, self.centre, settings)
+        charts.addWidget(self.empty)
+        for plots in self.pages:
+            charts.addWidget(plots, 1)
+        self.panes = EnclosureLayout(
+            self.driver_column, self.editor, self.centre, self.charts, settings
+        )
         layout.addWidget(self.panes, 1)
         self._shown: object = None
+        self._displayed: object = None
         self.tabs.currentChanged.connect(self._switch)
 
-    def _switch(self, index: int) -> None:
+    @property
+    def graphs(self) -> SimulationPlots:
+        return self.pages[self.tabs.currentIndex()]
+
+    def finish(self) -> None:
+        self.signal.finish()
         self.inputs.finish()
         self.tuning.finish()
+        self.closed.finish()
+        self.properties.finish()
+
+    def _switch(self, index: int) -> None:
+        self.finish()
         self.panes.activate(index)
+        # Cabinet Designer and Analysis keep their driver-first form.
+        self.form.removeWidget(self.cabinet_section)
+        position = 0 if index == 0 else self.form.indexOf(self.tuning)
+        self.form.insertWidget(position, self.cabinet_section)
         self.refresh()
+        if index == 0 and self.browser.list.currentItem() is not None:
+            self.browser.list.scrollToItem(self.browser.list.currentItem())
         self.viewport_scroll.verticalScrollBar().setValue(0)
         self.panes.viewport_scroll.verticalScrollBar().setValue(0)
 
     @property
     def designs(self) -> Enclosures:
-        return self.session.project.enclosures
+        return self.edits.project.enclosures
 
     def _editor(self) -> QWidget:
         editor = QWidget()
-        editor.setMinimumWidth(296)
+        editor.setMinimumWidth(300)
         pinned = QVBoxLayout(editor)
         pinned.setContentsMargins(0, 6, 0, 0)
         pinned.setSpacing(4)
-        self.variant = Selector("Variant")
-        self.variant.setContentsMargins(8, 0, 8, 0)
-        pinned.addWidget(self.variant)
-        self.variant.command.connect(self._command)
-        self.variant.box.currentIndexChanged.connect(
-            lambda: self._select(self.variant.box, False)
-        )
+        self.design_box = _menu("Enclosure design")
+        self.design_box.setPlaceholderText("No enclosure design")
+        self.design_box.currentIndexChanged.connect(self._select_design)
+        pinned.addWidget(self.design_box)
         self.legacy = _menu("Legacy volume")
         self.legacy.setToolTip(
             "Earlier project · select the volume to edit. All volumes are preserved."
         )
-        self.legacy.currentIndexChanged.connect(lambda: self._select(self.legacy, True))
+        self.legacy.currentIndexChanged.connect(self._select_volume)
         pinned.addWidget(self.legacy)
         self.viewport_scroll = QScrollArea()
         self.viewport_scroll.setWidgetResizable(True)
@@ -265,19 +294,11 @@ class EnclosureWorkspace(QWidget):
         body = QWidget()
         self.viewport_scroll.setWidget(body)
         layout = QVBoxLayout(body)
-        # Keep the editor edge stable when optional fields bring up a scrollbar.
-        bar = self.viewport_scroll.verticalScrollBar()
-
-        def reserve_scrollbar(low: int, high: int) -> None:
-            gutter = bar.sizeHint().width() if high == low else 0
-            layout.setContentsMargins(10, 4, 10 + gutter, 10)
-
-        bar.rangeChanged.connect(reserve_scrollbar)
-        reserve_scrollbar(0, 0)
-        layout.setSpacing(5)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(3)
         self.details = ParameterForm()
-        form = QVBoxLayout(self.details)
-        form.setContentsMargins(0, 0, 0, 0)
+        self.form = form = QVBoxLayout(self.details)
+        form.setContentsMargins(10, 4, 10, 8)
         form.setSpacing(5)
         self.remove_buttons: dict[UUID, QToolButton] = {}
         self.parameter_buttons: dict[UUID, QToolButton] = {}
@@ -285,25 +306,49 @@ class EnclosureWorkspace(QWidget):
         self.radiators = AssignmentSection(Role.RADIATOR)
         self.principle = _menu("Enclosure type")
         self.principle.addItems(list(PRINCIPLES.values()))
+        self.marker = Recommendation(self.principle)
         self.principle.currentIndexChanged.connect(self._configure)
-        form.addLayout(choice_row("Enclosure type", self.principle))
+        self.principle.activated.connect(self._confirm_principle)
+        self.drivers.title.setText("Driver Configuration")
         self.compatibility = QLabel(
             "Legacy mixed models · remove individual assignments "
             "or choose one replacement for all."
         )
         self.compatibility.setWordWrap(True)
         self.compatibility.setObjectName("engineeringWarning")
+        self.caption = QLabel()
+        self.caption.setFont(title_font())
+        self.caption.setObjectName("driverSection")
+        self.cabinet_section = QWidget()
+        cabinet = QVBoxLayout(self.cabinet_section)
+        cabinet.setContentsMargins(0, 0, 0, 0)
+        cabinet.setSpacing(form.spacing())
+        cabinet.addWidget(self.caption)
+        cabinet.addLayout(choice_row("Enclosure type", self.principle))
+        self.inputs = CabinetInputs(self.edits)
+        self.inputs.summary.setWordWrap(True)
+        self.inputs.preview.connect(self._preview)
+        self.inputs.history_changed.connect(self.history_changed.emit)
+        cabinet.addWidget(self.inputs)
+        self.closed = ClosedTuning(self.edits)
+        self.closed.preview.connect(self._preview)
+        self.closed.field.history_changed.connect(self.history_changed.emit)
+        cabinet.addWidget(self.closed)
+        form.addWidget(self.cabinet_section)
+        self.configuration_title = QLabel("Driver Configuration")
+        self.configuration_title.setObjectName("driverSection")
+        self.configuration_title.setFont(title_font())
+        form.addWidget(self.configuration_title)
         form.addWidget(self.compatibility)
         form.addWidget(self.drivers)
         self.batch = QWidget()
         grid = QGridLayout(self.batch)
         grid.setContentsMargins(0, 0, 0, 0)
         self.quantity = Quantity()
-        self.quantity.setAccessibleName("Driver quantity")
-        self.quantity.setKeyboardTracking(False)
-        self.quantity.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.quantity.valueChanged.connect(self._quantity)
-        numeric_row(grid, 0, "Quantity", self.quantity)
+        grid.addWidget(QLabel("Quantity"), 0, 0)
+        grid.setColumnStretch(0, 1)
+        grid.addWidget(self.quantity.control("Driver quantity"), 0, 1)
         form.addWidget(self.batch)
         self.connection = _menu("Connection")
         self.choices: tuple[Topology, ...] = ()
@@ -312,49 +357,44 @@ class EnclosureWorkspace(QWidget):
         self.wiring = QWidget()
         self.wiring.setLayout(choice_row("Connection", self.connection))
         form.addWidget(self.wiring)
-        form.addWidget(self.radiators)
+        self.load_row = QWidget()
+        load = QHBoxLayout(self.load_row)
+        load.setContentsMargins(0, 0, 0, 0)
+        load.addWidget(QLabel("Nominal impedance"))
+        self.nominal = QLabel()
+        self.nominal.setAccessibleName("Resulting nominal impedance")
+        self.nominal.setAlignment(Qt.AlignmentFlag.AlignRight)
+        load.addWidget(self.nominal, 1)
+        form.addWidget(self.load_row)
+        self.radiator_counts: dict[UUID, Quantity] = {}
         for section in (self.drivers, self.radiators):
             section.requested.connect(self._request)
-        self.caption = QLabel()
-        self.caption.setFont(title_font())
-        self.caption.setObjectName("driverSection")
-        form.addWidget(self.caption)
-        self.inputs = CabinetInputs(self.session)
-        self.inputs.summary.setWordWrap(True)
-        self.inputs.preview.connect(self._preview)
-        self.inputs.history_changed.connect(self.history_changed.emit)
-        form.addWidget(self.inputs)
-        self.port_section = section_toggle("Bass Reflex")
-        form.addWidget(self.port_section)
-        self.port_section.toggled.connect(self._port_visibility)
-        self.tuning = TuningInputs(self.session)
+        self.tuning = TuningInputs(self.edits)
         self.tuning.preview.connect(self._preview)
         self.tuning.history_changed.connect(self.history_changed.emit)
+        self.tuning.outer.insertWidget(1, self.radiators)
+        self.tuning.title.setObjectName("driverSection")
         form.addWidget(self.tuning)
-        self.shortcut = QWidget()
-        brief = QHBoxLayout(self.shortcut)
-        brief.setContentsMargins(0, 0, 0, 0)
-        self.brief = QLabel()
-        self.brief.setWordWrap(True)
-        brief.addWidget(self.brief, 1)
-        self.adjust = QPushButton("Edit in Simulation →")
-        self.adjust.clicked.connect(lambda: self.tabs.setCurrentIndex(1))
-        brief.addWidget(self.adjust)
-        form.addWidget(self.shortcut)
+        form.addWidget(self.tuning.result)
+        form.addWidget(self.tuning.readout)
+        self.signal = SignalInput(self.edits)
+        self.signal.field.history_changed.connect(self.history_changed.emit)
+        for signal_field in (
+            self.signal.resistance,
+            self.signal.capacitance,
+            self.signal.esr,
+        ):
+            signal_field.history_changed.connect(self.history_changed.emit)
+        self.signal.preview.connect(lambda: self._preview(self.designs.chamber))
+        form.addWidget(self.signal)
         layout.addWidget(self.details)
         layout.addStretch()
         return editor
 
-    def _port_visibility(self) -> None:
-        if self.tabs.currentIndex() == 0:
-            self.tuning.setVisible(
-                not self.port_section.isHidden() and self.port_section.isChecked()
-            )
-
     def _canvas(self) -> QWidget:
         canvas = QWidget()
         canvas.setObjectName("designCanvas")
-        canvas.setMinimumWidth(280)
+        canvas.setMinimumWidth(236)
         layout = QVBoxLayout(canvas)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
@@ -369,39 +409,14 @@ class EnclosureWorkspace(QWidget):
         for widget in (self.intro, self.create_button):
             center.addWidget(widget, 0, Qt.AlignmentFlag.AlignHCenter)
         center.addStretch()
-        layout.addWidget(self.empty)
-        layout.addWidget(self.graphs, 1)
         self.view = CabinetView()
         for drawing in self.view.strip.drawings:
             drawing.dimension.connect(self._dimension)
         layout.addWidget(self.view, 1)
-        self.manual_view = QWidget()
-        column = QVBoxLayout(self.manual_view)
-        column.addStretch()
-        caption = QLabel("Net volume · Manual")
-        caption.setObjectName("driverHint")
-        caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        column.addWidget(caption)
-        self.net_value = QLabel()
-        self.net_value.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        font = title_font(brand=True)
-        font.setPointSizeF(font.pointSizeF() * 1.5)
-        self.net_value.setFont(font)
-        column.addWidget(self.net_value)
-        column.addStretch()
+        self.manual_view = CabinetProposals()
+        self.manual_view.requested.connect(self._use_proposal)
         layout.addWidget(self.manual_view, 1)
         self.manual_view.hide()
-        self.tuning_caption = QLabel()
-        self.tuning_caption.setFont(title_font())
-        self.tuning_caption.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.tuning_caption.setWordWrap(True)
-        self.tuning_caption.setContentsMargins(5, 6, 5, 6)
-        self.tuning_caption.setObjectName("tuningCaption")
-        self.tuning_caption.hide()
-        layout.addWidget(self.tuning_caption)
-        self.tuning.result.setContentsMargins(10, 4, 10, 6)
-        layout.addWidget(self.tuning.result)
-        layout.addWidget(self.tuning.readout)
         return canvas
 
     def apply_theme(self, theme: Theme) -> None:
@@ -415,31 +430,134 @@ class EnclosureWorkspace(QWidget):
             f"QLabel#engineeringWarning {{color:{theme.open_pin};}}"
             f"QLabel#cabinetError {{color:{theme.accent};}}"
         )
-        self.tuning_caption.setStyleSheet(
-            f"color:{theme.symbol_accent}; background:{theme.header};"
-        )
         self.view.apply_theme(theme)
-        self.graphs.apply_theme(theme)
+        self.manual_view.apply_theme(theme)
+        self.properties.apply_theme(theme)
+        self.browser.apply_theme(theme)
+        for plots in self.pages:
+            plots.apply_theme(theme)
         for remove in self.remove_buttons.values():
             remove.setIcon(symbol("delete", theme))
         for button in self.parameter_buttons.values():
             button.setIcon(symbol("rename", theme))
-        self.variant.controls.setStyleSheet(theme.button_style())
-        for icon, action in self.variant.buttons.items():
-            action.setIcon(symbol(icon, theme))
         self.create_button.setIcon(symbol("new", theme))
         for section in (self.drivers, self.radiators):
             for key, control in section.tools.items():
                 control.setIcon(symbol(key, theme))
-        for label in (self.inputs.summary, self.net_value, self.brief):
-            label.setStyleSheet(f"color:{theme.symbol_accent};")
+        self.nominal.setStyleSheet(f"color:{theme.symbol_accent};")
 
-    def _select(self, box: Choice, legacy: bool) -> None:
-        uid = box.currentData()
+    def _focus_name(self) -> None:
+        name = self.properties.fields["name"]
+        self.properties.ensureWidgetVisible(name)
+        name.setFocus()
+        name.selectAll()
+
+    def _add_design(self) -> None:
+        self.finish()
+        project = self.session.project
+        names = driver_names(project, electrical=True)
+        ids = list(names)
+        if ids:
+            options = [f"#{i} · {name}" for i, name in enumerate(names.values(), 1)]
+            options.append("New project driver…")
+            current = (
+                ids.index(self.selection.driver) if self.selection.driver in ids else 0
+            )
+            choice, ok = QInputDialog.getItem(
+                self, "Add enclosure design", "Project driver", options, current, False
+            )
+            if not ok or project is not self.session.project:
+                return
+            index = options.index(choice)
+            if index < len(ids):
+                self.select_driver(ids[index])
+                self._command("new")
+                return
+        self.select_driver(self.session.add_driver())
+        self._focus_name()
+
+    def _select_design(self, index: int) -> None:
+        if index < 0 or index >= len(self.rows):
+            return
+        row = self.rows[index]
+        self.finish()
+        if row.driver not in self.selection.groups:
+            return
+        if row.variant:
+            if not any(v.id == row.variant for v in self.selection.groups[row.driver]):
+                return
+            self.selection.last[row.driver] = row.variant
+        self.select_driver(row.driver)
+
+    def _populate_designs(self, selected: UUID | None) -> None:
+        project = self.session.project
+        self.rows = self.selection.rows(project, self.edits.starts)
+        browser = self.browser
+        self.design_box.setVisible(self.tabs.currentIndex() != 0)
+        current = -1
+        with QSignalBlocker(browser.list), QSignalBlocker(self.design_box):
+            self.design_box.clear()
+            while browser.list.count() > len(self.rows):
+                browser.list.takeItem(browser.list.count() - 1)
+            for i, row in enumerate(self.rows):
+                item = (
+                    browser.list.item(i)
+                    if i < browser.list.count()
+                    else QListWidgetItem(browser.list)
+                )
+                item.setData(Qt.ItemDataRole.UserRole, row.variant or row.driver)
+                item.setText(row.text)
+                tip = "<p>" + escape(row.text).replace("\n", "<br>") + "</p>"
+                item.setToolTip(tip)
+                if row.driver:
+                    d = project.get_driver(row.driver).definition
+                    item.setIcon(
+                        QIcon(
+                            picture(
+                                d.classification,
+                                d.specifications.photo,
+                                36,
+                                browser.devicePixelRatioF(),
+                            )
+                        )
+                    )
+                else:
+                    item.setIcon(QIcon())
+                self.design_box.addItem(row.short, row.variant or row.driver)
+                self.design_box.setItemData(i, tip, Qt.ItemDataRole.ToolTipRole)
+                if row.variant == selected and (
+                    selected or row.driver == self.selection.driver
+                ):
+                    current = i
+            if browser.list.currentRow() != current:
+                browser.list.setCurrentRow(current)
+            self.design_box.setCurrentIndex(current)
+            self.design_box.setToolTip(
+                self.design_box.currentData(Qt.ItemDataRole.ToolTipRole) or ""
+            )
+        browser.hint.setVisible(not self.rows)
+        browser.list.setVisible(bool(self.rows))
+        browser.enable_actions(selected is not None)
+        browser.to_library.setEnabled(self.selection.driver is not None)
+
+    def select_driver(self, uid: UUID | None) -> None:
+        """A driver without variants changes only the view."""
+        self.finish()
+        self.selection.driver = uid
+        selected = self.selection.preferred(uid)
+        if selected and selected.id != self.session.project.enclosures.selected:
+            self.session.select_enclosure(selected.id)
+        else:
+            self.refresh()
+        self.selection_changed.emit()
+
+    def _select_volume(self) -> None:
+        uid = self.legacy.currentData()
         if isinstance(uid, UUID):
-            self.session.select_enclosure(uid, chamber=legacy)
+            self.session.select_enclosure(uid, chamber=True)
 
     def _dimension(self, key: str, internal: bool) -> None:
+        self.inputs.expand.setChecked(True)
         self.inputs.mode.setCurrentIndex(int(internal))
         field = self.inputs.inputs[key]
         self.viewport_scroll.ensureWidgetVisible(field)
@@ -448,42 +566,54 @@ class EnclosureWorkspace(QWidget):
 
     def _edit(self, label: str, change: Callable[[], Enclosures]) -> None:
         try:
-            self.session.edit_enclosure(change(), label)
+            self.edits.edit_enclosure(change(), label)
         except ValueError as exc:
             QMessageBox.warning(self, label, str(exc))
             self.refresh()
 
     def _start(self) -> None:
-        if self.designs.variant and not self.designs.chamber:
+        if self.designs.variant in self.selection.variants and not self.designs.chamber:
             self._edit("Initialize Enclosure", self.designs.add_chamber)
         else:
             self._command("new")
 
     def _command(self, action: str) -> None:
-        designs = self.designs
+        self.finish()
+        designs = self.session.project.enclosures
         selected = designs.variant
-        label = f"{action.title()} Variant"
-        if action in ("new", "duplicate"):
-            self._edit(
-                label, lambda: designs.add_variant(duplicate=action == "duplicate")
-            )
+        label = f"{action.title()} Enclosure Design"
+        uid = self.selection.driver
+        if action == "new":
+            self._edit(label, lambda: new_design(designs, uid))
+        elif selected not in self.selection.variants:
+            return
+        elif action == "duplicate":
+            self._edit(label, lambda: designs.add_variant(duplicate=True))
         elif selected and action == "rename":
-            text, ok = QInputDialog.getText(self, label, "Name", text=selected.name)
+            text, ok = QInputDialog.getText(
+                self,
+                label,
+                "Design name (leave blank for automatic)",
+                text=custom_name(selected.name),
+            )
             if ok and designs is self.designs:
                 rename = designs.rename_variant
-                self._edit(label, lambda: rename(text.strip()))
+                name = text.strip() or f"Variant {designs.variants.index(selected) + 1}"
+                self._edit(label, lambda: rename(name))
         elif selected and action == "delete":
             dialog = QMessageBox(self)
             dialog.setWindowTitle(label)
             dialog.setTextFormat(Qt.TextFormat.PlainText)
-            dialog.setText(f"Delete variant “{selected.name}”?")
+            dialog.setText(
+                f"Remove enclosure design “{self.design_box.currentText()}”?"
+            )
             dialog.setInformativeText(
                 (
                     f"All {len(selected.chambers)} volumes will be removed. "
                     if len(selected.chambers) > 1
                     else ""
                 )
-                + "Project drivers will be kept."
+                + "Project drivers and crossover assignments will be kept."
             )
             button = QMessageBox.StandardButton
             dialog.setStandardButtons(button.Yes | button.Cancel)
@@ -491,7 +621,24 @@ class EnclosureWorkspace(QWidget):
             accepted = dialog.exec() == button.Yes
             dialog.deleteLater()
             if accepted and designs is self.designs:
-                self._edit(label, designs.delete_variant)
+
+                def delete() -> Enclosures:
+                    remaining = designs.delete_variant()
+                    next_id = next(
+                        (v.id for v in self.selection.variants if v != selected), None
+                    )
+                    return (
+                        replace(remaining, selected=next_id) if next_id else remaining
+                    )
+
+                self._edit(label, delete)
+                if uid:
+                    self.select_driver(uid)
+
+    def _confirm_principle(self, index: int) -> None:
+        c = self.designs.chamber
+        if c and c.initial:
+            self._configure(index)
 
     def _configure(self, index: int) -> None:
         self._edit(
@@ -525,11 +672,7 @@ class EnclosureWorkspace(QWidget):
                 description = f"All drivers connected in {topology.value}."
             rating = replace(chamber, connection=topology).nominal(nominal)
             if rating is not None:
-                value = (
-                    f"{rating:.2f}".rstrip("0").rstrip(".")
-                    if 0.01 <= rating < 100000
-                    else f"{rating:.3g}"
-                )
+                value = number(rating, 2)
                 name += f" — {value} Ω"
                 description += " Nominal impedance only."
             else:
@@ -546,6 +689,8 @@ class EnclosureWorkspace(QWidget):
 
     def _request(self, action: str, role: Role) -> None:
         before = self.session.project
+        if self.designs.variant not in self.selection.variants:
+            return
         if action == "library":
             self.library_requested.emit(role)
             return
@@ -555,7 +700,7 @@ class EnclosureWorkspace(QWidget):
             uid = picker.selected
             picker.deleteLater()
             if ok and uid and self.session.project is before:
-                self._assign(uid, role)
+                self.assign_existing(uid, role)
         else:
             dialog = QuickEntry(self, role, self.theme)
             ok = dialog.exec()
@@ -567,7 +712,7 @@ class EnclosureWorkspace(QWidget):
     def _confirm(self, role: Role, name: str, uid: UUID | None = None) -> bool:
         before = self.session.project
         c = self.designs.chamber
-        if not c:
+        if not c or self.designs.variant not in self.selection.variants:
             return False
         if role != Role.DRIVER or not any(i.driver_id != uid for i in c.drivers):
             return True
@@ -586,14 +731,23 @@ class EnclosureWorkspace(QWidget):
         dialog.deleteLater()
         return accepted and self.session.project is before
 
-    def _assign(self, uid: UUID, role: Role) -> None:
+    def assign_existing(self, uid: UUID, role: Role) -> bool:
         try:
             if self._confirm(role, self.session.project.get_driver(uid).name, uid):
                 self.session.assign_to_chamber(uid, role=role, replace_model=True)
+                return True
         except ValueError as exc:
             QMessageBox.warning(self.window(), "Assign Driver", str(exc))
+        return False
 
-    def create_copy(self, definition: DriverDefinition, role: Role, label: str) -> bool:
+    def create_copy(
+        self,
+        definition: DriverDefinition,
+        role: Role,
+        label: str,
+        *,
+        from_library: bool = False,
+    ) -> bool:
         name = (
             " ".join(filter(None, (definition.manufacturer, definition.model)))
             or "New driver"
@@ -601,9 +755,14 @@ class EnclosureWorkspace(QWidget):
         if not self._confirm(role, name):
             return False
         try:
-            self.session.create_driver_copy(
-                definition, label, role=role, replace_model=True
-            )
+            if from_library:
+                self.session.add_from_library(
+                    definition, to_chamber=True, role=role, replace_model=True
+                )
+            else:
+                self.session.create_driver_copy(
+                    definition, label, role=role, replace_model=True
+                )
             return True
         except ValueError as exc:
             QMessageBox.warning(self.window(), label, str(exc))
@@ -627,70 +786,186 @@ class EnclosureWorkspace(QWidget):
             self._edit("Unassign Driver", lambda: self.designs.unassign(uid))
 
     def _preview(self, chamber: Chamber | None) -> None:
-        caption = self.tuning.show_results(chamber)
-        simulation = self.tabs.currentIndex() == 1
-        self.tuning_caption.setToolTip("")
-        self.inputs.summary.setToolTip("")
-        self.tuning_caption.setText(caption)
-        self.tuning_caption.setVisible(bool(caption) and simulation)
-        self.tuning.readout.setVisible(
-            bool(simulation and chamber and chamber.principle == Principle.REFLEX)
+        project = self.edits.project
+        issue = ""
+        if chamber and chamber.automatic:
+            alignment = aligned(chamber, project, self.signal.ohms)
+            chamber = alignment.chamber
+            issue = alignment.error
+        if chamber and chamber.principle == Principle.CLOSED:
+            alignment = aligned(chamber, project, self.signal.ohms)
+            chamber = alignment.chamber
+            issue = alignment.error
+            self.closed.warn(issue)
+        dimensional = (
+            balance(chamber, project)
+            if chamber and chamber.volume_mode == VolumeMode.DIMENSIONS
+            else None
         )
-        self.tuning.result.setVisible(simulation and bool(self.tuning.result.text()))
-        self.brief.setText(caption.split("  ·")[0] or "Tuning · —")
-        if simulation:
-            if chamber or self.tuning.pending is not None:
-                source = chamber or self.designs.chamber
-                assert source
-                v = effective_volume(source, self.session.project)
-                net_text = "Net volume · " + litres(v.net_m3)
-                color = (
-                    self.theme.accent
-                    if v.has_invalid_inputs
-                    else self.theme.symbol_accent
-                    if v.valid
-                    else self.theme.muted
+        port = None
+        if chamber and chamber.principle == Principle.REFLEX:
+            port = dimensional.port if dimensional else resolve_port(chamber, project)
+        caption = self.tuning.show_results(chamber, port)
+        self.tuning.readout.setVisible(
+            bool(chamber and chamber.principle == Principle.REFLEX)
+        )
+        if caption.startswith("Fb ") and chamber:
+            if not {"target_hz", "radiator_target_hz"}.intersection(self.tuning.inputs):
+                self.tuning.result.setText(caption.partition("  ·")[0])
+        self.tuning.result.setVisible(bool(self.tuning.result.text()))
+        source = chamber or (
+            self.designs.chamber if self.tuning.pending is not None else None
+        )
+        self.inputs.summary.clear()
+        self.inputs.summary.hide()
+        self.inputs.info.setToolTip("Direct net volume already excludes displacement.")
+        net = (
+            dimensional.net
+            if dimensional
+            else effective_volume(chamber, project).net_m3
+            if chamber
+            else None
+        )
+        if issue:
+            net = None
+        if source and source.principle != Principle.PASSIVE and self.signal.issue:
+            issue = self.signal.issue
+        result_view = (
+            Response(issue)
+            if issue
+            else response(
+                project,
+                chamber,
+                net,
+                self.signal.voltage,
+                port,
+                self.signal.capacitor,
+                self.signal.ohms,
+            )
+        )
+        self.graphs.publish(result_view)
+        if source:
+            parts: list[str] = []
+            detail = litres(net, full=True)
+            if source.volume_mode == VolumeMode.DIMENSIONS:
+                result = dimensional or balance(source, project)
+                self.inputs.show_port_volume(
+                    result.port.displacement_m3 if result.port else None
                 )
-                self.inputs.summary.setStyleSheet(f"color:{color};")
-                self.inputs.summary.setText(net_text)
-                if v.valid:
-                    self.tuning_caption.setToolTip(litres(v.net_m3, full=True))
-                    self.tuning_caption.setText(
-                        net_text + ("     ·     " + caption if caption else "")
+                note = result.geometry.error or " ".join(result.warnings)
+                self.inputs.info.setToolTip(
+                    result.omission_note
+                    or "Only known displacements are subtracted. "
+                    "Unspecified values count as zero."
+                )
+                self.inputs.summary.setText(note)
+                self.inputs.summary.setVisible(bool(note))
+                detail += "\n" + note
+            if source.principle != Principle.PASSIVE:
+                p = result_view.prediction
+                info = ["1 m · 2π · 20 µPa RMS"]
+                if self.signal.capacitor.enabled:
+                    info.append(
+                        "GHP" if source.principle == Principle.CLOSED else "BRHP"
                     )
-                    self.tuning_caption.setVisible(
-                        bool(caption) or source.principle == Principle.CLOSED
-                    )
-                if source.volume_mode == VolumeMode.DIMENSIONS:
-                    result = balance(source, self.session.project)
-                    reason = result.geometry.error or " ".join(result.warnings)
-                    if reason:
-                        self.inputs.summary.setToolTip(reason)
-                        self.inputs.summary.setText("Net volume · —\n" + reason)
-                    else:
-                        detail = (
-                            litres(v.net_m3, full=True) + "\n" + result.omission_note
-                        ).strip()
-                        self.inputs.summary.setToolTip(detail)
-                        self.tuning_caption.setToolTip(detail)
-            else:
-                self.inputs.summary.setText("Net volume · —")
+                    detail += "\nAlignment excludes the capacitor. Curves include it."
+                if p:
+                    if p.fc is not None:
+                        parts.append(f"Fc {p.fc:.2f} Hz")
+                    if p.qtc is not None and not source.targeting:
+                        parts.append(f"Qtc {p.qtc:.3f}")
+                    if p.coil:
+                        info.append(p.coil.model)
+                        if p.coil.note:
+                            info.append(p.coil.note)
+                    if p.driver.conflicts:
+                        info.append(
+                            "Check redundant data · "
+                            + ", ".join(NAMES[k] for k in p.driver.conflicts)
+                        )
+                    detail += "\nBasis · " + ", ".join(NAMES[k] for k in p.driver.basis)
+                    if p.driver.derived:
+                        detail += "\nDerived · " + ", ".join(
+                            NAMES[k] for k in p.driver.derived
+                        )
+                    data = p.spectrum
+                    if data:
+                        detail += (
+                            (
+                                "\n"
+                                if data.reflex
+                                else "\nFc and Qtc use resistive damping. "
+                            )
+                            + "Cutoffs use the ideal mass-controlled level."
+                            f"\n10–1000 Hz · Zmin at {data.zmin_hz:.2f} Hz"
+                            f" · Zmax at {data.zmax_hz:.2f} Hz"
+                        )
+                        if data.reflex:
+                            br = data.reflex
+                            peak = float(br.speed_peak.max())
+                            detail += f"\nPort peak {peak:.2f} m/s"
+                            detail += "\nGeometric Fb. Port velocity is peak per port."
+                            for label, (freq, z) in zip(
+                                ("Lower peak", "Valley", "Upper peak"),
+                                br.resonances,
+                                strict=False,
+                            ):
+                                detail += f"\n{label} {freq:.2f} Hz · {z:.2f} Ω"
+                            if not br.resonances:
+                                detail += "\nNo distinct impedance peak pair in band."
+                            for label, frequency in (
+                                (
+                                    "Excursion dip",
+                                    br.excursion_dip_hz
+                                    if data.excursion_peak is not None
+                                    else None,
+                                ),
+                                ("Port SPL peak", br.port_peak_hz),
+                                ("Port speed peak", br.speed_peak_hz),
+                            ):
+                                if frequency:
+                                    detail += f"\n{label} {frequency:.2f} Hz"
+                            if data.excursion_peak is not None:
+                                travel = data.excursion_peak.max() * 1000
+                                detail += f"\nPeak per driver {travel:.2f} mm"
+                            losses = " · ".join(
+                                f"{key} {q:g}"
+                                for key, q in (
+                                    ("Ql", br.vent.ql),
+                                    ("Qa", br.vent.qa),
+                                    ("Qp", br.vent.qp),
+                                )
+                                if q
+                            )
+                            info.append(
+                                "Assumed " + losses if losses else "Ideal box and ports"
+                            )
+                self.signal.title.setToolTip(" · ".join(info) + "\n" + detail.strip())
+            self.closed.resonance.setText("  ·  ".join(parts))
+            self.closed.resonance.setVisible(bool(parts))
+        else:
+            self.closed.resonance.hide()
+            self.signal.title.setToolTip("")
+        prediction = result_view.prediction
+        conflicts = prediction.driver.conflicts if prediction else ()
+        for key in NAMES:
+            field = self.properties.fields.get(key)
+            if field is None:
+                continue
+            hint = (
+                "Check redundant data · "
+                + NAMES[key]
+                + " disagrees with the selected T/S basis."
+            )
+            if key in conflicts:
+                if not field.toolTip().startswith(hint):
+                    field.setToolTip(hint + "\n" + field.toolTip())
+            elif field.toolTip().startswith(hint):
+                field.setToolTip(field.toolTip().removeprefix(hint + "\n"))
+        if self.tabs.currentIndex() != 1:
             return
         if not self.manual_view.isHidden():
-            if chamber is None and self.tuning.pending is not None:
-                chamber = self.designs.chamber
-            value = (
-                effective_volume(chamber, self.session.project).net_m3
-                if chamber
-                else None
-            )
-            self.net_value.setToolTip(
-                litres(value, full=True) if value is not None else ""
-            )
-            if value is None:
-                self.net_value.setText("Unspecified" if chamber else "Invalid entry")
-            else:
-                self.net_value.setText(litres(value))
+            self.manual_view.show_options(None if issue else chamber, project)
             return
         if chamber:
             result = balance(chamber, self.session.project)
@@ -709,6 +984,46 @@ class EnclosureWorkspace(QWidget):
             caption.split("  ·")[0].removeprefix("Fb ")
             if caption.startswith("Fb ")
             else "—"
+        )
+
+    def _use_proposal(self, index: int) -> None:
+        options = self.manual_view.art.options
+        if not self.manual_view.isVisible() or index >= len(options):
+            return
+        selected = options[index]
+        self.finish()
+        self._edit(
+            "Use " + selected.name + " cabinet",
+            lambda: adopt(self.edits.project, selected),
+        )
+
+    def _radiator_count(self, uid: UUID, count: int) -> None:
+        designs = self.designs
+        c = designs.chamber
+        if not c:
+            return
+        group = [
+            i for i in c.instances if i.role == Role.RADIATOR and i.driver_id == uid
+        ]
+        if count < len(group):
+            button = QMessageBox.StandardButton
+            answer = QMessageBox.question(
+                self,
+                "Reduce radiator quantity",
+                f"Remove the last {len(group) - count} radiator(s) of this model, "
+                "including their added masses and displacement overrides?",
+                button.Yes | button.Cancel,
+                button.Cancel,
+            )
+            if designs is not self.designs:
+                return
+            if answer != button.Yes:
+                field = self.radiator_counts[uid]
+                with QSignalBlocker(field):
+                    field.setValue(len(group))
+                return
+        self._edit(
+            "Change Radiator Quantity", lambda: designs.radiator_quantity(uid, count)
         )
 
     def _rows(self, c: Chamber | None) -> None:
@@ -733,6 +1048,7 @@ class EnclosureWorkspace(QWidget):
         if self._shown == key:
             return
         self._shown = key
+        self.radiator_counts.clear()
         self.remove_buttons.clear()
         self.parameter_buttons.clear()
         for section in (self.drivers.rows, self.radiators.rows):
@@ -747,7 +1063,7 @@ class EnclosureWorkspace(QWidget):
         self.radiators.setVisible(enabled)
         if enabled and c:
             count = sum(i.role == Role.RADIATOR for i in c.active_instances)
-            self.radiators.title.setText(f"Passive Radiators ({count})")
+            self.radiators.title.setText(f"Radiators ({count})")
         names = driver_names(project)
         self.drivers.tools["new"].setEnabled(bool(project.electrical_drivers))
         self.radiators.tools["new"].setEnabled(
@@ -761,6 +1077,7 @@ class EnclosureWorkspace(QWidget):
             and project.chamber_role(c.drivers[0].driver_id) == Role.DRIVER
         )
         self.batch.setVisible(active)
+        self.load_row.setVisible(active)
         grouped = bool(active and c and len(c.drivers) > 1)
         self.wiring.setVisible(grouped)
         if c and active:
@@ -769,7 +1086,17 @@ class EnclosureWorkspace(QWidget):
                 self.quantity.setRange(1, 512 - len(c.instances) + count)
                 self.quantity.setValue(count)
                 driver = project.get_driver(c.drivers[0].driver_id)
-                self._connections(c, driver.definition.specifications.nominal_ohm)
+                rating = driver.definition.specifications.nominal_ohm
+                self._connections(c, rating)
+                impedance = c.nominal(rating)
+                self.nominal.setText(
+                    number(impedance, 2) + " Ω" if impedance is not None else "—"
+                )
+                self.nominal.setToolTip(
+                    ""
+                    if impedance is not None
+                    else "Enter nominal impedance and select a valid connection."
+                )
         first = c.drivers[0] if c and c.drivers else None
         for idx, i in enumerate(c.active_instances if c else (), 1):
             if grouped and i.role == Role.DRIVER and i != first:
@@ -782,6 +1109,23 @@ class EnclosureWorkspace(QWidget):
                 or names[d.driver_id]
             )
             passive = i.role == Role.RADIATOR
+            if passive and c and i.driver_id not in self.radiator_counts:
+                count = sum(
+                    x.driver_id == i.driver_id and x.role == Role.RADIATOR
+                    for x in c.instances
+                )
+                field = self.radiator_counts[i.driver_id] = Quantity()
+                field.setRange(1, 512 - len(c.instances) + count)
+                field.setValue(count)
+                field.valueChanged.connect(partial(self._radiator_count, i.driver_id))
+                controls = QWidget()
+                bar = QHBoxLayout(controls)
+                bar.setContentsMargins(0, 0, 0, 0)
+                label = InstanceLabel(f"Quantity · {d.name}")
+                label.setToolTip(d.name)
+                bar.addWidget(label, 1)
+                bar.addWidget(field.control(f"{d.name} quantity"))
+                self.radiators.rows.addWidget(controls)
             role = (
                 "Passive radiator"
                 if passive
@@ -800,7 +1144,7 @@ class EnclosureWorkspace(QWidget):
                     else specs.displacement_m3
                 )
                 if displaced is not None:
-                    details.append(litres(Decimal(str(displaced))))
+                    details.append(litres(Decimal(str(displaced)), places=2))
                 if ts and ts.fs_hz is not None:
                     details.append(f"Fs {ts.fs_hz:g} Hz")
                 if ts and ts.mms_kg is not None:
@@ -808,7 +1152,7 @@ class EnclosureWorkspace(QWidget):
                 if details:
                     role = " · ".join(details)
             elif specs.nominal_ohm is not None:
-                role += f" · {specs.nominal_ohm:g} Ω"
+                role += f" · {number(specs.nominal_ohm, 2)} Ω"
             row = QFrame()
             row.setObjectName("instanceRow")
             layout = QHBoxLayout(row)
@@ -876,11 +1220,25 @@ class EnclosureWorkspace(QWidget):
             (self.radiators if passive else self.drivers).rows.addWidget(row)
 
     def refresh(self) -> None:
-        design = self.designs
-        v, c = design.variant, design.chamber
-        self.variant.populate(
-            [(a.name, a.id) for a in design.variants], design.selected
-        )
+        project = self.session.project
+        v = self.selection.refresh(project)
+        c = v.chamber if v else None
+        uid = self.selection.driver
+        driver = project.get_driver(uid) if uid else None
+        if self._displayed is not driver:
+            self._displayed = driver
+            if not self.properties.committing or uid != self.properties.driver_id:
+                self.properties.show_driver(driver)
+        index = self.tabs.currentIndex()
+        self.properties.setEnabled(driver is not None)
+        error = ""
+        try:
+            self.edits.bind(uid if v is None else None)
+        except ValueError as exc:
+            error = str(exc)
+        if self.edits.transient:
+            c = self.designs.chamber
+        self._populate_designs(v.id if v else None)
         legacy = bool(v and len(v.chambers) > 1)
         self.legacy.setVisible(legacy)
         with QSignalBlocker(self.legacy):
@@ -895,38 +1253,47 @@ class EnclosureWorkspace(QWidget):
                         self.legacy.setCurrentIndex(n - 1)
         self.details.setVisible(bool(c))
         self.empty.setVisible(not c)
-        self.intro.setText("Empty legacy variant" if v else "No enclosure yet")
-        self.create_button.setText("Initialize Enclosure" if v else "Create Variant")
-        simulation = self.tabs.currentIndex() == 1
-        self.graphs.setVisible(bool(c and simulation))
-        if c and simulation:
+        self.intro.setText(
+            error or ("Empty legacy variant" if v else "No enclosure yet")
+        )
+        self.create_button.setVisible(not error)
+        compact = bool(
+            c
+            and c.drivers
+            and not c.mixed
+            and not legacy
+            and uid
+            and project.chamber_role(c.drivers[0].driver_id) == Role.DRIVER
+        )
+        self.drivers.setVisible(not compact and not self.edits.transient)
+        self.configuration_title.setVisible(compact or self.edits.transient)
+        self.create_button.setText(
+            "Initialize Enclosure" if v else "Create empty design"
+        )
+        for plots in self.pages:
+            plots.setVisible(bool(c and plots is self.graphs))
+        if c:
             self.graphs.set_principle(c.principle)
         self.view.setVisible(
-            bool(c and not simulation and c.volume_mode == VolumeMode.DIMENSIONS)
+            bool(c and index == 1 and c.volume_mode == VolumeMode.DIMENSIONS)
         )
         self.manual_view.setVisible(
-            bool(c and not simulation and c.volume_mode == VolumeMode.NET)
+            bool(c and index == 1 and c.volume_mode == VolumeMode.NET)
         )
-        self.caption.setText("Volume" if simulation else "Cabinet")
+        self.caption.setText("Cabinet" if index == 1 else "Enclosure")
+        self.marker.bind(advice(c, self.edits.project))
         with QSignalBlocker(self.principle):
             self.principle.setCurrentIndex(
                 tuple(PRINCIPLES).index(c.principle) if c else 0
             )
         self._rows(c)
-        self.tuning.presentation(not simulation)
+        self.closed.bind(c)
         self.tuning.refresh(c)
-        tuned = bool(c and c.principle != Principle.CLOSED)
-        self.port_section.setVisible(
-            bool(c and c.principle == Principle.REFLEX and not simulation)
-        )
-        if simulation:
-            self.tuning.setVisible(tuned)
-        else:
-            self._port_visibility()
-        self.shortcut.setVisible(not simulation and tuned)
-        self.inputs.presentation(simulation)
+        self.tuning.setVisible(bool(c and c.principle != Principle.CLOSED))
+        self.inputs.presentation(index != 1)
+        self.signal.setVisible(bool(c and c.principle != Principle.PASSIVE))
+        self.signal.bind(self.designs.variant)
         self.inputs.refresh(c)
         if not c:
-            self.tuning_caption.hide()
             self.tuning.result.hide()
             self.tuning.readout.hide()

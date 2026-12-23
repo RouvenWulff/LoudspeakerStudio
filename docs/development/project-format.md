@@ -56,6 +56,63 @@ Its `code` distinguishes filesystem errors (`io`, `cleanup`), invalid containers
 identifies an archive member where available. Keep the existing session
 until the entire load succeeds.
 
+### Optional 8.3.1 inputs
+
+Project, driver and library records accept optional positive
+`z1k_ohm` and `z10k_ohm` in `thiele_small`. The current writer
+omits the pair when both are absent. An unknown point can be null.
+Each schema 7 variant can carry a positive `voltage_rms_v`. An absent
+field means 2.83 V RMS and that default is omitted on save. No response
+arrays, resolved values or fitted coefficients are stored. No schema
+number changed. Keep copies for older strict readers which cannot open
+files with the additional keys.
+
+### Optional 8.3.2-D inputs
+
+New variants initialize `resistance_ohm` to 0.5. Omission always means
+zero for compatibility. Only nonzero values are written. Duplicates
+inherit the actual common resistance. A missing capacitor record starts
+disabled with a 390 µF preset and zero ESR. Explicit null capacitance
+remains unknown, even when disabled and re-enabled.
+
+In `tuning.port`, `mode` identifies the authoritative input. In target
+mode derive length from the request and in fixed mode derive frequency
+from length. The optional booleans `whole_mm` and `auto_size` default to
+false on read. New vent presets enable both. The first selects fabrication
+rounding in target mode. The second permits stock bore and count updates
+under automatic alignment. A custom geometry disables this permission.
+Do not round fixed dimensions on load. Earlier strict development readers
+may reject the new keys. Retain the original when saving for comparison.
+
+### Optional 8.3.2-A inputs
+
+A variant may carry `capacitor` with boolean `enabled`, positive `farads`
+or null (awaiting input), and nonnegative `esr` in ohms. Originally
+the defaults were false, null and zero. See the 8.3.2-D preset above.
+Disabled designs keep entered values. A chamber's
+`reflex_mode` is `new` before first vent setup, `flat` for automatic
+tuning or `manual` for conventional independent inputs. The optional
+`initial` flag marks an undecided new sealed design. The reader defaults
+to manual and already decided. Loading never runs a recommendation edit.
+Duplicate preserves settings and clears the pending first choice.
+All additions stay in development schema 7.
+
+### Optional 8.3.2 inputs
+
+Each chamber may have a `sealed` object containing boolean `target`,
+`alignment` (critical, bessel, butterworth or user), optional positive
+`custom` Qtc or null and `axis` (height, width or depth). Absence means
+Fixed Volume with the previous geometry and volume unchanged. The ordinary
+volume or cabinet fields retain the last valid fit. Preset Qs come from
+the alignment identifier. New sealed designs explicitly request Butterworth.
+Inactive settings survive principle changes.
+
+The existing tuning port accepts optional `ql`, `qa`, `qp` and
+`velocity_limit`. Defaults are 7, null, null and 17 m/s peak. A null
+Q disables its loss, including an explicit null Ql. Omit defaults only.
+No computed response, peak or transfer is archived. Keep schema 7 and
+retain an original for older readers with strict key validation.
+
 ## Schema 7
 
 Only a project with at least one enclosure variant uses schema 7.

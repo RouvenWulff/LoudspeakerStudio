@@ -131,7 +131,7 @@ def test_quick_assignment_and_history(qtbot: QtBot, tmp_path: Path) -> None:
     e.quantity.setValue(3)
     assert not e.designs.chamber.connection
     e.connection.setCurrentIndex(1)
-    assert e.connection.currentText() == "Series — 24 Ω"
+    assert e.connection.currentText() == "Series — 24.00 Ω"
     e.connection.setCurrentIndex(0)
     assert e.connection.currentText() == "Parallel — 2.67 Ω"
     c = e.designs.chamber
@@ -249,10 +249,10 @@ def test_legacy_volume_repair(qtbot: QtBot, tmp_path: Path) -> None:
     with patch.object(
         QMessageBox, "exec", return_value=QMessageBox.StandardButton.Cancel
     ):
-        e._assign(a, Role.DRIVER)
+        e.assign_existing(a, Role.DRIVER)
     assert e.designs == legacy
     with patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes):
-        e._assign(b, Role.DRIVER)
+        e.assign_existing(b, Role.DRIVER)
     assert e.designs.chamber and not e.designs.chamber.mixed
     assert e.designs.chamber.drivers[1] == mixed.drivers[1]
     assert e.designs.variant and e.designs.variant.chambers[0] == other
@@ -276,7 +276,9 @@ def test_shared_views_and_charts(
     e = w.enclosure
     s = w.session
     uid = s.add_driver()
-    e.create_button.click()
+    e.tabs.setCurrentIndex(1)
+    # Exercise first-time volume seeding on a legacy dimensional design.
+    s.edit_enclosure(Enclosures().add_variant(), "Existing design")
 
     def choose() -> None:
         picker = QApplication.activeModalWidget()
@@ -286,6 +288,8 @@ def test_shared_views_and_charts(
     QTimer.singleShot(0, choose)
     e.drivers.tools["new"].click()
     assert e.designs.chamber and e.designs.chamber.drivers[0].driver_id == uid
+    e.closed.mode.setCurrentIndex(0)
+    e.inputs.volume_mode.setCurrentIndex(0)
     s.edit_enclosure(e.designs.set_cabinet(REFERENCE), "Box")
     QApplication.processEvents()
     d = e.view.side
@@ -318,14 +322,16 @@ def test_shared_views_and_charts(
     s.undo()
     assert e.designs.chamber.cabinet == REFERENCE
     before = s.project
-    e.tabs.setCurrentIndex(1)
+    e.tabs.setCurrentIndex(2)
     QApplication.processEvents()
     g = e.graphs
     assert w.layout_picker.isVisible() and w.layout_picker.diagrams is g
     assert w.layout_picker.visibleRegion().boundingRect() == w.layout_picker.rect()
-    assert len(g.plots) == 4
-    assert e.panes.viewport_scroll.verticalScrollBar().maximum() == 0
-    assert not e.view.isVisible() and e.inputs.summary.isVisible()
+    assert len(g.plots) == 3
+    assert not e.panes.viewport_scroll.isVisible()
+    assert not e.view.isVisible() and e.inputs.inputs["net_volume"].isVisible()
+    assert e.inputs.dimensions.isVisible()
+    e.inputs.expand.click()
     assert not e.inputs.dimensions.isVisible()
     e.inputs.expand.click()
     assert e.inputs.dimensions.isVisible()
@@ -341,10 +347,10 @@ def test_shared_views_and_charts(
     g.plots[Position.TOP_LEFT].max_action.trigger()
     assert len(g.plots) == 1
     g.plots[Position.TOP_LEFT].max_action.trigger()
-    assert len(g.plots) == 4
+    assert len(g.plots) == 3
     e.tabs.setCurrentIndex(0)
     assert s.project is before
-    e.tabs.setCurrentIndex(1)
+    e.tabs.setCurrentIndex(2)
     for index, last in enumerate(
         (DiagramType.DELAY, DiagramType.PORT, DiagramType.RADIATOR)
     ):
@@ -359,10 +365,10 @@ def test_shared_views_and_charts(
     f = e.inputs.inputs["net_volume"]
     f.setFocus()
     assert f.toolTip() == "43.549608"
-    assert f.text() == ("43.549608" if f.hasFocus() else "43.55")
+    assert f.text() == "43.5"
     f.selectAll()
     QTest.keyClicks(f, "22,5")
     QTest.keyClick(f, Qt.Key.Key_Return)
-    e.tabs.setCurrentIndex(0)
-    assert e.net_value.text() == "22.50 L" and not e.view.isVisible()
+    e.tabs.setCurrentIndex(1)
+    assert e.manual_view.target.text() == "Target 22.5 L" and not e.view.isVisible()
     assert e.designs.chamber.principle == Principle.CLOSED
