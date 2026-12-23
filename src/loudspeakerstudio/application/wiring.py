@@ -20,8 +20,6 @@ from loudspeakerstudio.models.schematic import (
 from .contacts import contacts, degrees, locally_open, normalize
 from .route_contacts import Grid, Plan
 
-_LIMIT = 8192
-
 
 def points(route: Route, anchors: Anchors) -> tuple[Point, ...]:
     return (anchors[route.start][0], *route.bends, anchors[route.end][0])
@@ -100,8 +98,8 @@ def _apply(
         if node is None:
             raise ValueError("A junction needs a connected wire.")
         junctions.append(j if node == j.node else replace(j, node=node))
-    if max(len(declared), len(junctions), len(layout.routes)) > _LIMIT or any(
-        len(r.bends) > _LIMIT for r in layout.routes
+    if max(len(declared), len(junctions), len(layout.routes)) > 8192 or any(
+        len(r.bends) > 8192 for r in layout.routes
     ):
         raise ValueError("Project file capacity reached.")
     return replace(
@@ -192,7 +190,6 @@ def wire_plan(
     *,
     open_start: bool = False,
     open_end: bool = False,
-    inferred: bool = False,
 ) -> Plan:
     """Resolve existing nodes for both explicit taps and terminal clicks."""
     keys: list[UUID | Target] = []
@@ -217,56 +214,7 @@ def wire_plan(
 
     a = endpoint(start, open_start)
     b = endpoint(end, open_end)
-    if inferred and len(keys) == 2 and keys[0] == keys[1]:
-        raise ValueError("These points are already connected.")
-    return grid.plan(orthogonal((a, *via, b)), keys, inferred=inferred)
-
-
-@dataclass(frozen=True)
-class Completion:
-    """The exact stops and contacts of one suggested extension."""
-
-    start: Target | Point
-    open_start: bool
-    via: tuple[Point, ...]
-    end: Target
-    plan: Plan
-
-
-def completion(
-    grid: Grid, start: Target | Point, path: tuple[Point, ...], *, open_start: bool
-) -> Completion | None:
-    """Require a single valid continuation from a free pointer position."""
-    if len(path) < 2 or path[-1] in grid.at or grid.hits(path[-1]):
-        return None
-    via = path[1:]
-    result = None
-    # A branch adds a split route. A free start needs a temporary node.
-    tap = isinstance(start, tuple) and not open_start
-    if (
-        grid.junction_count + isinstance(start, tuple) > _LIMIT
-        or grid.node_count >= _LIMIT
-        or any(max(map(abs, p)) > 90000 for p in path)
-    ):
-        return None
-    for ray in grid.continuations(path[-2], path[-1]):
-        for point in ray:
-            try:
-                end = grid.single(point)
-                plan = wire_plan(
-                    grid, start, end, via, open_start=open_start, inferred=True
-                )
-            except ValueError:
-                # A blocked continuation cannot be skipped to reach a farther pin.
-                break
-            if grid.route_count + tap + len(plan.bends) > _LIMIT or any(
-                len(bends) > _LIMIT for bends in plan.bends
-            ):
-                break
-            if result is not None:
-                return None
-            result = Completion(start, open_start, via, end, plan)
-    return result
+    return grid.plan(orthogonal((a, *via, b)), keys)
 
 
 def connect(

@@ -69,7 +69,6 @@ class SchematicCanvas(QWidget):
                 settings.value("schematic/smartGuides") not in (False, "false")
             )
         guides.clicked.connect(self._remember_guides)
-        guides.toggled.connect(self._refresh_guides)
         # A click also records an explicit choice of the already active default.
         for button in self.tools.modes.values():
             button.clicked.connect(self._remember_mode)
@@ -98,9 +97,6 @@ class SchematicCanvas(QWidget):
     def _remember_guides(self, enabled: bool) -> None:
         if self.settings is not None:
             self.settings.setValue("schematic/smartGuides", enabled)
-
-    def _refresh_guides(self) -> None:
-        self.view.offered = None
         self.view.viewport().update()
 
     def _remember_mode(self) -> None:
@@ -169,10 +165,6 @@ class SchematicCanvas(QWidget):
             if (self.view.mapFromScene(self.targets[t]) - position).manhattanLength()
             <= 10
         )
-
-    def is_current(self, project: Project) -> bool:
-        """Reject assistance while a session update has yet to reach the canvas."""
-        return self._project is project
 
     def snapped(self, position: QPoint) -> Point:
         p = self.view.mapToScene(position)

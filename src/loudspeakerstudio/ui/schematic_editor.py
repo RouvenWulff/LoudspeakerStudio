@@ -31,8 +31,6 @@ from PySide6.QtGui import (
     QPen,
     QPixmap,
     QResizeEvent,
-    QStaticText,
-    QTextOption,
     QTransform,
     QWheelEvent,
 )
@@ -360,12 +358,6 @@ class EditorView(SchematicView):
         super().__init__()
         self.canvas = canvas
         self.failure = ""
-        self.feedback_key: tuple[object, ...] = ()
-        self.feedback = QStaticText()
-        self.feedback.setTextFormat(Qt.TextFormat.PlainText)
-        option = QTextOption()
-        option.setWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
-        self.feedback.setTextOption(option)
         self._expiry = QTimer(self)
         self._expiry.setSingleShot(True)
         self._expiry.timeout.connect(self._clear_failure)
@@ -391,7 +383,6 @@ class EditorView(SchematicView):
         self.disconnect_mode = True
         self.start: Target | Point | None = None
         self.open_start = False
-        self.offered: wiring.Completion | None = None
         self.hover: Target | SymbolItem | UUID | None = None
         self.via: tuple[Point, ...] = ()
         self.marquee: QPointF | None = None
@@ -403,7 +394,6 @@ class EditorView(SchematicView):
         return next(iter(self.wires)) if len(self.wires) == 1 else None
 
     def _failure(self, message: str) -> None:
-        self.offered = None
         self.failure = message
         self._expiry.start(8000)
         self.viewport().update()
@@ -442,7 +432,6 @@ class EditorView(SchematicView):
     def cancel(self) -> None:
         self._clear_failure()
         self.start = None
-        self.offered = None
         self.open_start = False
         self._set_hover(None)
         self.marquee = None
@@ -692,51 +681,6 @@ class EditorView(SchematicView):
         p = self.canvas.snapped(self.pointer)
         return p, p if self._wire(p) else None
 
-    def suggestion(self, path: tuple[Point, ...]) -> wiring.Completion | None:
-        """Only offer an unobstructed view of an actual, validated target."""
-        if (
-            self.start is None
-            or not self.session
-            or self.failure
-            or not self.canvas.is_current(self.session.project)
-            or not self.canvas.tools.guides.isChecked()
-            or self._space
-            or self._gesture
-            or self._drag is not None
-            or not self.viewport().rect().contains(self.pointer)
-        ):
-            return None
-        offer = wiring.completion(
-            self.canvas.grid, self.start, path, open_start=self.open_start
-        )
-        if offer and self.viewport().rect().contains(
-            self.mapFromScene(self.canvas.targets[offer.end])
-        ):
-            return offer
-        return None
-
-    def _complete(self) -> None:
-        """Never substitute a new suggestion for the one the user saw."""
-        shown = self.offered
-        if not shown or not self.session or not self.start:
-            return
-        self.offered = None
-        self.viewport().update()
-        try:
-            point, end = self.destination()
-            if end is not None:
-                return
-            path = wiring.orthogonal((self.origin_point(), *self.via, point))
-            if self.suggestion(path) != shown:
-                return
-            self.session.connect_wire(
-                shown.start, shown.end, shown.via, open_start=shown.open_start
-            )
-        except ValueError as exc:
-            self.rejected.emit(str(exc))
-            return
-        self.cancel()
-
     def _route(self) -> None:
         assert self.start is not None
         if not self.session:
@@ -745,7 +689,6 @@ class EditorView(SchematicView):
         if end is None:
             path = wiring.orthogonal((self.origin_point(), *self.via, point))
             self.before_waypoint = self.pointer, self.via
-            self.offered = None
             self.via = path[1:]
         else:
             self.session.connect_wire(
@@ -890,13 +833,6 @@ class EditorView(SchematicView):
             return
         if self.from_drag:
             return
-        if self.start and key in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            if not event.isAutoRepeat() and event.modifiers() in (
-                Qt.KeyboardModifier.NoModifier,
-                Qt.KeyboardModifier.KeypadModifier,
-            ):
-                self._complete()
-            return
         if key == Qt.Key.Key_Space:
             self._set_hover(None)
             if self.moving or self.marquee is not None:
@@ -998,9 +934,7 @@ class EditorView(SchematicView):
                 self.place()
             return
         if self.start:
-            if right:
-                self._complete()
-            else:
+            if not right:
                 self._route()
             return
         hit = self._hit(right)
@@ -1143,11 +1077,6 @@ class EditorView(SchematicView):
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         self._clear_failure()
-        if (
-            self.offered
-            and self.canvas.snapped(event.position().toPoint()) != self.offered.via[-1]
-        ):
-            self.offered = None
         self.pointer = event.position().toPoint()
         if self.moving:
             if event.modifiers() & Qt.KeyboardModifier.AltModifier:
@@ -1237,7 +1166,6 @@ class EditorView(SchematicView):
         if event.type() == QEvent.Type.Leave:
             self._set_hover(None)
             if self.tool or self.start:
-                self.offered = None
                 self.pointer = QPoint(-1, -1)
             self.viewport().update()
         return super().viewportEvent(event)
