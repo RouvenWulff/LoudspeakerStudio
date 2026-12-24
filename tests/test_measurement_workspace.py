@@ -790,3 +790,22 @@ def test_import_issues_on_unselected_rows(window: MainWindow, tmp_path: Path) ->
     assert not dialog.submit.isEnabled()
     dialog.reject()
     assert window.session.project is project
+
+
+@pytest.mark.parametrize(
+    "filename,angle,label",
+    [("ref.frd", 0, "Default"), ("ref_-15.frd", -15, "Filename")],
+)
+def test_single_angle_source(
+    window: MainWindow, tmp_path: Path, filename: str, angle: int, label: str
+) -> None:
+    _start(window)
+    window.drivers.measurements.pages[0].dropped.emit([_data(tmp_path, filename)])
+    d = _dialog(window)
+    assert d.submit.isEnabled() and d.plan.rows[0].angle == angle
+    assert _cell(d.table, 0, 3).text() == label
+    _cell(d.table, 0, 2).setText("45")
+    assert _cell(d.table, 0, 3).text() == "Edited"
+    d.submit.click()
+    (m,) = window.session.project.drivers[0].definition.acoustic_measurements
+    assert m.angle_deg == 45

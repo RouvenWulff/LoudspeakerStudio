@@ -332,7 +332,11 @@ class MeasurementDialog(QDialog):
                 angle = self.plan.angles.get(
                     i, "" if row.angle is None else str(row.angle)
                 )
-                provenance = "Edited" if manual else "Filename" if angle else "—"
+                provenance = "—"
+                if manual:
+                    provenance = "Edited"
+                elif angle:
+                    provenance = "Default" if self.plan.default_zero else "Filename"
                 problem = _problem(row)
                 values = ["", row.filename, angle, provenance, ""]
                 for col, value in enumerate(values):

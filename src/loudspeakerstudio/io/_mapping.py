@@ -131,6 +131,15 @@ def _physical_label(field: str) -> bool:
     return False
 
 
+def is_zma_response_pair(row: SourceRow) -> bool:
+    """Recognize ZMA dependent quantities with explicit units in export order."""
+    return (
+        len(row.fields) == 2
+        and _name(row.fields[0]) in _IMPEDANCE - {"ohm", "ohms"}
+        and _name(row.fields[1]) in _PHASE - {"deg", "degrees"}
+    )
+
+
 def is_declaration(row: SourceRow, *, delimited: bool) -> bool:
     """Recognize column lists using the same normalized labels as mapping."""
     if len(row.fields) < 2:

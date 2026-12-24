@@ -5,8 +5,9 @@ import re
 from collections.abc import Iterator
 from io import StringIO
 from itertools import chain
+from pathlib import Path
 
-from ._mapping import check_comment, is_declaration, is_header
+from ._mapping import check_comment, is_declaration, is_header, is_zma_response_pair
 from ._types import (
     Delimiter,
     ImportSettings,
@@ -58,6 +59,16 @@ def _lines(
             delimiter = detect_delimiter(labels)
             row = split_row(source.filename, number, labels, delimiter, first=True)
             if is_declaration(row, delimited=delimiter != "whitespace"):
+                if (
+                    prefix
+                    and prefix[1].lower() == "data"
+                    and Path(source.filename).suffix.lower() == ".zma"
+                    and is_zma_response_pair(row)
+                ):
+                    # Some ZMA exports list only the dependent quantities.
+                    # Require the conventional leading frequency and exactly
+                    # three fields throughout, using the normal header checks.
+                    row = SourceRow(number, ("Hz", *row.fields))
                 yield number, row
             else:
                 check_comment(

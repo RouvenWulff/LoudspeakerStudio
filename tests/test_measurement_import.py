@@ -938,3 +938,47 @@ def test_exclude_unrelated_unit_without_relabeling() -> None:
     assert isinstance(result.measurement, AcousticMeasurement)
     assert_array_equal(result.measurement.spl_db, [89])
     assert failure(data, replace(options, columns=ColumnMapping(1, 2))).column == 3
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "",
+        "* Data: Frequency (Hertz), Impedance (ohms), Phase (degrees)",
+        "* Data: Impedance (ohms), Phase (degrees)",
+        "# DATA: Z [Ω];Phase [°]",
+    ],
+)
+def test_zma_response_metadata(heading: str) -> None:
+    data = source(
+        f"* INFO: test\r\n{heading}\r\n10 7.1179 25.2241\r\n20 8.25 -1.5", "test.ZMA"
+    )
+    preview = preview_measurement(data)
+    m = import_measurement(data, preview.settings).measurement
+    assert isinstance(m, ImpedanceMeasurement)
+    assert_array_equal(m.frequency_hz, [10, 20])
+    assert_array_equal(m.magnitude_ohm, [7.1179, 8.25])
+    assert_array_equal(m.phase_deg, [25.2241, -1.5])
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "* Data: SPL (dB), Phase (degrees)",
+        "* Data: Impedance (ohms), Phase (radians)",
+        "* Data: Phase (degrees), Impedance (ohms)",
+        "* Data: Impedance, Phase",
+        "* Columns: Impedance (ohms), Phase (degrees)",
+        "* Data: Impedance (ohms), Phase (degrees)\n# kHz, Z (ohm), Phase (deg)",
+    ],
+)
+def test_zma_conflicting_or_ambiguous_metadata(heading: str) -> None:
+    failure(source(heading + "\n10 7 30", "test.zma"))
+
+
+@pytest.mark.parametrize(
+    "body", ["10 7", "10 7 30 1", "10 -2 4", "10 7 30\n9 8 20", "10 7 NaN"]
+)
+def test_zma_pair_preserves_validation(body: str) -> None:
+    heading = "* Data: Impedance (ohms), Phase (degrees)\n"
+    failure(source(heading + body, "test.zma"))

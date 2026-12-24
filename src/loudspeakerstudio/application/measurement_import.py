@@ -189,6 +189,12 @@ class ImportPlan:
                     str(self._capture.diagnostics[0])
                     + f" Skipped {len(self.skipped)} entries."
                 )
+        # Use the original selection, never the number of checked rows.
+        self.default_zero = (
+            self._capture is not None
+            and len(self._capture.files) == 1
+            and self._capture.files[0].inferred_angle_deg is None
+        )
         self.rows: list[ReviewRow] = []
         self._review()
 
@@ -301,10 +307,13 @@ class ImportPlan:
             if self._capture is not None:
                 item = self._capture.files[index]
                 source = item.source
-                if index not in self.angles:
-                    angles[index] = item.inferred_angle_deg
-                else:
-                    angles[index] = angle
+                if self.default_zero and index not in self.angles:
+                    angle = 0.0
+                angles[index] = (
+                    angle
+                    if index in self.angles or self.default_zero
+                    else item.inferred_angle_deg
+                )
                 effective = angles[index]
                 conflict: Measurement | None = (
                     occupied.get(effective) if effective is not None else None

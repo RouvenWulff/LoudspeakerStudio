@@ -421,3 +421,50 @@ def test_review_subset_keeps_stable_slots(tmp_path: Path) -> None:
     )
     assert [r.index for r in reviewed.files] == [0, 2]
     assert reviewed.files[1].source is preview.files[2].source
+
+
+@pytest.mark.parametrize("group", [H, V])
+def test_default_angle_is_scoped_and_undoable(tmp_path: Path, group: Group) -> None:
+    s = ProjectSession()
+    s.add_from_library(DriverDefinition(model="Monitor"))
+    ref = _file(tmp_path, "ref.frd")
+    plan = ImportPlan(_target(s), group, [ref])
+    assert plan.ready and plan.rows[0].angle == 0
+    plan.set_angle(0, "-4.5")
+    assert plan.ready and plan.rows[0].angle == -4.5
+    plan.set_angle(0, "")
+    s.import_measurements(plan)
+    (m,) = _target(s).driver.definition.acoustic_measurements
+    assert m.angle_deg == 0 and m.plane == group.plane
+    conflict = ImportPlan(_target(s), group, [ref])
+    assert not conflict.ready and conflict.rows[0].conflict is m
+    conflict.replace_existing(0, True)
+    conflict.set_angle(0, "3")
+    conflict.set_angle(0, "")
+    assert not conflict.ready and not conflict.rows[0].replacing
+    s.undo()
+    assert not _target(s).driver.definition.acoustic_measurements
+    s.redo()
+    assert _target(s).driver.definition.acoustic_measurements == (m,)
+    batch = ImportPlan(_target(s), group, [ref, _file(tmp_path, "more.frd")])
+    assert all(r.angle is None for r in batch.rows)
+    batch.include(1, False)
+    assert not batch.ready and batch.rows[0].issues[0].code == "unresolved_angle"
+    zma = _file(
+        tmp_path,
+        "test.zma",
+        b"* Data: Impedance (ohms), Phase (degrees)\n10 7 30\n20 8 -1",
+    )
+    s.import_measurements(ImportPlan(_target(s), Z, [zma]))
+    s.undo()
+    assert _target(s).driver.definition.impedance_measurement is None
+    s.redo()
+    path = tmp_path / "saved.lss"
+    s.save(path)
+    assert s.open_project(path)
+    d = _target(s).driver.definition
+    assert d.acoustic_measurements[0].angle_deg == 0
+    assert (
+        d.impedance_measurement
+        and _origin(d.impedance_measurement).content == zma.read_bytes()
+    )
