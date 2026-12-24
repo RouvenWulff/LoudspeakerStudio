@@ -10,6 +10,7 @@ from uuid import UUID
 from loudspeakerstudio.models import (
     AcousticMeasurement,
     ComponentState,
+    DriverElement,
     Inductor,
     MeasurementPlane,
     Project,
@@ -35,7 +36,7 @@ from ._archive import (
 )
 from ._project import Measurement, lookup, project_data, read_project
 
-SCHEMA = 8
+SCHEMA = 9
 
 
 @dataclass(frozen=True)
@@ -67,6 +68,14 @@ def _extended(project: Project) -> bool:
     return any(d.definition.specifications != Specifications() for d in project.drivers)
 
 
+def has_extension(project: Project) -> bool:
+    return any(
+        isinstance(c, DriverElement) and c.extension is not None
+        for v in project.crossover_versions.versions
+        for c in v.circuit.components
+    )
+
+
 def has_coil_data(project: Project) -> bool:
     """Only opt into schema 8 for explicit coil construction or link data."""
     return any(
@@ -80,6 +89,8 @@ def needs_upgrade(path: Path, project: Project) -> bool:
     """Ask before introducing incompatible driver, enclosure or coil data."""
     required = (
         SCHEMA
+        if has_extension(project)
+        else 8
         if has_coil_data(project)
         else 7
         if project.enclosures.variants
@@ -94,7 +105,7 @@ def needs_upgrade(path: Path, project: Project) -> bool:
     check(
         manifest.get("format") == "LoudspeakerStudio"
         and type(schema) is int
-        and schema in (1, 2, 3, 4, 5, 6, 7, SCHEMA),
+        and schema in (1, 2, 3, 4, 5, 6, 7, 8, SCHEMA),
         "Unsupported destination project.",
         "schema",
     )
@@ -106,7 +117,8 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
     records: dict[Measurement, int] = {}
     enclosed = bool(snapshot.project.enclosures.variants)
     coils = has_coil_data(snapshot.project)
-    extended = coils or enclosed or _extended(snapshot.project)
+    linked = has_extension(snapshot.project)
+    extended = linked or coils or enclosed or _extended(snapshot.project)
     body = project_data(snapshot.project, records, z, extended)
     body["measurements"] = [_measurements.store(z, i, r) for r, i in records.items()]
     digest = z.put("project.json", encode(body))
@@ -142,6 +154,8 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
             {
                 "format": "LoudspeakerStudio",
                 "schema": SCHEMA
+                if linked
+                else 8
                 if coils
                 else 7
                 if enclosed
@@ -231,9 +245,9 @@ def load(path: Path) -> Snapshot:
         )
         version = manifest.get("schema")
         check(
-            type(version) is int and version in (1, 2, 3, 4, 5, 6, 7, SCHEMA),
+            type(version) is int and version in (1, 2, 3, 4, 5, 6, 7, 8, SCHEMA),
             f"Unsupported project schema {version!r} (expected 1, 2, "
-            f"3, 4, 5, 6, 7 or {SCHEMA})",
+            f"3, 4, 5, 6, 7, 8 or {SCHEMA})",
             "schema",
         )
         assert isinstance(version, int)

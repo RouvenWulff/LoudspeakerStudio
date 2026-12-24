@@ -113,9 +113,25 @@ Q disables its loss, including an explicit null Ql. Omit defaults only.
 No computed response, peak or transfer is archived. Keep schema 7 and
 retain an original for older readers with strict key validation.
 
+## Schema 9
+
+Use schema 9 only if a driver symbol in any version stores an optional
+`extension` object. It contains Boolean `enabled`, paired variant and chamber
+UUIDs (`design`, `chamber`, both nullable) and finite `start_hz`, `end_hz`
+with 20 ≤ start < end ≤ 1000. Keep disabled settings and unresolved UUIDs
+after design deletion. A chamber requires a design. A design without
+chambers can be selected with a null chamber. Both null means no selection.
+Resolve by the stored IDs independently of driver identity. Reassigning
+the symbol retains its settings. Never serialize blended samples,
+comparison curves, selection, markers or caches. Keep schema 8 coil fields and store enclosures when present.
+Absent settings leave the path measured. Opening an older project or
+previewing the only matching design does not create an extension object.
+The desktop warns before upgrading an older archive. Use Save As to
+preserve the original for older readers.
+
 ## Schema 8
 
-Write schema 8 when any version contains a configured inductor.
+Without extension settings, write schema 8 for any configured inductor.
 Use the extended definition encoding and include the existing enclosure
 object when variants exist. Older parts may coexist without a `coil`
 object. Preserve their original fields, including nulls and explicit zeros.
@@ -128,7 +144,7 @@ independent Boolean `auto_dcr` and `auto_tolerance`, and nullable DCR
 for either link. The existing `dcr_ohm` and `tolerance_percent` fields
 are authoritative. Validate combinations and types, never consult the
 current model on load. A linked null DCR has no source and requires
-resolution. New estimates use source `Empirical`, revision `DCR-1` and no
+resolution. New estimates use source `Empirical`, revision `DCR-2` and no
 article. Continue to accept historical `Quint Audio`, `Jantzen Audio`
 and `Interpolation` snapshots, including unresolved automatic links.
 The optional Boolean `relink_dcr_on_edit` is written only when true.
@@ -136,8 +152,10 @@ It requires null DCR and a disabled DCR link. An explicit clear sets
 it. A real L, type or wire change restores the link once construction
 is complete. A manual number (including zero) or explicit relink cancels
 the pending state. Treat absence as false and never infer it from null.
-Preserve existing unrounded estimates exactly. New DCR-1 estimates store
-the final resistance rounded half up to 0.01 Ω.
+Preserve DCR-1 and unrounded historical estimates exactly. New DCR-2
+estimates store the final resistance rounded half up to 0.01 Ω with a
+minimum automatic value of 0.01 Ω. The reference interval follows from
+the revision, family and gauge.
 The 8.3.3-B development reader cannot decode the new source name or field.
 Use Save As to preserve a copy for older readers. A manual resistance has no reference provenance. See
 [reference selection](coil-references.md). Without coil settings the
@@ -145,7 +163,7 @@ previous schema rules below apply unchanged.
 
 ## Schema 7
 
-Projects with enclosure variants and no coil settings use schema 7.
+Projects with enclosure variants but no coil or extension settings use schema 7.
 It includes schema 6 driver specifications and an `enclosures` object
 in `project.json`. Its `selected` UUID refers to one of the ordered
 `variants`. Each variant has an ID, a name, an ordered `chambers` list
@@ -411,7 +429,7 @@ Moving a directly attached Ground separately preserves the reference node.
 
 `project.json` holds `id`, `name`, `notes`, `drivers`, `definitions`,
 `measurements`, `versions`, `active` and `next_number`. Schema 7 requires
-`enclosures`. Schema 8 includes it when populated. All table indices
+`enclosures`. Schemas 8 and 9 include it when populated. All table indices
 are zero-based and local to this snapshot. Only domain UUIDs are durable
 identifiers. The [schema mapping](../../src/loudspeakerstudio/persistence/_project.py)
 lists the exact permitted scalar fields and component tags.

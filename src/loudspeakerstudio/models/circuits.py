@@ -242,6 +242,34 @@ class Capacitor(_Passive):
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class BassExtension:
+    """Optional on-axis acoustic link owned by one driver symbol."""
+
+    enabled: bool = False
+    design: UUID | None = None
+    chamber: UUID | None = None
+    start_hz: float = 200.0
+    end_hz: float = 250.0
+
+    def __post_init__(self) -> None:
+        if type(self.enabled) is not bool or (
+            self.design is None and self.chamber is not None
+        ):
+            raise ValueError("Invalid enclosure link.")
+        if self.design is not None:
+            validate_id("design", self.design)
+        if self.chamber is not None:
+            validate_id("chamber", self.chamber)
+        if (
+            not 20
+            <= finite_scalar("Start", self.start_hz)
+            < finite_scalar("End", self.end_hz)
+            <= 1000
+        ):
+            raise ValueError("Use 20 ≤ start < end ≤ 1000 Hz.")
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class DriverElement(_TwoTerminal):
     """Oriented speaker terminals with an optional ProjectDriver.driver_id.
 
@@ -252,9 +280,14 @@ class DriverElement(_TwoTerminal):
     driver_id: UUID | None = None
     # None inherits the version's legacy per-driver setting.
     polarity: Polarity | None = None
+    extension: BassExtension | None = None
 
     def __post_init__(self) -> None:
         self._validate_common()
+        if self.extension is not None and (
+            self.driver_id is None or not isinstance(self.extension, BassExtension)
+        ):
+            raise ValueError("An enclosure link requires an assigned driver.")
         if self.polarity is not None and not isinstance(self.polarity, Polarity):
             raise TypeError("Expected a component polarity")
         if self.driver_id is not None:

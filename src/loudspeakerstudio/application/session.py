@@ -19,6 +19,7 @@ from loudspeakerstudio.models import (
     Project,
     ProjectDriver,
 )
+from loudspeakerstudio.models.circuits import BassExtension
 from loudspeakerstudio.models.enclosure import Enclosures, Role
 from loudspeakerstudio.models.schematic import (
     DEFAULT_SOURCE,
@@ -399,6 +400,21 @@ class ProjectSession:
             self.project.update_version(component_fields.update(v, part)),
             "Change " + field.label,
             (v.version_id, owner, field.key, series),
+        )
+
+    def set_extension(
+        self, owner: UUID, settings: BassExtension, *, gesture: str = ""
+    ) -> None:
+        """Keep transition drags and wheel steps in the ordinary command history."""
+        version = self.project.active_version
+        part = component_fields.component(version, owner)
+        if not isinstance(part, DriverElement) or part.driver_id is None:
+            raise ValueError("Select an assigned driver.")
+        updated = component_fields.update(version, replace(part, extension=settings))
+        self._apply(
+            self.project.update_version(updated),
+            "Change Low Frequency Extension",
+            (version.version_id, owner, "extension", gesture) if gesture else None,
         )
 
     def assign_driver(self, owner: UUID, driver_id: UUID) -> None:

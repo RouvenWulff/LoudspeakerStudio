@@ -6,7 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from loudspeakerstudio import models as m
-from loudspeakerstudio.models.circuits import Coil
+from loudspeakerstudio.models.circuits import BassExtension, Coil
 from loudspeakerstudio.models.enclosure import Enclosures
 from loudspeakerstudio.models.specifications import (
     DATASETS,
@@ -78,6 +78,10 @@ def _version(v: m.CrossoverVersion) -> Object:
             and component.state is not m.ComponentState.ACTIVE
         ):
             parts[-1]["state"] = component.state.value
+        if isinstance(component, m.DriverElement) and component.extension is not None:
+            parts[-1]["extension"] = _values(
+                component.extension, "enabled design chamber start_hz end_hz"
+            )
         if isinstance(component, m.Inductor) and component.coil is not None:
             settings = asdict(component.coil)
             if not component.coil.relink_dcr_on_edit:
@@ -111,6 +115,8 @@ def _part(data: Any, schema: int) -> m.Component:
             and "state" in data
         ):
             names += " state"
+        if schema >= 9 and cls is m.DriverElement and "extension" in data:
+            names += " extension"
         if schema >= 8 and cls is m.Inductor and "coil" in data:
             names += " coil"
         row = fields(data, "kind " + _TERMINALS + " " + names)
@@ -120,6 +126,17 @@ def _part(data: Any, schema: int) -> m.Component:
                 continue
             if name.endswith("_id"):
                 args[name] = None if value is None else uid(value)
+            elif name == "extension":
+                link = fields(value, "enabled design chamber start_hz end_hz")
+                args[name] = BassExtension(
+                    enabled=link["enabled"],
+                    design=uid(link["design"]) if link["design"] is not None else None,
+                    chamber=uid(link["chamber"])
+                    if link["chamber"] is not None
+                    else None,
+                    start_hz=scalar(link["start_hz"]),
+                    end_hz=scalar(link["end_hz"]),
+                )
             elif name == "coil":
                 keys = "family wire_um auto_dcr auto_tolerance source article revision"
                 if isinstance(value, dict) and "relink_dcr_on_edit" in value:

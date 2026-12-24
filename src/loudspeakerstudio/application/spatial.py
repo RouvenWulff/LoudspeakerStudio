@@ -699,7 +699,7 @@ class _Calculation:
             if not self.axes:
                 self.problem = "No directional recordings"
         # Reuse the workspace sum only for the same approved original inputs.
-        current_sum = current.acoustic
+        current_sum = current.measured.acoustic
         if current_sum and current_sum.total:
             key = Direction(current_sum.plane, current_sum.angle_deg).key
             if key in self.plans:

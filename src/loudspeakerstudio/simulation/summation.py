@@ -18,7 +18,13 @@ from loudspeakerstudio.models import (
 from loudspeakerstudio.models._numeric import finite_scalar
 
 from ._mna import Complex, Real
-from .acoustic import AcousticReference, AcousticResponse, acoustic_response
+from .acoustic import (
+    AcousticReference,
+    AcousticResponse,
+    PreparedRecording,
+    _filter,
+    acoustic_response,
+)
 from .electrical import ElectricalResponse, _phase
 from .impedance import SimulationDiagnostic
 from .network import NetworkError
@@ -234,6 +240,7 @@ def _sum(
     references: Mapping[AcousticMeasurement, SummationReference],
     distinct_radiators: frozenset[UUID],
     paths: Mapping[UUID, FilteredPath] | None = None,
+    prepared: Mapping[UUID, PreparedRecording] | None = None,
 ) -> SummationResult:
     """Shared validation and pressure sum for exact or aligned spatial paths."""
     if not isinstance(plane, MeasurementPlane):
@@ -327,7 +334,23 @@ def _sum(
             ref = references.get(m, SummationReference())
             if not isinstance(ref, SummationReference):
                 raise TypeError("Expected SummationReference for each recording")
-            response = _individual(project, version_id, electrical, key, m, ref)
+            if prepared and key in prepared:
+                recording = prepared[key]
+                if (
+                    recording.measurement is not m
+                    or recording.reference != ref.acoustic
+                ):
+                    raise ValueError("Inconsistent extension source.")
+                try:
+                    response: AcousticResponse | SummationDiagnostic = _filter(
+                        project, version_id, electrical, key, recording
+                    )
+                except ValueError as exc:
+                    response = SummationDiagnostic(
+                        "invalid_response", (key,), detail=str(exc)
+                    )
+            else:
+                response = _individual(project, version_id, electrical, key, m, ref)
         else:
             path = paths[key]
             if isinstance(path, SummationDiagnostic):

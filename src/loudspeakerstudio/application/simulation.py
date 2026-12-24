@@ -2,7 +2,7 @@
 
 from collections import Counter
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from uuid import UUID
 
 import numpy as np
@@ -34,10 +34,13 @@ from loudspeakerstudio.simulation import (
     solve_network,
 )
 from loudspeakerstudio.simulation.directional import DriverPhase
+from loudspeakerstudio.simulation.extension import Guide, comparison, splice
 from loudspeakerstudio.simulation.spatial import Direction as Polar
 from loudspeakerstudio.simulation.spatial import Real
+from loudspeakerstudio.simulation.summation import _sum
 from loudspeakerstudio.simulation.topology import driven_circuit
 
+from .extension import TerminalResponses, identity
 from .spatial import SpatialCache, SpatialSettings, SpatialSnapshot
 
 type Direction = tuple[MeasurementPlane, float]
@@ -126,8 +129,10 @@ def _simulation_circuit(circuit: Circuit) -> Circuit:
         elif isinstance(part, (Resistor, Inductor, Capacitor)):
             if part.tolerance_percent is not None:
                 part = replace(part, tolerance_percent=None)
-        elif isinstance(part, DriverElement) and part.polarity is not None:
-            part = replace(part, polarity=None)
+        elif isinstance(part, DriverElement) and (
+            part.polarity is not None or part.extension is not None
+        ):
+            part = replace(part, polarity=None, extension=None)
         parts.append(part)
     if tuple(parts) != circuit.components:
         circuit = replace(circuit, components=parts)
@@ -172,6 +177,28 @@ class Results:
     failure: NetworkError | None = None
     reduction: tuple[float, float] | None = None
     inactive: tuple[UUID, ...] = ()
+    original: SummationResult | None = None
+    extension_warning: str = ""
+    extended: frozenset[UUID] = frozenset()
+    guides: Mapping[UUID, tuple[Guide | None, Guide | None]] = field(
+        default_factory=dict, compare=False, repr=False
+    )
+
+    @property
+    def measured(self) -> "Results":
+        """Directional analyses always use the unmodified measured axis."""
+        return (
+            replace(
+                self,
+                acoustic=self.original,
+                original=None,
+                extension_warning="",
+                extended=frozenset(),
+                guides={},
+            )
+            if self.original is not None
+            else self
+        )
 
 
 def calculate(
@@ -182,6 +209,7 @@ def calculate(
     *,
     reduce_range: bool = False,
     workspace: "WorkspaceSimulation | None" = None,
+    extend_axis: bool = True,
 ) -> Results:
     """Solve actual loads first. Acoustic gaps cannot invalidate electrical data."""
     if problem := project.electrical_problem(project.active_version.version_id):
@@ -190,6 +218,21 @@ def calculate(
     solved = _calculate(
         active, direction, references, distinct, reduce_range, workspace
     )
+    if (
+        extend_axis
+        and direction
+        and direction[1] == 0
+        and solved.acoustic
+        and solved.electrical
+    ):
+        solved = _extend(
+            active,
+            direction,
+            references,
+            distinct,
+            solved,
+            workspace.terminal if workspace else TerminalResponses(),
+        )
     if active is project:
         return solved
     included = {c.component_id for c in active.active_version.circuit.components}
@@ -200,6 +243,86 @@ def calculate(
             for c in project.active_version.circuit.components
             if c.component_id not in included
         ),
+    )
+
+
+def _extend(
+    project: Project,
+    direction: Direction,
+    references: Mapping[AcousticMeasurement, SummationReference],
+    distinct: frozenset[UUID],
+    solved: Results,
+    cache: TerminalResponses,
+) -> Results:
+    electrical = solved.electrical
+    assert electrical is not None
+    parts = elements(project)
+    links = [
+        (p, p.extension)
+        for p in parts
+        if p.extension and p.extension.enabled and p.extension.design
+    ]
+    if not links:
+        return solved
+    records = recordings(project, direction)
+    fits = {}
+    warnings = []
+    for part, link in links:
+        uid = part.component_id
+        measurement = records.get(uid)
+        try:
+            if measurement is None:
+                raise ValueError("Import a 0° measurement.")
+            if (
+                sum(
+                    (other.design, other.chamber) == (link.design, link.chamber)
+                    for _, other in links
+                )
+                > 1
+                and link.chamber
+            ):
+                raise ValueError("Use each enclosure chamber only once.")
+            spectrum = cache.get(project, link)
+            ref = references.get(measurement, SummationReference())
+            fits[uid] = splice(
+                measurement, ref.acoustic, spectrum, electrical.frequency_hz, link
+            )
+        except (ValueError, ArithmeticError) as error:
+            warnings.append(
+                f"{part.reference} · Low Frequency Extension inactive. {error}"
+            )
+    total = (
+        _sum(
+            project,
+            project.active_version.version_id,
+            electrical,
+            *direction,
+            references,
+            distinct,
+            prepared={uid: fit.merged for uid, fit in fits.items()},
+        )
+        if fits
+        else solved.acoustic
+    )
+    guides = {}
+    if total and total.total:
+        for uid, fit in fits.items():
+            try:
+                guides[uid] = (
+                    comparison(project, electrical, total, uid, fit, simulated=False),
+                    comparison(project, electrical, total, uid, fit, simulated=True),
+                )
+            except (ArithmeticError, ValueError) as error:
+                warnings.append(f"Comparison unavailable. {error}")
+    return replace(
+        solved,
+        guides=guides,
+        acoustic=total,
+        original=solved.acoustic,
+        extension_warning=" ".join(warnings),
+        extended=frozenset(fits.keys() & total.individuals.keys())
+        if total
+        else frozenset(),
     )
 
 
@@ -293,7 +416,8 @@ class WorkspaceSimulation:
         self.context_choices: dict[Context, Confirmation] = {}
         self.direction: Direction | None = None
         self.current = Results()
-        self._last: tuple[Context, *tuple[object, ...]] | None = None
+        self.terminal = TerminalResponses()
+        self._last: tuple[Context, tuple[object, ...], tuple[object, ...]] | None = None
         # A short wheel reversal often revisits the exact solved circuit.
         self._recent: list[tuple[tuple[object, ...], Results]] = []
         self._angular: dict[Direction, tuple[tuple[object, ...], Results]] = {}
@@ -393,6 +517,7 @@ class WorkspaceSimulation:
         if self._project_id != project.project_id:
             self._spatial = SpatialCache()
             self._recent.clear()
+            self.terminal = TerminalResponses()
             self.direction = None
             self.confirmed = frozenset()
             self.context_choices.clear()
@@ -432,13 +557,13 @@ class WorkspaceSimulation:
             for c in elements(active)
             if c.driver_id
         ]
-        key = (
-            context,
+        common = (
             tuple(c.component_id for c in project.active_version.circuit.components),
             confirmation,
             tuple(self.metadata.get(m) for m in records.values()),
             tuple((d.settings, polarity) for d, polarity in drivers),
         )
+        key = context, common, identity(active)
         if self._last == key:
             # Keep the exact snapshot required by later acoustic comparisons
             # while retaining the computed electrical arrays and acoustic result.
@@ -512,7 +637,8 @@ class WorkspaceSimulation:
         )
         return (
             self,
-            self._last,
+            # The last key item contains only the on-axis bass splice.
+            self._last[:-1] if self._last else None,
             records,
             tuple(self.metadata.items()),
             tuple(self.context_choices.items()),
@@ -650,7 +776,7 @@ class WorkspaceSimulation:
         records: dict[UUID, AcousticMeasurement],
     ) -> Results:
         if direction == self.direction:
-            return self.current
+            return self.current.measured
         context = replace(base, direction=direction, recordings=tuple(records.items()))
         choice = self.context_choices.get(context, Confirmation())
         key = self._angular_key(context, records, choice)
@@ -688,6 +814,7 @@ class WorkspaceSimulation:
                 distinct,
                 reduce_range=choice.reduced,
                 workspace=self,
+                extend_axis=False,
             )
         else:
             total = coherent_sum(
