@@ -3,6 +3,18 @@
 These Windows x64 pre-releases are listed in publication order, newest first.
 Each linked release includes its downloads and corresponding sources.
 
+## [0.1.0 Alpha 9](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.9)
+
+- Import unambiguous measurements directly with per-file decimal detection.
+  Conflicts still require a decision.
+- Select coil core and wire size. Use a continuous DCR-2 estimate or
+  enter measured resistance. Review DCR in the schematic and coil data
+  in the bill of materials. Tolerance has its own editable default.
+- Extend on-axis bass with an existing sealed, vented or passive radiator
+  design. Adjust the blend and compare the two alternative system sums.
+  Electrical impedance and directional data remain measured.
+- Preserve older projects with Save As before using formats 8 and 9.
+
 ## [0.1.0 Alpha 8](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.8)
 
 - Simulate passive radiators with shared trim mass, combined radiation

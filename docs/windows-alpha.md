@@ -24,6 +24,9 @@ points to `6cfaa57`. Alpha 7 uses `0.1.0a7`, display version
 Alpha 8 uses `0.1.0a8`, display version `0.1.0 Alpha 8`, Windows version
 `0.1.0.8` and tag `v0.1.0-alpha.8`. See [publication safeguards](development/alpha-release.md#alpha-8).
 
+Alpha 9 uses `0.1.0a9`, display version `0.1.0 Alpha 9`, Windows version
+`0.1.0.9` and tag `v0.1.0-alpha.9`. See [release checks](development/alpha-release.md#alpha-9).
+
 For subsequent builds run the [rehearsal](development/alpha-release.md) on the exact revision with
 `publish=false`. Keep Setup, both archives, all three SHA-256 files and README-DE.md
 together in the verified artifact. Record the run, attempt, artifact IDs,

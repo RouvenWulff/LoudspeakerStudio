@@ -385,73 +385,27 @@ where applicable. Identify missing limits and the resulting uncertainty.
 
 ## Low Frequency Extension
 
-Time-windowed measurements of drivers in their intended cabinet and baffle
-may only be valid above a lower frequency boundary. Offer optional
-supplementation from the associated enclosure and driver parameters in
-the existing **Crossover driver properties**. Default to **disabled**.
-Keep original recordings intact. Persist the association and calculation
-settings per applicable driver and crossover version as reproducible project
-data. Warn when a variant differs from the measured installation.
-
-In Phases 8.4.1 and 8.4.2 keep geometry and configuration exclusively in Enclosure.
-Crossover links an existing variant and chamber and provides direct navigation.
-Follow the [planned SPL interaction](ui-design-guidelines.md#low-frequency-transition-controls).
-Provide immediate interactive feedback in Enclosure too. Leave the merge
-method open until independently investigated and validated.
-
-Candidate advanced controls include **Measurement valid from**, blend width,
-automatic level matching and phase alignment, and manual level and delay
-adjustments. Set the measurement validity boundary independently of cabinet
-resonance. For illustration only, use simulation below 200 Hz, a validated
-transition from 200 to 350 Hz and the original measurement above 350 Hz.
-Neither frequency is a fixed rule.
+For a gated on-axis recording in the same cabinet, use the optional
+[driver controls](ui-design-guidelines.md#low-frequency-transition-controls).
+Keep geometry and configuration exclusively in Enclosure. Store the
+variant and chamber association with each symbol and version. The user
+must verify the measured installation. Driver identity alone cannot do so.
 
 ### Signal path and validation
 
-1. Read the original complex acoustic driver response.
-2. Obtain the simulated low-frequency response with its applicable sources.
-3. Establish compatible voltage, level, acoustic and timing references.
-4. Identify a scientifically supported overlap and transition interval.
-5. Construct the combined complex driver response.
-6. Apply the existing topology-aware crossover transfer once.
-7. Sum the resulting acoustic contributions coherently.
-8. Derive only supported spatial and other analysis results.
+Use the [measured overlap and terminal response](../science/low-frequency-extension.md).
+Count the coherent pressure of the selected chamber or array once.
+Allow any design and only one simultaneous claim per chamber. Keep the original network with measured impedance
+and no simulated impedance overlay. Reject ambiguous timing or insufficient
+overlap. A change to the simulated cabinet does not change electrical loading.
 
-Investigate measurement distance, near-field and far-field relationships,
-timing references and which enclosure effects are already measured.
-The merge method remains open. Independently validate complex merging,
-phase continuity, relative timing between drivers, level matching and
-interference. A visually smooth trace
-cannot establish these properties. Diagnose incompatible references or
-insufficient overlap. Avoid arbitrary extrapolation, unjustified absolute
-calibration, repeated baffle diffraction or crossover filtering, and double
-counting of driver and port output.
-
-For Alpha 7 use measured complex driver impedance for network calculations.
-In the later integration phase optionally overlay simulated driver impedance through the upper merge
-frequency with a distinct line and legend. Keep it separate from whole
-crossover input impedance. The electrical transfer and load therefore still
-reflect the measured installation. Changes in simulated tuning or volume
-cannot predict the resulting change in electrical loading in this workflow.
-Warn about incompatible references. Reconsider alternative electrical
-inputs only after separate validation.
-
-Count a shared port or passive radiator contribution once, even when
-several drivers excite the chamber. Validate simultaneous sources and
-relative phase before attributing chamber output to individual drivers.
-Check whether baffle effects already exist in the recording or simulation
-and prevent repeated application.
-
-Simulated on-axis output establishes no off-axis coverage. Require explicit
-evidence for any angular model and preserve measurement, interpolation,
-mirroring and estimation provenance. Retain the [practical Spinorama limits](../science/spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
+Use the measured axis for all directional products. Retain the
+[practical Spinorama limits](../science/spinorama.md#practical-spinorama-with-incomplete-angular-coverage)
 and [E90 restrictions](../science/rear-energy.md). Never fabricate measured directions.
 
-Changes to a linked enclosure must invalidate dependent results and update
-the main crossover responsively. Include the relevant variant and driver
-settings in cache and request identity. Reject obsolete asynchronous work
-across edits, project changes and version switches. Keep display preferences
-separate from scientific configuration.
+Invalidate the linked response on chamber and relevant driver edits.
+Reuse the unit spectrum for network and boundary changes. Preserve display
+preferences separately from saved scientific settings.
 
 ## Internal modes
 

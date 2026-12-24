@@ -1208,13 +1208,19 @@ Only display the note while Automatic actually provides mirrored directions.
 
 ## Low frequency transition controls
 
-Planned for 8.4.1 and 8.4.2. For the selected applicable driver with enclosure simulation
-enabled, edit start and end directly in Component Properties. Show two
-independently draggable vertical boundaries in SPL with subtle shading
-between them. Keep values and positions synchronized in both directions
-and update simulation interactively. Hide both forms of transition editing
-otherwise. Put advanced options behind a settings control. Link to the
-existing variant and navigate directly to it for geometry or configuration
-in Enclosure. Preserve all original recordings. The merge method awaits
-independent research and validation. Enclosure also requires immediate
-feedback during adjustment.
+Use one ordinary [Extend bass response](../user-guide/simulation-workspace.md#low-frequency-extension)
+checkbox in Component Properties. Hide its controls completely while off.
+Offer every design and keep explicit selections across navigation.
+Show two draggable SPL boundaries with frequency labels only when one
+selected symbol has a successfully extended response. Color just the
+active sum stroke between the boundaries with the theme's symbol accent.
+Use the same log-frequency mapping as the handles. Keep the plot background,
+stroke style, legend, visibility, comparisons and trace order unchanged.
+Behind the visible sum, show two thinner dashed alternatives for that
+symbol. Use the orange and green driver colors with distinct dash patterns.
+Identify the system sums on hover. Keep both out of legends and exports.
+Synchronize both directions, retain focus and the insertion point during
+wheel or keyboard steps and group a drag into one undo step.
+Keep other plot interactions available outside the handles. Export the
+response without the editing guides. Navigate to the linked chamber for
+geometry changes. Do not copy its controls into Crossover.

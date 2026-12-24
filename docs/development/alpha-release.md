@@ -88,6 +88,15 @@ the successful rehearsal by ID with the original artifacts. The owner
 authorized public prerelease publication after verification. Retain the
 full source companion and all CI gates. No Alpha 7 exception applies.
 
+### Alpha 9
+
+Use the Alpha 8 rehearsal and promotion procedure for `0.1.0a9`.
+Verify startup, automatic import, an Alpha 8 project, coil resistance,
+the interactive bass transition, both comparison traces and reopening
+on Windows before promotion. Preserve the six required push checks,
+the matching Windows validation and the corresponding source archive.
+The owner authorized publication of this version after verification.
+
 ### Promoting an existing rehearsal
 
 To promote, keep `main` at the accepted revision. Check the release name,

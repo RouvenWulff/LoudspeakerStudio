@@ -1,9 +1,22 @@
 # LoudspeakerStudio project context
 
+## On-axis bass extension
+
+[Low Frequency Extension](../science/low-frequency-extension.md) consumes
+the unit terminal pressure of the explicitly selected chamber or array.
+Offer all designs independently of the crossover driver. Keep Enclosure drive
+components out of this transfer. Apply the actual network once, using
+measured impedance only. Keep the original measured axis for spatial
+analysis. Persist settings per symbol and version, never derived spectra.
+
+Selection exposes temporary [system sums](../science/low-frequency-extension.md#comparing-alternative-system-sums)
+from the same solve. Keep the active sum on top. Never store or export
+the alternatives.
+
 ## Automatic inductor parameters · 8.3.3-C
 
-Use [bounded empirical curves](../science/coil-resistance.md) for new
-automatic resistance values. Keep 8.3.3-B provenance for old snapshots.
+Use [DCR-2](../science/coil-resistance.md) for new automatic resistance
+values. Preserve DCR-1 in its reference intervals and extrapolate outside. Keep 8.3.3-B provenance for old snapshots.
 Preserve saved electrical values on load. Manual overrides are independent.
 A cleared resistance relinks on the next coil edit. Numeric zero stays
 manual. Use the same half-up rounded estimate everywhere.

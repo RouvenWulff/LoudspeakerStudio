@@ -1,5 +1,53 @@
 # Current development status
 
+## Alpha 9 · 8.4.1-C
+
+Version `0.1.0a9` adds [alternative system sums](../science/low-frequency-extension.md#comparing-alternative-system-sums).
+The on-axis, impedance and directional calculations retain their previous
+contracts. Use the [release record](../development/alpha-release.md#alpha-9)
+and GitHub for publication evidence. Physical verification remains limited.
+
+## Alpha 9 development · SPL transition editing
+
+New [bass extensions](../user-guide/simulation-workspace.md#low-frequency-extension)
+use 200–250 Hz when covered. Preserve existing settings. The
+[band comparison](../science/low-frequency-extension.md#comparing-the-two-default-bands)
+supports the existing fit with reliable overlap. The shorter interval
+is more sensitive to phase errors. Keep the three-sample minimum.
+
+Only the selected, successfully extended symbol shows markers and a
+blue segment on the active sum. Selection leaves the simulation unchanged.
+The targeted run passed 157 tests plus 12 offscreen UI cases at 200%
+scale. Zoom and keyboard additions passed again at that scale. Ruff,
+formatting and strict mypy passed. Manual acceptance remains open.
+
+## Alpha 9 development · DCR-2 and bass controls
+
+[DCR-2](../science/coil-resistance.md#extrapolation-beyond-the-reference-intervals)
+continues all nine estimates while preserving DCR-1 on the reference
+intervals. [Extend bass response](../user-guide/simulation-workspace.md#low-frequency-extension)
+offers every design. Driver identity guides initial selection only.
+Use the chosen chamber's complete acoustic response once and keep
+measured electrical loads. Preserve the link if a design disappears.
+
+The targeted run passed 222 tests, including 216 wheel steps around
+the reference limits, compact light and dark views, design selection,
+navigation, deletion, version changes and persistence. Ruff, formatting
+and strict mypy passed. Manual acceptance remains open. Version unchanged.
+
+## Alpha 9 development · Low Frequency Extension
+
+The optional [on-axis splice](../science/low-frequency-extension.md) links
+one symbol per chamber and version. Native manual acceptance remains open.
+The 422 targeted tests, an additional phase-wrap case and two offscreen
+interaction checks at 200% scale passed. Ruff, formatting and strict mypy passed. Existing schema
+5, 7 and 8 projects opened without modification. No application version
+change. The unit-response cache needed one solve per enclosure principle
+for activation and 100 subsequent transition changes. Local median time
+per edit and simulation refresh was 2.5–2.8 ms, with 95th percentiles
+below 4.1 ms, excluding Qt painting. These figures describe a single
+private measurement fixture with test cabinet parameters.
+
 ## Alpha 9 development · 8.3.3-C
 
 [Nine continuous resistance estimates](../science/coil-resistance.md)
@@ -162,8 +210,7 @@ dimensional inputs are retained separately. Keep the [input review](enclosure.md
 open for scientific model definition.
 
 Alpha 7 includes standalone Closed Box and Bass Reflex simulation.
-Crossover integration and response merging
-remain on the [roadmap](roadmap.md#enclosure-after-publication).
+The first on-axis Crossover integration belongs to Alpha 9 development.
 
 ## Release evidence
 

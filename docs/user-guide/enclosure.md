@@ -3,6 +3,10 @@
 Open **Enclosure** between Drivers and Crossover. This workspace is
 optional. Opening it or switching views leaves your project unchanged.
 
+For gated measurements, select a design using
+[Extend bass response](simulation-workspace.md#low-frequency-extension)
+in Crossover. Keep the cabinet settings here.
+
 ## Explore the workspace
 
 **Simulation** opens first. Select a row in **Enclosure Designs**.
@@ -509,8 +513,10 @@ frequency by 0.1 Hz. Hold Shift for ten times the step. Changing a principle ret
 Use **Edit → Undo** or **Redo** for design changes. Selecting a variant keeps the current modified state. An explicit save remembers the
 selection. Drawing view and entry convention are display choices.
 
-Projects with variants require [format 7](../development/project-format.md#schema-7).
+Projects with variants require at least [format 7](../development/project-format.md#schema-7).
 Alpha 6 and earlier cannot read them. Choose **Save As…** to keep an older
 original. Alpha 7 may reject files with new passive loss fields.
 Earlier development readers may reject new volume, tuning
-or balanced wiring records. Removing every variant restores the ordinary project format rules.
+or balanced wiring records. Saved Low Frequency Extension settings require
+[format 9](../development/project-format.md#schema-9), even after deleting
+the linked design.

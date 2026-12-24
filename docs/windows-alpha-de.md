@@ -1,4 +1,4 @@
-# LoudspeakerStudio 0.1.0 Alpha 8 für Windows x64
+# LoudspeakerStudio 0.1.0 Alpha 9 für Windows x64
 
 ## Start
 
@@ -27,13 +27,15 @@ bleiben erhalten. Deine Projekte liegen weiter am bisherigen Speicherort.
 Prüfe zuerst die neue Installation. Sichere persönliche Dateien aus dem
 alten Ordner, bevor du ihn bei Bedarf selbst entfernst.
 
-Alpha 8 öffnet Projekte aus Alpha 7. Bewahre das Original mit **Save As…**
-auf, da Alpha 7 neue Verlustparameter für Passivmembranen nicht lesen kann.
+Alpha 9 öffnet Projekte aus Alpha 8. Bewahre das Original mit **Save As…**
+auf. Automatische Spulenparameter und die Bassergänzung können die Formate
+8 und 9 erfordern, die ältere Versionen nicht lesen können.
 Die Passivmembransimulation ist mathematisch validiert. Die physikalische
 Validierung anhand realer Gehäusemessungen steht noch aus.
 
-Beim Einzelimport eines Frequenzgangs ohne erkennbaren Winkel ist 0° als
-editierbarer Vorschlag eingetragen. Prüfe den Winkel vor dem Import.
+Eindeutige Messdateien werden direkt übernommen. Eine einzelne Messung
+ohne Winkelangabe erhält 0°. Gib abweichende Winkel im Dateinamen an,
+etwa `Bass_15.frd`. Vor dem Ersetzen vorhandener Daten fragt das Programm nach.
 
 Gespeicherte Gehäuseentwürfe
 erfordern Projektformat 7. Alpha 6 und ältere Versionen können diese
@@ -79,7 +81,7 @@ Vermeide paralleles Speichern desselben Projekts in mehreren Fenstern.
 
 1. Vergleiche die SHA-256-Prüfsumme der ZIP-Datei mit der vom Herausgeber.
    In PowerShell im Downloadordner genügt dafür
-   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.8-Windows-x64.zip`.
+   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.9-Windows-x64.zip`.
 2. Entpacke die komplette ZIP-Datei in einen eigenen Ordner. Lass den
    Unterordner `app` samt `_internal` neben `LoudspeakerStudio.exe` unverändert.
 3. Starte `LoudspeakerStudio.exe`. Die Alpha ist unsigniert. Falls Windows
@@ -114,7 +116,7 @@ ist zusammen mit dem Programm erhältlich.
   passende Registerkarte. **Horizontal** und **Vertical** akzeptieren
   FRD, TXT und CSV. **Impedance** nimmt eine ZMA-, TXT- oder CSV-Datei an.
   Prüfe Winkel, Spalten, gemessene Phase, Bezugspegel und gemeinsame
-  Zeitreferenz, bevor du den Import bestätigst.
+  Zeitreferenz. Bei unklaren Formaten kannst du die Zuordnung anpassen.
 - **Mirror Horizontal Measurements** steht bei neuen Treibern auf **Automatic**.
   Sind nur positive Seitenwinkel vorhanden, weist **ⓘ Negative angles are
   mirrored.** auf die Spiegelung hin. Die Erklärung steht im Tooltip und
@@ -130,12 +132,22 @@ ist zusammen mit dem Programm erhältlich.
 - In **Enclosure** kannst du geschlossene Gehäuse und Bassreflexsysteme
   mit und ohne Serienkondensator simulieren. **Cabinet Designer** hilft
   bei der Dimensionierung. Prüfe bei neuen Entwürfen den Vorwiderstand
-  von 0,5 Ω und die tatsächliche Einbautiefe. Passivmembranen unterstützen
-  die mechanische Abstimmung. Ihre akustische Simulation steht noch aus.
+  von 0,5 Ω und die tatsächliche Einbautiefe. Für Passivmembranen kannst
+  du die Zusatzmasse einstellen und Pegel und Auslenkung prüfen.
 - Wechsle zu **Crossover**. Platziere Bauteile über die Werkzeugleiste
   oder mit R, L, C, G und D. Ein Rechtsklick dreht die Vorschau. Ordne
   jedem Lautsprechersymbol den passenden Treiber zu. Verbinde die
   Anschlüsse mit Leitungen und prüfe offene Enden und Rückleiter.
+- Wähle bei Spulen Kern und Drahtdurchmesser. Der angezeigte
+  Gleichstromwiderstand ist ein empirischer Schätzwert. Einen gemessenen
+  Widerstand kannst du manuell eintragen.
+- **Extend bass response** ergänzt den Frequenzgang auf Achse um den
+  simulierten Bass eines passenden Gehäuses. Wähle einen verlässlichen
+  gemeinsamen Frequenzbereich mit gemessener Phase. Verschiebe die
+  Markierungen im SPL-Diagramm. Orange zeigt die Summe mit der
+  Originalmessung, Grün die Summe mit der angepassten Simulation.
+  Die gemessene Impedanz bleibt maßgeblich. Verknüpfe eine gemeinsame
+  Kammer nur einmal. Die physikalische Überprüfung ist noch begrenzt.
 - **Disconnect on move** ist ab Alpha 2 voreingestellt. Beim Verschieben
   bleiben externe Leitungen am Trennpunkt zurück. Mit **Keep connections**
   passen sich die Leitungen an. Eine gespeicherte Auswahl bleibt erhalten.

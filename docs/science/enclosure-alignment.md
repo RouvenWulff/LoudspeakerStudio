@@ -239,5 +239,5 @@ gave a worst delay difference of 0.110 ns. With the filter disabled,
 These are equation checks. The [open measurement questions](impedance-models.md#external-evidence-and-uncertainty)
 and manual AJHorn comparison remain. ESR is constant, the capacitor is
 ideal apart from ESR and driver motion is linear. Exclude heating, bias,
-tolerance and voltage-dependent distortion. Any future Crossover merge
-must account for each common element on exactly one side of the interface.
+tolerance and voltage-dependent distortion. [Low Frequency Extension](low-frequency-extension.md)
+omits these components at the terminal interface. Model them in Crossover.

@@ -154,7 +154,8 @@ measurement independence, reuse, history and storage.
 Keep the motor model separate from load and output. Later vent or
 radiator ports must solve the shared pressure and add radiated flows
 as complex quantities. Distributed lines may need transfer matrices.
-None of those models or any Crossover merge is active here.
+[Low Frequency Extension](low-frequency-extension.md) consumes the
+terminal response outside the enclosure solver.
 
 ## Target Qtc
 

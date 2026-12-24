@@ -440,13 +440,70 @@ screen with greatest overlap. Missing displays or invalid bounds cause
 recentering or clamping, subject to the minimum window size. Splitter
 preferences are independent.
 
-### Future workspace additions
+### Low Frequency Extension
 
-The optional [Enclosure workspace](../internal/enclosure.md) will share project drivers
-with the existing Crossover. Its [Low Frequency Extension](../internal/enclosure.md#low-frequency-extension)
-belongs in Crossover driver properties and starts disabled. A linked
-variant and its settings affect the simulation. Keep them separate from
-local display choices. Measured-only crossover design remains available.
+Use this when windowing makes a woofer's measured bass unreliable.
+Measure on axis in the intended cabinet, with phase and a consistent
+timing reference. Import measured complex impedance as usual.
+
+1. Select the assigned driver in Crossover. Check **Extend bass response**
+   in **Component Properties**. It starts off. Only the checkbox is shown
+   until you turn it on. Switching it off hides the controls and keeps
+   the design and both frequencies for next time.
+2. Choose **Enclosure Design**. All project designs are offered, including
+   those using other drivers. A single matching chamber is preselected.
+   For multiple matches or no match, choose explicitly. Without a design,
+   use **Open in Enclosure** to [create one](enclosure.md). Until you
+   choose a chamber the measured response is used.
+3. Choose **Transition start** and **Transition end** in Hz where both
+   responses are trustworthy. New settings start at 200 and 250 Hz when
+   covered, approximately one third of an octave. Saved limits are kept.
+   Below the start the prediction uses simulated bass. Above the end the
+   measured response is unchanged.
+   Within the band the software matches level and timing and blends smoothly.
+4. Drag either vertical marker in **SPL**, enter a number or use
+   the wheel in a focused field (1 Hz, Shift for 10 Hz). Keep the start
+   below the end within 20–1000 Hz. When a single selected driver has a
+   working extension, the blue section of the current sum marks its blend
+   interval. It includes both measured and simulated data. Hiding the sum
+   leaves it hidden. Deselect to hide all editing aids while keeping the
+   extension active. Exports and printouts omit the aids.
+5. **Open in Enclosure** goes to the linked chamber. Return to Crossover
+   to see changes. Undo restores a drag as one edit. Version copies retain
+   independent link settings but can refer to the same enclosure.
+   Renaming a design preserves its link. An unavailable link is never
+   silently replaced.
+
+With the sum visible, compare two dashed **system sums** behind it.
+Orange uses the selected driver's original measurement from half the
+start frequency to the end. Green uses the aligned cabinet response
+from the start to twice the end. At 200–250 Hz these ranges are
+100–250 Hz and 200–500 Hz, limited to available data. Hover over a
+line to identify it. Other drivers keep their current contributions.
+The orange bass tail helps you judge the blend. It can include unreliable
+measurements. The normal sum, including the blend, is what you export.
+
+The cabinet simulation uses the selected design's drivers, quantity
+and wiring. The symbol supplies the measured response and impedance.
+A separate copy of the same driver can use the original design. Check
+that the cabinet and recording are physically compatible. Within one
+active crossover use a given chamber only once. If several active
+symbols claim it, the affected paths stay measured to avoid counting
+shared acoustic sources twice.
+
+Choose a band with at least three actual samples. Sparse or noisy phase
+can make timing sensitive to small changes. Widen the band manually only
+where both responses remain reliable. If a link is unavailable,
+the phase is incompatible or the overlap is insufficient, check the message
+in Crossover. The affected path uses its original measurement where valid.
+Restore a deleted design with Undo or select a replacement. Use **Save As**
+to keep an older project readable by earlier versions.
+
+The extension changes only the on-axis response and sum. Directional views
+retain the measured axis. Electrical loading stays measured. Add any real
+series components to the circuit yourself. Enclosure drive settings do not
+carry over. Check the [method and limits](../science/low-frequency-extension.md)
+before interpreting a change of cabinet.
 
 ### Spinorama index display
 

@@ -7,9 +7,12 @@ turning a proposal into an implementation task.
 ## Current verification and triage
 
 - Review [linked coils](../user-guide/schematic-editor.md#coil-settings)
-  manually and evaluate [DCR-1](../science/coil-resistance.md), especially
+  manually and evaluate [DCR-2](../science/coil-resistance.md), especially
   the limited core evidence. Repeat the rights review for new sources.
-  Keep Low Frequency Extension next.
+
+- Manually assess [Low Frequency Extension](../science/low-frequency-extension.md)
+  against matched cabinet measurements and a trustworthy bass reference.
+  Review relative phase and both alternative sums with real measurements.
 
 - Confirm the [direct measurement workflow](../user-guide/measurement-import.md)
   with the maintainer. Keep decimal grouping and ambiguous batch decisions
@@ -37,8 +40,8 @@ Review [initial choices, vent fits and series filters](../science/enclosure-alig
 Defer automatic GHP and BRHP optimization, joint capacitor, volume and
 Fb searches, real port products, taper, flares and rounded mouths.
 Check the straight-port screen against measurements and actual cabinet
-clearance. Count common resistance, ESR and capacitance only once in
-future Crossover integration.
+clearance. Keep common resistance, ESR and capacitance in the actual
+network when using the terminal response.
 
 Review [passive radiator](../science/passive-radiator.md) measurements
 including pressure, per-unit displacement, leakage, absorption, suspension

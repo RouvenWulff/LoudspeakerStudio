@@ -267,9 +267,10 @@ Undo and Redo restore both the value and the link state.
 
 Hover over the resistance, chain or symbol for its origin. The
 [offline model](../science/coil-resistance.md) estimates typical round-wire
-resistance throughout the ranges below, including free values.
-DCR-1 rounds each new estimate once to the nearest 0.01 Ω, with ties
-rounded up. Simulation, project, schematic and parts list share that
+resistance for preferred and free values. The table shows the reference
+intervals. Beyond these limits DCR-2 continues automatically. The tooltip
+identifies extrapolation. Estimates are rounded half up to 0.01 Ω with
+a minimum automatic value of 0.01 Ω. Simulation, project, schematic and parts list share that
 value. Manual entries retain their precision. For a known part, enter
 its measured DCR.
 This matters especially for low loads and cores of a different construction.
@@ -284,7 +285,7 @@ The editable ±3% default is for inductance. Actual resistance spread
 and estimation error are separate. Check the supplier's specifications.
 No tolerance spread is simulated.
 
-- **? Ω** means a linked resistance is unavailable. Enter a manual value
+- **? Ω** means a stored legacy estimate is missing. Enter a manual value
   or change the specification. The active branch cannot be calculated yet.
 - **— Ω** means an unspecified manual or legacy loss. Nominal analysis
   assumes zero with a diagnostic. An explicit 0 Ω omits the line entirely.
@@ -296,6 +297,9 @@ model changes. A later change of inductance or construction, or a
 deliberate relink, uses the current model for the affected linked values.
 
 ## Assign a driver
+
+For optional simulated bass, select the assigned driver and check
+[Extend bass response](simulation-workspace.md#low-frequency-extension).
 
 The placement preview names the first unused electrical entry from
 **Project Drivers** in list order for the active version. Unclassified

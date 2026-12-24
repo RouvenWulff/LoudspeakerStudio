@@ -1,7 +1,7 @@
 # Start a development session
 
-Alpha 8 combines the Windows startup changes, passive radiator simulation
-and import fixes. Preserve Alpha 7 and its one-time exception as history. For configured Windows guest tasks read the ignored .vscode/LOCAL.md first.
+Alpha 9 combines direct imports, coil estimates and on-axis enclosure
+integration. Check both alternative sums after selecting a linked driver. Preserve Alpha 7 and its one-time exception as history. For configured Windows guest tasks read the ignored .vscode/LOCAL.md first.
 See [maintenance notes](../development/maintenance-832e.md).
 
 LoudspeakerStudio is an offline-first, GPL-3.0 desktop tool for measured
@@ -12,7 +12,7 @@ store private projects, credentials, personal paths or unpublished data here.
    and the current request. Inspect `git status --short --branch`. On clean
    `main` use `git pull --ff-only origin main`, then reread changed instructions.
    Preserve local edits, report divergence and never silently stash work.
-2. Alpha 8 uses `0.1.0a8`. Confirm the publication state, commit and assets
+2. Alpha 9 uses `0.1.0a9`. Confirm the publication state, commit and assets
    against [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
    and the matching [release workflow](../development/alpha-release.md).
    Preserve [Alpha 1–4 evidence](history/releases.md).
@@ -23,28 +23,45 @@ Use [project context](project-context.md) to find the authoritative specificatio
 Treat [archived instructions](history/README.md) as evidence of earlier
 decisions. Use current instructions for authorization and scope.
 
-## Current development · 8.3.3-C
+## Low Frequency Extension · manual acceptance
 
-On `integration/enclosure-alpha9` keep `0.1.0a8`. Review the
-[DCR-1 evidence](../science/coil-resistance.md) and
+Review the
+[controls](../user-guide/simulation-workspace.md#low-frequency-extension)
+with a woofer measured in its cabinet. Use **Extend bass response**.
+Try an independent driver copy, a renamed design and a project without
+enclosures. Compare disabled and enabled SPL.
+New links default to 200–250 Hz. Reopen a saved 200–350 Hz link too.
+Check the [band comparison](../science/low-frequency-extension.md#comparing-the-two-default-bands).
+Drag each marker, use the wheel, deselect and undo. Only the current sum
+between the markers should turn blue. Compare the dashed orange
+measurement and green model alternatives. Both include the other drivers. Check invalid overlap, another
+component and a hidden sum. Exports omit the aids. Open the linked design,
+change volume or tuning and return. Check the original angular reference.
+Use Save As for [schema 9](../development/project-format.md#schema-9).
+Keep measured impedance and the directional path independent. See the
+[alignment assumptions](../science/low-frequency-extension.md).
+
+## Coil review · 8.3.3-C
+
+Review the
+[DCR-2 evidence](../science/coil-resistance.md) and
 [coil settings](../user-guide/schematic-editor.md#coil-settings).
 Check the 1 mH default (0.51 Ω), scroll across intermediate
-values, then switch to I-Core 1.4 mm and pass 4.1 mH. Check the missing
-state, manual entry, independent relinking, Undo and exports. Preserve
+values, then switch to I-Core 1.4 mm and pass 4.1 mH. Check uninterrupted simulation
+and the extrapolation tooltip. Check manual entry, relinking, Undo and exports. Preserve
 older files with Save As. Keep the 8.3.3-B snapshots unchanged on load.
 Check clearing and reopening an empty DCR, then editing the coil.
-Manual zero stays fixed. Low Frequency Extension requires a separate request.
+Manual zero stays fixed.
 
 ## Measurement import · 8.3.3-A
 
 Use `integration/enclosure-alpha9` from published Alpha 8 (`72a6286`).
-Keep `0.1.0a8` unchanged. The [measurement workflow](../user-guide/measurement-import.md)
+The [measurement workflow](../user-guide/measurement-import.md)
 awaits manual acceptance. Check direct imports, correction of an ambiguous
 decimal and conflict handling. Keep the private batch outside Git.
 The native Windows 11 batch check passed at 200% scaling. All seven
 curves appeared in one update without a confirmation dialog.
 Follow the [offscreen-first checks](../development/setup.md#ui-test-strategy).
-No low-frequency extension or crossover integration in this step.
 
 ## Previous development · 8.3.3
 
@@ -204,7 +221,7 @@ Check the [backlog](backlog.md) for unresolved phase comparisons, cross-machine
 portability, Windows 10, resource use and deferred interactions. The
 [Enclosure V3 study](../design-studies/enclosure/README.md) is illustrative.
 The [8.4.2 interaction](ui-design-guidelines.md#low-frequency-transition-controls)
-is agreed. The complex merge algorithm requires scientific validation.
+is available for manual acceptance. Physical validation remains open.
 
 ## How to collaborate
 

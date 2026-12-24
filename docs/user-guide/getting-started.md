@@ -184,10 +184,12 @@ remembers its own output settings.
 [Schema 4](../development/project-format.md) preserves electrical state overrides.
 [Schema 5](../development/project-format.md#schema-5) stores individual horizontal
 policies. [Schema 6](../development/project-format.md#schema-6) stores extended
-driver specifications or photos and requires the development version.
+driver specifications or photos.
 [Schema 7](../development/project-format.md#schema-7) adds enclosures.
-[Schema 8](../development/project-format.md#schema-8) stores coil settings
-and requires a reader newer than Alpha 8. All-active projects without any
+[Schema 8](../development/project-format.md#schema-8) stores coil settings.
+[Schema 9](../development/project-format.md#schema-9) stores links for
+[Extend bass response](simulation-workspace.md#low-frequency-extension).
+Both require Alpha 9 or later. All-active projects without any
 of these additions still use schema 3. Schema 1 and 2 files open without
 topology changes. Choose **Save As…** before an upgrade to keep the original.
 

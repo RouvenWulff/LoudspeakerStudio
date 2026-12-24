@@ -317,7 +317,7 @@ Preserve ordinary two-finger panning and consider the distance-based
 | `D` | Loudspeaker driver |
 
 New resistors start at 1 Ω, inductors at 1 mH and capacitors at 10 µF.
-New inductors use DCR-1 and an editable ±3% L default. Resistor and capacitor
+New inductors use DCR-2 and an editable ±3% L default. Resistor and capacitor
 tolerances and ESR remain unspecified. Place drivers using the
 [assignment workflow](#driver-assignment-in-phase-64).
 Use the first available positive suffix per type within the version.
@@ -563,7 +563,7 @@ Phase 8.3.3-B supersedes the proposed fixed inductor default. Follow
 [empirical resistance](../science/coil-resistance.md). Preserve legacy
 values and unknown construction. Link resistance and tolerance separately
 for new inductors. Show nonzero DCR below inductance. Only tooltips and
-stored metadata distinguish validated estimates. Keep purchasing groups
+stored metadata distinguish estimates within and beyond the reference range. Keep purchasing groups
 separate by construction and wire. Capacitor ESR labels and automatic
 [collision handling](#future-schematic-label-spacing) remain future work.
 
@@ -1525,16 +1525,12 @@ Keep **Drivers | Enclosure | Crossover** in one
 project. Enclosure is optional. Preserve measurement-only design without
 complete Thiele-Small data. Retain one Crossover workspace with optional
 [Low Frequency Extension](enclosure.md#low-frequency-extension) per driver
-and version, disabled by default. These features require separate development
-and scientific validation under [the post-Alpha 7 integration plan](roadmap.md#enclosure-after-publication).
-
-For Phases 8.4.1 and 8.4.2, keep enclosure geometry and configuration exclusively
-in Enclosure. Crossover links an existing variant and chamber with direct navigation
-to it. Keep transition start and end in the selected driver's Component
-Properties, synchronized with two movable boundaries on SPL. Preserve
-original measurements and require immediate interactive feedback in both
-workspaces. Follow the [transition controls](ui-design-guidelines.md#low-frequency-transition-controls)
-and validate the scientific merge method independently before implementation.
+and version, disabled by default. Allow any existing chamber
+regardless of driver ID and navigate directly to it. Keep geometry in Enclosure and
+synchronize Component Properties with both movable SPL boundaries.
+Follow the [transition controls](ui-design-guidelines.md#low-frequency-transition-controls)
+and [on-axis signal path](../science/low-frequency-extension.md).
+Keep measured impedance and directional analysis unchanged.
 
 ## Deferred features
 

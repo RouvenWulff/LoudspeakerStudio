@@ -1,7 +1,8 @@
 # Product direction and roadmap
 
-Alpha 9 includes measurement import and empirical inductor resistance.
-Low Frequency Extension is the next major priority. Phase numbers below
+Alpha 9 integrates direct measurement import, DCR-2 and on-axis
+Low Frequency Extension with temporary system comparisons. Physical
+validation of the extension remains limited. Phase numbers below
 identify work packages independently of priority.
 Alpha 8 includes the 8.3.2-E maintenance work and 8.3.3.
 Include the single-file angle suggestion and ZMA metadata correction.
@@ -108,25 +109,17 @@ Measured crossover design stays independent of it.
 | 8.3.4 Engineering analysis | Extended analyses, characteristic quantities, operating limits and comprehensive scientific validation. |
 | 8.3.5 Radiation space | Half and full space and simplified baffle step. Independently validate magnitude and phase. Defer detailed diffraction. |
 | 8.4.1 Optional integration | [Low Frequency Extension](enclosure.md#low-frequency-extension) per driver and version, off by default. Link an explicit variant and chamber. |
-| 8.4.2 Response merging | Phase-aware merging of measured and simulated low frequencies, level alignment, interactive lower and upper boundaries, live updates and a separate simulated impedance overlay. |
+| 8.4.2 Response merging | Phase-aware merging of measured and simulated low frequencies, level alignment, interactive lower and upper boundaries, live updates and measured impedance only. |
 | 8.4.3 Validation and release preparation | Independent scientific validation, integration testing, performance checks and release preparation across both workspaces. |
 
 ### Crossover integration after Alpha 7
 
-Keep geometry and configuration in Enclosure with direct navigation from
-Crossover. Synchronize Component Properties with two draggable boundaries
-and a shaded interval in the SPL graph. Preserve original measurements.
-Apply crossover filtering and baffle effects once. Account for shared
-port and radiator output once across multiple drivers. Follow the
-[signal path](enclosure.md#signal-path-and-validation) and
-[interaction](ui-design-guidelines.md#low-frequency-transition-controls).
-The physical merge method and alignment need independent validation.
-
-Display simulated individual driver impedance optionally up to the upper
-merge frequency, visually distinct from complete network input impedance.
-Measured complex impedance remains the initial network basis. Changes to
-simulated loading therefore cannot update the electrical load seen by
-the filter. Flag this limitation when comparing alignments.
+Review the [on-axis signal path](enclosure.md#signal-path-and-validation)
+and [interaction](ui-design-guidelines.md#low-frequency-transition-controls).
+Physical measurements of matched cabinets remain a separate validation
+step. Keep electrical loading and angular data measured. Use valid arrays as one
+unit. Independent filtering of sources sharing a chamber still needs
+separate source attribution.
 
 ### Later design tools
 

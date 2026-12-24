@@ -32,7 +32,7 @@ development tools.
 
 ## Windows x64 pre-release
 
-Choose the installer or portable ZIP on the [Alpha 8 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.8).
+Choose the installer or portable ZIP on the [Alpha 9 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.9).
 Both are unsigned. Read the [setup guide](docs/windows-alpha-de.md)
 and [project compatibility notes](docs/user-guide/driver-library.md).
 Use **Help → Check for Updates…** to check GitHub manually.
@@ -50,8 +50,10 @@ Use **Help → Check for Updates…** to check GitHub manually.
   [Passive Radiator](docs/user-guide/enclosure.md#tune-passive-radiators)
   systems with a shared trim mass per unit. The model has been validated
   mathematically. Physical validation remains pending.
-  Crossover continues to use measured driver data. Save a separate copy for
-  Alpha 6 before adding enclosure designs.
+  Optionally [extend measured bass](docs/user-guide/simulation-workspace.md#low-frequency-extension)
+  in Crossover while retaining measured impedance. Use Save As for older versions.
+- Set [coil properties](docs/user-guide/schematic-editor.md#coil-settings)
+  and replace estimated resistance with measured DCR when available.
 - Align terminals with [Smart-Guides](docs/user-guide/schematic-editor.md#smart-guides).
   Preview every intermediate contact before completing a wire.
 - Wire resistors, inductors and capacitors in a schematic and adjust their
@@ -75,5 +77,5 @@ This is a personal project with no guaranteed update or support schedule.
 ## License
 
 LoudspeakerStudio is distributed under the [GNU General Public License v3.0](LICENSE).
-The **LoudspeakerStudio-Sources** ZIP on the [Alpha 8 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.8)
+The **LoudspeakerStudio-Sources** ZIP on the [Alpha 9 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.9)
 includes dependency sources, build instructions and license notices.
