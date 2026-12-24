@@ -3,8 +3,10 @@
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import Mock
 
-from ci_tests import partition
+import pytest
+from ci_tests import Selection, partition
 
 
 def test_short_traceback_does_not_format_retired_qt_argument(tmp_path: Path) -> None:
@@ -55,3 +57,13 @@ def test_actual_failure():
         and "RuntimeError: original test failure" in output
     )
     assert not case.with_suffix(".repr").exists(), output
+
+
+def test_partition_uses_module_path_across_windows_volumes() -> None:
+    name = "test_retired_argument.py"
+    item = Mock(spec=pytest.Item)
+    item.path = Path(name)
+    item.nodeid = f"C:/Temp/{name}::test_actual_failure"
+    selected: list[pytest.Item] = [item]
+    Selection(partition(name)).pytest_collection_modifyitems(Mock(), selected)
+    assert selected == [item]

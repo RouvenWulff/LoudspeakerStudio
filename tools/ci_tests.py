@@ -2,7 +2,6 @@
 
 import hashlib
 import sys
-from pathlib import Path
 
 import pytest
 
@@ -27,7 +26,9 @@ class Selection:
         selected: list[pytest.Item] = []
         other: list[pytest.Item] = []
         for item in items:
-            group = partition(Path(item.nodeid.split("::")[0]).name)
+            # A node ID can start with a drive letter when the temporary
+            # test is on a different Windows volume from the checkout.
+            group = partition(item.path.name)
             (selected if self.number == group else other).append(item)
         config.hook.pytest_deselected(items=other)
         items[:] = selected
