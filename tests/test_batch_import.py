@@ -395,7 +395,7 @@ def test_invalid_settings_and_electrical_configuration(tmp_path: Path) -> None:
         ),
         (
             "late_1.csv",
-            b"Hz;SPL\n11;80.1\n12;81.2\n13;82.3\n14;83.4\n15;84.5\n100.000;85.6",
+            b"Hz;SPL\n11;80\n12;81\n13;82\n14;83\n15;84\n100.000;85",
             "number",
             7,
         ),

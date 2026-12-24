@@ -6,6 +6,9 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
+- Confirm the [direct measurement workflow](../user-guide/measurement-import.md)
+  with the maintainer. Keep decimal grouping and ambiguous batch decisions
+  separate from the historical Alpha 7 report.
 - Review network-share drag and drop separately. The picker accepts
   accessible UNC files, while drops require a local URL without a host.
   Keep this distinction until the safety and UX review is complete.

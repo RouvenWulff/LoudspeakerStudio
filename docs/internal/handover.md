@@ -23,7 +23,18 @@ Use [project context](project-context.md) to find the authoritative specificatio
 Treat [archived instructions](history/README.md) as evidence of earlier
 decisions. Use current instructions for authorization and scope.
 
-## Current development · 8.3.3
+## Current development · 8.3.3-A
+
+Use `integration/enclosure-alpha9` from published Alpha 8 (`72a6286`).
+Keep `0.1.0a8` unchanged. The [measurement workflow](../user-guide/measurement-import.md)
+awaits manual acceptance. Check direct imports, correction of an ambiguous
+decimal and conflict handling. Keep the private batch outside Git.
+The native Windows 11 batch check passed at 200% scaling. All seven
+curves appeared in one update without a confirmation dialog.
+Follow the [offscreen-first checks](../development/setup.md#ui-test-strategy).
+No low-frequency extension or crossover integration in this step.
+
+## Previous development · 8.3.3
 
 Use `integration/enclosure-alpha8` based on technical snapshot `c4f336d`.
 The [8.3.2-G decision](project-context.md#enclosure-comparison-decision--832-g)
@@ -33,7 +44,7 @@ and negative mass, balanced proposal, travel limits, filtered drive and
 both legacy repair paths with Cancel and Undo. Retain originals when
 saving new loss settings. Automated native checks are separate from
 owner acceptance. [Alpha 8 publication](../development/alpha-release.md#alpha-8)
-is authorized after validation. No subsequent phase is authorized.
+is the baseline for the next import work.
 
 ## Maintenance follow-up
 

@@ -1,6 +1,7 @@
 # Product direction and roadmap
 
-Alpha 8 development includes the 8.3.2-E maintenance work and 8.3.3.
+Alpha 9 starts with measurement import (8.3.3-A) before enclosure integration.
+Alpha 8 includes the 8.3.2-E maintenance work and 8.3.3.
 Include the single-file angle suggestion and ZMA metadata correction.
 Verify publication against GitHub Releases. Physical validation is pending.
 See [maintenance notes](../development/maintenance-832e.md).

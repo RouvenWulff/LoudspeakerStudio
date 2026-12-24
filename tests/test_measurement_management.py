@@ -139,7 +139,7 @@ def test_invalid_angle_blocks_inferred_fallback(tmp_path: Path, text: str) -> No
 def test_shared_and_local_provenance(tmp_path: Path) -> None:
     s = _session()
     first = _file(tmp_path, "a_1.frd", SAMPLE + b"16 100 1")
-    second = _file(tmp_path, "b_2.csv", b"Hz;SPL\n1;81.2\n2;1.000")
+    second = _file(tmp_path, "b_2.csv", b"Hz;SPL\n1;81\n2;1.000")
     p = ImportPlan(_target(s), H, [first, second])
     p.configure(None, delimiter="whitespace")
     p.configure(1, delimiter="")
@@ -164,7 +164,7 @@ def test_shared_and_local_provenance(tmp_path: Path) -> None:
     assert p.rows[0].preview and "columns" in p.rows[0].preview.settings.inferred
     s.import_measurements(p)
     a, b = _target(s).driver.definition.acoustic_measurements
-    assert a.spl_db.tolist() == [81.2, 1]
+    assert a.spl_db.tolist() == [81, 1]
     assert b.spl_db[-1] == 100
     assert dict(_origin(b).interpretation)["columns"] == "auto"
 

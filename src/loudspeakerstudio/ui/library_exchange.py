@@ -107,13 +107,21 @@ class _Worker(QThread):
             self.error = exc
 
 
-def run[T](parent: QWidget, work: Callable[[Progress], T]) -> T:
+def run[T](
+    parent: QWidget,
+    work: Callable[[Progress], T],
+    *,
+    title: str = "Driver Library",
+    label: str = "Preparing library",
+    discard_on_cancel: bool = False,
+) -> T:
     """Keep the caller's lifetime and block edits while the GUI processes events."""
     worker = _Worker(work)
+    worker.status = (label, 0, 0)
     loop = QEventLoop()
     window = parent.window()
-    progress = QProgressDialog("Preparing library", "Cancel", 0, 0, parent)
-    progress.setWindowTitle("Driver Library")
+    progress = QProgressDialog(label, "Cancel", 0, 0, parent)
+    progress.setWindowTitle(title)
     progress.setWindowModality(Qt.WindowModality.WindowModal)
     progress.setAutoReset(False)
     progress.setAutoClose(False)
@@ -156,6 +164,8 @@ def run[T](parent: QWidget, work: Callable[[Progress], T]) -> T:
         progress.reset()
         progress.deleteLater()
         window.setEnabled(True)
+    if discard_on_cancel and worker.stop.is_set():
+        raise Cancelled()
     if worker.error is not None:
         raise worker.error
     return cast(T, worker.result)

@@ -373,7 +373,8 @@ class ImportPlan:
 
     def validate(self) -> DriverDefinition:
         """Produce a complete definition or retain per-file errors for correction."""
-        self._review()
+        # Every edit already rebuilds the review. The full parser still
+        # validates the captured bytes and all batch conflicts independently.
         if not self.ready:
             raise ValueError("Resolve the included files before importing.")
         original = self.target.driver.definition

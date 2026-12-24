@@ -957,6 +957,15 @@ with a domain measurement and resolved settings. The Drivers workspace
 uses the application layer to coordinate [import review](../user-guide/measurement-import.md).
 The domain models have no file, parser or Qt dependency.
 
+Decimal detection tracks the separator and first ambiguous token across
+mapped fields during the same pass as conversion. A confirmed setting,
+comma delimiter, conventional FRD/ZMA point or a fractional token outside
+the grouping pattern supplies context. Matching marks across columns or
+repeated fractions in a column support fixed three-place exports. A lone
+group-shaped token or a single column of apparent whole thousands stays
+unresolved. A five-row preview defers unresolved decisions to full parsing.
+Every subsequent mark must agree. No thousands mark is removed.
+
 For a desktop import, optional `MeasurementMetadata.origin` carries a frozen
 `MeasurementOrigin` with the original basename, bytes and immutable text
 pairs recording the interpretation choices. The source buffer is shared
@@ -1013,6 +1022,15 @@ available when a file is unchecked. Filename angles and detected columns
 remain provisional. Only reviewed replacements can free existing positions
 for validation. Full validation precedes a single `ProjectSession` update.
 An identical replacement preserves the previous record and dirty state.
+
+Both Drivers views use the same transaction. An unambiguous selection
+with no skipped entries attempts validation before creating a review
+dialog. Errors beyond the sample stay attached to the original plan.
+Success emits one update for the whole selection. At 256 KiB of included
+source data, full validation moves to the existing modal worker with a
+500 ms indicator delay. File capture and initial review remain synchronous.
+Cancel discards the worker result after validation finishes. The project
+update stays on the UI thread after checking the active target and review.
 
 A `MeasurementTarget` binds a project UUID to the exact immutable driver
 snapshot, including its UUID. The session checks that target before and

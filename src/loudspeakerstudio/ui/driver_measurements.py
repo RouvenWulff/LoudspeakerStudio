@@ -504,7 +504,7 @@ class DriverMeasurements(QWidget):
     ) -> None:
         from loudspeakerstudio.application.measurement_import import ImportPlan
 
-        from .measurement_dialog import MeasurementDialog
+        from .measurement_dialog import MeasurementDialog, import_checked
 
         if not self._active(page, target):
             self.rejected.emit("The target changed. Select the files again.")
@@ -515,9 +515,21 @@ class DriverMeasurements(QWidget):
         except (ValueError, OSError) as exc:
             self.rejected.emit(str(exc))
             return
-        dialog = MeasurementDialog(
-            self, self.theme, plan, self.session, lambda: self._active(page, target)
-        )
+
+        def active() -> bool:
+            return self._active(page, target)
+
+        if plan.ready and not plan.skipped:
+            try:
+                if import_checked(self, plan, self.session, active):
+                    self._refresh(target)
+                return
+            except ValueError as exc:
+                # A late data error stays on its original row for correction.
+                if plan.ready or not active():
+                    self.rejected.emit(str(exc))
+                    return
+        dialog = MeasurementDialog(self, self.theme, plan, self.session, active)
         dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         dialog.accepted.connect(partial(self._refresh, target))
         dialog.open()

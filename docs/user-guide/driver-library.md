@@ -127,9 +127,10 @@ The application never follows these references automatically.
 ## Review and compare
 
 **General & TSP** and **Mechanical** share Frequency Response and Impedance.
-Select Horizontal, Vertical or Impedance for the usual
-[import review](measurement-import.md). Selecting Impedance keeps the last
-acoustic plane visible.
+Select Horizontal, Vertical or Impedance to [import measurements](measurement-import.md).
+A fully validated selection goes straight into the draft. Resolve conflicts
+or unclear formats in the review dialog. Save to update the library.
+Selecting Impedance keeps the last acoustic plane visible.
 
 **Measurement Details** stays open below the file list. The list shares
 its space with the details so both plots stay aligned with Project Drivers.

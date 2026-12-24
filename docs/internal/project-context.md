@@ -12,6 +12,13 @@ tool for professional loudspeaker engineering. The cross-platform
 architecture targets macOS, Windows and Linux. Check the
 [development status](development-status.md) for actual platform evidence.
 
+## Alpha 9 measurement import · 8.3.3-A
+
+Use file-wide decimal evidence and one validated transaction in both
+Drivers views. Single-file 0° remains the desktop default. Reserve the
+review dialog for decisions. Require explicit replacement consent.
+Use the [UI test strategy](../development/setup.md#ui-test-strategy).
+
 ## Alpha 8 import decisions
 
 The single-file angle suggestion belongs to interactive review. Preserve

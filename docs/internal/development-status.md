@@ -1,6 +1,15 @@
 # Current development status
 
-## Alpha 8 release candidate · 8.3.3
+## Alpha 9 development · 8.3.3-A
+
+[Direct measurement import](../user-guide/measurement-import.md) uses
+file-wide decimal evidence and full validation before updating a driver.
+A native Windows 11 drop of the seven-file reference batch produced seven
+visible curves without a confirmation dialog. All 13,083 values matched
+an independent read after import, batch undo/redo and project reopening.
+Manual owner acceptance is separate. The public Alpha 8 version is unchanged.
+
+## Alpha 8 baseline · 8.3.3
 
 Version `0.1.0a8` includes the startup work and both import corrections.
 Native Windows 11 and Intel Cocoa checks verified source samples, plots,

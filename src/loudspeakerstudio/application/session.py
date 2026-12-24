@@ -670,11 +670,19 @@ class ProjectSession:
             self.project.project_id, self.project.get_driver(driver_id)
         )
 
-    def import_measurements(self, plan: "ImportPlan") -> None:
-        """Fully validate all included sources before the single project update."""
+    def import_measurements(
+        self,
+        plan: "ImportPlan",
+        *,
+        run_validation: Callable[[Callable[[], DriverDefinition]], DriverDefinition]
+        | None = None,
+    ) -> None:
+        """Validate before a single update on the calling thread."""
         target = plan.target
         target.check(self.project)
-        definition = plan.validate()
+        definition = (
+            plan.validate() if run_validation is None else run_validation(plan.validate)
+        )
         target.check(self.project)
         driver = target.driver
         settings = driver.settings

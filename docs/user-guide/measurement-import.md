@@ -37,8 +37,12 @@ records an individual decision. See [schema 5](../development/project-format.md#
 
 Select a project driver and choose the destination tab before picking or
 dropping local files onto its measurement inventory. The tab determines
-the plane or electrical quantity. The dialog title shows the destination
-and driver name. Internal targeting uses the project and driver identities.
+the plane or electrical quantity. Project Drivers and Driver Library
+validate the whole selection. When all files are clear and no data would
+be replaced, the plots update immediately without a confirmation step.
+Undo removes a project batch in one step. Library edits remain in the
+draft until you choose Save. Large imports can show delayed progress.
+Cancel discards the pending result.
 
 | Tab | Selection |
 | --- | --- |
@@ -46,17 +50,25 @@ and driver name. Internal targeting uses the project and driver identities.
 | Impedance | One ZMA, TXT or CSV file |
 | Unknown plane | Review and remove existing records only |
 
-For a single horizontal or vertical file such as `ref.frd`, **Default**
-means the editable 0° suggestion. Confirm that this is the measured angle.
-Recognized filename angles take priority. Clearing an edit restores the
-initial suggestion. A batch never gains a default by excluding other rows.
-An occupied angle still requires confirmation before replacement.
+A single horizontal or vertical file without a recognized angle, such as
+`ref.frd`, imports at 0°. For a different angle, use a filename such as
+`ref_15.frd` before importing. Recognized angles take priority. In review,
+**Default** identifies that 0° assignment. Clearing an edit restores the
+initial angle. A batch never gains a default by excluding other rows.
+An occupied angle always requires confirmation before replacement.
 
 A three-column ZMA export may use a marked line such as
 `* Data: Impedance (ohms), Phase (degrees)`. The first column is then
 the conventional frequency in Hz. All rows must contain three fields.
 Explicit units and order matter. Unlabelled TXT and CSV files still
 require manual column selection.
+
+### When a selection needs review
+
+A conflict, missing angle in a batch, skipped folder entry, unclear
+format or invalid value opens the entire selection. Nothing has been
+imported yet. The title identifies the destination and driver. File
+format issues open **Advanced settings** at the affected file.
 
 1. Review **Use**, **Source file**, **Angle (°)**, **Angle from** and
    **Replace**. Impedance shows only the filename and replacement choice.
@@ -383,15 +395,22 @@ import even if other rows have valid phase.
   Tabs, commas and semicolons preserve empty fields and support ordinary
   single-line CSV double quoting. Multiline records and mixed delimiters
   are unsupported.
-- A comma delimiter requires decimal points. Otherwise the first selected
-  fractional field establishes the decimal mark unless configured. Mixed
-  marks are rejected. An integer-only sample leaves an unknown mark open.
-  A completed integer-only table defaults to a point.
-- Thousands separators are unsupported. In automatic mode a token such as
-  `1,000` in a semicolon table could mean one or one thousand. Confirm the
-  decimal mark or remove grouping at the source. This guard covers one to
-  three nonzero-leading integer digits followed by three fractional digits
-  without an exponent. Conventional FRD and ZMA decimal points are accepted.
+- A comma delimiter requires decimal points. Otherwise each file can use
+  a point or comma consistently across the selected columns. Mixed marks
+  are rejected even after the preview. Signs, varying precision and
+  scientific notation are supported. An integer-only file defaults to a point.
+- Values with three decimal places are ordinary measurements when the
+  file supports that reading. For example, `6.00000 43.987 -153.123`
+  uses points. Repeated fractional values or consistent marks in multiple
+  columns also support a decimal reading. FRD and ZMA accept conventional
+  decimal points. The importer never strips punctuation to scale a value.
+- Export without thousands separators. An isolated `1,000` with integer
+  companions or a single column of `1,000`, `2,000` can still be ambiguous.
+  If these mean one and two, choose **Advanced settings → Decimal → Comma**.
+  If they mean one thousand and two thousand, export as `1000` and `2000`.
+  Use **Point** for a confirmed decimal point. Explicit choices take
+  priority and every value must match. Some grouped series are
+  indistinguishable from decimal data.
   For headerless comma or space data such as `20,100,0` or `1 000 85`,
   confirm the delimiter when the first two fields resemble a grouped
   frequency. A column choice alone does not confirm the delimiter. Some grouped
@@ -552,8 +571,8 @@ spaces. For example, `Tweeter_01_Horizontal_120.frd` gives 120°,
 `HT_+005.frd` gives 5° and `HT_-30.frd` gives −30°. Earlier digits have no
 effect. `HT15.frd`, `HT_15_extra.frd`, `HT_final.frd` and `HT_2.5.frd`
 remain unresolved. Integers without an exact finite float64 representation
-also require review. The batch API assigns no fallback. The single-file review supplies the
-editable default described above.
+also require review. The batch API assigns no fallback. The desktop applies
+the single-file default described above.
 
 `inferred_angle_deg` keeps the filename candidate. `explicit_angle_deg`
 takes precedence, including an explicit zero. `angle_deg` is the effective

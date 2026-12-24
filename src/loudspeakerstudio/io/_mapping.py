@@ -217,7 +217,7 @@ def check_comment(
         raise MeasurementImportError(
             "format",
             filename,
-            "Check measurement_type against the declared quantity.",
+            "Check whether the file contains SPL or impedance.",
             row.line,
             token=text,
         )
@@ -253,7 +253,7 @@ def resolve_type(
         raise MeasurementImportError(
             "format",
             filename,
-            "Specify measurement_type and confirm the physical units",
+            "Choose the measurement type and confirm its units",
         )
     if kind is MeasurementType.IMPEDANCE and (
         settings.plane is not None or settings.angle_deg is not None
@@ -288,7 +288,10 @@ def resolve_columns(
     if mapping is None:
         if count > 3 or (not conventional and header is None):
             raise MeasurementImportError(
-                "format", filename, "Specify columns with a ColumnMapping", row.line
+                "format",
+                filename,
+                "Choose Manual under Columns in Advanced settings.",
+                row.line,
             )
         mapping = ColumnMapping(0, 1, 2 if count == 3 else None)
     for index in mapping.indices:
@@ -333,7 +336,7 @@ def resolve_columns(
             "format",
             filename,
             f"Cannot confirm {role} label or units. "
-            "Check measurement_type, columns and canonical units.",
+            "Check the selected columns and units (Hz, dB SPL or ohms, degrees).",
             header.line,
             index + 1,
             field,

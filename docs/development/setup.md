@@ -30,7 +30,7 @@ python -m pip install "pip>=25.1"
 python -m pip install --only-binary=:all: --group dev
 python -m pip install --editable .
 python -m pip check
-python -m pytest
+QT_QPA_PLATFORM=offscreen python -m pytest
 ```
 
 [Dependency groups](https://pip.pypa.io/en/stable/user_guide/#dependency-groups)
@@ -63,6 +63,33 @@ the repository with the Microsoft Python extension enabled. Press
 `Cmd+Shift+P`, run `Python: Select Interpreter` and choose
 `.venv/bin/python`. Open a new terminal and run
 `python -c "import sys; print(sys.executable)"` to confirm the path.
+
+## UI test strategy
+
+Use Qt Offscreen by default for automated interaction, dialog lifecycles,
+data transfers, updates, undo, persistence, geometry and rendering checks.
+For example, run a focused selection inside the active environment.
+
+```sh
+QT_QPA_PLATFORM=offscreen python -m pytest tests/test_measurement_workspace.py
+```
+
+On Windows set `$env:QT_QPA_PLATFORM = "offscreen"` in the test shell
+before starting pytest. Keep this setting local to the test process or
+shell. Use temporary projects, preferences and databases.
+
+Identify the specific risk before running any visible native test.
+Examples include OS window ownership, native pickers, platform scaling
+or a packaged launcher. Choose the smallest representative case on the
+affected platform and automate remaining cases offscreen. For the Alpha 9
+measurement import this means one Windows 11 check of the reported batch.
+Check dialog construction and show events, plotted values and history
+directly. Keep private inputs and evidence outside version control.
+
+Record scope and limitations separately for automated tests, native
+checks and owner acceptance. Only capture recordings, GIFs, videos or
+review galleries on explicit request. Preserve numerical regressions,
+functional coverage and required release checks.
 
 ## Launch the development application
 

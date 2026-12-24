@@ -35,14 +35,45 @@ _GROUP = re.compile(r"[1-9][0-9]{0,2}[.,][0-9]{3}")
 _SAMPLE_SIZE = 5
 
 
-def _number(
-    filename: str,
-    row: SourceRow,
-    index: int,
-    decimal: DecimalSeparator | None,
-    *,
-    detect_grouping: bool,
-) -> tuple[float, DecimalSeparator | None]:
+class _Decimals:
+    """Collect evidence across mapped fields without buffering additional rows."""
+
+    def __init__(self, explicit: DecimalSeparator | None, conventional: bool) -> None:
+        self.separator = explicit
+        self.conventional = conventional
+        self.settled = explicit is not None
+        self.first: tuple[int, int, str] | None = None
+
+    def observe(self, token: str, line: int, column: int) -> None:
+        if (self.conventional and self.separator == ".") or not _GROUP.fullmatch(
+            token.lstrip("+-")
+        ):
+            self.settled = True
+        elif self.first is None:
+            self.first = line, column, token
+        elif column != self.first[1] or (
+            line != self.first[0]
+            and not (token.endswith("000") and self.first[2].endswith("000"))
+        ):
+            # Repeated fractional precision is normal in measurement series.
+            # A lone column of 1,000 / 2,000 with integer companions is ambiguous.
+            self.settled = True
+
+    def check(self, filename: str) -> None:
+        if self.first and not self.settled:
+            line, column, token = self.first
+            raise MeasurementImportError(
+                "number",
+                filename,
+                "Unable to determine the decimal separator. Select Point or Comma "
+                "in Advanced settings, or remove thousands grouping.",
+                line,
+                column,
+                token,
+            )
+
+
+def _number(filename: str, row: SourceRow, index: int, decimals: _Decimals) -> float:
     token = row.fields[index]
 
     def invalid(message: str) -> MeasurementImportError:
@@ -58,28 +89,28 @@ def _number(
     mantissa = match["mantissa"]
     if "." in mantissa or "," in mantissa:
         separator: DecimalSeparator = "," if "," in mantissa else "."
-        if decimal is not None and decimal != separator:
-            raise invalid("Conflicting decimal separator. Check decimal_separator.")
-        if detect_grouping and _GROUP.fullmatch(token.lstrip("+-")):
+        if decimals.separator is not None and decimals.separator != separator:
             raise invalid(
-                "Possible grouping. Specify decimal_separator or remove grouping."
+                "Unexpected decimal mark. Check Decimal in Advanced settings. "
+                "Use one format throughout the file."
             )
-        decimal = separator
+        decimals.separator = separator
+        if not decimals.settled:
+            decimals.observe(token, row.line, index + 1)
     # Only a validated field can reach this substitution, never a row or header.
     literal = token.replace(",", ".", 1)
-    nonzero = any(digit in "123456789" for digit in mantissa)
     value = float(literal)
     if not math.isfinite(value):
-        raise invalid("Value overflows float64")
-    if value == 0 and nonzero:
-        raise invalid("Nonzero value underflows to zero in float64")
+        raise invalid("Value is too large to represent")
+    if value == 0 and any(digit in "123456789" for digit in mantissa):
+        raise invalid("Nonzero value is too small to represent")
     if (
         abs(value) >= 2**53
         and token.lstrip("+-").isdigit()
         and Decimal(token) != int(value)
     ):
-        raise invalid("Integer loses precision in float64")
-    return value, decimal
+        raise invalid("Integer cannot be represented exactly")
+    return value
 
 
 def _parse(
@@ -94,8 +125,9 @@ def _parse(
     sample = tuple(islice(rows, _SAMPLE_SIZE))
     count = len(header.fields if header else sample[0].fields)
     resolved = replace(settings, delimiter=delimiter, header=header is not None)
-    decimal: DecimalSeparator | None = (
-        "." if delimiter == "," else settings.decimal_separator
+    decimals = _Decimals(
+        "." if delimiter == "," else settings.decimal_separator,
+        Path(filename).suffix.lower() in (".frd", ".zma"),
     )
     diagnostic = None
     values: tuple[array[float], ...] = ()
@@ -113,7 +145,6 @@ def _parse(
         resolved = replace(resolved, columns=mapping)
         indices = mapping.indices
         values = tuple(array("d") for _ in indices)
-        conventional = Path(filename).suffix.lower() in (".frd", ".zma")
         for row in chain(sample, () if preview else rows):
             if len(row.fields) != count:
                 raise MeasurementImportError(
@@ -136,26 +167,24 @@ def _parse(
                 raise MeasurementImportError(
                     "format",
                     filename,
-                    "Possible grouped frequency. Confirm delimiter or remove grouping.",
+                    "Possible grouped frequency. Confirm Delimiter in "
+                    "Advanced settings or remove grouping.",
                     row.line,
                     1,
                     joiner.join(row.fields[:2]),
                 )
             for index, data in zip(indices, values, strict=True):
-                value, decimal = _number(
-                    filename,
-                    row,
-                    index,
-                    decimal,
-                    detect_grouping=settings.decimal_separator is None
-                    and (not conventional or "," in row.fields[index]),
-                )
-                data.append(value)
+                data.append(_number(filename, row, index, decimals))
+        # A full preview window may be followed by decisive evidence. Only
+        # report ambiguity once we know there are no more data rows.
+        if not preview or len(sample) < _SAMPLE_SIZE:
+            decimals.check(filename)
     except MeasurementImportError as error:
         if not preview:
             raise
         diagnostic = error.diagnostic
     # A sample of integers does not settle the decimal convention of later rows.
+    decimal = decimals.separator if decimals.settled else None
     resolved = replace(
         resolved, decimal_separator=decimal if preview else decimal or "."
     )

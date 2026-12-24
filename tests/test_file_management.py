@@ -317,6 +317,9 @@ def test_import_height(
     d = MeasurementDialog(window, theme, plan, s, lambda: True)
     d.show()
     QApplication.processEvents()
+    assert d.advanced.isVisible()
+    d.toggle.click()
+    QApplication.processEvents()
     compact = d.height()
     assert (d.table.verticalScrollBar().maximum() > 0) == (count > 8)
     if count <= 3:

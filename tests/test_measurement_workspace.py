@@ -216,7 +216,7 @@ def _drag(urls: list[QUrl]) -> tuple[QMimeData, QDragEnterEvent, QDropEvent]:
 
 
 @pytest.mark.parametrize("tab,folder", [(0, True), (1, False), (2, False)])
-def test_local_drop_needs_review(
+def test_local_drop_imports_once(
     window: MainWindow, tmp_path: Path, tab: int, folder: bool
 ) -> None:
     before = _start(window)
@@ -228,11 +228,9 @@ def test_local_drop_needs_review(
     QApplication.sendEvent(page, enter)
     assert enter.isAccepted() and data.hasUrls()
     QApplication.sendEvent(page, drop)
-    assert drop.isAccepted() and window.session.project is before
-    d = _dialog(window)
-    assert d.plan.group is page.group
-    QTest.keyClick(d, Qt.Key.Key_Escape)
-    d.accept()
+    assert drop.isAccepted() and window.session.project is not before
+    assert page.table.rowCount() == 1 and not window.findChildren(MeasurementDialog)
+    window.session.undo()
     assert not window.session.modified and window.session.project is before
 
 
@@ -284,7 +282,8 @@ def test_advanced_settings_are_deliberate(window: MainWindow, tmp_path: Path) ->
     page = window.drivers.measurements.pages[0]
     page.dropped.emit([first, second])
     d = _dialog(window)
-    d.toggle.click()
+    assert d.toggle.isChecked() and d.table.currentRow() == 1
+    d.table.setCurrentCell(0, 1)
     panel = d.advanced
     assert "auto" in panel.sample.toPlainText()
     QTest.keyClicks(panel.inputs["distance"], "1.2")
@@ -321,7 +320,7 @@ def test_advanced_settings_are_deliberate(window: MainWindow, tmp_path: Path) ->
     assert not window.session.modified and d.isVisible() and not d.submit.isEnabled()
     assert "a_0.frd:6:1" in d.info.toPlainText()
     assert not _cell(d.table, 0, 1).icon().isNull()
-    d.toggle.click()
+    assert d.toggle.isChecked()
     combo = panel.selectors["delimiter"]
     combo.setCurrentIndex(combo.findData("whitespace"))
     assert d.submit.isEnabled()
@@ -455,8 +454,10 @@ def test_stale_preview_cannot_commit(
 ) -> None:
     _start(window)
     area = window.drivers.measurements
-    area.pages[0].dropped.emit([_data(tmp_path, "a_1.frd")])
+    area.pages[0].dropped.emit([_data(tmp_path, "a_1.txt", b"Hz SPL\n1.000 84")])
     d = _dialog(window)
+    d.advanced.selectors["decimal_separator"].setCurrentIndex(1)
+    assert d.submit.isEnabled()
     if change in ("driver", "reselect"):
         window.drivers.list.setCurrentRow(1)
         if change == "reselect":
@@ -539,7 +540,7 @@ def test_review_title_and_controls(
     area = window.drivers.measurements
     area.tabs.setCurrentIndex(tab)
     area.pages[tab].dropped.emit(
-        [_data(tmp_path, "sample.zma" if tab == 2 else "sample_0.frd")]
+        [_data(tmp_path, "sample.zma" if tab == 2 else "sample_0.frd", b"20 invalid")]
     )
     d = _dialog(window)
     assert d.windowTitle() == f"Import {description} – Twin"
@@ -775,7 +776,8 @@ def test_import_issues_on_unselected_rows(window: MainWindow, tmp_path: Path) ->
         assert label is not None
         labels.append(label.text())
     assert labels == ["Use", "Source file", "Angle (°)", "Angle from", "Replace"]
-    assert table.currentRow() == 0 and not dialog.submit.isEnabled()
+    assert table.currentRow() == 1 and not dialog.submit.isEnabled()
+    table.setCurrentCell(0, 1)
     assert _cell(table, 0, 1).icon().isNull()
     assert "Preview only" in dialog.info.toPlainText()
     for row in (1, 2):
@@ -800,12 +802,149 @@ def test_single_angle_source(
     window: MainWindow, tmp_path: Path, filename: str, angle: int, label: str
 ) -> None:
     _start(window)
-    window.drivers.measurements.pages[0].dropped.emit([_data(tmp_path, filename)])
+    page = window.drivers.measurements.pages[0]
+    path = _data(tmp_path, filename)
+    page.dropped.emit([path])
+    (original,) = window.session.project.drivers[0].definition.acoustic_measurements
+    assert original.angle_deg == angle and not window.findChildren(MeasurementDialog)
+    page.dropped.emit([path])
     d = _dialog(window)
-    assert d.submit.isEnabled() and d.plan.rows[0].angle == angle
+    assert not d.submit.isEnabled() and d.plan.rows[0].angle == angle
     assert _cell(d.table, 0, 3).text() == label
     _cell(d.table, 0, 2).setText("45")
     assert _cell(d.table, 0, 3).text() == "Edited"
     d.submit.click()
-    (m,) = window.session.project.drivers[0].definition.acoustic_measurements
-    assert m.angle_deg == 45
+    kept, m = window.session.project.drivers[0].definition.acoustic_measurements
+    assert kept is original and m.angle_deg == 45
+
+
+@pytest.mark.parametrize("tab", [0, 1])
+def test_direct_selection_is_atomic_and_persistent(
+    window: MainWindow, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, tab: int
+) -> None:
+    window.session.add_driver()
+    window.drivers_button.click()
+    before = window.session.project
+    area = window.drivers.measurements
+    area.tabs.setCurrentIndex(tab)
+    files = [
+        _data(
+            tmp_path,
+            f"s_{a}.txt",
+            b"Freq[Hz] dBSPL Phase[Deg]\n6.0000 41.923 -133.012\n7.5 42.013 +125.654",
+        )
+        for a in range(0, 91, 15)
+    ]
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileNames", lambda *args: ([str(p) for p in files], "")
+    )
+    changes: list[int] = []
+    area.changed.connect(lambda: changes.append(area.pages[tab].table.rowCount()))
+    area.pages[tab].buttons["files"].click()
+    assert changes == [7] and not window.findChildren(MeasurementDialog)
+    assert len(list(area.response.samples())) == 7
+    s = window.session
+    s.undo()
+    assert s.project is before
+    s.redo()
+    path = tmp_path / "import.lss"
+    s.save(path)
+    assert s.open_project(path)
+    records = s.project.drivers[0].definition.acoustic_measurements
+    assert [m.angle_deg for m in records] == list(range(0, 91, 15))
+    for m in records:
+        assert m.plane is [H, V][tab] and m.phase_deg is not None
+        assert m.spl_db.tolist() == [41.923, 42.013]
+        assert m.phase_deg.tolist() == [-133.012, 125.654]
+
+
+def test_late_problem_keeps_whole_selection_and_original_bytes(
+    window: MainWindow, tmp_path: Path
+) -> None:
+    before = _start(window)
+    good = _data(tmp_path, "ok_0.frd")
+    late = _data(
+        tmp_path, "late_25.csv", b"Hz;SPL\n1;80\n2;81\n3;82\n4;83\n5;84\n6;100.000"
+    )
+    page = window.drivers.measurements.pages[0]
+    page.dropped.emit([good, late])
+    d = _dialog(window)
+    assert window.session.project is before and not d.submit.isEnabled()
+    assert len(d.plan.rows) == 2 and not d.plan.rows[0].issues
+    assert d.table.currentRow() == 1 and d.advanced.isVisible()
+    text = d.info.toPlainText()
+    assert "late_25.csv:7:2" in text and "Point or Comma" in text
+    assert "decimal_separator" not in text
+    good.write_bytes(b"changed")
+    d.advanced.scope.setCurrentIndex(1)
+    decimal = d.advanced.selectors["decimal_separator"]
+    decimal.setCurrentIndex(decimal.findData("."))
+    assert d.submit.isEnabled()
+    d.submit.click()
+    a, b = window.session.project.drivers[0].definition.acoustic_measurements
+    assert a.spl_db[0] == 85 and b.spl_db[-1] == 100
+    window.session.undo()
+    assert window.session.project is before
+
+
+def test_cancel_review_leaves_driver_unchanged(
+    window: MainWindow, tmp_path: Path
+) -> None:
+    before = _start(window)
+    page = window.drivers.measurements.pages[0]
+    page.dropped.emit([_data(tmp_path, "a_0.frd"), _data(tmp_path, "b_0.frd")])
+    d = _dialog(window)
+    _cell(d.table, 1, 2).setText("45")
+    assert d.submit.isEnabled()
+    QTest.keyClick(d, Qt.Key.Key_Escape)
+    d.accept()
+    assert window.session.project is before and not window.session.modified
+
+
+@pytest.mark.parametrize("action", ["cancel", "stale", "success"])
+def test_large_import_delayed_progress(
+    window: MainWindow, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, action: str
+) -> None:
+    from threading import Event
+
+    from PySide6.QtCore import QTimer
+    from PySide6.QtWidgets import QProgressDialog
+
+    from loudspeakerstudio.application.measurement_import import ImportPlan
+
+    before = _start(window)
+    area = window.drivers.measurements
+    path = _data(
+        tmp_path, "large_0.frd", b"# " + b" " * (256 * 1024) + b"\n10 85\n20 86"
+    )
+    finished = Event()
+    original = ImportPlan.validate
+
+    def validate(plan: ImportPlan) -> DriverDefinition:
+        definition = original(plan)
+        assert finished.wait(5)
+        return definition
+
+    def on_progress() -> None:
+        progress = QApplication.activeModalWidget()
+        if not isinstance(progress, QProgressDialog):
+            return
+        timer.stop()
+        if action == "cancel":
+            progress.close()
+        if action == "stale":
+            area.tabs.setCurrentIndex(1)
+        finished.set()
+
+    timer = QTimer()
+    timer.timeout.connect(on_progress)
+    monkeypatch.setattr(ImportPlan, "validate", validate)
+    timer.start(30)
+    try:
+        area.pages[0].dropped.emit([path])
+    finally:
+        timer.stop()
+    assert finished.is_set() and window.isEnabled()
+    assert not window.findChildren(MeasurementDialog)
+    assert (window.session.project is before) == (action != "success")
+    assert not any(d.isVisible() for d in window.findChildren(QProgressDialog))

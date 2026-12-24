@@ -16,8 +16,6 @@ from test_wiring import routed_network
 
 from loudspeakerstudio import models as m
 from loudspeakerstudio.application import simulation
-from loudspeakerstudio.application.measurement_import import ImportPlan
-from loudspeakerstudio.application.measurement_target import Group
 from loudspeakerstudio.models.specifications import MeasurementDetails, Setup, Source
 from loudspeakerstudio.persistence.library import Library
 from loudspeakerstudio.simulation import solve_network
@@ -204,10 +202,8 @@ def test_local_measurement_session(qtbot: QtBot, tmp_path: Path) -> None:
     assert target
     file = tmp_path / "test_0.frd"
     file.write_bytes(SAMPLE)
-    plan = ImportPlan(target, Group.HORIZONTAL, [file])
-    plan.set_angle(0, "0")
-    c.measurements.session.import_measurements(plan)
-    c.measurements._refresh(target)
+    c.measurements.pages[0].dropped.emit([file])
+    assert len(list(c.measurements.response.samples())) == 1
     assert c.dirty and c.save()
     (entry,) = db.entries()
     d = db.load(entry)

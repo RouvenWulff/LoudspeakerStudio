@@ -222,8 +222,10 @@ signed angles, variable digit counts, irregular spacing and incomplete sets.
 | `Tweeter_05.frd` | 5° |
 | `ScanSpeak_D3004_120.frd` | 120° |
 
-Sort detected angles numerically. Preview the import and let users correct
-angles or assign missing ones manually. Report duplicate measurements within
+Sort detected angles numerically. Import complete, unambiguous selections
+directly after full validation. A single file without a recognized angle
+defaults to zero degrees. When a decision is needed, show the entire
+selection and allow corrections before importing. Report duplicates within
 the same driver and plane, including conflicts with existing measurements.
 Never silently overwrite data.
 

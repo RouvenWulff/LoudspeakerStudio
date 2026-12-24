@@ -149,6 +149,16 @@ Use pytest for automated testing.
 - Keep reports concise and distinguish new checks, reused results,
   findings and remaining limitations.
 
+Use Qt Offscreen for routine automated UI workflows. Run visible native
+tests only when a specific risk requires the real operating system or
+display, such as native file pickers, focus, window ownership, packaging
+or platform rendering. State the reason, minimize visible interactions
+and use isolated settings and data. Avoid repeating equivalent offscreen
+cases on screen. Preserve required release gates, scientific validation
+and functional regression coverage. Create screen recordings, GIFs or
+videos only on explicit request for the current task. See the
+[UI test strategy](docs/development/setup.md#ui-test-strategy).
+
 The maintainer performs visual acceptance in the native application.
 Record the reported scope and platform separately from automated results.
 Continue functional, scientific and UI regression tests, relevant HiDPI

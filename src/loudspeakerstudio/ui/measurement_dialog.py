@@ -1,6 +1,7 @@
 """Review one captured selection and its explicit replacement decisions."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from html import escape
 
 from PySide6.QtCore import QSignalBlocker, Qt
@@ -25,6 +26,7 @@ from PySide6.QtWidgets import (
 from loudspeakerstudio.application.measurement_import import ImportPlan, ReviewRow
 from loudspeakerstudio.application.measurement_target import Group
 from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.models import DriverDefinition
 
 from .appearance import Theme, header_height, symbol, title_font
 from .measurement_settings import ImportSettingsPanel
@@ -32,10 +34,59 @@ from .measurement_settings import ImportSettingsPanel
 _USE, _FILE, _ANGLE, _SOURCE, _REPLACE = range(5)
 
 
-def _problem(row: ReviewRow) -> str:
-    return "\n".join(
-        f"{d.code.replace('_', ' ').capitalize()} · {d}" for d in row.issues
+def import_checked(
+    parent: QWidget,
+    plan: ImportPlan,
+    session: ProjectSession,
+    active: Callable[[], bool],
+) -> bool:
+    """Share validation and progress between direct and reviewed imports."""
+    size = sum(
+        len(row.preview.source.content)
+        for row in plan.rows
+        if row.included and row.preview
     )
+    if size < 256 * 1024:
+        session.import_measurements(plan)
+        return True
+
+    from .library_exchange import Cancelled, run
+
+    def validate(work: Callable[[], DriverDefinition]) -> DriverDefinition:
+        reviewed = plan.rows
+        result = run(
+            parent,
+            lambda _: work(),
+            title="Import Measurements",
+            label="Checking measurements",
+            discard_on_cancel=True,
+        )
+        if not active() or reviewed is not plan.rows:
+            raise ValueError("The target changed. Select the files again.")
+        return result
+
+    try:
+        session.import_measurements(plan, run_validation=validate)
+    except Cancelled:
+        return False
+    return True
+
+
+def _problem(row: ReviewRow) -> str:
+    messages = []
+    for issue in row.issues:
+        message = issue.message
+        for key, label in (
+            ("frequency_hz", "Frequency"),
+            ("magnitude_ohm", "Impedance"),
+            ("spl_db", "SPL"),
+            ("phase_deg", "Phase"),
+            ("angle_deg", "Angle"),
+            ("distance_m", "Distance"),
+        ):
+            message = message.replace(key, label)
+        messages.append(str(replace(issue, message=message)))
+    return "\n".join(messages)
 
 
 class MeasurementDialog(QDialog):
@@ -193,6 +244,20 @@ class MeasurementDialog(QDialog):
         self.refresh()
         self.ensurePolished()
         self._expand(False)
+        self._show_problem()
+
+    def _show_problem(self) -> None:
+        for row in self.plan.rows:
+            if any(
+                issue.code in {"columns", "encoding", "format", "structure", "number"}
+                for issue in row.issues
+            ):
+                self.table.setCurrentCell(row.index, _FILE)
+                self.toggle.setChecked(True)
+                return
+        failed = next((r for r in self.plan.rows if r.issues), None)
+        if failed:
+            self.table.setCurrentCell(failed.index, _FILE)
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
@@ -396,13 +461,18 @@ class MeasurementDialog(QDialog):
         if not self.plan.ready:
             return
         try:
-            self.session.import_measurements(self.plan)
+            if not import_checked(
+                self,
+                self.plan,
+                self.session,
+                lambda: self.isVisible() and self.active(),
+            ):
+                self.refresh()
+                return
         except ValueError as exc:
             self.refresh()
-            failed = next((r for r in self.plan.rows if r.issues), None)
-            if failed:
-                self.table.setCurrentCell(failed.index, _FILE)
-            else:
+            self._show_problem()
+            if self.plan.ready:
                 self.submit.setEnabled(False)
             self.info.appendPlainText(str(exc))
             return

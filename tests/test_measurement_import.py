@@ -5,6 +5,7 @@ import subprocess
 import sys
 from dataclasses import FrozenInstanceError, replace
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 import pytest
@@ -229,9 +230,9 @@ def test_generic_headerless_needs_explicit_roles() -> None:
     assert preview.column_count == 3 and len(preview.rows) == 2
     assert preview.candidate_columns == ColumnMapping(0, 1, 2)
     assert preview.settings.columns is None
-    assert "measurement_type" in failure(data).message
+    assert "measurement type" in failure(data).message
     options = ImportSettings(measurement_type=IMPEDANCE)
-    assert "ColumnMapping" in failure(data, options).message
+    assert "Columns in Advanced settings" in failure(data, options).message
     result = import_measurement(data, replace(options, columns=ColumnMapping(0, 2)))
     assert isinstance(result.measurement, ImpedanceMeasurement)
     assert_array_equal(result.measurement.magnitude_ohm, [9.0, 8.0])
@@ -516,7 +517,7 @@ def test_preview_does_not_force_decimal_for_integers() -> None:
 
 
 def test_reject_generic_grouping_until_confirmed() -> None:
-    data = source("Hz;Ohm\n1.000;5.25", "x.txt")
+    data = source("Hz;Ohm\n1.000;5", "x.txt")
     assert "grouping" in failure(data).message
     m = import_measurement(data, ImportSettings(decimal_separator=".")).measurement
     assert_array_equal(m.frequency_hz, [1.0])
@@ -564,6 +565,7 @@ def test_confirm_conventional_integer_spl() -> None:
 _MANUAL = ImportSettings(ACOUSTIC, ColumnMapping(0, 1), header=True)
 _LATE = "11 83 0\n12 84 1\n13 85 2\n14 86 3\n15 87 4\n"
 _DECIMALS = "Hz;SPL\n11;80.1\n12;81.2\n13;82.3\n14;83.4\n15;84.5\n"
+_INTEGERS = "Hz;SPL\n11;80\n12;81\n13;82\n14;83\n15;84\n"
 
 
 @pytest.mark.parametrize(
@@ -650,8 +652,8 @@ def test_adversarial_review(
     ("text", "filename", "line", "code"),
     [
         (_LATE + "16 100 1", "late.frd", 6, "format"),
-        (_DECIMALS + "1.000;85.6", "late.csv", 7, "number"),
-        (_DECIMALS + "100.000;85.6", "review.csv", 7, "number"),
+        (_DECIMALS + "1.000;85.6", "late.csv", 7, "domain"),
+        (_INTEGERS + "100.000;85", "review.csv", 7, "number"),
         ("1 83 0\n2 84 1\n3 85 2\n4 86 3\n5 87 4\n6 000 85", "review.frd", 6, "format"),
     ],
 )
@@ -814,7 +816,7 @@ def test_confirm_only_decimal_and_revalidate_domain() -> None:
     assert detected.explicit == options
     assert detected.inferred == {"columns", "header", "decimal_separator", "delimiter"}
     assert preview_measurement(data, detected).settings == detected
-    assert failure(data, replace(detected.explicit, delimiter=";")) == failure(data)
+    assert import_measurement(data, detected).measurement.frequency_hz[-1] == 100
     assert failure(data, replace(detected, decimal_separator=",")).line == 2
     confirmed = replace(detected.explicit, decimal_separator=".")
     result = import_measurement(preview.source, confirmed)
@@ -982,3 +984,73 @@ def test_zma_conflicting_or_ambiguous_metadata(heading: str) -> None:
 def test_zma_pair_preserves_validation(body: str) -> None:
     heading = "* Data: Impedance (ohms), Phase (degrees)\n"
     failure(source(heading + body, "test.zma"))
+
+
+@pytest.mark.parametrize(
+    "delimiter, decimal, suffix",
+    [
+        (" ", ".", "txt"),
+        ("\t", ",", "txt"),
+        (" ", ",", "txt"),
+        (";", ",", "csv"),
+        (",", ".", "csv"),
+        ("\t", ".", "frd"),
+    ],
+)
+def test_file_wide_decimal_scale(delimiter: str, decimal: str, suffix: str) -> None:
+    rows = [
+        "Freq[Hz] dBSPL Phase[Deg]",
+        "6.00000 +43.987 -153.123",
+        "6.5 4.3987e+1 -15.3123",
+        "100.000 .043987 +1.53123",
+    ]
+    text = "\n".join(row.replace(".", decimal).replace(" ", delimiter) for row in rows)
+    data = source(text, "fixture." + suffix)
+    result = import_measurement(data)
+    assert result.settings.decimal_separator == decimal
+    m = result.measurement
+    assert isinstance(m, AcousticMeasurement)
+    assert_array_equal(m.frequency_hz, [6, 6.5, 100])
+    assert_array_equal(m.spl_db, [43.987, 43.987, 0.043987])
+    assert_array_equal(m.phase_deg, [-153.123, -15.3123, 1.53123])
+    other: Literal[".", ","] = "." if decimal == "," else ","
+    assert failure(data, ImportSettings(decimal_separator=other)).code == (
+        "format" if delimiter == "," else "number"
+    )
+
+
+@pytest.mark.parametrize("mark", [".", ","])
+def test_only_three_places_and_late_evidence(mark: str) -> None:
+    data = source("Hz;Ohm\n25;7.123\n26;8.456".replace(".", mark), "z.txt")
+    m = import_measurement(data).measurement
+    assert isinstance(m, ImpedanceMeasurement)
+    assert_array_equal(m.magnitude_ohm, [7.123, 8.456])
+    prefix = "Hz;SPL\n1;100.000\n2;80\n3;81\n4;82\n5;83".replace(".", mark)
+    data = source(prefix + "\n6;8" + mark + "51e1", "later.csv")
+    sample = preview_measurement(data)
+    assert not sample.diagnostic
+    result = import_measurement(data, sample.settings).measurement
+    assert isinstance(result, AcousticMeasurement)
+    assert_array_equal(result.spl_db, [100, 80, 81, 82, 83, 85.1])
+    assert failure(source(prefix, "ambiguous.csv")).line == 2
+
+
+@pytest.mark.parametrize(
+    "bad", ["1,000,000", "1.000.000", "1.000,25", "1,000.25", "1,25"]
+)
+def test_never_strip_grouping_or_mix_marks(bad: str) -> None:
+    data = source(_DECIMALS + f"16;{bad}", "mixed.txt")
+    issue = failure(data)
+    assert (issue.code, issue.line, issue.column, issue.token) == ("number", 7, 2, bad)
+    assert failure(data, ImportSettings(decimal_separator=".")).line == 7
+
+
+def test_apparent_thousands_need_a_decision() -> None:
+    data = source("Hz;Ohm\n1,000;7\n2,000;8", "units.txt")
+    assert failure(data).line == 2
+    assert_array_equal(
+        import_measurement(
+            data, ImportSettings(decimal_separator=",")
+        ).measurement.frequency_hz,
+        [1, 2],
+    )
