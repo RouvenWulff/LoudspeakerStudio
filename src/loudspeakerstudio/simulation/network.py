@@ -15,6 +15,7 @@ from ._mna import Complex, NumericalFailure, Real, solve_batch
 from .frequency import MAX_GRID_POINTS, evaluation_frequencies
 from .impedance import (
     SimulationDiagnostic,
+    _MissingDCR,
     _phasors,
     _ReactanceError,
     component_impedance,
@@ -226,6 +227,8 @@ def _impedances(
             assert not isinstance(part, ACVoltageSource)
             try:
                 z[:, k] = component_impedance(part, grid, diagnostics=diagnostics)
+            except _MissingDCR as exc:
+                raise NetworkError("missing_dcr", components=ids) from exc
             except _ReactanceError as exc:
                 raise NetworkError(
                     "reactance_range",

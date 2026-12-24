@@ -22,7 +22,13 @@ from PySide6.QtWidgets import (
 from loudspeakerstudio.application.component_fields import FIELDS, PASSIVES
 from loudspeakerstudio.application.contacts import degrees, locally_open
 from loudspeakerstudio.application.route_contacts import Grid
-from loudspeakerstudio.models import ACVoltageSource, Circuit, Component, Project
+from loudspeakerstudio.models import (
+    ACVoltageSource,
+    Circuit,
+    Component,
+    Inductor,
+    Project,
+)
 from loudspeakerstudio.models.schematic import Anchors, Layout, Point, Target
 
 from .appearance import DARK, Theme
@@ -225,11 +231,20 @@ class SchematicCanvas(QWidget):
         for old, part in edits:
             item = self.symbols[part.component_id]
             selected |= item.isSelected()
-            # Loss and tolerance edits affect the property panel alone.
             nominal = FIELDS[type(part)][0].key
-            if getattr(old, nominal) != getattr(part, nominal):
+            changed = getattr(old, nominal) != getattr(part, nominal)
+            if changed:
                 item.update_value(part, project)
-                self._extend_scene(item.captions[-1][0].sceneBoundingRect())
+            if (
+                isinstance(old, Inductor)
+                and isinstance(part, Inductor)
+                and (old.dcr_ohm != part.dcr_ohm or old.coil != part.coil)
+            ):
+                item.update_coil(part)
+                changed = True
+            if changed:
+                for caption, _ in item.captions:
+                    self._extend_scene(caption.sceneBoundingRect())
         if selected:
             self._selection_summary()
 

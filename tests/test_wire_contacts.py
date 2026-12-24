@@ -53,7 +53,7 @@ def test_parallel_bus(tmp_path: Path) -> None:
     loads = {pins[-1].owner: ResolvedImpedance(hz, [8.0] * len(hz))}
     result = electrical_response(solve_network(circuit, hz, loads))
     jw = 2j * np.pi * hz
-    expected = 1 / (1 / (jw * 0.001) + jw * 0.00001 + 1 + 1 / 8)
+    expected = 1 / (1 / (0.48 + jw * 0.001) + jw * 0.00001 + 1 + 1 / 8)
     assert_allclose(result.input_impedance_ohm, expected, rtol=1e-12, atol=1e-14)
     after = s.project
     s.undo()

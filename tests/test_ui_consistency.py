@@ -77,19 +77,25 @@ def test_annotation_preview_and_rotation(
             for child in item.childItems()
             if isinstance(child, QGraphicsSimpleTextItem)
         ]
-        name, label = captions
+        assert len(captions) == (3 if tool is Tool.L else 2)
+        if tool is Tool.L:
+            assert captions[2].text().replace(",", ".") == "0.48 Ω"
+        name, label = captions[:2]
         assert name.text() == tool.name + "1" and label.text() == value
         assert name.font().bold() and not label.font().bold()
         assert label.brush().color() == QColor(theme.muted)
         assert all(c.sceneTransform().isTranslating() for c in captions)
-        upper, lower = (c.sceneBoundingRect() for c in captions)
+        rectangles = [c.sceneBoundingRect() for c in captions]
+        upper, lower = rectangles[:2]
+        if tool is Tool.L:
+            assert lower.bottom() == pytest.approx(rectangles[2].top())
         assert upper.bottom() == pytest.approx(lower.top())
         body = item.sceneBoundingRect().adjusted(-4, -4, 4, 4)
         if angle:
             assert upper.left() == lower.left() > body.right()
         else:
-            assert lower.bottom() < body.top()
-            for rect in (upper, lower):
+            assert rectangles[-1].bottom() < body.top()
+            for rect in rectangles:
                 assert rect.center().x() == pytest.approx(body.center().x())
 
 

@@ -14,7 +14,14 @@ from loudspeakerstudio.application.spatial import SpatialSettings
 from loudspeakerstudio.models import Capacitor, Inductor, Project, Resistor
 from loudspeakerstudio.simulation.spatial import Direction as Polar
 
-_VALUES = {"resistance_ohm", "capacitance_f", "inductance_h", "esr_ohm", "dcr_ohm"}
+_VALUES = {
+    "coil",
+    "resistance_ohm",
+    "capacitance_f",
+    "inductance_h",
+    "esr_ohm",
+    "dcr_ohm",
+}
 
 
 def complete(result: Results) -> bool:

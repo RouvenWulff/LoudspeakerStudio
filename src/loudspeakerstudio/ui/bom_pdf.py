@@ -28,6 +28,10 @@ def print_table(bill: Bill, hidden: frozenset[str], decimal: str) -> list[list[s
     for line in bill.lines:
         spec = line.spec
         names, kind = line.description(show_names)
+        if spec.coil_type:
+            kind += " · " + spec.coil_type
+        if spec.wire_um:
+            kind += " · " + spec.wire(decimal) + " mm"
         rows.append(
             [
                 names,
@@ -35,7 +39,11 @@ def print_table(bill: Bill, hidden: frozenset[str], decimal: str) -> list[list[s
                 engineering_label(spec.nominal, units[spec.kind], decimal)
                 if spec.nominal is not None
                 else "",
-                print_quantity(spec.dcr, "Ω", decimal) if spec.dcr is not None else "",
+                print_quantity(spec.dcr, "Ω", decimal)
+                if spec.dcr is not None
+                else "Missing"
+                if spec.missing_dcr
+                else "",
                 print_quantity(spec.esr, "Ω", decimal) if spec.esr is not None else "",
                 print_quantity(spec.tolerance, "%", decimal)
                 if spec.tolerance is not None

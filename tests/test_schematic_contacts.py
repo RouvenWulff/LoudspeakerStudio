@@ -270,7 +270,7 @@ def test_direct_low_pass_analytical() -> None:
     freq = np.array([20.0, 125.0, 1000.0, 5000.0, 20000.0])
     jw = 2j * np.pi * freq
     parallel = 1 / (1 + 10e-6 * jw)
-    impedance = 1e-3 * jw + parallel
+    impedance = 0.48 + 1e-3 * jw + parallel
     result = solve_network(s.project.active_version.circuit, freq)
     assert_allclose(
         electrical_response(result).input_impedance_ohm,

@@ -25,6 +25,10 @@ class SimulationDiagnostic:
     code: Literal["assumed_zero_series_resistance"] = "assumed_zero_series_resistance"
 
 
+class _MissingDCR(ValueError):
+    """An automatic reference is unavailable for this construction."""
+
+
 class _ReactanceError(ValueError):
     """Expose the failing frequency index without parsing an error message."""
 
@@ -65,7 +69,8 @@ def component_impedance(
 
     The nonempty 1-D grid may include repeated or unordered positive Hz values.
     Tolerance and value adjustment mode have no effect on this calculation.
-    Missing DCR or ESR contributes zero ohms for this calculation only. Pass
+    An unresolved automatic DCR blocks calculation. Otherwise unspecified
+    series loss contributes zero ohms for this calculation only. Pass
     a list to collect one diagnostic per successful use of this assumption.
     """
     if not isinstance(component, (Resistor, Inductor, Capacitor)):
@@ -78,6 +83,8 @@ def component_impedance(
         return np.full(frequency.shape, component.resistance_ohm, dtype=np.complex128)
 
     if isinstance(component, Inductor):
+        if component.missing_dcr:
+            raise _MissingDCR("Enter DC resistance or select a reference value.")
         resistance = component.dcr_ohm
         value = component.inductance_h
     else:

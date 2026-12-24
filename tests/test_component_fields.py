@@ -208,6 +208,9 @@ def test_dividers(kind: str) -> None:
         )
         shunt = 1 / (1 / 6.25 + 1 / (zl if high else zc))
     parts = s.project.active_version.circuit.components
+    for part in parts:
+        if isinstance(part, m.Inductor):
+            s.edit_component(part.component_id, "dcr_ohm", "")
     missing = solve_network(s.project.active_version.circuit, f)
     for part in parts:
         if isinstance(part, (m.Inductor, m.Capacitor)):

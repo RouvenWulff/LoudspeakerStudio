@@ -8,6 +8,7 @@ from uuid import UUID
 
 from loudspeakerstudio import models as m
 
+from . import coils
 from .driver_fields import NumericField
 
 # IEC 60063 Table 2, reproduced in Vishay document 28372. The lower
@@ -53,7 +54,7 @@ FIELDS: dict[type[m.Component], tuple[NumericField, ...]] = {
     m.Resistor: (NumericField("resistance_ohm", "Resistance", "Ω", optional=False),),
     m.Inductor: (
         NumericField("inductance_h", "Inductance", "mH", -3, False),
-        NumericField("dcr_ohm", "DCR", "Ω"),
+        NumericField("dcr_ohm", "DC resistance", "Ω"),
     ),
     m.Capacitor: (
         NumericField("capacitance_f", "Capacitance", "µF", -6, False),
@@ -123,6 +124,8 @@ def update(version: m.CrossoverVersion, part: m.Component) -> m.CrossoverVersion
 def _numeric(part: m.Component, key: str, value: float | None) -> m.Component:
     # Only use keys from the field definitions above. The concrete dataclass
     # checks domain limits, including the resulting tolerance endpoints.
+    if isinstance(part, m.Inductor):
+        return coils.numeric(part, key, value)
     changes: dict[str, Any] = {key: value}
     return replace(part, **changes)
 
@@ -131,6 +134,13 @@ def edit(part: m.Component, key: str, text: str) -> m.Component:
     """Accept only the fields belonging to this symbol type."""
     if key == "reference" and not isinstance(part, m.ACVoltageSource):
         return replace(part, reference=text.strip())
+    if isinstance(part, m.Inductor) and key in (
+        "coil_type",
+        "wire_um",
+        "dcr_link",
+        "tolerance_link",
+    ):
+        return coils.configure(part, key, text)
     fields = FIELDS.get(type(part), ())
     if isinstance(part, PASSIVES):
         fields = (*fields, TOLERANCE)

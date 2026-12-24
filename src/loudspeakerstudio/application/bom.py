@@ -36,6 +36,14 @@ class Spec:
     dcr: float | None = None
     esr: float | None = None
     assignment: UUID | None = None
+    coil_type: str | None = None
+    wire_um: int | None = None
+    missing_dcr: bool = False
+
+    def wire(self, decimal: str) -> str:
+        if self.wire_um is None:
+            return ""
+        return f"{self.wire_um / 1000:.1f}".replace(".", decimal)
 
     def engineering(self) -> tuple[Decimal | None, str]:
         if self.nominal is None:
@@ -111,6 +119,9 @@ class Bill:
             return value
 
         columns = ["Per speaker", "Total", "Component", "Value", "Unit", *OPTIONAL]
+        coils = any(line.spec.coil_type or line.spec.wire_um for line in self.lines)
+        if coils:
+            columns.extend(("Coil type", "Wire (mm)"))
         keep = [
             i
             for i, title in enumerate(columns)
@@ -128,10 +139,12 @@ class Bill:
                 number(value),
                 unit,
                 text(names),
-                number(spec.dcr),
+                "Missing" if spec.missing_dcr else number(spec.dcr),
                 number(spec.esr),
                 number(spec.tolerance),
             ]
+            if coils:
+                row.extend((spec.coil_type or "", spec.wire(decimal)))
             out.append([row[i] for i in keep])
         return out
 
@@ -220,6 +233,9 @@ def bill(
                     float(part.inductance_h),
                     state,
                     tol,
+                    coil_type=part.coil.family if part.coil else None,
+                    wire_um=part.coil.wire_um if part.coil else None,
+                    missing_dcr=part.missing_dcr,
                     dcr=None if part.dcr_ohm is None else float(part.dcr_ohm),
                 )
         if part.component_id not in connected:

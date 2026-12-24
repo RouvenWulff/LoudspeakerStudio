@@ -144,9 +144,17 @@ def test_navigation_and_deactivation(coil: MainWindow) -> None:
     n = p.nominal
     QTest.mouseClick(n, LEFT)
     QTest.keyClick(n, KEY.Key_Tab)
+    assert p.coil_type.hasFocus()
+    QTest.keyClick(p.coil_type, KEY.Key_Tab)
+    assert p.wire.hasFocus()
+    QTest.keyClick(p.wire, KEY.Key_Tab)
     assert p.loss.hasFocus() and scroll(p.loss)
     assert number(p.loss) == "0.345"
     QTest.keyClick(p.loss, KEY.Key_Backtab, SHIFT)
+    assert p.wire.hasFocus()
+    QTest.keyClick(p.wire, KEY.Key_Backtab, SHIFT)
+    assert p.coil_type.hasFocus()
+    QTest.keyClick(p.coil_type, KEY.Key_Backtab, SHIFT)
     assert n.hasFocus() and scroll(n)
     assert number(n) == "0.82"
     QApplication.sendEvent(coil, QEvent(QEvent.Type.WindowDeactivate))
@@ -406,6 +414,8 @@ def test_optional_loss_steps_and_boundaries(
     p = w.crossover.properties
     loss = p.loss
     nominal = p.nominal.text()
+    if tool is Tool.L:
+        enter(loss, "")
     s.save(tmp_path / "loss.lss")
     QTest.mouseClick(loss, LEFT)
     scroll(loss, -120)

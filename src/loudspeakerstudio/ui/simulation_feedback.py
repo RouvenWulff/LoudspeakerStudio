@@ -18,6 +18,7 @@ _FAILURES = {
     "source_range": ("Invalid drive", "Check the source voltage and phase."),
     "unassigned_driver": ("Assign driver", "Assign a driver to the active branch."),
     "zero_driver_impedance": ("Zero impedance", "Check the zero driver impedance."),
+    "missing_dcr": ("Missing DC resistance", "Enter DC resistance for this coil."),
     "missing_impedance": ("Missing impedance", "Import driver impedance with phase."),
     "invalid_impedance": ("Invalid impedance", "Check the driver impedance samples."),
     "incompatible_grid": ("Check range", "Check the shared impedance frequency range."),

@@ -170,6 +170,8 @@ LIGHT = Theme(
 
 # Original line symbols in a common 24-unit view box.
 _SYMBOLS = {
+    "linked": "M9 15l6-6 M10 7l2-2a5 5 0 0 1 7 7l-2 2 M14 17l-2 2a5 5 0 0 1 -7 -7l2-2",
+    "unlinked": "M12 5a5 5 0 0 1 7 7l-1 1 M12 19a5 5 0 0 1 -7 -7l1-1 M4 4l16 16",
     "library": "M3 4h4v16H3z M9 4h4v16H9z M15 5l4-1 3 15-4 1z",
     "store": "M4 3h13l3 3v15H4z M8 3v7h8V3 M8 21v-7h8v7",
     "export": "M4 14v6h16v-6 M12 16V3 M7 8l5-5 5 5",

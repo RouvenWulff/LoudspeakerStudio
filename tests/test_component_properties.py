@@ -88,7 +88,7 @@ def test_fields(window: MainWindow, theme: Theme, tool: Tool) -> None:
     p = w.crossover.properties
     assert p.nominal.isVisible() and p.series.currentText() == "E12"
     assert p.loss.isVisible() == (tool != Tool.R)
-    assert p.tolerance.currentText() == "Not specified"
+    assert p.tolerance.currentText() == ("±3%" if tool == Tool.L else "Not specified")
     assert not p.driver.isVisible()
     enter(p.reference, "Custom1")
     assert component(s.project.active_version, uid).reference == "Custom1"
@@ -104,13 +104,14 @@ def test_fields(window: MainWindow, theme: Theme, tool: Tool) -> None:
     if tool != Tool.R:
         enter(p.loss, "0")
         assert p.loss.text() == "0"
-    for index, percent in enumerate((None, 1, 2, 5, 10, 20)):
+    presets = (None, 1, 2, 3, 5, 10, 20) if tool == Tool.L else (None, 1, 2, 5, 10, 20)
+    for index, percent in enumerate(presets):
         p.tolerance.activated.emit(index)
         assert (
             getattr(component(s.project.active_version, uid), "tolerance_percent")
             == percent
         )
-    p.tolerance.activated.emit(6)
+    p.tolerance.activated.emit(len(presets))
     assert p.custom.isVisible()
     enter(p.custom, "2,125")
     assert p.tolerance.currentText() == "Custom"

@@ -10,6 +10,7 @@ from loudspeakerstudio import models as m
 from loudspeakerstudio.models.schematic import Layout, Placement, Point, Route, Target
 
 from . import wiring
+from .coils import new_inductor
 from .contacts import contacts, keep_contacts, normalize
 
 
@@ -44,7 +45,7 @@ def proposed_part(tool: Tool, circuit: m.Circuit) -> m.Component:
     if tool is Tool.R:
         return m.Resistor(reference=ref, resistance_ohm=1)
     if tool is Tool.L:
-        return m.Inductor(reference=ref, inductance_h=1e-3)
+        return new_inductor(ref)
     if tool is Tool.C:
         return m.Capacitor(reference=ref, capacitance_f=1e-5)
     if tool is Tool.D:

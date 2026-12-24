@@ -135,17 +135,17 @@ class CrossoverWorkspace(QWidget):
             self.settings.setValue(_PANEL_HEIGHT, self._height)
 
     def default_height(self) -> int:
-        """Reserve five normal rows, including a custom tolerance, at any font."""
+        """Reserve seven normal rows, including coil construction, at any font."""
         p = self.properties
         row = max(p.nominal.sizeHint().height(), p.plus.height())
-        form = 4 * row + p.tolerance.sizeHint().height()
+        form = 4 * row + 3 * p.tolerance.sizeHint().height()
         margins = p.grid.contentsMargins()
         return (
             self.toggle.height()
             + form
             + margins.top()
             + margins.bottom()
-            + 4 * p.grid.verticalSpacing()
+            + 6 * p.grid.verticalSpacing()
         )
 
     def restore_split(self) -> None:

@@ -1,6 +1,7 @@
 """Selection-bound editing of one schematic component."""
 
 from collections.abc import Callable
+from functools import partial
 from uuid import UUID
 
 from PySide6.QtCore import QEvent, QLocale, QObject, QSettings, Qt
@@ -17,10 +18,12 @@ from PySide6.QtWidgets import (
 
 from loudspeakerstudio import models as m
 from loudspeakerstudio.application import component_fields as fields
+from loudspeakerstudio.application.coils import origin
 from loudspeakerstudio.application.driver_fields import NumericField
 from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.models.circuits import COIL_TYPES, WIRE_UM, Coil
 
-from .appearance import Theme
+from .appearance import DARK, Theme, symbol
 from .driver_assignment import Choice
 from .numeric_edit import NumericDraft, NumericEdit
 from .schematic import SchematicCanvas
@@ -55,8 +58,7 @@ class ComponentProperties(QWidget):
         self.grid.setHorizontalSpacing(6)
         self.grid.setVerticalSpacing(4)
         self.grid.setColumnStretch(1, 1)
-        self.grid.addWidget(self.summary, 0, 0, 6, 5)
-        self.grid.setRowStretch(5, 1)
+        self.grid.addWidget(self.summary, 0, 0, 9, 5)
         self.rows: dict[QWidget, QLabel] = {}
         self.keys: dict[QLineEdit, str] = {}
         self.reference = self._entry("Designation", 0)
@@ -79,17 +81,37 @@ class ComponentProperties(QWidget):
 
         self.series.currentTextChanged.connect(prefer)
         self.nominal = self._numeric("Value", 1)
-        self.loss = self._numeric("Series resistance", 2)
+        self.coil_type = Choice("Coil type")
+        self.wire = Choice("Wire diameter")
+        self.coil_type.setPlaceholderText("Unspecified")
+        self.wire.setPlaceholderText("Unspecified")
+        for family in COIL_TYPES:
+            self.coil_type.addItem(family, family)
+        for wire in WIRE_UM:
+            self.wire.addItem(
+                QLocale.system().toString(wire / 1000, "f", 1) + " mm", wire
+            )
+        for combo, title, row, key in (
+            (self.coil_type, "Coil type", 2, "coil_type"),
+            (self.wire, "Wire diameter", 3, "wire_um"),
+        ):
+            self._row(combo, title, row)
+            combo.activated.connect(partial(self._construction, combo, key))
+        self.loss = self._numeric("Series resistance", 4)
         self.loss.setPlaceholderText("Unset")
+        self.presets: tuple[int, ...] = _PRESETS
         self.tolerance = Choice("Tolerance")
         self.tolerance.addItems(
             ["Not specified", *[f"±{n}%" for n in _PRESETS], "Custom"]
         )
-        self._row(self.tolerance, "Tolerance", 3)
+        self._row(self.tolerance, "Tolerance", 5, 3)
+        self.dcr_link = self._link("DC resistance", "dcr_link", 4)
+        self.tolerance_link = self._link("Inductance tolerance", "tolerance_link", 5)
+        self._icons = (symbol("unlinked", DARK), symbol("linked", DARK))
         self.tolerance.activated.connect(self._tolerance)
         self.state = Choice("Component State")
         self.state.addItems([s.value for s in m.ComponentState])
-        self._row(self.state, "Component State", 5)
+        self._row(self.state, "Component State", 7)
         self.state.activated.connect(
             lambda i: self._apply(
                 lambda uid: self.session.set_component_state(
@@ -99,15 +121,14 @@ class ComponentProperties(QWidget):
         )
         self.original = QLabel()
         self.original.setTextFormat(Qt.TextFormat.PlainText)
-        self._row(self.original, "Reference Value", 6)
-        self.grid.setRowStretch(5, 0)
-        self.grid.setRowStretch(7, 1)
+        self._row(self.original, "Reference Value", 8)
+        self.grid.setRowStretch(9, 1)
         self.custom = NumericDraft()
-        self._install(self.custom, "Custom", 4)
+        self._install(self.custom, "Custom", 6)
         self.units = {
             editor: QLabel() for editor in (self.nominal, self.loss, self.custom)
         }
-        for row, unit in zip((1, 2, 4), self.units.values(), strict=True):
+        for row, unit in zip((1, 4, 6), self.units.values(), strict=True):
             self.grid.addWidget(unit, row, 2)
         self.minus = self._button("−", -1, 3)
         self.plus = self._button("+", 1, 4)
@@ -120,6 +141,80 @@ class ComponentProperties(QWidget):
         self.polarity.activated.connect(self._polarity)
         canvas.selection.connect(self.show_selection)
         self.show_selection(self.summary.text())
+
+    def _construction(self, combo: Choice, key: str, index: int) -> None:
+        value = combo.itemData(index)
+        if value is None:
+            self.show_selection(self.text())
+            return
+        self._apply(lambda uid: self.session.edit_component(uid, key, str(value)))
+
+    def _link(self, name: str, key: str, row: int) -> QToolButton:
+        button = QToolButton()
+        button.setAccessibleName("Automatic " + name.lower())
+        button.setCheckable(True)
+        size = button.fontMetrics().height() + 6
+        button.setFixedSize(size, size)
+        button.clicked.connect(
+            lambda enabled: self._apply(
+                lambda uid: self.session.edit_component(
+                    uid, key, "auto" if enabled else "manual"
+                )
+            )
+        )
+        self.grid.addWidget(button, row, 4)
+        return button
+
+    def _show_coil(self, part: m.Inductor | None) -> None:
+        presets = (1, 2, 3, 5, 10, 20) if part else _PRESETS
+        if self.presets != presets:
+            self.presets = presets
+            self.tolerance.clear()
+            self.tolerance.addItems(
+                ["Not specified", *[f"±{n}%" for n in presets], "Custom"]
+            )
+        for button in (self.dcr_link, self.tolerance_link):
+            button.setVisible(part is not None)
+        self.tolerance.setToolTip("")
+        self.loss.setPlaceholderText("Unset")
+        if not part:
+            return
+        coil = part.coil or Coil()
+        for combo, data in ((self.coil_type, coil.family), (self.wire, coil.wire_um)):
+            combo.setCurrentIndex(combo.findData(data) if data is not None else -1)
+            combo.setToolTip(
+                "Select the construction, then link each automatic value as needed."
+            )
+        if part.missing_dcr:
+            self.loss.setPlaceholderText("Enter Ω")
+        for button, linked, detail in (
+            (self.dcr_link, coil.auto_dcr, origin(part)),
+            (
+                self.tolerance_link,
+                coil.auto_tolerance,
+                "Jantzen Audio · inductance tolerance"
+                if coil.auto_tolerance
+                else "Manual tolerance",
+            ),
+        ):
+            ready = bool(coil.family and coil.wire_um)
+            action = (
+                "Unlink to keep this value."
+                if linked
+                else "Link to use the current reference."
+            )
+            if button is self.dcr_link and part.missing_dcr:
+                action = "Type a manual value here, including 0 for a known zero."
+                ready = False
+            elif not ready:
+                action = "Select a coil type and wire diameter to enable linking."
+            hint = detail + "\n" + action
+            button.setEnabled(ready)
+            button.setChecked(linked)
+            button.setIcon(self._icons[int(linked)])
+            button.setToolTip(hint)
+            button.setAccessibleDescription(hint)
+        self.tolerance.setToolTip(self.tolerance_link.toolTip())
 
     def _button(self, label: str, step: int, column: int) -> QToolButton:
         button = QToolButton()
@@ -169,13 +264,13 @@ class ComponentProperties(QWidget):
             lambda owner: self.session.edit_component(owner, key, text, stepping=True)
         )
 
-    def _row(self, widget: QWidget, label: str, row: int) -> None:
+    def _row(self, widget: QWidget, label: str, row: int, span: int = 4) -> None:
         title = QLabel(label)
         title.setBuddy(widget)
         self.rows[widget] = title
         self.grid.addWidget(title, row, 0)
         self.grid.addWidget(
-            widget, row, 1, 1, 1 if isinstance(widget, QLineEdit) else 4
+            widget, row, 1, 1, 1 if isinstance(widget, QLineEdit) else span
         )
 
     def _entry(self, label: str, row: int) -> QLineEdit:
@@ -218,7 +313,9 @@ class ComponentProperties(QWidget):
                 hint += f"\n{regular} {field.unit}, {larger} {field.unit} with Shift."
             else:
                 hint += "\nOne preferred value per step, five with Shift."
-            if editor is self.loss:
+            if editor is self.loss and not (
+                isinstance(part, m.Inductor) and part.missing_dcr
+            ):
                 hint += (
                     "\nLeave blank for unspecified loss (assumed zero). "
                     "Enter 0 for a known zero."
@@ -271,6 +368,9 @@ class ComponentProperties(QWidget):
         self.series.setVisible(passive)
         self.minus.setVisible(passive)
         self.plus.setVisible(passive)
+        self._show_coil(part if isinstance(part, m.Inductor) else None)
+        if isinstance(part, m.Inductor):
+            visible.extend((self.coil_type, self.wire))
         if part is not None:
             if not isinstance(part, m.ACVoltageSource):
                 self.keys[self.reference] = "reference"
@@ -282,6 +382,10 @@ class ComponentProperties(QWidget):
                 strict=False,
             ):
                 self._value(editor, field, part)
+                if editor is self.loss and isinstance(part, m.Inductor):
+                    tip = self.dcr_link.toolTip() + "\n" + editor.toolTip()
+                    editor.setToolTip(tip)
+                    editor.setAccessibleDescription(tip)
                 visible.append(editor)
             if isinstance(part, fields.PASSIVES):
                 self.state.setCurrentText(part.state.value)
@@ -291,14 +395,14 @@ class ComponentProperties(QWidget):
                     0
                     if percent is None
                     else next(
-                        (i for i, n in enumerate(_PRESETS, 1) if percent == n),
-                        len(_PRESETS) + 1,
+                        (i for i, n in enumerate(self.presets, 1) if percent == n),
+                        len(self.presets) + 1,
                     )
                 )
                 self.tolerance.setCurrentIndex(index)
                 visible.append(self.tolerance)
                 self._value(self.custom, fields.TOLERANCE, part)
-                if index > len(_PRESETS):
+                if index > len(self.presets):
                     visible.append(self.custom)
             if isinstance(part, m.DriverElement):
                 self.driver.drivers(project, part.driver_id)
@@ -384,12 +488,12 @@ class ComponentProperties(QWidget):
         return super().eventFilter(watched, event)
 
     def _tolerance(self, index: int) -> None:
-        if index > len(_PRESETS):
+        if index > len(self.presets):
             self._visible(self.custom, True)
             self.custom.setFocus()
             self.custom.selectAll()
             return
-        text = str(_PRESETS[index - 1]) if index else ""
+        text = str(self.presets[index - 1]) if index else ""
         self._apply(
             lambda owner: self.session.edit_component(owner, fields.TOLERANCE.key, text)
         )
@@ -403,6 +507,9 @@ class ComponentProperties(QWidget):
         self._apply(lambda owner: self.session.set_component_polarity(owner, polarity))
 
     def apply_theme(self, theme: Theme) -> None:
+        self._icons = (symbol("unlinked", theme), symbol("linked", theme))
+        for button in (self.dcr_link, self.tolerance_link):
+            button.setIcon(self._icons[int(button.isChecked())])
         self.original.setStyleSheet(f"color: {theme.muted}")
         self.setAutoFillBackground(True)
         self.setStyleSheet(

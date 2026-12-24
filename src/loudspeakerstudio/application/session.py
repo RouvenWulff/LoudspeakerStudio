@@ -374,7 +374,13 @@ class ProjectSession:
                 for f in component_fields.FIELDS.get(type(part), ())
                 if f.key == key
             ),
-            "Designation" if key == "reference" else "Tolerance",
+            {
+                "reference": "Designation",
+                "coil_type": "Coil type",
+                "wire_um": "Wire diameter",
+                "dcr_link": "Resistance link",
+                "tolerance_link": "Tolerance link",
+            }.get(key, "Tolerance"),
         )
         self._apply(
             self.project.update_version(component_fields.update(v, part)),

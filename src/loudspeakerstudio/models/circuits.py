@@ -129,6 +129,58 @@ class Resistor(_Passive):
         self._validate_passive("resistance_ohm", self.resistance_ohm)
 
 
+COIL_TYPES = ("Air Core", "I-Core", "H-Core")
+WIRE_UM = (700, 1000, 1400)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Coil:
+    """Optional construction and frozen provenance, independent of the catalog."""
+
+    family: str | None = None
+    wire_um: int | None = None
+    auto_dcr: bool = False
+    auto_tolerance: bool = False
+    source: str | None = None
+    article: str | None = None
+    revision: str | None = None
+
+    def __post_init__(self) -> None:
+        if self.family is not None and self.family not in COIL_TYPES:
+            raise ValueError("Unsupported coil type")
+        if self.wire_um is not None and (
+            type(self.wire_um) is not int or self.wire_um not in WIRE_UM
+        ):
+            raise ValueError("Unsupported wire diameter")
+        if type(self.auto_dcr) is not bool or type(self.auto_tolerance) is not bool:
+            raise ValueError("Invalid automatic coil settings")
+        if self.auto_dcr or self.auto_tolerance:
+            if self.family is None or self.wire_um is None:
+                raise ValueError("Select a coil type and wire diameter first.")
+        if self.source not in (None, "Quint Audio", "Jantzen Audio", "Interpolation"):
+            raise ValueError("Unknown resistance source")
+        if self.source and not self.auto_dcr:
+            raise ValueError("A manual resistance cannot have an automatic source")
+        if self.article is not None and (
+            self.source != "Jantzen Audio"
+            or not isinstance(self.article, str)
+            or len(self.article) != 8
+            or self.article[3] != "-"
+            or not self.article.replace("-", "").isascii()
+            or not (self.article[:3] + self.article[4:]).isdigit()
+        ):
+            raise ValueError("Invalid coil article")
+        if self.revision is not None and (
+            not isinstance(self.revision, str)
+            or not self.revision.isascii()
+            or not self.revision.isprintable()
+            or not 1 <= len(self.revision) <= 32
+        ):
+            raise ValueError("Invalid coil reference revision")
+        if (self.revision is not None) != self.auto_dcr:
+            raise ValueError("Unexpected or missing coil reference revision")
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class Inductor(_Passive):
     """Positive inductance in henries with optional non-negative DCR in ohms.
@@ -138,9 +190,24 @@ class Inductor(_Passive):
 
     inductance_h: Scalar
     dcr_ohm: Scalar | None = None
+    coil: Coil | None = None
+
+    @property
+    def missing_dcr(self) -> bool:
+        return bool(self.coil and self.coil.auto_dcr and self.dcr_ohm is None)
 
     def __post_init__(self) -> None:
         self._validate_passive("inductance_h", self.inductance_h)
+        if self.coil is not None:
+            if not isinstance(self.coil, Coil):
+                raise TypeError("Expected Coil")
+            if self.coil.auto_dcr and (
+                (self.dcr_ohm is None) != (self.coil.source is None)
+                or self.dcr_ohm == 0
+            ):
+                raise ValueError("Invalid automatic resistance")
+            if self.coil.auto_tolerance and self.tolerance_percent is None:
+                raise ValueError("Missing linked inductance tolerance")
         if self.dcr_ohm is not None:
             object.__setattr__(self, "dcr_ohm", _nonnegative("dcr_ohm", self.dcr_ohm))
 

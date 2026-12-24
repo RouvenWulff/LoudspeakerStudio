@@ -3,7 +3,7 @@
 from decimal import Decimal
 from html import escape
 
-from PySide6.QtCore import QPointF, Qt
+from PySide6.QtCore import QLocale, QPointF, Qt
 from PySide6.QtGui import QColor, QFontMetrics, QPainter, QPainterPath, QPen, QTransform
 from PySide6.QtWidgets import (
     QApplication,
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from loudspeakerstudio import models as m
+from loudspeakerstudio.application.coils import origin
 
 from .appearance import Theme
 from .inspection_overlay import number
@@ -162,6 +163,7 @@ class SymbolItem(QGraphicsPathItem):
         source = isinstance(part, m.ACVoltageSource)
         self.label = "" if source else part.reference if part else "Ground"
         self.value = value_label(part, project) if part else ""
+        self.coil_hint = ""
         self._tooltip()
         if part is not None:
             for i, text in enumerate((self.label, self.value)):
@@ -187,11 +189,55 @@ class SymbolItem(QGraphicsPathItem):
                 if source:
                     self.voltage = caption
                     self.position_voltage()
-            if not source:
+            if isinstance(part, m.Inductor):
+                self.resistance = QGraphicsSimpleTextItem()
+                self.resistance.setFont(self.captions[1][0].font())
+                self.resistance.setBrush(QColor(theme.muted))
+                self.resistance.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+                self.update_coil(part)
+            elif not source:
                 self._position_captions(isinstance(part, m.DriverElement))
 
+    def update_coil(self, part: m.Inductor) -> None:
+        """Reuse the resistance item and omit its layout entirely for explicit zero."""
+        coil = part.coil
+        locale = QLocale.system()
+        detail = []
+        if coil and coil.family:
+            detail.append(coil.family)
+        if coil and coil.wire_um:
+            detail.append(locale.toString(coil.wire_um / 1000, "f", 1) + " mm")
+        text = ""
+        if part.dcr_ohm is not None:
+            value = print_quantity(float(part.dcr_ohm), "Ω", locale.decimalPoint())
+            detail.append(value)
+            if part.dcr_ohm:
+                text = value
+        else:
+            text = "? Ω" if part.missing_dcr else "— Ω"
+        detail.append(origin(part))
+        self.coil_hint = " · " + " · ".join(detail)
+        self._tooltip()
+        if text and self.resistance.parentItem() is None:
+            self.resistance.setParentItem(self)
+            self.captions.append((self.resistance, self.theme.muted))
+            self._style_labels()
+        elif not text and self.resistance.parentItem() is self:
+            self.captions.pop()
+            # Qt accepts a null parent to detach an item. PySide omits it.
+            self.resistance.setParentItem(None)  # type: ignore[arg-type]
+            if scene := self.resistance.scene():
+                scene.removeItem(self.resistance)
+        if text != self.resistance.text():
+            self.resistance.setText(
+                QFontMetrics(self.resistance.font()).elidedText(
+                    text, Qt.TextElideMode.ElideRight, 140
+                )
+            )
+        self._position_captions(False)
+
     def _tooltip(self) -> None:
-        self.setToolTip(escape(f"{self.label} {self.value}".strip()))
+        self.setToolTip(escape(f"{self.label} {self.value}".strip() + self.coil_hint))
         if self.state is not m.ComponentState.ACTIVE:
             self.setToolTip(self.toolTip() + " · " + self.state.value)
 
@@ -225,7 +271,7 @@ class SymbolItem(QGraphicsPathItem):
             # The vertical clearance already includes any adjacent ground.
             self._fit_voltage()
         else:
-            caption, _ = self.captions[-1]
+            caption, _ = self.captions[1]
             caption.setText(
                 QFontMetrics(caption.font()).elidedText(
                     value, Qt.TextElideMode.ElideRight, 140

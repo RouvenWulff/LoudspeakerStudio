@@ -6,6 +6,7 @@ from typing import Any
 from uuid import UUID
 
 from loudspeakerstudio import models as m
+from loudspeakerstudio.models.circuits import Coil
 from loudspeakerstudio.models.enclosure import Enclosures
 from loudspeakerstudio.models.specifications import (
     DATASETS,
@@ -77,6 +78,8 @@ def _version(v: m.CrossoverVersion) -> Object:
             and component.state is not m.ComponentState.ACTIVE
         ):
             parts[-1]["state"] = component.state.value
+        if isinstance(component, m.Inductor) and component.coil is not None:
+            parts[-1]["coil"] = asdict(component.coil)
     return {
         "id": str(v.version_id),
         "number": v.number,
@@ -105,6 +108,8 @@ def _part(data: Any, schema: int) -> m.Component:
             and "state" in data
         ):
             names += " state"
+        if schema >= 8 and cls is m.Inductor and "coil" in data:
+            names += " coil"
         row = fields(data, "kind " + _TERMINALS + " " + names)
         args: Object = {}
         for name, value in row.items():
@@ -112,6 +117,14 @@ def _part(data: Any, schema: int) -> m.Component:
                 continue
             if name.endswith("_id"):
                 args[name] = None if value is None else uid(value)
+            elif name == "coil":
+                args[name] = Coil(
+                    **fields(
+                        value,
+                        "family wire_um auto_dcr auto_tolerance "
+                        "source article revision",
+                    )
+                )
             elif name == "state":
                 args[name] = m.ComponentState(value)
             elif name == "adjustment_mode":
@@ -208,7 +221,8 @@ def read_project(
     data: Object, records: list[Measurement], schema: int, archive: Archive
 ) -> m.Project:
     names = "id name notes drivers definitions versions active next_number"
-    p = fields(data, names + (" enclosures" if schema >= 7 else ""))
+    enclosed = schema == 7 or (schema >= 8 and "enclosures" in data)
+    p = fields(data, names + (" enclosures" if enclosed else ""))
     definitions = read_definitions(
         archive, sequence(p["definitions"], 512), records, schema >= 6
     )
@@ -239,7 +253,7 @@ def read_project(
         name=p["name"],
         notes=p["notes"],
         drivers=drivers,
-        enclosures=decode_enclosures(p["enclosures"]) if schema >= 7 else Enclosures(),
+        enclosures=decode_enclosures(p["enclosures"]) if enclosed else Enclosures(),
         crossover_versions=m.CrossoverVersions(
             versions=[_read_version(v, schema) for v in sequence(p["versions"], 256)],
             active_version_id=uid(p["active"]),

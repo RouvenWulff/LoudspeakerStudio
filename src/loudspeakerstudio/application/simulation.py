@@ -119,7 +119,11 @@ def _simulation_circuit(circuit: Circuit) -> Circuit:
     circuit = driven_circuit(circuit)
     parts = []
     for part in circuit.components:
-        if isinstance(part, (Resistor, Inductor, Capacitor)):
+        if isinstance(part, Inductor) and part.coil is not None:
+            # Keep unresolved links distinguishable from legacy assumed-zero DCR.
+            if not part.missing_dcr:
+                part = replace(part, coil=None, tolerance_percent=None)
+        elif isinstance(part, (Resistor, Inductor, Capacitor)):
             if part.tolerance_percent is not None:
                 part = replace(part, tolerance_percent=None)
         elif isinstance(part, DriverElement) and part.polarity is not None:
