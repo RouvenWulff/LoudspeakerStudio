@@ -193,7 +193,8 @@ assert w.close()
 def test_open_dialogs(qtbot: QtBot, tmp_path: Path) -> None:
     w = show(qtbot, ProjectSession())
     w.apply_theme(DARK)
-    _start(w)
+    # An empty slot imports immediately. Review an existing 0° measurement.
+    _start(w, full=True)
     path = _data(tmp_path, "a_0.frd")
     with patch.object(QFileDialog, "getOpenFileNames", return_value=([str(path)], "")):
         w.drivers.measurements.pages[0].buttons["files"].click()
