@@ -79,7 +79,7 @@ def test_annotation_preview_and_rotation(
         ]
         assert len(captions) == (3 if tool is Tool.L else 2)
         if tool is Tool.L:
-            assert captions[2].text().replace(",", ".") == "0.48 Ω"
+            assert captions[2].text().replace(",", ".") == "0.51 Ω"
         name, label = captions[:2]
         assert name.text() == tool.name + "1" and label.text() == value
         assert name.font().bold() and not label.font().bold()

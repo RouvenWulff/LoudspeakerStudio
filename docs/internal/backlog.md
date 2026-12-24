@@ -7,7 +7,8 @@ turning a proposal into an implementation task.
 ## Current verification and triage
 
 - Review [linked coils](../user-guide/schematic-editor.md#coil-settings)
-  manually. Require a rights review before broadening the reference set.
+  manually and evaluate [DCR-1](../science/coil-resistance.md), especially
+  the limited core evidence. Repeat the rights review for new sources.
   Keep Low Frequency Extension next.
 
 - Confirm the [direct measurement workflow](../user-guide/measurement-import.md)

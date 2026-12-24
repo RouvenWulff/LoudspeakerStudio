@@ -140,6 +140,7 @@ class Coil:
     family: str | None = None
     wire_um: int | None = None
     auto_dcr: bool = False
+    relink_dcr_on_edit: bool = False
     auto_tolerance: bool = False
     source: str | None = None
     article: str | None = None
@@ -154,10 +155,20 @@ class Coil:
             raise ValueError("Unsupported wire diameter")
         if type(self.auto_dcr) is not bool or type(self.auto_tolerance) is not bool:
             raise ValueError("Invalid automatic coil settings")
+        if type(self.relink_dcr_on_edit) is not bool or (
+            self.relink_dcr_on_edit and self.auto_dcr
+        ):
+            raise ValueError("Invalid pending resistance link")
         if self.auto_dcr or self.auto_tolerance:
             if self.family is None or self.wire_um is None:
                 raise ValueError("Select a coil type and wire diameter first.")
-        if self.source not in (None, "Quint Audio", "Jantzen Audio", "Interpolation"):
+        if self.source not in (
+            None,
+            "Empirical",
+            "Quint Audio",
+            "Jantzen Audio",
+            "Interpolation",
+        ):
             raise ValueError("Unknown resistance source")
         if self.source and not self.auto_dcr:
             raise ValueError("A manual resistance cannot have an automatic source")
@@ -201,6 +212,8 @@ class Inductor(_Passive):
         if self.coil is not None:
             if not isinstance(self.coil, Coil):
                 raise TypeError("Expected Coil")
+            if self.coil.relink_dcr_on_edit and self.dcr_ohm is not None:
+                raise ValueError("Only a cleared resistance can await relinking")
             if self.coil.auto_dcr and (
                 (self.dcr_ohm is None) != (self.coil.source is None)
                 or self.dcr_ohm == 0

@@ -94,7 +94,7 @@ reports once per applicable part.
 
 ## Inductor series resistance
 
-Whether entered, selected from an exact reference or interpolated,
+Whether entered, [estimated](coil-resistance.md) or saved from a past reference,
 the stored resistance enters `Z = R + j 2π f L` once. The solver neither
 looks up parts nor infers physics from construction. The small-signal
 model omits saturation, hysteresis, frequency-dependent core losses,

@@ -23,15 +23,17 @@ Use [project context](project-context.md) to find the authoritative specificatio
 Treat [archived instructions](history/README.md) as evidence of earlier
 decisions. Use current instructions for authorization and scope.
 
-## Current development · 8.3.3-B
+## Current development · 8.3.3-C
 
-Use `integration/enclosure-alpha9` and keep `0.1.0a8`. Await manual review
-of [coil settings](../user-guide/schematic-editor.md#coil-settings).
-Try 1 mH Air Core, change wire to 1.4 mm, enter 0.625 mH and check
-0.225 Ω. Test both independent links, a gap at 0.7 mH, Undo and exports.
-Use Save As for projects with new coil metadata. Preserve the
-[reference limits](../development/coil-references.md) and stored snapshots.
-Low Frequency Extension is next, pending a separate request.
+On `integration/enclosure-alpha9` keep `0.1.0a8`. Review the
+[DCR-1 evidence](../science/coil-resistance.md) and
+[coil settings](../user-guide/schematic-editor.md#coil-settings).
+Check the 1 mH default (0.51 Ω), scroll across intermediate
+values, then switch to I-Core 1.4 mm and pass 4.1 mH. Check the missing
+state, manual entry, independent relinking, Undo and exports. Preserve
+older files with Save As. Keep the 8.3.3-B snapshots unchanged on load.
+Check clearing and reopening an empty DCR, then editing the coil.
+Manual zero stays fixed. Low Frequency Extension requires a separate request.
 
 ## Measurement import · 8.3.3-A
 

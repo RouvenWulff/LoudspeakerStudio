@@ -1,14 +1,16 @@
 # Current development status
 
-## Alpha 9 development · 8.3.3-B
+## Alpha 9 development · 8.3.3-C
 
-[Linked coil properties](../user-guide/schematic-editor.md#coil-settings)
-use 38 offline references and two bounded interpolation series. The
-schematic, simulation and purchasing outputs share one stored DCR.
-Configured coils require [schema 8](../development/project-format.md#schema-8).
-The targeted run passed 930 cases and 28 offscreen checks at 200% scale.
-Ruff, formatting and strict mypy passed. Manual acceptance remains pending.
-The application version is unchanged.
+[Nine continuous resistance estimates](../science/coil-resistance.md)
+replace the 8.3.3-B lookup. Preserve [schema 8](../development/project-format.md#schema-8)
+snapshots. Five continuous fits met the median error target below 5%
+before rounding. Review the I-Core spread and limited core data.
+New estimates use one half-up rounded value in steps of 0.01 Ω.
+Clearing DCR schedules a relink on the next actual coil edit. Manual
+numbers, including zero, stay fixed. The final targeted run passed 557
+tests plus 47 offscreen checks at 200% scale. Ruff, formatting and strict
+mypy passed. Native manual acceptance remains open. Version unchanged.
 
 ## Alpha 9 development · 8.3.3-A
 

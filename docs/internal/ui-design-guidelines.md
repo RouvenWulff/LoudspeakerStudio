@@ -696,7 +696,7 @@ Follow [coil settings](../user-guide/schematic-editor.md#coil-settings).
 Show nonzero DCR below L in the same style, including previews. Omit
 zero without leaving a gap. Keep the stack upright, centered above
 horizontal symbols and left-aligned beside vertical ones. Use the same
-presentation for interpolated and exact values. Put their origin in the
+presentation for estimates and manual values. Put their origin in the
 tooltip. Use independent chain buttons for DCR and L tolerance.
 Optional capacitor ESR labels remain future work.
 Keep optional part specifications distinct from simulation inputs.

@@ -317,7 +317,7 @@ Preserve ordinary two-finger panning and consider the distance-based
 | `D` | Loudspeaker driver |
 
 New resistors start at 1 Ω, inductors at 1 mH and capacitors at 10 µF.
-New inductors start at 0.48 Ω and ±3%. Resistor and capacitor
+New inductors use DCR-1 and an editable ±3% L default. Resistor and capacitor
 tolerances and ESR remain unspecified. Place drivers using the
 [assignment workflow](#driver-assignment-in-phase-64).
 Use the first available positive suffix per type within the version.
@@ -560,7 +560,7 @@ future schematic editor work.
 
 Phase 8.3.3-B supersedes the proposed fixed inductor default. Follow
 [coil settings](../user-guide/schematic-editor.md#coil-settings) and
-[reference selection](../development/coil-references.md). Preserve legacy
+[empirical resistance](../science/coil-resistance.md). Preserve legacy
 values and unknown construction. Link resistance and tolerance separately
 for new inductors. Show nonzero DCR below inductance. Only tooltips and
 stored metadata distinguish validated estimates. Keep purchasing groups

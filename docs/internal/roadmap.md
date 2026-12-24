@@ -1,6 +1,6 @@
 # Product direction and roadmap
 
-Alpha 9 includes measurement import and automatic inductor parameters.
+Alpha 9 includes measurement import and empirical inductor resistance.
 Low Frequency Extension is the next major priority. Phase numbers below
 identify work packages independently of priority.
 Alpha 8 includes the 8.3.2-E maintenance work and 8.3.3.
@@ -103,7 +103,8 @@ Measured crossover design stays independent of it.
 | 8.3.2-G | [Comparison decision](project-context.md#enclosure-comparison-decision--832-g) complete. Keep existing models. |
 | 8.3.3 Passive Radiator | [Coupled solution](../science/passive-radiator.md), one model and common trim per unit, summed radiation and individual travel. Implemented for manual review. |
 | 8.3.3-A | Direct measurement import and ambiguity checks implemented. |
-| 8.3.3-B | [Automatic inductor parameters](../development/coil-references.md) implemented for manual acceptance. |
+| 8.3.3-B | [Automatic inductor parameters](../development/coil-references.md) and saved links implemented. |
+| 8.3.3-C | [Empirical coil resistance](../science/coil-resistance.md) implemented for scientific and manual review. |
 | 8.3.4 Engineering analysis | Extended analyses, characteristic quantities, operating limits and comprehensive scientific validation. |
 | 8.3.5 Radiation space | Half and full space and simplified baffle step. Independently validate magnitude and phase. Defer detailed diffraction. |
 | 8.4.1 Optional integration | [Low Frequency Extension](enclosure.md#low-frequency-extension) per driver and version, off by default. Link an explicit variant and chamber. |

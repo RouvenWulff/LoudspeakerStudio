@@ -1,9 +1,12 @@
 # LoudspeakerStudio project context
 
-## Automatic inductor parameters · 8.3.3-B
+## Automatic inductor parameters · 8.3.3-C
 
-Use [selected facts and bounded interpolation](../development/coil-references.md).
+Use [bounded empirical curves](../science/coil-resistance.md) for new
+automatic resistance values. Keep 8.3.3-B provenance for old snapshots.
 Preserve saved electrical values on load. Manual overrides are independent.
+A cleared resistance relinks on the next coil edit. Numeric zero stays
+manual. Use the same half-up rounded estimate everywhere.
 A gap in automatic resistance is a calculation error on a participating
 branch. Tolerance remains nominal field data. Keep proprietary source
 material and research extracts outside Git.

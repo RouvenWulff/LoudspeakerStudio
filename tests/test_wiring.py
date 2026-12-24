@@ -379,7 +379,7 @@ def test_wired_filter_reference(kind: str) -> None:
     ground = Target(drawing(s).grounds[0].owner, "ground")
     freq = np.array([20.0, 125.0, 1000.0, 5000.0, 20000.0])
     jw = 2j * np.pi * freq
-    coil = 0.48 + jw * 0.001
+    coil = 0.51 + jw * 0.001
     cap = 1 / (jw * 10e-6)
     high = kind.startswith("high")
     first = s.place_symbol(Tool.C if high else Tool.L, (10, 3))

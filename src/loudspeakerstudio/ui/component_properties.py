@@ -192,7 +192,7 @@ class ComponentProperties(QWidget):
             (
                 self.tolerance_link,
                 coil.auto_tolerance,
-                "Jantzen Audio · inductance tolerance"
+                "Editable inductance tolerance default (3%)"
                 if coil.auto_tolerance
                 else "Manual tolerance",
             ),
@@ -201,7 +201,7 @@ class ComponentProperties(QWidget):
             action = (
                 "Unlink to keep this value."
                 if linked
-                else "Link to use the current reference."
+                else "Link to restore the automatic value."
             )
             if button is self.dcr_link and part.missing_dcr:
                 action = "Type a manual value here, including 0 for a known zero."
@@ -316,10 +316,17 @@ class ComponentProperties(QWidget):
             if editor is self.loss and not (
                 isinstance(part, m.Inductor) and part.missing_dcr
             ):
-                hint += (
-                    "\nLeave blank for unspecified loss (assumed zero). "
-                    "Enter 0 for a known zero."
-                )
+                if isinstance(part, m.Inductor):
+                    hint += (
+                        "\nClear to leave DCR unspecified until the next inductance, "
+                        "coil type or wire change. Unspecified loss is assumed zero. "
+                        "Enter 0 for a fixed zero."
+                    )
+                else:
+                    hint += (
+                        "\nLeave blank for unspecified loss (assumed zero). "
+                        "Enter 0 for a known zero."
+                    )
             editor.setToolTip(hint)
             editor.setAccessibleDescription(hint)
         if not editor.isModified() and editor.text() != text:

@@ -79,7 +79,10 @@ def _version(v: m.CrossoverVersion) -> Object:
         ):
             parts[-1]["state"] = component.state.value
         if isinstance(component, m.Inductor) and component.coil is not None:
-            parts[-1]["coil"] = asdict(component.coil)
+            settings = asdict(component.coil)
+            if not component.coil.relink_dcr_on_edit:
+                del settings["relink_dcr_on_edit"]
+            parts[-1]["coil"] = settings
     return {
         "id": str(v.version_id),
         "number": v.number,
@@ -118,13 +121,10 @@ def _part(data: Any, schema: int) -> m.Component:
             if name.endswith("_id"):
                 args[name] = None if value is None else uid(value)
             elif name == "coil":
-                args[name] = Coil(
-                    **fields(
-                        value,
-                        "family wire_um auto_dcr auto_tolerance "
-                        "source article revision",
-                    )
-                )
+                keys = "family wire_um auto_dcr auto_tolerance source article revision"
+                if isinstance(value, dict) and "relink_dcr_on_edit" in value:
+                    keys += " relink_dcr_on_edit"
+                args[name] = Coil(**fields(value, keys))
             elif name == "state":
                 args[name] = m.ComponentState(value)
             elif name == "adjustment_mode":

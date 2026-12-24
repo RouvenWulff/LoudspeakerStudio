@@ -248,20 +248,41 @@ modified while reusing nominal results. No envelopes are calculated.
 
 ### Coil settings
 
-New inductors start at 1 mH, Air Core, 1.0 mm wire, 0.48 Ω and ±3%.
+New inductors start at 1 mH, Air Core, 1.0 mm wire, 0.51 Ω and ±3%.
 Choose Air Core, I-Core or H-Core and 0.7, 1.0 or 1.4 mm wire.
 The two chain buttons control DC resistance and inductance tolerance
 independently. Change inductance by typing or stepping through the preferred
 series. Each linked field follows inductance, type and wire changes in
-the same undo step. Editing a dependent value keeps it manual until you
-click its chain again. Clicking a linked chain retains the current number
-as a manual value. A failed relink leaves a manual value intact.
+the same undo step. Enter a manual resistance, including 0 Ω, to keep
+that value through later changes. Clicking a linked chain freezes its
+current number. Click the chain again to resume automatic calculation.
+A failed relink leaves the manual value intact.
+
+Clear the resistance field to leave it empty until the next actual
+change of inductance, type or wire. That change restores automatic DCR
+when both construction fields are set. You can also click the chain
+to restore it immediately. Changing focus, selection or tolerance,
+confirming the same value and reopening the file leave it empty.
+Undo and Redo restore both the value and the link state.
 
 Hover over the resistance, chain or symbol for its origin. The
-[offline references](../development/coil-references.md) cover selected
-values. In two validated intervals the editor can interpolate between
-matching parts. The resulting resistance participates immediately in
-simulation and appears as an ordinary value in exports.
+[offline model](../science/coil-resistance.md) estimates typical round-wire
+resistance throughout the ranges below, including free values.
+DCR-1 rounds each new estimate once to the nearest 0.01 Ω, with ties
+rounded up. Simulation, project, schematic and parts list share that
+value. Manual entries retain their precision. For a known part, enter
+its measured DCR.
+This matters especially for low loads and cores of a different construction.
+
+| Wire | Air Core | I-Core | H-Core |
+| --- | --- | --- | --- |
+| 0.7 mm | 0.022–35 mH | 0.14–27 mH | 0.7–39 mH |
+| 1.0 mm | 0.016–34 mH | 0.14–15 mH | 0.33–35 mH |
+| 1.4 mm | 0.025–22 mH | 0.3–4.1 mH | 0.22–25 mH |
+
+The editable ±3% default is for inductance. Actual resistance spread
+and estimation error are separate. Check the supplier's specifications.
+No tolerance spread is simulated.
 
 - **? Ω** means a linked resistance is unavailable. Enter a manual value
   or change the specification. The active branch cannot be calculated yet.
@@ -271,8 +292,8 @@ simulation and appears as an ordinary value in exports.
   before enabling either chain. Save a separate copy for older readers.
 
 A saved project retains its actual resistance and tolerance even when the
-reference set changes. A later change of inductance or construction, or a
-deliberate relink, uses the current set for the affected linked values.
+model changes. A later change of inductance or construction, or a
+deliberate relink, uses the current model for the affected linked values.
 
 ## Assign a driver
 

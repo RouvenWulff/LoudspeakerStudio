@@ -33,7 +33,7 @@ def test_insertion_and_duplicate_roundtrip(tmp_path: Path) -> None:
     assert (
         isinstance(coil, m.Inductor)
         and coil.inductance_h == 0.001
-        and coil.dcr_ohm == 0.48
+        and coil.dcr_ohm == 0.51
         and coil.tolerance_percent == 3
     )
     assert isinstance(c, m.Capacitor) and c.capacitance_f == 10e-6 and c.esr_ohm is None

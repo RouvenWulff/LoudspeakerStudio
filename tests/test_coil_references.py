@@ -1,7 +1,9 @@
-"""Independent coil checkpoints, project transactions and offscreen integration."""
+"""Continuous coil models, project transactions and offscreen integration."""
 
 import json
+import math
 from dataclasses import replace
+from decimal import Decimal
 from pathlib import Path
 from uuid import UUID, uuid4
 from zipfile import ZipFile
@@ -26,6 +28,12 @@ from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import Inductor
 from loudspeakerstudio.models.circuits import Coil
 from loudspeakerstudio.simulation import NetworkError, frequency_grid, solve_network
+from loudspeakerstudio.simulation.coil_resistance import (
+    CURVES,
+    REVISION,
+    Curve,
+    estimate,
+)
 from loudspeakerstudio.simulation.impedance import component_impedance
 from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
 from loudspeakerstudio.ui.bom_pdf import print_table, purchasing_pdf
@@ -39,65 +47,144 @@ def part(s: ProjectSession, uid: UUID) -> Inductor:
 
 
 @pytest.mark.parametrize(
-    ("family", "values"),
+    ("raw", "rounded"),
+    [(0.1249999999, 0.12), (0.125, 0.13), (1.005, 1.01), (0.225, 0.23), (0.995, 1.00)],
+)
+def test_decimal_half_up(raw: float, rounded: float) -> None:
+    curve = Curve(0.0001, 0.002, raw, 0.6)
+    assert curve.resistance(0.001) == rounded
+
+
+@pytest.mark.parametrize(
+    ("family", "wire", "low", "high", "expected", "coverage"),
     [
-        ("Air Core", (0.85, 0.48, 0.30)),
-        ("I-Core", (0.45, 0.21, 0.17)),
-        ("H-Core", (0.33, 0.17, 0.10)),
+        ("Air Core", 700, 0.022, 35.0, 0.91, (20, 39, 77)),
+        ("Air Core", 1000, 0.016, 34.0, 0.51, (20, 40, 80)),
+        ("Air Core", 1400, 0.025, 22.0, 0.30, (18, 36, 71)),
+        ("I-Core", 700, 0.14, 27.0, 0.40, (14, 28, 55)),
+        ("I-Core", 1000, 0.14, 15.0, 0.24, (13, 25, 49)),
+        ("I-Core", 1400, 0.30, 4.1, 0.14, (7, 14, 28)),
+        ("H-Core", 700, 0.70, 39.0, 0.32, (10, 21, 42)),
+        ("H-Core", 1000, 0.33, 35.0, 0.17, (13, 25, 49)),
+        ("H-Core", 1400, 0.22, 25.0, 0.10, (13, 25, 50)),
     ],
 )
-def test_one_mh(family: str, values: tuple[float, ...]) -> None:
-    for wire, ohm in zip((700, 1000, 1400), values, strict=True):
-        coil = Coil(family=family, wire_um=wire)
-        ref = coils.lookup(coil, 0.001)
-        assert ref and ref.ohm == ohm
-        assert ref.tolerance_percent == ref.dcr_tolerance_percent == 3
-        assert coils.lookup(coil, float(np.nextafter(0.001, 0))) == ref
-        assert coils.lookup(coil, 0.00100000001) is None
-        if family == "I-Core" and wire == 1400:
-            assert ref.article == "000-2106" and ref.source == "Jantzen Audio"
-        else:
-            assert ref.article is None and ref.source == "Quint Audio"
-
-
-def test_whitelist_and_gaps() -> None:
-    assert len(coils.REFERENCES) == 38
-    for (family, wire, micro), record in coils.REFERENCES.items():
-        assert coils.lookup(Coil(family=family, wire_um=wire), micro / 1e6) is record
-    for family, inside, expected, lower, upper in (
-        ("Air Core", 0.625, 0.225, 0.599, 0.671),
-        ("H-Core", 5.45, 0.255, 5.099, 5.601),
+def test_model_range(
+    family: str,
+    wire: int,
+    low: float,
+    high: float,
+    expected: float,
+    coverage: tuple[int, ...],
+) -> None:
+    model = CURVES[family, wire]
+    left, right = (float(Decimal(str(v)) / 1000) for v in (low, high))
+    assert (model.minimum_h, model.maximum_h) == (left, right)
+    assert estimate(family, wire, 0.001) == expected
+    for value in (
+        np.nextafter(left, 0.0),
+        np.nextafter(right, np.inf),
+        0,
+        -1,
+        np.nan,
+        np.inf,
     ):
-        coil = Coil(family=family, wire_um=1400)
-        ref = coils.lookup(coil, inside / 1000)
-        assert ref and ref.source == "Interpolation" and ref.ohm == expected
-        assert ref.article is None and ref.dcr_tolerance_percent is None
-        for outside in (lower, upper):
-            assert coils.lookup(coil, outside / 1000) is None
-        for other in (
-            Coil(family=family, wire_um=700),
-            Coil(family="I-Core", wire_um=1400),
-        ):
-            assert coils.lookup(other, inside / 1000) is None
+        assert estimate(family, wire, float(value)) is None
+    previous = 0.0
+    for point in np.geomspace(left, right, 1001):
+        resistance = estimate(family, wire, float(point))
+        assert resistance is not None and math.isfinite(resistance)
+        assert resistance > 0 and resistance >= previous
+        assert Decimal(str(resistance)) % Decimal("0.01") == 0
+        mh = float(point) * 1000
+        raw = model.scale * mh**model.exponent + model.offset + model.linear * mh
+        assert abs(resistance - raw) <= 0.005 + 1e-14
+        previous = resistance
+    initial = coils.configure(
+        coils.configure(coils.new_inductor("L1"), "coil_type", family),
+        "wire_um",
+        str(wire),
+    )
+    supply = source()
+    load = r("R", 4, B, G)
+    f = np.array([20.0, 1000.0, 20000.0])
+    for series, count in zip(("E6", "E12", "E24"), coverage, strict=True):
+        h = step_value(left, series, -1)
+        hits = 0
+        while (h := step_value(h, series, 1)) <= right:
+            coil = coils.numeric(initial, "inductance_h", h)
+            assert coil.dcr_ohm and coil.dcr_ohm == estimate(family, wire, h)
+            assert coil.coil and coil.coil.auto_dcr and coil.tolerance_percent == 3
+            connected = replace(coil, positive_node_id=A, negative_node_id=B)
+            response = solve_network(circuit(supply, connected, load), f)
+            expected_voltage = 12 * 4 / (4 + float(coil.dcr_ohm) + 2j * np.pi * f * h)
+            np.testing.assert_allclose(
+                response.node_voltages_v[B], expected_voltage, rtol=2e-12, atol=2e-14
+            )
+            hits += 1
+        assert hits == count
+        assert coils.numeric(initial, "inductance_h", h).missing_dcr
 
 
-def test_holdout_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    # Temporarily omit each interior point and bridge the two remaining neighbors.
-    for series, knots in coils._INTERPOLATION.items():
-        for i, micro in enumerate(knots[1:-1], 1):
-            with monkeypatch.context() as patch:
-                reduced = dict(coils.REFERENCES)
-                expected = reduced.pop((*series, micro))
-                patch.setattr(coils, "REFERENCES", reduced)
-                patch.setitem(coils._INTERPOLATION, series, knots[:i] + knots[i + 1 :])
-                estimate = coils.lookup(
-                    Coil(family=series[0], wire_um=series[1]), micro / 1e6
-                )
-                assert estimate and estimate.source == "Interpolation"
-                assert estimate.ohm == pytest.approx(expected.ohm, rel=0.023, abs=0)
+@pytest.mark.parametrize(
+    ("source", "ohm", "article"),
+    [
+        ("Empirical", 0.5054036208289298, None),
+        ("Quint Audio", 0.48, None),
+        ("Jantzen Audio", 0.17, "000-2106"),
+        ("Interpolation", 0.225, None),
+        (None, None, None),
+    ],
+)
+def test_saved_snapshot(
+    tmp_path: Path, source: str | None, ohm: float | None, article: str | None
+) -> None:
+    from loudspeakerstudio.models import Circuit, Project
+
+    snapshot = Coil(
+        family="I-Core" if article else "Air Core",
+        wire_um=1400 if article or source == "Interpolation" else 1000,
+        auto_dcr=True,
+        auto_tolerance=True,
+        source=source,
+        article=article,
+        revision="DCR-1" if source == "Empirical" else "2026-12-24.1",
+    )
+    original = Inductor(
+        reference="L1",
+        inductance_h=0.000625
+        if source == "Interpolation"
+        else 0.003
+        if not source
+        else 0.001,
+        dcr_ohm=ohm,
+        tolerance_percent=3,
+        coil=snapshot,
+    )
+    p = Project()
+    s = ProjectSession(
+        p.set_circuit(p.active_version.version_id, Circuit(components=[original]))
+    )
+    path = tmp_path / "phase-b.lss"
+    s.save(path)
+    s.new_project()
+    assert s.open_project(path)
+    uid = original.component_id
+    assert part(s, uid) == original
+    s.edit_component(uid, "tolerance_percent", "5")
+    assert part(s, uid).dcr_ohm == ohm
+    s.edit_component(uid, "inductance_h", "1.33")
+    new = part(s, uid)
+    assert new.coil and new.coil.revision == REVISION and new.coil.article is None
+    assert new.dcr_ohm and new.tolerance_percent == 5
+    s.undo()
+    assert part(s, uid).dcr_ohm == ohm
 
 
-@pytest.mark.parametrize(("henry", "resistance"), [(0.001, 0.3), (0.000625, 0.225)])
+@pytest.mark.parametrize(
+    ("henry", "resistance"),
+    [(0.001, 0.30), (0.000625, 0.23)],
+)
 def test_identical_network(henry: float, resistance: float) -> None:
     auto = coils.configure(coils.new_inductor("L1"), "wire_um", "1400")
     auto = replace(
@@ -120,7 +207,7 @@ def test_identical_network(henry: float, resistance: float) -> None:
         first.branch_currents_a[auto.component_id],
         second.branch_currents_a[manual.component_id],
     )
-    unresolved = coils.numeric(auto, "inductance_h", 0.003)
+    unresolved = coils.numeric(auto, "inductance_h", 0.03)
     assert unresolved.dcr_ohm is None and unresolved.missing_dcr
     with pytest.raises(NetworkError, match="missing_dcr"):
         solve_network(circuit(voltage, unresolved, load), f)
@@ -141,7 +228,7 @@ def test_legacy_opt_in(loss: float | None) -> None:
     )
     assert manual.dcr_ohm == loss and manual.tolerance_percent is None
     linked = coils.configure(manual, "dcr_link", "auto")
-    assert linked.dcr_ohm == 0.53 and linked.tolerance_percent is None
+    assert linked.dcr_ohm == 0.50 and linked.tolerance_percent is None
     assert coils.configure(linked, "tolerance_link", "auto").tolerance_percent == 3
     with pytest.raises(ValueError):
         coils.configure(linked, "wire_um", "900")
@@ -156,8 +243,8 @@ def test_atomic_edits_and_frozen_project(
     initial = s.project
     for key, text, dcr in [
         ("coil_type", "H-Core", 0.17),
-        ("wire_um", "1400", 0.1),
-        ("inductance_h", "5.45", 0.255),
+        ("wire_um", "1400", 0.10),
+        ("inductance_h", "5.45", 0.27),
     ]:
         before = s.project
         s.edit_component(uid, key, text)
@@ -169,14 +256,15 @@ def test_atomic_edits_and_frozen_project(
         assert s.project == after
     assert s.reference and s.reference.project == initial
     frozen = part(s, uid)
-    assert frozen.coil and frozen.coil.source == "Interpolation"
+    assert frozen.coil and frozen.coil.source == "Empirical"
     clone = replace(frozen, component_id=uuid4(), reference="L2")
     assert clone.coil == frozen.coil and clone.dcr_ohm == frozen.dcr_ohm
     first = s.project.active_version.version_id
     s.clear_reference()
     s.duplicate_version()
     assert part(s, uid) == frozen
-    s.edit_component(uid, "dcr_ohm", "0.45")
+    s.edit_component(uid, "dcr_ohm", "0.45123456789")
+    assert part(s, uid).dcr_ohm == 0.45123456789
     s.edit_component(uid, "tolerance_percent", "")
     s.activate_version(first)
     assert part(s, uid) == frozen
@@ -186,13 +274,135 @@ def test_atomic_edits_and_frozen_project(
     with ZipFile(path) as archive:
         assert json.loads(archive.read("manifest.json"))["schema"] == 8
     s.new_project()
-    monkeypatch.setattr(coils, "REFERENCES", {})
+    monkeypatch.setattr(coils, "estimate", lambda *_: None)
     assert s.open_project(path)
     assert s.project.crossover_versions == saved.crossover_versions
     assert part(s, uid) == frozen
+    assert frozen.dcr_ohm == 0.27
     assert coils.numeric(frozen, "inductance_h", 0.00545) is frozen
     s.edit_component(uid, "inductance_h", "1")
     assert part(s, uid).missing_dcr
+
+
+@pytest.mark.parametrize(
+    ("key", "text", "expected"),
+    [
+        ("inductance_h", "2.2", 0.80),
+        ("coil_type", "I-Core", 0.24),
+        ("wire_um", "1400", 0.30),
+    ],
+)
+def test_relink_after_clear(
+    tmp_path: Path, key: str, text: str, expected: float
+) -> None:
+    s = ProjectSession()
+    uid = s.place_symbol(Tool.L, (10, 6))
+    s.edit_component(uid, "tolerance_percent", "4.5")
+    before = part(s, uid)
+    s.edit_component(uid, "dcr_ohm", "")
+    empty = part(s, uid)
+    assert empty.coil and empty.coil.relink_dcr_on_edit and not empty.coil.auto_dcr
+    assert empty.dcr_ohm is None and not empty.missing_dcr
+    assert not empty.coil.auto_tolerance and empty.tolerance_percent == 4.5
+    s.undo()
+    assert part(s, uid) == before
+    s.undo(redo=True)
+    assert part(s, uid) == empty
+    path = tmp_path / "cleared.lss"
+    s.save(path)
+    s.new_project()
+    assert s.open_project(path)
+    for field, value in (
+        ("coil_type", "Air Core"),
+        ("wire_um", "1000"),
+        ("inductance_h", "1.000"),
+    ):
+        s.edit_component(uid, field, value)
+        assert part(s, uid) == empty
+    s.edit_component(uid, key, text)
+    linked = part(s, uid)
+    assert linked.coil and linked.coil.auto_dcr and not linked.coil.relink_dcr_on_edit
+    assert linked.dcr_ohm == expected and linked.coil.revision == REVISION
+    assert not linked.coil.auto_tolerance and linked.tolerance_percent == 4.5
+    s.undo()
+    assert part(s, uid) == empty
+    s.undo(redo=True)
+    assert part(s, uid) == linked
+
+
+@pytest.mark.parametrize("value", [0.0, 0.456789123])
+def test_manual_value_cancels_pending_link(value: float) -> None:
+    empty = coils.numeric(coils.new_inductor("L1"), "dcr_ohm", None)
+    manual = coils.numeric(empty, "dcr_ohm", value)
+    manual = coils.numeric(manual, "inductance_h", 0.0022)
+    manual = coils.configure(manual, "coil_type", "H-Core")
+    manual = coils.configure(manual, "wire_um", "1400")
+    assert (
+        manual.coil and not manual.coil.relink_dcr_on_edit and not manual.coil.auto_dcr
+    )
+    assert manual.dcr_ohm == value and manual.coil.auto_tolerance
+    cleared = coils.numeric(manual, "dcr_ohm", None)
+    independent = coils.configure(cleared, "tolerance_link", "manual")
+    independent = coils.configure(independent, "tolerance_link", "auto")
+    assert independent == cleared
+    changed = coils.numeric(cleared, "inductance_h", 0.001)
+    assert changed.dcr_ohm == 0.10 and changed.coil and changed.coil.auto_dcr
+    outside = coils.numeric(cleared, "inductance_h", 0.05)
+    assert outside.missing_dcr and outside.dcr_ohm is None
+    assert coils.numeric(outside, "inductance_h", 0.001) == changed
+
+
+def test_pending_link_is_distinct_from_legacy_unspecified() -> None:
+    settings = Coil(family="Air Core", wire_um=1000)
+    old = Inductor(reference="L1", inductance_h=0.001, coil=settings)
+    assert coils.numeric(old, "inductance_h", 0.002).dcr_ohm is None
+    with pytest.raises(ValueError):
+        replace(old, coil=replace(settings, relink_dcr_on_edit=True), dcr_ohm=0)
+    with pytest.raises(ValueError):
+        replace(settings, relink_dcr_on_edit=True, auto_dcr=True, revision=REVISION)
+    legacy = replace(old, coil=None, dcr_ohm=0.45)
+    cleared = coils.numeric(legacy, "dcr_ohm", None)
+    partial = coils.configure(cleared, "coil_type", "Air Core")
+    assert partial.dcr_ohm is None
+    assert coils.configure(partial, "wire_um", "1000").dcr_ohm == 0.51
+
+
+def test_empty_editor_survives_selection_and_redraw(qtbot: QtBot) -> None:
+    s = ProjectSession()
+    uid = s.place_symbol(Tool.L, (10, 6))
+    other = s.place_symbol(Tool.L, (18, 6))
+    window = show(qtbot, s)
+    canvas = window.crossover.canvas
+    p = window.crossover.properties
+    canvas.symbols[uid].setSelected(True)
+    enter(p.loss, "", confirm=False)
+    p.nominal.setFocus()
+    QApplication.processEvents()
+    assert not p.loss.text() and not p.dcr_link.isChecked()
+    assert p.tolerance_link.isChecked() and part(s, uid).dcr_ohm is None
+    canvas.symbols[uid].setSelected(False)
+    canvas.symbols[other].setSelected(True)
+    assert p.loss.text().replace(",", ".") == "0.51"
+    canvas.symbols[other].setSelected(False)
+    canvas.symbols[uid].setSelected(True)
+    window.apply_theme(DARK)
+    QApplication.processEvents()
+    assert not p.loss.text() and not p.dcr_link.isChecked()
+    assert p.dcr_link.isEnabled() and "Cleared" in p.loss.toolTip()
+    p.dcr_link.click()
+    assert p.dcr_link.isChecked() and part(s, uid).dcr_ohm == 0.51
+    enter(p.loss, "")
+    enter(p.nominal, "1.00")
+    assert not p.loss.text()
+    enter(p.nominal, "0.625")
+    assert p.dcr_link.isChecked() and part(s, uid).dcr_ohm == 0.38
+    assert p.loss.text().replace(",", ".") == "0.38"
+    enter(p.loss, "0")
+    enter(p.nominal, "1")
+    assert part(s, uid).dcr_ohm == 0 and not p.dcr_link.isChecked()
+    enter(p.loss, "")
+    p.wire.activated.emit(p.wire.findData(1400))
+    assert p.dcr_link.isChecked() and part(s, uid).dcr_ohm == 0.30
 
 
 def test_properties_and_manual_links(qtbot: QtBot) -> None:
@@ -204,7 +414,9 @@ def test_properties_and_manual_links(qtbot: QtBot) -> None:
     item.setSelected(True)
     p = window.crossover.properties
     assert p.dcr_link.isChecked() and p.tolerance_link.isChecked()
-    assert "Quint" in p.loss.toolTip()
+    assert "Estimated" in p.loss.toolTip() and "3%" in p.tolerance.toolTip()
+    assert p.loss.text().replace(",", ".") == "0.51"
+    assert part(s, uid).dcr_ohm == 0.51
     for family in ("I-Core", "H-Core", "Air Core"):
         p.coil_type.activated.emit(p.coil_type.findData(family))
         for wire in (700, 1400, 1000):
@@ -212,34 +424,34 @@ def test_properties_and_manual_links(qtbot: QtBot) -> None:
             current = part(s, uid)
             assert current.coil and current.coil.family == family
             assert current.coil.wire_um == wire
-            assert current.dcr_ohm == coils.REFERENCES[family, wire, 1000].ohm
+            assert current.dcr_ohm == estimate(family, wire, 0.001)
             assert p.dcr_link.isChecked() and p.tolerance_link.isChecked()
     before = s.project
-    enter(p.loss, "0.4800")
+    enter(p.loss, "0.5100")
     p.nominal.setFocus()
     assert s.project is before and p.dcr_link.isChecked()
     p.wire.activated.emit(p.wire.findData(1400))
     enter(p.nominal, "0.625")
-    assert "Interpolated" in p.loss.toolTip() and "Interpolated" in item.toolTip()
-    assert part(s, uid).dcr_ohm == 0.225 and p.dcr_link.isChecked()
+    assert "Estimated" in p.loss.toolTip() and "Estimated" in item.toolTip()
+    assert part(s, uid).dcr_ohm == 0.23 and p.dcr_link.isChecked()
     enter(p.loss, "0.199")
     assert not p.dcr_link.isChecked() and p.tolerance_link.isChecked()
     p.coil_type.activated.emit(p.coil_type.findData("H-Core"))
     enter(p.nominal, "5.45")
     assert part(s, uid).dcr_ohm == 0.199
     p.dcr_link.click()
-    assert part(s, uid).dcr_ohm == 0.255
-    assert p.dcr_link.isChecked() and "Interpolated" in p.loss.toolTip()
+    assert part(s, uid).dcr_ohm == 0.27
+    assert p.dcr_link.isChecked() and "Estimated" in p.loss.toolTip()
     p.tolerance.activated.emit(p.tolerance.findText("±5%"))
     assert not p.tolerance_link.isChecked() and p.dcr_link.isChecked()
     enter(p.nominal, "1")
-    assert part(s, uid).tolerance_percent == 5 and part(s, uid).dcr_ohm == 0.1
+    assert part(s, uid).tolerance_percent == 5 and part(s, uid).dcr_ohm == 0.10
     p.tolerance_link.click()
     assert part(s, uid).tolerance_percent == 3
     p.dcr_link.click()
-    enter(p.nominal, "3")
+    enter(p.nominal, "30")
     p.dcr_link.click()
-    assert part(s, uid).dcr_ohm == 0.1 and not p.dcr_link.isChecked()
+    assert part(s, uid).dcr_ohm == 0.10 and not p.dcr_link.isChecked()
     assert canvas.symbols[uid] is item
 
 
@@ -268,8 +480,8 @@ def test_wheel(qtbot: QtBot, series: str) -> None:
             assert (
                 current.coil and current.coil.auto_dcr and current.coil.auto_tolerance
             )
-            ref = coils.lookup(current.coil, expected)
-            assert current.dcr_ohm == (ref.ohm if ref else None)
+            ref = estimate(current.coil.family, current.coil.wire_um, expected)
+            assert current.dcr_ohm == ref
             assert ("?" in item.resistance.text()) == (ref is None)
             assert n.hasFocus() and n.cursorPosition() == 1
             assert n is p.nominal and canvas.symbols[uid] is item
@@ -322,24 +534,27 @@ def test_bom_and_pdf(qtbot: QtBot) -> None:
         s.edit_component(uid, "wire_um", str(wire))
         s.edit_component(uid, "inductance_h", "0.625")
         if i:
-            s.edit_component(uid, "dcr_ohm", "0.225")
+            s.edit_component(uid, "dcr_ohm", "0.22582464023829554")
     order = bill(s.project)
     assert len(order.lines) == 3
     for separator, decimal in ((";", ","), (",", "."), ("\t", ".")):
         data = order.csv_bytes(delimiter=separator, decimal=decimal).decode()
         assert "Air Core" in data and "Wire (mm)" in data
-        assert data.count("0" + decimal + "225") == 3 and "Interpol" not in data
+        assert data.count("0" + decimal + "23") == 1
+        assert data.count("0" + decimal + "22582464023829554") == 2
+        assert "Interpol" not in data
     table = print_table(order, frozenset(), ".")
     assert "Air Core · 1.4 mm" in table[1][1]
     result = pages(
         purchasing_pdf("Order", order, frozenset(), "A4", False, "."), False
     )[0]
-    assert "Core" in result and "0.225" in result
+    assert "Core" in result and "0.23" in result and "0.22582464023829554" in result
     w = show(qtbot, s)
     dialog = GraphicsDialog(w)
     dialog.format.setCurrentText("PDF")
     content = pages(dialog.encode())[0]
     assert "Ω" in content and "Core" not in content
+    assert "0.23" in content.replace(",", ".")
     dialog.values.setChecked(False)
     assert "Ω" not in pages(dialog.encode())[0]
     dialog.reject()
@@ -368,7 +583,7 @@ def test_save_opt_in_and_mixed_versions(tmp_path: Path) -> None:
     assert s.project.active_version.circuit == old.active_version.circuit
     s.create_version()
     uid = s.place_symbol(Tool.L, (10, 6))
-    s.edit_component(uid, "inductance_h", "4.7")
+    s.edit_component(uid, "inductance_h", "47")
     assert part(s, uid).missing_dcr
     second = s.place_symbol(Tool.L, (16, 6))
     s.edit_component(second, "coil_type", "I-Core")
@@ -387,8 +602,9 @@ def test_save_opt_in_and_mixed_versions(tmp_path: Path) -> None:
     resolved = part(s, second)
     assert (
         resolved.coil
-        and resolved.coil.article == "000-2106"
-        and resolved.dcr_ohm == 0.17
+        and resolved.coil.article is None
+        and resolved.coil.revision == REVISION
+        and resolved.dcr_ohm == 0.14
     )
     assert not needs_upgrade(path, s.project)
     with pytest.raises(ValueError):

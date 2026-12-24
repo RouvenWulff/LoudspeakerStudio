@@ -78,7 +78,10 @@ def test_edit_and_version(tool: Tool, text: str, si: float, tmp_path: Path) -> N
     assert part.reference == "Filter" and getattr(part, field.key) == si
     assert field.parse(field.display(si)) == si
     if loss:
-        assert getattr(part, loss[0].key) is None
+        if isinstance(part, m.Inductor):
+            assert part.dcr_ohm == 0.30
+        else:
+            assert getattr(part, loss[0].key) is None
         s.edit_component(uid, loss[0].key, "0")
     s.edit_component(uid, "tolerance_percent", "1,375")
     before = s.project.active_version

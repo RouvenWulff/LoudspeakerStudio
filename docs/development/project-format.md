@@ -127,9 +127,19 @@ independent Boolean `auto_dcr` and `auto_tolerance`, and nullable DCR
 `source`, `article` and `revision`. Both construction fields are required
 for either link. The existing `dcr_ohm` and `tolerance_percent` fields
 are authoritative. Validate combinations and types, never consult the
-current catalogue on load. A linked null DCR has no source and requires
-resolution. An interpolated value has source `Interpolation` and no
-article. A manual resistance has no reference provenance. See
+current model on load. A linked null DCR has no source and requires
+resolution. New estimates use source `Empirical`, revision `DCR-1` and no
+article. Continue to accept historical `Quint Audio`, `Jantzen Audio`
+and `Interpolation` snapshots, including unresolved automatic links.
+The optional Boolean `relink_dcr_on_edit` is written only when true.
+It requires null DCR and a disabled DCR link. An explicit clear sets
+it. A real L, type or wire change restores the link once construction
+is complete. A manual number (including zero) or explicit relink cancels
+the pending state. Treat absence as false and never infer it from null.
+Preserve existing unrounded estimates exactly. New DCR-1 estimates store
+the final resistance rounded half up to 0.01 Ω.
+The 8.3.3-B development reader cannot decode the new source name or field.
+Use Save As to preserve a copy for older readers. A manual resistance has no reference provenance. See
 [reference selection](coil-references.md). Without coil settings the
 previous schema rules below apply unchanged.
 
