@@ -3,7 +3,7 @@
 from dataclasses import replace
 
 from loudspeakerstudio.models.circuits import Coil, Inductor
-from loudspeakerstudio.simulation.coil_resistance import REVISION, estimate
+from loudspeakerstudio.simulation.coil_resistance import CURVES, REVISION, estimate
 
 
 def _resolve(
@@ -112,7 +112,7 @@ def configure(part: Inductor, key: str, text: str) -> Inductor:
                 raise ValueError("Enter DC resistance to switch to a manual value.")
             return replace(part, coil=_manual(coil))
         if estimate(coil.family, coil.wire_um, henry) is None:
-            raise ValueError("Outside the model range. Keep or enter a manual value.")
+            raise ValueError("Select a coil type and wire diameter.")
         return _resolve(
             part,
             replace(coil, auto_dcr=True, relink_dcr_on_edit=False, revision=REVISION),
@@ -138,9 +138,15 @@ def origin(part: Inductor) -> str:
     if not coil.source:
         return "No saved estimate. Enter DC resistance to simulate this branch."
     if coil.source == "Empirical":
+        assert coil.family and coil.wire_um
+        if not CURVES[coil.family, coil.wire_um].validated(float(part.inductance_h)):
+            return (
+                "Estimated DC resistance extrapolated beyond the validated "
+                "reference range. A measured value can be entered manually."
+            )
         return (
-            "Estimated DC resistance based on coil type, wire diameter "
-            f"and inductance ({coil.revision}). Enter a measured value to override."
+            "Estimated DC resistance based on the coil type, wire diameter "
+            "and inductance."
         )
     if coil.source == "Interpolation":
         return f"Interpolated DC resistance · reference {coil.revision}"

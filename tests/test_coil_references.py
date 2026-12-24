@@ -3,7 +3,7 @@
 import json
 import math
 from dataclasses import replace
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 from uuid import UUID, uuid4
 from zipfile import ZipFile
@@ -81,9 +81,14 @@ def test_model_range(
     left, right = (float(Decimal(str(v)) / 1000) for v in (low, high))
     assert (model.minimum_h, model.maximum_h) == (left, right)
     assert estimate(family, wire, 0.001) == expected
+    for edge, outside in ((left, 0.0), (right, math.inf)):
+        near = math.nextafter(edge, outside)
+        assert not model.validated(near) and model.validated(edge)
+        assert model.resistance(near) == model.resistance(edge)
+        assert math.isclose(
+            model._continuous(near), model._continuous(edge), rel_tol=2e-15
+        )
     for value in (
-        np.nextafter(left, 0.0),
-        np.nextafter(right, np.inf),
         0,
         -1,
         np.nan,
@@ -98,6 +103,9 @@ def test_model_range(
         assert Decimal(str(resistance)) % Decimal("0.01") == 0
         mh = float(point) * 1000
         raw = model.scale * mh**model.exponent + model.offset + model.linear * mh
+        assert resistance == float(
+            Decimal(str(raw)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        )
         assert abs(resistance - raw) <= 0.005 + 1e-14
         previous = resistance
     initial = coils.configure(
@@ -123,7 +131,8 @@ def test_model_range(
             )
             hits += 1
         assert hits == count
-        assert coils.numeric(initial, "inductance_h", h).missing_dcr
+        extrapolated = coils.numeric(initial, "inductance_h", h)
+        assert extrapolated.dcr_ohm and "extrapolated" in coils.origin(extrapolated)
 
 
 @pytest.mark.parametrize(
@@ -207,7 +216,11 @@ def test_identical_network(henry: float, resistance: float) -> None:
         first.branch_currents_a[auto.component_id],
         second.branch_currents_a[manual.component_id],
     )
-    unresolved = coils.numeric(auto, "inductance_h", 0.03)
+    outside = coils.numeric(auto, "inductance_h", 0.03)
+    assert outside.coil and outside.dcr_ohm == 2.30
+    unresolved = replace(
+        outside, coil=replace(outside.coil, source=None, revision="DCR-1"), dcr_ohm=None
+    )
     assert unresolved.dcr_ohm is None and unresolved.missing_dcr
     with pytest.raises(NetworkError, match="missing_dcr"):
         solve_network(circuit(voltage, unresolved, load), f)
@@ -348,7 +361,7 @@ def test_manual_value_cancels_pending_link(value: float) -> None:
     changed = coils.numeric(cleared, "inductance_h", 0.001)
     assert changed.dcr_ohm == 0.10 and changed.coil and changed.coil.auto_dcr
     outside = coils.numeric(cleared, "inductance_h", 0.05)
-    assert outside.missing_dcr and outside.dcr_ohm is None
+    assert not outside.missing_dcr and outside.dcr_ohm == 1.07
     assert coils.numeric(outside, "inductance_h", 0.001) == changed
 
 
@@ -451,7 +464,11 @@ def test_properties_and_manual_links(qtbot: QtBot) -> None:
     p.dcr_link.click()
     enter(p.nominal, "30")
     p.dcr_link.click()
-    assert part(s, uid).dcr_ohm == 0.10 and not p.dcr_link.isChecked()
+    assert part(s, uid).dcr_ohm == 0.78 and p.dcr_link.isChecked()
+    assert p.loss.toolTip() == (
+        "Estimated DC resistance extrapolated beyond the validated "
+        "reference range. A measured value can be entered manually."
+    )
     assert canvas.symbols[uid] is item
 
 
@@ -584,7 +601,7 @@ def test_save_opt_in_and_mixed_versions(tmp_path: Path) -> None:
     s.create_version()
     uid = s.place_symbol(Tool.L, (10, 6))
     s.edit_component(uid, "inductance_h", "47")
-    assert part(s, uid).missing_dcr
+    assert part(s, uid).dcr_ohm == 4.99
     second = s.place_symbol(Tool.L, (16, 6))
     s.edit_component(second, "coil_type", "I-Core")
     s.edit_component(second, "wire_um", "1400")
@@ -597,8 +614,8 @@ def test_save_opt_in_and_mixed_versions(tmp_path: Path) -> None:
     s.save(path)
     s.new_project()
     assert s.open_project(path) and s.project == edited
-    assert part(s, uid).missing_dcr
-    assert any("Missing" in row for row in bill(s.project).table())
+    assert part(s, uid).dcr_ohm == 4.99
+    assert "4.99" in bill(s.project).csv_bytes(delimiter=";", decimal=".").decode()
     resolved = part(s, second)
     assert (
         resolved.coil
@@ -607,8 +624,8 @@ def test_save_opt_in_and_mixed_versions(tmp_path: Path) -> None:
         and resolved.dcr_ohm == 0.14
     )
     assert not needs_upgrade(path, s.project)
-    with pytest.raises(ValueError):
-        s.edit_component(uid, "dcr_link", "manual")
+    s.edit_component(uid, "dcr_link", "manual")
+    assert part(s, uid).dcr_ohm == 4.99
 
 
 def test_reject_inconsistent_provenance() -> None:
@@ -624,3 +641,122 @@ def test_reject_inconsistent_provenance() -> None:
         replace(linked, dcr_ohm=None)
     with pytest.raises(ValueError):
         replace(linked, tolerance_percent=None)
+
+
+def test_full_numeric_range_and_all_preferred_values() -> None:
+    from sys import float_info
+
+    from loudspeakerstudio.application.component_fields import FIELDS, SERIES
+
+    limits = (math.ulp(0.0), float_info.max)
+    field = FIELDS[Inductor][0]
+    points = set(map(float, np.geomspace(1e-6, 1.0, 4097)))
+    points.update(limits)
+    for series in SERIES:
+        value = limits[0]
+        while True:
+            try:
+                value = step_value(value, series, 1)
+            except ValueError as exc:
+                assert "No further" in str(exc) and value > 1e308
+                break
+            points.add(value)
+    ordered = sorted(points)
+    for (family, wire), curve in CURVES.items():
+        prev = 0.0
+        for h in ordered:
+            ohms = curve.resistance(h)
+            assert ohms is not None and 0 < ohms < math.inf and ohms >= prev
+            prev = ohms
+        assert curve.resistance(limits[0]) == 0.01
+        initial = coils.configure(
+            coils.configure(coils.new_inductor("L"), "coil_type", family),
+            "wire_um",
+            str(wire),
+        )
+        manual_tolerance = coils.numeric(initial, "tolerance_percent", None)
+        for h in limits:
+            assert field.parse(field.display(h)) == h
+            extreme = coils.numeric(manual_tolerance, "inductance_h", h)
+            assert extreme.dcr_ohm == curve.resistance(h)
+        # With 3% tolerance the upper endpoint must still fit in float64.
+        h = math.nextafter(float_info.max / 1.03, 0.0)
+        assert coils.numeric(initial, "inductance_h", h).dcr_ohm == curve.resistance(h)
+        with pytest.raises(ValueError, match="tolerance"):
+            coils.numeric(initial, "inductance_h", limits[1])
+
+
+def test_extrapolation_laws() -> None:
+    air = CURVES["Air Core", 1000]
+    assert air._continuous(1e-6) < CURVES["Air Core", 700]._continuous(1e-6)
+    core = CURVES["H-Core", 1400]
+    assert core._continuous(1.0) < CURVES["H-Core", 1000]._continuous(1.0)
+    assert core._continuous(1.0) < 0.5 * core._fit(1000)
+    # Equal increments in turns give equal resistance increments above 25 mH.
+    np.testing.assert_allclose(
+        np.diff([core._continuous(x * x / 1000) for x in (5, 6, 7, 8)]),
+        0.09277582168768514 + 10 * 0.009044958811264547,
+        rtol=2e-14,
+    )
+
+
+@pytest.mark.parametrize("series", ["E6", "E12", "E24"])
+def test_wheel_across_limits_in_live_circuit(qtbot: QtBot, series: str) -> None:
+    from test_extension import setup
+
+    from loudspeakerstudio.models import Resistor
+
+    base, _, _, _ = setup()
+    project = base.project
+    version = project.active_version
+    resistor = next(x for x in version.circuit.components if isinstance(x, Resistor))
+    coil = replace(
+        coils.new_inductor("L1"),
+        positive_node_id=resistor.positive_node_id,
+        negative_node_id=resistor.negative_node_id,
+    )
+    circuit = replace(
+        version.circuit,
+        components=tuple(
+            coil if isinstance(x, Resistor) else x for x in version.circuit.components
+        ),
+    )
+    s = ProjectSession(project.set_circuit(version.version_id, circuit))
+    uid = coil.component_id
+    w = show(qtbot, s)
+    canvas = w.crossover.canvas
+    canvas.symbols[uid].setSelected(True)
+    p = w.crossover.properties
+    p.series.setCurrentText(series)
+    assert (
+        p.loss.toolTip() == "Estimated DC resistance based on the coil type, "
+        "wire diameter and inductance."
+    )
+    for (family, wire), curve in CURVES.items():
+        s.edit_component(uid, "coil_type", family)
+        s.edit_component(uid, "wire_um", str(wire))
+        for edge in (curve.minimum_h, curve.maximum_h):
+            start = step_value(edge, series, -1)
+            s.edit_component(uid, "inductance_h", str(Decimal(str(start)) * 1000))
+            QTest.mouseClick(p.nominal, LEFT)
+            for direction in (1, 1, -1, -1):
+                before = part(s, uid)
+                wheel(p.nominal, 120 * direction)
+                QApplication.processEvents()
+                current = part(s, uid)
+                h = float(current.inductance_h)
+                assert h == step_value(float(before.inductance_h), series, direction)
+                assert current.dcr_ohm == curve.resistance(h)
+                assert ("extrapolated" in p.loss.toolTip()) == (not curve.validated(h))
+                assert (
+                    p.dcr_link.isChecked()
+                    and "?" not in canvas.symbols[uid].resistance.text()
+                )
+                assert QApplication.activeModalWidget() is None
+                assert w.results.spl.curves
+                result = s.simulation.current
+                assert result.electrical and result.acoustic and result.acoustic.total
+                assert np.all(np.isfinite(result.acoustic.total.values))
+                assert result.electrical.circuit
+                assert current in result.electrical.circuit.components
+            assert part(s, uid).inductance_h == start

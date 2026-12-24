@@ -1,6 +1,8 @@
 # Automatic inductor parameters
 
-Phase 8.3.3-C uses [DCR-1](../science/coil-resistance.md). The previous
+[DCR-2](../science/coil-resistance.md) extends the DCR-1 fits outside
+the original reference ranges. Keep DCR-1 snapshots unchanged on load.
+Only the tooltip distinguishes extrapolation. The previous
 38 reference values and two interpolation intervals are retired.
 See [editing](../user-guide/schematic-editor.md#coil-settings),
 [project schema 8](project-format.md#schema-8) and

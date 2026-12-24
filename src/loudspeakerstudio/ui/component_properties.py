@@ -390,7 +390,11 @@ class ComponentProperties(QWidget):
             ):
                 self._value(editor, field, part)
                 if editor is self.loss and isinstance(part, m.Inductor):
-                    tip = self.dcr_link.toolTip() + "\n" + editor.toolTip()
+                    tip = (
+                        origin(part)
+                        if part.coil and part.coil.source == "Empirical"
+                        else self.dcr_link.toolTip() + "\n" + editor.toolTip()
+                    )
                     editor.setToolTip(tip)
                     editor.setAccessibleDescription(tip)
                 visible.append(editor)

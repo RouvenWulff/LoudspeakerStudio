@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from types import MappingProxyType
 
-REVISION = "DCR-1"
+REVISION = "DCR-2"
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,15 +19,46 @@ class Curve:
     offset: float = 0.0
     linear: float = 0.0
 
-    def resistance(self, henry: float) -> float | None:
-        """Round the final estimate once to 0.01 Ω, with decimal ties rounded up."""
-        if not self.minimum_h <= henry <= self.maximum_h:
-            return None
+    def validated(self, henry: float) -> bool:
+        return self.minimum_h <= henry <= self.maximum_h
+
+    def _fit(self, mh: float) -> float:
+        return self.scale * math.pow(mh, self.exponent) + self.offset + self.linear * mh
+
+    def _continuous(self, henry: float) -> float:
+        if self.offset and henry < self.minimum_h:
+            # A fixed intercept would dominate tiny air windings. Continue
+            # from the measured edge with the winding's power law alone.
+            return self._fit(self.minimum_h * 1000) * math.pow(
+                henry / self.minimum_h, self.exponent
+            )
+        if self.linear and henry > self.maximum_h:
+            # H-Core 1.4: keep marginal wire length per extra turn constant
+            # beyond the fit. Take the tangent in turns (proportional to √L).
+            edge = self.maximum_h * 1000
+            slope = self.scale + 2 * self.linear * math.sqrt(edge)
+            turns = math.sqrt(henry) * math.sqrt(1000)
+            return self._fit(edge) + slope * (turns - math.sqrt(edge))
         mh = henry * 1000
-        ohms = self.scale * math.pow(mh, self.exponent) + self.offset + self.linear * mh
-        return float(
-            Decimal(str(ohms)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-        )
+        if not math.isfinite(mh):
+            # Avoid overflowing the unit conversion near float64 max.
+            return (
+                self.scale
+                * math.pow(1000, self.exponent)
+                * math.pow(henry, self.exponent)
+                + self.offset
+            )
+        return self._fit(mh)
+
+    def resistance(self, henry: float) -> float | None:
+        """Round once, retaining at least one positive unit of resolution."""
+        if not math.isfinite(henry) or henry <= 0:
+            return None
+        ohms = self._continuous(henry)
+        if math.ulp(ohms) >= 0.01:
+            return ohms
+        rounded = Decimal(str(ohms)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        return max(0.01, float(rounded))
 
 
 # Fits to independent series. Keyed by construction and wire diameter in µm.

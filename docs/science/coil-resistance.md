@@ -1,4 +1,4 @@
-# Empirical coil resistance · DCR-1
+# Empirical coil resistance · DCR-2
 
 Use this offline estimate for preliminary small-signal design. For a known
 part enter its measured or specified DC resistance. The [editor](../user-guide/schematic-editor.md#coil-settings)
@@ -35,9 +35,10 @@ loss, saturation and AC winding resistance are outside this model.
 Let x be inductance in H multiplied by 1000. R in Ω is a x^b + c + d x.
 Use the full precision coefficients in the implementation. All terms are
 nonnegative, a and b are positive. Each curve is continuous and strictly
-increasing on its inclusive interval. No extrapolation or clamping.
+increasing on its inclusive reference interval. Coefficients and bounds
+are unchanged from DCR-1. The series counts below describe that interval.
 
-DCR-1 rounds the final estimate once to 0.01 Ω with decimal half-up
+Within these intervals DCR-2, like DCR-1, rounds the final estimate once to 0.01 Ω with decimal half-up
 rounding (0.125 Ω becomes 0.13 Ω). The resulting nondecreasing steps
 are intentional. This is the only value used for simulation, display,
 storage and export. The rounding contribution is at most 0.005 Ω.
@@ -93,6 +94,63 @@ interpolators as baselines. Local log regression and a three-segment
 challenge did not justify changing the locked selection. No refit on
 the held-out observations.
 
+## Extrapolation beyond the reference intervals
+
+DCR-2 separates numerical availability from calibration. The ranges above
+remain the only reference intervals. Outside them use the same increasing
+power laws, with two exceptions derived from the existing winding model.
+No new catalogue observations or fitted coefficients enter the calculation.
+
+* **Air Core 1.0 mm below 0.016 mH.** At 0.001 mH the additive intercept
+  would give 0.01905 Ω, above the 0.7 mm estimate of 0.01450 Ω. Use
+  R(x₀)(x/x₀)^b below x₀ = 0.016 mH. This preserves the fitted value at
+  the join and scales the whole winding towards zero. The slope changes
+  at this join. Terminal resistance is unknown.
+* **H-Core 1.4 mm above 25 mH.** Direct continuation of the linear term
+  gives 11.98 Ω at 1000 mH, above 9.40 Ω for 1.0 mm. With turns proportional
+  to u = √x, continue the tangent of a u + d u² at u₀ = √25, giving
+  R(25) + (a + 2 d u₀)(u − u₀). This assumes constant marginal wire length
+  per additional turn beyond the reference. It preserves value and slope,
+  remains increasing and gives 5.57 Ω at 1000 mH. These comparisons
+  motivate the extrapolation choices. They cannot establish accuracy
+  for a real winding or a different core.
+
+Round half up as before. If a positive estimate would round to zero,
+use 0.01 Ω, the smallest positive automatic value. Its absolute rounding
+error can approach 0.01 Ω and its relative error can be large. This is a
+resolution policy, not a physical minimum. Manual zero stays zero.
+When float spacing already exceeds a cent, retain the representable value.
+At the upper float64 limit evaluate the power in henries with the unit
+factor outside it to avoid overflow. Beyond realistic passive components
+this checks arithmetic only. Existing tolerance endpoint and solver
+limits continue to apply.
+
+### DCR-2 examples
+
+Inductance in mH across the columns, resistance in Ω. Plain values lie
+inside the reference interval. *Italic values are extrapolations*.
+
+| Type / mm | 0.01 | 0.1 | 0.47 | 1 | 2.2 | 4.7 | 10 | 22 | 47 | 100 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Air Core 0.7 | *0.06* | 0.23 | 0.58 | 0.91 | 1.47 | 2.32 | 3.64 | 5.85 | *9.22* | *14.50* |
+| Air Core 1.0 | *0.04* | 0.14 | 0.33 | 0.51 | 0.80 | 1.26 | 1.98 | 3.17 | *4.99* | *7.84* |
+| Air Core 1.4 | *0.02* | 0.08 | 0.19 | 0.30 | 0.48 | 0.76 | 1.19 | 1.91 | *3.02* | *4.75* |
+| I-Core 0.7 | *0.03* | *0.11* | 0.26 | 0.40 | 0.63 | 0.98 | 1.51 | 2.38 | *3.69* | *5.70* |
+| I-Core 1.0 | *0.02* | *0.07* | 0.16 | 0.24 | 0.38 | 0.58 | 0.89 | *1.39* | *2.14* | *3.27* |
+| I-Core 1.4 | *0.01* | *0.04* | 0.10 | 0.14 | 0.21 | *0.30* | *0.44* | *0.66* | *0.96* | *1.40* |
+| H-Core 0.7 | *0.02* | *0.08* | *0.21* | 0.32 | 0.50 | 0.77 | 1.18 | 1.85 | *2.85* | *4.39* |
+| H-Core 1.0 | *0.01* | *0.04* | 0.11 | 0.17 | 0.27 | 0.42 | 0.65 | 1.02 | *1.59* | *2.46* |
+| H-Core 1.4 | *0.01* | *0.03* | 0.07 | 0.10 | 0.16 | 0.24 | 0.38 | 0.63 | *1.03* | *1.61* |
+
+A direct comparison with DCR-1 at 4,097 points per reference interval
+gave 36,873 identical rounded estimates. The automated checks include
+both adjacent floating-point values at the joins, 4,097 logarithmic
+points from 0.001 to 1000 mH, all positive representable preferred steps
+in E6, E12 and E24, and the positive float64 endpoints. All nine rounded
+curves were finite, positive and nondecreasing. These numerical checks
+do not expand the calibrated intervals. The error tables below apply
+only to the original study.
+
 ## Validation
 
 The calibration statistics and original circuit comparisons below
@@ -125,7 +183,7 @@ Withholding each air manufacturer in turn within training support gave
 median errors of 3.5–7.7%. Geometry holdouts, blocked folds and individual
 retailer checks are sensitivity checks, separate from the locked test.
 
-Across nine series on 0.01–100 mH, E6/E12/E24 coverage went from
+In the original DCR-1 study on 0.01–100 mH, E6/E12/E24 coverage went from
 21/25/27 to 128/253/501 out of 225/441/873 combinations. All in-range
 values including free entries are supported. [Regression tests](../../tests/test_coil_references.py)
 check boundaries, preferred series, network results and project snapshots.
