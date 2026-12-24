@@ -21,7 +21,8 @@ and [Alpha 6 release procedure](development/alpha-release.md).
 [Alpha 6](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.6)
 points to `6cfaa57`. Alpha 7 uses `0.1.0a7`, display version
 `0.1.0 Alpha 7`, Windows version `0.1.0.7` and tag `v0.1.0-alpha.7`.
-See [publication safeguards](development/alpha-release.md#alpha-7).
+Alpha 8 uses `0.1.0a8`, display version `0.1.0 Alpha 8`, Windows version
+`0.1.0.8` and tag `v0.1.0-alpha.8`. See [publication safeguards](development/alpha-release.md#alpha-8).
 
 For subsequent builds run the [rehearsal](development/alpha-release.md) on the exact revision with
 `publish=false`. Keep Setup, both archives, all three SHA-256 files and README-DE.md

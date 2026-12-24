@@ -7,20 +7,18 @@
 
 Both downloads are unsigned. Windows may show a SmartScreen warning. Compare your download with its matching SHA-256 file and keep Windows protection enabled. See the [German setup guide](https://github.com/{repo}/releases/download/{tag}/README-DE.md).
 
-## What's new since Alpha 6
+## What's new since Alpha 7
 
-- **New Enclosure Workspace**. Save alternative designs for a project driver and compare Closed Box and Bass Reflex responses, impedance and cone excursion. Inspect port velocity and group delay in Analysis.
-- **Cabinet Designer**. Start with a net volume or dimensions, explore cabinet proposals and account for walls and displaced volume.
-- **Automatic recommendations and alignments**. Start from the driver's parameters, choose a preferred port bore or enter your own, then edit tuning frequency or physical length. Actual Fb shows the result with a buildable whole-millimetre length.
-- **Series resistance and capacitor simulation**. New designs start with 0.5 Ω of extra resistance. Enable a series capacitor for GHP or BRHP and adjust its value and ESR.
-- **Crossover**. Valid filters with strongly attenuated branches are less likely to stop with a current balance warning. Wiring hints stay at the lower left. Smart-Guides and intermediate wire contacts remain available.
-- **Driver Library**. The progress window no longer blocks Merge or Replace after importing a library.
+- **Passive radiator simulation**. Choose a radiator model, set the quantity and adjust the added mass per unit. Compare the combined response, driver and radiator contributions, impedance and excursion. The model has been validated mathematically. Physical validation against measured enclosures is still pending.
+- **Windows startup**. A splash screen appears while the application opens. Driver input fields now appear inside the main window, avoiding the brief flash of separate windows during startup.
+- **Measurement import**. A single horizontal or vertical response without a recognizable angle starts at an editable 0°. Angles in filenames still take priority. For a batch, enter any missing angles before importing. Existing measurements still require explicit replacement.
+- **Impedance files**. Import conventional three-column ZMA files whose Data line names only impedance in ohms and phase in degrees.
 
 ## Compatibility and limits
 
-Alpha 7 opens Alpha 6 projects. Saving enclosure designs requires project format 7, which older releases cannot read. Use **Save As…** to keep an older copy. To upgrade, close the application and run the new installer.
+Alpha 8 opens Alpha 7 projects. Use **Save As…** to preserve an older copy. Alpha 7 may reject projects saved with new passive radiator loss settings. Projects with enclosure designs require format 7. To upgrade, close the application and run the new installer.
 
-Enclosure predictions use linear small-signal models and remain separate from the crossover. Check real port clearance, noise and excursion before building. Passive radiators support mechanical tuning only. Acoustic simulation and independent cabinet measurement comparisons are still pending.
+Enclosure predictions use linear small-signal models and remain separate from the crossover. Check real clearances and excursion before building.
 
 ## Moving from the Alpha 4 portable ZIP
 

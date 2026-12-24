@@ -1,6 +1,12 @@
 # Current development status
 
-## Alpha 8 development · 8.3.3
+## Alpha 8 release candidate · 8.3.3
+
+Version `0.1.0a8` includes the startup work and both import corrections.
+Native Windows 11 and Intel Cocoa checks verified source samples, plots,
+undo, redo and reopening. The external report remains unconfirmed.
+Check [release evidence](../development/alpha-release.md#alpha-8) and GitHub
+for actual publication. No subsequent phase is included.
 
 The [comparison decision](project-context.md#enclosure-comparison-decision--832-g)
 retains the prior models. [Passive Radiator](../science/passive-radiator.md)
@@ -8,7 +14,7 @@ is implemented on `integration/enclosure-alpha8` above the 8.3.2-E snapshot.
 One model per chamber, shared mass per unit and explicit legacy repair.
 Native Qt automation on Intel macOS and Windows 11 covered live curves,
 layouts, trim and history. Manual owner acceptance and physical
-measurements are pending. No version change or publication.
+measurements are pending. Mathematical validation is complete.
 
 ## Published baseline
 
@@ -18,7 +24,7 @@ and a separate inactive-window check. Windows evidence can finish while
 macOS is pending. Publication requires all six partitions.
 See [maintenance notes](../development/maintenance-832e.md).
 
-**0.1.0 Alpha 7** is the published Windows x64 prerelease.
+**0.1.0 Alpha 7** was the previous Windows x64 prerelease.
 Check [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
 for actual publication and the [handover](handover.md) for session setup.
 Alpha 6 retained schema 6 and introduced the accepted Smart-Guides and

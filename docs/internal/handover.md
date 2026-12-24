@@ -1,6 +1,7 @@
 # Start a development session
 
-Alpha 7 shipped with a one-time Windows exception. Keep its artifacts intact. The internal startup changes require manual acceptance. For configured Windows guest tasks read the ignored .vscode/LOCAL.md first.
+Alpha 8 combines the Windows startup changes, passive radiator simulation
+and import fixes. Preserve Alpha 7 and its one-time exception as history. For configured Windows guest tasks read the ignored .vscode/LOCAL.md first.
 See [maintenance notes](../development/maintenance-832e.md).
 
 LoudspeakerStudio is an offline-first, GPL-3.0 desktop tool for measured
@@ -11,7 +12,7 @@ store private projects, credentials, personal paths or unpublished data here.
    and the current request. Inspect `git status --short --branch`. On clean
    `main` use `git pull --ff-only origin main`, then reread changed instructions.
    Preserve local edits, report divergence and never silently stash work.
-2. Alpha 7 uses `0.1.0a7`. Confirm the publication state, commit and assets
+2. Alpha 8 uses `0.1.0a8`. Confirm the publication state, commit and assets
    against [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)
    and the matching [release workflow](../development/alpha-release.md).
    Preserve [Alpha 1–4 evidence](history/releases.md).
@@ -31,7 +32,8 @@ in Simulation and Analysis. Check one card, Quantity, shared trim, target
 and negative mass, balanced proposal, travel limits, filtered drive and
 both legacy repair paths with Cancel and Undo. Retain originals when
 saving new loss settings. Automated native checks are separate from
-owner acceptance. No subsequent phase or publication is authorized.
+owner acceptance. [Alpha 8 publication](../development/alpha-release.md#alpha-8)
+is authorized after validation. No subsequent phase is authorized.
 
 ## Maintenance follow-up
 

@@ -32,7 +32,7 @@ development tools.
 
 ## Windows x64 pre-release
 
-Choose the installer or portable ZIP on the [Alpha 7 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.7).
+Choose the installer or portable ZIP on the [Alpha 8 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.8).
 Both are unsigned. Read the [setup guide](docs/windows-alpha-de.md)
 and [project compatibility notes](docs/user-guide/driver-library.md).
 Use **Help → Check for Updates…** to check GitHub manually.
@@ -46,9 +46,10 @@ Use **Help → Check for Updates…** to check GitHub manually.
   Keep drivers, measurements and crossover versions in a single `.lss` project.
 - Create [enclosure designs](docs/user-guide/enclosure.md), estimate cabinet
   dimensions and simulate Closed Box and Bass Reflex with optional series
-  resistance and capacitance. This development branch also simulates
+  resistance and capacitance. Simulate
   [Passive Radiator](docs/user-guide/enclosure.md#tune-passive-radiators)
-  systems with a shared trim mass per unit. Windows Alpha 7 offers tuning only.
+  systems with a shared trim mass per unit. The model has been validated
+  mathematically. Physical validation remains pending.
   Crossover continues to use measured driver data. Save a separate copy for
   Alpha 6 before adding enclosure designs.
 - Align terminals with [Smart-Guides](docs/user-guide/schematic-editor.md#smart-guides).
@@ -74,5 +75,5 @@ This is a personal project with no guaranteed update or support schedule.
 ## License
 
 LoudspeakerStudio is distributed under the [GNU General Public License v3.0](LICENSE).
-The **LoudspeakerStudio-Sources** ZIP on the [Alpha 7 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.7)
+The **LoudspeakerStudio-Sources** ZIP on the [Alpha 8 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.8)
 includes dependency sources, build instructions and license notices.

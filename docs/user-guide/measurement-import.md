@@ -46,6 +46,18 @@ and driver name. Internal targeting uses the project and driver identities.
 | Impedance | One ZMA, TXT or CSV file |
 | Unknown plane | Review and remove existing records only |
 
+For a single horizontal or vertical file such as `ref.frd`, **Default**
+means the editable 0° suggestion. Confirm that this is the measured angle.
+Recognized filename angles take priority. Clearing an edit restores the
+initial suggestion. A batch never gains a default by excluding other rows.
+An occupied angle still requires confirmation before replacement.
+
+A three-column ZMA export may use a marked line such as
+`* Data: Impedance (ohms), Phase (degrees)`. The first column is then
+the conventional frequency in Hz. All rows must contain three fields.
+Explicit units and order matter. Unlabelled TXT and CSV files still
+require manual column selection.
+
 1. Review **Use**, **Source file**, **Angle (°)**, **Angle from** and
    **Replace**. Impedance shows only the filename and replacement choice.
    Warning icons beside filenames flag issues and unresolved conflicts even
@@ -540,7 +552,8 @@ spaces. For example, `Tweeter_01_Horizontal_120.frd` gives 120°,
 `HT_+005.frd` gives 5° and `HT_-30.frd` gives −30°. Earlier digits have no
 effect. `HT15.frd`, `HT_15_extra.frd`, `HT_final.frd` and `HT_2.5.frd`
 remain unresolved. Integers without an exact finite float64 representation
-also require review. No fallback angle is assigned.
+also require review. The batch API assigns no fallback. The single-file review supplies the
+editable default described above.
 
 `inferred_angle_deg` keeps the filename candidate. `explicit_angle_deg`
 takes precedence, including an explicit zero. `angle_deg` is the effective

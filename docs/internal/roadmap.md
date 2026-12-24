@@ -1,7 +1,8 @@
 # Product direction and roadmap
 
 Alpha 8 development includes the 8.3.2-E maintenance work and 8.3.3.
-Native owner review is pending. The published version remains Alpha 7.
+Include the single-file angle suggestion and ZMA metadata correction.
+Verify publication against GitHub Releases. Physical validation is pending.
 See [maintenance notes](../development/maintenance-832e.md).
 
 LoudspeakerStudio aims to make loudspeaker development scientifically
@@ -18,7 +19,7 @@ circuit simulator first.
 measurements. **Enclosure** organizes optional design variants, independent
 chambers, geometry, volume balance, tuning, driver assignments and
 [sealed](../science/closed-box.md), [vented](../science/bass-reflex.md) and
-[passive radiator](../science/passive-radiator.md) responses in development. **Crossover** combines schematic editing, passive networks,
+[passive radiator](../science/passive-radiator.md) responses in Alpha 8. **Crossover** combines schematic editing, passive networks,
 complex driver responses, coherent summation and directional analysis.
 Multiple versions support alternative designs. Six independently selectable
 diagrams can inspect shared simulation results. Available-domain, partial

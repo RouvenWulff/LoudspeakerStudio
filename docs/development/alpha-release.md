@@ -79,6 +79,15 @@ the final independent publication checks. Preserve the prior releases.
 Do not infer physical Windows acceptance or independent cabinet measurements
 from automated checks. The authorization is specific to Alpha 7.
 
+### Alpha 8
+
+Use the complete integrated main revision. Run a single rehearsal alongside
+the six push CI partitions. Verify the resulting Windows payload, splash,
+measurement imports, Alpha 7 project loading and passive response. Promote
+the successful rehearsal by ID with the original artifacts. The owner
+authorized public prerelease publication after verification. Retain the
+full source companion and all CI gates. No Alpha 7 exception applies.
+
 ### Promoting an existing rehearsal
 
 To promote, keep `main` at the accepted revision. Check the release name,

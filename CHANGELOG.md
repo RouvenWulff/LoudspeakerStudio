@@ -3,6 +3,17 @@
 These Windows x64 pre-releases are listed in publication order, newest first.
 Each linked release includes its downloads and corresponding sources.
 
+## [0.1.0 Alpha 8](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.8)
+
+- Simulate passive radiators with shared trim mass, combined radiation
+  and individual travel. Mathematical validation is complete. Physical
+  validation against measured enclosures is pending.
+- Show a native Windows splash screen and avoid flashing driver fields.
+- Prefill an editable 0° for a single acoustic measurement without a
+  detected angle. Preserve batch checks and replacement confirmation.
+- Read three-column ZMA exports with a response-only Data declaration.
+- Keep an Alpha 7 copy before saving new passive loss settings.
+
 ## [0.1.0 Alpha 7](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.7)
 
 - Design enclosures in Simulation, Cabinet Designer and Analysis. Explore

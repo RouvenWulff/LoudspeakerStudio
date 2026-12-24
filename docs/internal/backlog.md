@@ -6,6 +6,12 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
+- Review network-share drag and drop separately. The picker accepts
+  accessible UNC files, while drops require a local URL without a host.
+  Keep this distinction until the safety and UX review is complete.
+- The original external import report needs a sample and reproduction
+  steps. Do not equate it with the two confirmed Alpha 8 import cases.
+
 - Review [8.3.2-E](../development/maintenance-832e.md) native startup,
   mixed display scaling and hosted Windows evidence. Obtain an ARM trace
   before classifying the Alpha 7 crash. Keep the six-job publication gate.

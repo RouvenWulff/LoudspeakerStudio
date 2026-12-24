@@ -12,6 +12,14 @@ tool for professional loudspeaker engineering. The cross-platform
 architecture targets macOS, Windows and Linux. Check the
 [development status](development-status.md) for actual platform evidence.
 
+## Alpha 8 import decisions
+
+The single-file angle suggestion belongs to interactive review. Preserve
+filename provenance, batch uncertainty and explicit conflict resolution.
+A marked ZMA Data declaration with both dependent quantities and canonical
+units can imply the conventional leading frequency. Preserve original bytes
+and validate all fields. Network drops remain separate work.
+
 ## Enclosure comparison decision · 8.3.2-G
 
 The maintainer closed the comparison. Retain the Closed Box, Bass Reflex,

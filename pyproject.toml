@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "loudspeakerstudio"
-version = "0.1.0a7"
+version = "0.1.0a8"
 license-files = ["LICENSE"]
 
 [tool.setuptools.packages.find]

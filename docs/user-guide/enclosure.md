@@ -42,7 +42,8 @@ Select **2 × 2** for a fourth simultaneous quantity.
 Your diagram choices are remembered separately for each enclosure type.
 Passive Radiator adds **Passive Radiator Excursion** as the fourth
 default view in 2 × 2. Select it from a chart title in any arrangement.
-The passive response is available in development after Alpha 7.
+The passive response is available in Alpha 8. Its mathematical validation
+is complete. Physical validation against measured enclosures is pending.
 Internal resonance analysis remains pending.
 
 ### Read the curves
