@@ -17,6 +17,7 @@ from test_component_properties import show
 from test_curve_highlight import move, point
 from test_live_spatial import AA, BOTH, EST, FRONT, H, fixture
 from test_native_corrections import settle
+from test_sonogram_ui import drain as drain_sonograms
 from test_spatial_workspace import contents, ready
 from test_workspace_refinements import sweep
 
@@ -87,7 +88,8 @@ def test_all_positions_and_identical_plots(
         flush()
         assert sum(p.isVisible() for p in d.findChildren(SolvedDiagram)) == 6
         if kind in (Kind.HORIZONTAL_SONOGRAM, Kind.VERTICAL_SONOGRAM):
-            qtbot.waitUntil(lambda: not c.maps.busy)
+            # Wait for the full resize and raster queue, as in the sonogram tests.
+            drain_sonograms(qtbot, w)
             images = [p.image for p in d.panels if isinstance(p, SonogramDiagram)]
             assert len(set(images)) == 6 and all(
                 not image.pixmap().isNull() for image in images
