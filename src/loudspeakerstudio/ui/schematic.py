@@ -1,5 +1,6 @@
 """Project one immutable version into a scene with reusable value captions."""
 
+from dataclasses import replace
 from uuid import UUID
 
 from PySide6.QtCore import (
@@ -26,6 +27,7 @@ from loudspeakerstudio.models import (
     ACVoltageSource,
     Circuit,
     Component,
+    DriverElement,
     Inductor,
     Project,
 )
@@ -211,6 +213,13 @@ class SchematicCanvas(QWidget):
             if old == new:
                 continue
             if (
+                isinstance(old, DriverElement)
+                and isinstance(new, DriverElement)
+                and replace(old, extension=new.extension) == new
+            ):
+                edits.append((old, new))
+                continue
+            if (
                 type(old) is not type(new)
                 or not isinstance(new, (*PASSIVES, ACVoltageSource))
                 or old.component_id != new.component_id
@@ -231,6 +240,8 @@ class SchematicCanvas(QWidget):
         for old, part in edits:
             item = self.symbols[part.component_id]
             selected |= item.isSelected()
+            if isinstance(part, DriverElement):
+                continue
             nominal = FIELDS[type(part)][0].key
             changed = getattr(old, nominal) != getattr(part, nominal)
             if changed:
@@ -278,6 +289,13 @@ class SchematicCanvas(QWidget):
         previous = self._project
         self._project = project
         if key == self._key and not reset:
+            # Enclosure edits and undo can change the selected symbol's
+            # design list without changing anything in the schematic.
+            if (
+                previous
+                and previous.enclosures.variants is not project.enclosures.variants
+            ):
+                self._selection_summary()
             return
         same = not reset and self._key and self._key[0] == v.version_id
         if same and previous is not None and self._key[2:] == key[2:]:

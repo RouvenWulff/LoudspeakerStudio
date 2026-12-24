@@ -25,6 +25,7 @@ from loudspeakerstudio.models.circuits import COIL_TYPES, WIRE_UM, Coil
 
 from .appearance import DARK, Theme, symbol
 from .driver_assignment import Choice
+from .extension import ExtensionEditor
 from .numeric_edit import NumericDraft, NumericEdit
 from .schematic import SchematicCanvas
 
@@ -122,7 +123,10 @@ class ComponentProperties(QWidget):
         self.original = QLabel()
         self.original.setTextFormat(Qt.TextFormat.PlainText)
         self._row(self.original, "Reference Value", 8)
-        self.grid.setRowStretch(9, 1)
+        self.extension = ExtensionEditor(session)
+        self.extension.rejected.connect(canvas.view.rejected.emit)
+        self.grid.addWidget(self.extension, 9, 0, 1, 5)
+        self.grid.setRowStretch(10, 1)
         self.custom = NumericDraft()
         self._install(self.custom, "Custom", 6)
         self.units = {
@@ -375,6 +379,7 @@ class ComponentProperties(QWidget):
         self.series.setVisible(passive)
         self.minus.setVisible(passive)
         self.plus.setVisible(passive)
+        self.extension.bind(part if isinstance(part, m.DriverElement) else None)
         self._show_coil(part if isinstance(part, m.Inductor) else None)
         if isinstance(part, m.Inductor):
             visible.extend((self.coil_type, self.wire))

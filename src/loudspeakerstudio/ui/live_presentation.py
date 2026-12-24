@@ -86,7 +86,7 @@ def shared_forward(
     if (
         not direction
         or direction[1] != 0
-        or not complete(model.current)
+        or not complete(model.current.measured)
         or model.context_choices
         or [d for d in counts if Polar(*d).key == ("axis", 0)] != [direction]
     ):

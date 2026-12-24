@@ -102,6 +102,10 @@ class CurveHighlight:
         self._images.clear()
         self.current = None
 
+    def restyled(self, item: pg.PlotDataItem) -> None:
+        """Drop only the cached hover stroke. Picking geometry is unchanged."""
+        self._images.pop(item, None)
+
     def _transform(self, item: pg.PlotDataItem) -> QTransform:
         transform: QTransform = item.curve.deviceTransform(
             self.diagram.plot.viewportTransform()
@@ -185,6 +189,11 @@ class CurveHighlight:
                 pen.setDashPattern([d * old / width for d in pen.dashPattern()])
                 pen.setCapStyle(Qt.PenCapStyle.FlatCap)
             pen.setWidthF(width)
+            if pen.brush().style() == Qt.BrushStyle.TexturePattern:
+                # The hover path is already mapped to viewport coordinates.
+                brush = pen.brush()
+                brush.setTransform(brush.transform() * transform)
+                pen.setBrush(brush)
             painter.setPen(pen)
             painter.drawPath(transform.map(item.curve.getPath()))
         if item.scatter.isVisible():

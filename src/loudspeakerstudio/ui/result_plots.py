@@ -4,14 +4,14 @@ from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, replace
-from math import ceil, floor
+from math import ceil, floor, log10
 from typing import TYPE_CHECKING
 from uuid import UUID
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QAction, QColor
+from PySide6.QtCore import QRectF, Qt, Signal
+from PySide6.QtGui import QAction, QBrush, QColor, QImage, QPainter, QPen, QTransform
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
@@ -455,6 +455,76 @@ def _samples(values: Samples, phase: bool) -> PlotData:
 
 class ResultDiagram(SolvedDiagram):
     """SPL and impedance with an optional secondary impedance phase axis."""
+
+    presentation_changed = Signal()
+
+    def _draw(self, curves: list[Curve], unit: str, message: str) -> None:
+        super()._draw(curves, unit, message)
+        self.presentation_changed.emit()
+
+    _transition: tuple[float, float] | None = None
+    _stroke_key: tuple[object, ...] | None = None
+
+    def plot_bounds(self) -> QRectF:
+        bounds: QRectF = self.plot.viewportTransform().mapRect(
+            self.view.mapRectToScene(self.view.rect())
+        )
+        return bounds
+
+    def style_curves(self) -> None:
+        super().style_curves()
+        self._stroke_key = None
+        if self._transition:
+            self.set_transition(self._transition)
+        self.presentation_changed.emit()
+
+    def set_transition(self, band: tuple[float, float] | None) -> None:
+        """Color the existing sum stroke in one pass, independent of sample spacing."""
+        if band is None and self._transition is None:
+            return
+        self._transition = band
+        rect = self.plot_bounds()
+        ratio = self.devicePixelRatioF()
+        lo, hi = self.state.log_frequency
+        key = (band, rect.left(), rect.width(), ratio, lo, hi, self.theme)
+        if key == self._stroke_key:
+            return
+        self._stroke_key = key
+        for curve, (item, _) in zip(self.curves, self.layers, strict=True):
+            if curve.slot or not curve.total:
+                continue
+            pen = QPen(item.opts["pen"])
+            normal = curve.color(self.theme)
+            pen.setColor(normal)
+            if (
+                band
+                and rect.width() > 0
+                and band[0] < self.state.frequency[1]
+                and band[1] > self.state.frequency[0]
+            ):
+                # A single row of physical pixels avoids gradient quantization
+                # at high zoom. Map its texels back into log10 plot coordinates.
+                scale = (hi - lo) / (rect.width() * ratio)
+                origin = lo - rect.left() * ratio * scale
+                width = max(1, ceil(self.plot.viewport().width() * ratio))
+                start, end = (
+                    max(0, min(width, round((log10(hz) - origin) / scale)))
+                    for hz in band
+                )
+                row = QImage(width, 1, QImage.Format.Format_RGB32)
+                row.fill(normal)
+                with QPainter(row) as painter:
+                    painter.fillRect(
+                        start, 0, end - start, 1, QColor(self.theme.symbol_accent)
+                    )
+                brush = QBrush(row)
+                brush.setTransform(QTransform(scale, 0, 0, 1, origin, 0))
+                pen.setBrush(brush)
+            item.setPen(pen)
+            self.inspection.cache.invalidate()
+            self.inspection.overlay.highlight.restyled(item)
+            self.inspection.overlay.update()
+            break
 
     def display(self, curves: list[Curve], unit: str, message: str = "No data") -> None:
         self._render(curves, unit, message)

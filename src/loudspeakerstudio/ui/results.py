@@ -12,6 +12,7 @@ from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QIcon, QPixmap
 from PySide6.QtWidgets import QDialog, QMenu, QToolButton
 
+from loudspeakerstudio.application.extension import identity as extension_identity
 from loudspeakerstudio.application.live import LiveAnalysis
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.application.simulation import (
@@ -45,6 +46,7 @@ from .delay_results import DelayResults
 from .diagram_layout import LEGACY_DEFAULTS, Kind, Position, Presentation
 from .diagram_workspace import DiagramWorkspace
 from .driver_measurements import DriverMeasurements
+from .extension import TransitionOverlay
 from .inspection_overlay import number
 from .live_presentation import compatible_context, shared_forward
 from .preferences import Preferences, Side
@@ -114,6 +116,8 @@ def feedback(result: Results) -> str:
 
 def _diagnostic(result: Results, version: CrossoverVersion) -> str:
     """Reserve schematic space only for issues the user can act on."""
+    if result.extension_warning:
+        return result.extension_warning
     if not version.circuit.components:
         return ""
     if result.failure and result.failure.code == "open_terminal":
@@ -450,6 +454,7 @@ class TraceMenu[K, P: SolvedDiagram]:
 class _Binding:
     """Controls are wired once. Only active bindings receive publications."""
 
+    transition: TransitionOverlay | None = None
     spl: TraceMenu[UUID | None, ResultDiagram] | None = None
     phase: TraceMenu[UUID | None, TraceDiagram] | None = None
     spin: TraceMenu[str, TraceDiagram] | None = None
@@ -477,6 +482,7 @@ class ResultsController:
         self.model = session.simulation
         self.workspace = diagrams
         self.canvas = crossover.canvas if crossover else None
+        self._extension = crossover.properties.extension if crossover else None
         self.angular: dict[Direction, Results] = {}
         self.live = LiveAnalysis()
         self.maps = SonogramJobs(diagrams)
@@ -569,6 +575,8 @@ class ResultsController:
             assert isinstance(panel, ResultDiagram)
             spl = TraceMenu[UUID | None, ResultDiagram](panel, self.flush)
             binding.spl = spl
+            if self._extension is not None:
+                binding.transition = TransitionOverlay(panel, self._extension)
             spl.hidden = prefs.drivers()
             spl.save_selection = prefs.save_hidden
             spl.button.menu().aboutToShow.connect(
@@ -678,6 +686,8 @@ class ResultsController:
         result = self.model.current
         binding = self._active[pos]
         if spl := binding.spl:
+            if binding.transition:
+                binding.transition.sync()
             a = result.acoustic
             responses = list(a.individuals.values()) if a else []
             group = _level_group(
@@ -898,16 +908,16 @@ class ResultsController:
                 choices.suspend(self._visual_generation)
                 return
             if 0 not in angles and self._forward:
-                forward = _sum(self.model.current)
+                forward = _sum(self.model.current.measured)
                 assert (
                     forward
-                    and self.model.current.acoustic
-                    and self.model.current.acoustic.total
+                    and self.model.current.measured.acoustic
+                    and self.model.current.measured.acoustic.total
                 )
-                references[0] = self.model.current.acoustic.total.absolute
+                references[0] = self.model.current.measured.acoustic.total.absolute
                 sources.extend(
                     m
-                    for r in self.model.current.acoustic.individuals.values()
+                    for r in self.model.current.measured.acoustic.individuals.values()
                     for m in r.measurements
                 )
                 records[0] = replace(
@@ -1086,6 +1096,7 @@ class ResultsController:
         return (
             session.simulation,
             state.project.crossover_versions,
+            extension_identity(state.project),
             state.project.drivers,
             state.metadata,
             state.confirmed,
@@ -1420,7 +1431,7 @@ class ResultsController:
                 and not (
                     a == 0
                     and self._forward
-                    and query.spectrum.source is self.model.current.acoustic
+                    and query.spectrum.source is self.model.current.measured.acoustic
                 )
                 for a in (0, 180)
             )

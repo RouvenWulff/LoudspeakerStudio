@@ -46,6 +46,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from loudspeakerstudio.application.extension import target as extension_target
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import (
     Capacitor,
@@ -221,6 +222,7 @@ class MainWindow(QMainWindow):
         )
         self.pages.addWidget(self.drivers)
         self.enclosure = EnclosureWorkspace(self.session, settings)
+        self.crossover.properties.extension.navigate.connect(self._open_extension)
         self.pages.addWidget(self.enclosure)
         for plots in self.enclosure.pages:
             plots.layout_changed.connect(self.layout_picker.sync)
@@ -803,6 +805,23 @@ class MainWindow(QMainWindow):
         self.axis_menu.setEnabled(page is not self.enclosure)
         self._fit_toolbar()
 
+    def _open_extension(self) -> None:
+        editor = self.crossover.properties.extension
+        link = editor.link
+        designs = self.session.project.enclosures
+        variant = next((v for v in designs.variants if v.id == link.design), None)
+        chamber = extension_target(self.session.project, link)
+        if variant and (chamber or not variant.chambers):
+            self.session.select_enclosure(variant.id)
+            if chamber:
+                self.session.select_enclosure(chamber.id, chamber=True)
+        self._navigate(self.enclosure)
+        if chamber and chamber.drivers:
+            driver = chamber.drivers[0].driver_id
+            assert link.design
+            self.enclosure.selection.last[driver] = link.design
+            self.enclosure.select_driver(driver)
+
     def _navigate(self, page: QWidget) -> None:
         if (
             self.library
@@ -1017,7 +1036,10 @@ class MainWindow(QMainWindow):
         )
         if path is not None and not self.session.modified:
             self.crossover.canvas.capture_saved_views()
-        if self.crossover.canvas.view.stepping:
+        if (
+            self.crossover.canvas.view.stepping
+            or self.crossover.properties.extension.dragging
+        ):
             self.results.step()
         else:
             self.results.refresh()

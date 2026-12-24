@@ -10,7 +10,11 @@ from PySide6.QtWidgets import QFileDialog, QMenu, QMessageBox, QWidget
 
 from loudspeakerstudio.application.project_files import PersistenceError
 from loudspeakerstudio.application.session import ProjectSession
-from loudspeakerstudio.persistence.project import has_coil_data, needs_upgrade
+from loudspeakerstudio.persistence.project import (
+    has_coil_data,
+    has_extension,
+    needs_upgrade,
+)
 
 from .appearance import APP_NAME
 
@@ -164,7 +168,9 @@ class ProjectActions:
         box.setText(f"“{path.name}” requires a newer project format.")
         box.setInformativeText(
             (
-                "Alpha 8 and older versions cannot open files with coil settings. "
+                "Older versions cannot read low frequency extension settings. "
+                if has_extension(self.session.project)
+                else "Alpha 8 and older versions cannot open files with coil settings. "
                 if has_coil_data(self.session.project)
                 else "Alpha 6 and older versions cannot open projects with enclosures. "
                 if self.session.project.enclosures.variants
