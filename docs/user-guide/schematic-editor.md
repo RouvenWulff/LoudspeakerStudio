@@ -134,8 +134,9 @@ diagnostics. An open end on a wired branch can still share a live node.
 ## Place a component
 
 Resistors, inductors and capacitors show their bold designation above
-their localized value and unit, including during placement. The two lines
-sit above horizontal parts and to the right of vertical parts. Both stay
+their localized value and unit, including during placement. An inductor
+also shows its series resistance unless it is explicitly zero. The lines
+sit above horizontal parts and to the right of vertical parts. They stay
 upright during rotation. A driver shows its designation above its name.
 Ground has no label. The source voltage stays below its attached Ground.
 Leave room for nearby labels when laying out a circuit.
@@ -189,7 +190,7 @@ digits needed to recover the stored value.
 | Selection | Fields |
 | --- | --- |
 | R | Designation, resistance in Ω, tolerance |
-| L | Designation, inductance in mH, optional DCR in Ω, tolerance |
+| L | Designation, inductance in mH, coil type, wire diameter, DC resistance in Ω, tolerance |
 | C | Designation, capacitance in µF, optional ESR in Ω, tolerance |
 | Source | Voltage in V RMS, initially 2.83 in a new design |
 | Driver | Designation, project driver, Normal or Inverted polarity |
@@ -237,12 +238,41 @@ motion marked as momentum by Qt. Some devices omit that distinction.
 [Wheel navigation on the drawing](../internal/product-requirements.md#wheel-navigation-and-value-editing-in-phase-64)
 keeps its existing behavior, including horizontal scrolling with Shift.
 
-Tolerance starts at **Not specified**. Choose ±1%, ±2%, ±5%, ±10%, ±20%
+Tolerance starts at **Not specified** for R and C and **±3%** for new
+inductors. Choose ±1%, ±2%, ±3% (L only), ±5%, ±10%, ±20%
 or **Custom**. Enter a percentage from 0 inclusive to 100 exclusive with
 positive finite representable endpoints. Zero is explicit. The tolerance
 applies only to the nominal value and survives movement, rotation, wiring,
 version duplication and save/load. Tolerance edits mark the project
 modified while reusing nominal results. No envelopes are calculated.
+
+### Coil settings
+
+New inductors start at 1 mH, Air Core, 1.0 mm wire, 0.48 Ω and ±3%.
+Choose Air Core, I-Core or H-Core and 0.7, 1.0 or 1.4 mm wire.
+The two chain buttons control DC resistance and inductance tolerance
+independently. Change inductance by typing or stepping through the preferred
+series. Each linked field follows inductance, type and wire changes in
+the same undo step. Editing a dependent value keeps it manual until you
+click its chain again. Clicking a linked chain retains the current number
+as a manual value. A failed relink leaves a manual value intact.
+
+Hover over the resistance, chain or symbol for its origin. The
+[offline references](../development/coil-references.md) cover selected
+values. In two validated intervals the editor can interpolate between
+matching parts. The resulting resistance participates immediately in
+simulation and appears as an ordinary value in exports.
+
+- **? Ω** means a linked resistance is unavailable. Enter a manual value
+  or change the specification. The active branch cannot be calculated yet.
+- **— Ω** means an unspecified manual or legacy loss. Nominal analysis
+  assumes zero with a diagnostic. An explicit 0 Ω omits the line entirely.
+- Older projects keep all stored values. Choose both construction fields
+  before enabling either chain. Save a separate copy for older readers.
+
+A saved project retains its actual resistance and tolerance even when the
+reference set changes. A later change of inductance or construction, or a
+deliberate relink, uses the current set for the affected linked values.
 
 ## Assign a driver
 

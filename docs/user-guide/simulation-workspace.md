@@ -22,6 +22,10 @@ zero current. Invalid drive, missing ground, a shorted source, missing
 active loads and numerical failures still prevent a valid solve. The
 workspace clears affected curves on failure.
 
+In the crossover editor, [linked coil settings](schematic-editor.md#coil-settings)
+feed the same nominal calculation as manual DC resistance. If an active
+coil shows **? Ω**, supply a value before using the results.
+
 Confirmed changes to R, L, C, DCR, ESR, drive, driver assignment or
 polarity refresh the active results. Each wheel event applies all whole
 steps in one update. No partial input enters the calculation. An invalid

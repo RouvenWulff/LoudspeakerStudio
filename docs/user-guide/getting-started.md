@@ -120,6 +120,7 @@ are protected from deletion.
 
 Use **Component Properties** below the drawing to edit values, optional
 DCR or ESR, tolerance, source voltage, driver assignment or symbol polarity.
+New inductors use [linked coil settings](schematic-editor.md#coil-settings).
 Drag the divider to set the panel height across projects. Right-click a
 driver and choose **Invert** to swap its + and − markings and reverse its
 acoustic contribution while keeping its wires and load.
@@ -184,9 +185,11 @@ remembers its own output settings.
 [Schema 5](../development/project-format.md#schema-5) stores individual horizontal
 policies. [Schema 6](../development/project-format.md#schema-6) stores extended
 driver specifications or photos and requires the development version.
-All-active projects without these policies or extended data still use schema 3.
-Schema 1 and 2 files open without topology changes. If a save would replace
-an older project with schema 6, choose **Save As…** to keep the original.
+[Schema 7](../development/project-format.md#schema-7) adds enclosures.
+[Schema 8](../development/project-format.md#schema-8) stores coil settings
+and requires a reader newer than Alpha 8. All-active projects without any
+of these additions still use schema 3. Schema 1 and 2 files open without
+topology changes. Choose **Save As…** before an upgrade to keep the original.
 
 ## Set up the plots
 

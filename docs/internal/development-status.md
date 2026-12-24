@@ -1,5 +1,15 @@
 # Current development status
 
+## Alpha 9 development · 8.3.3-B
+
+[Linked coil properties](../user-guide/schematic-editor.md#coil-settings)
+use 38 offline references and two bounded interpolation series. The
+schematic, simulation and purchasing outputs share one stored DCR.
+Configured coils require [schema 8](../development/project-format.md#schema-8).
+The targeted run passed 930 cases and 28 offscreen checks at 200% scale.
+Ruff, formatting and strict mypy passed. Manual acceptance remains pending.
+The application version is unchanged.
+
 ## Alpha 9 development · 8.3.3-A
 
 [Direct measurement import](../user-guide/measurement-import.md) uses

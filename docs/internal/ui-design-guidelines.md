@@ -550,7 +550,7 @@ crossings have no dot.
 
 Keep displayed references and localized engineering values upright on every quarter
 turn. Stack the bold designation above the secondary value for resistors,
-inductors and capacitors. Center both lines above a horizontal symbol and
+inductors and capacitors. Center the stack above a horizontal symbol and
 left-align them to the right of a vertical symbol. Use the same layout for
 previews. Clear the symbol and terminals without altering the drawing grid.
 Use the driver's name as its second line. Leave Ground unlabeled. Selection updates Component
@@ -645,7 +645,8 @@ Show fields only for one supported symbol. Use compact labelled rows,
 visible units, full precision in the editor and regional labels on the
 drawing. Keep E6/E12/E24 beside the designation and −/+ beside the nominal
 value. Retain free entry, optional loss and a separate tolerance selector.
-Reveal the percentage field for Custom. Blank DCR or ESR reads Unset.
+Reveal the percentage field for Custom. An unspecified manual loss reads Unset.
+An unresolved linked resistance asks for a value.
 Report rejected changes in the status bar and restore the valid text.
 Show the project driver and polarity selectors only for a driver. Use
 **Rotate**, **Invert**, a separator and **Delete** in the driver menu.
@@ -691,11 +692,13 @@ Keep unimplemented plots inactive.
 
 ### Future schematic labels and export
 
-For [optional technical labels](product-requirements.md#future-inductor-labels-and-component-specifications),
-place explicit DCR directly below inductance and ESR by the capacitor value.
-Show 0 Ω when supplied. Omit the line and spacing when unset. Keep the stack upright, centered above horizontal
-symbols and left-aligned beside vertical ones. Apply the same spacing
-in previews. Edit inductance, DCR and wire diameter independently.
+Follow [coil settings](../user-guide/schematic-editor.md#coil-settings).
+Show nonzero DCR below L in the same style, including previews. Omit
+zero without leaving a gap. Keep the stack upright, centered above
+horizontal symbols and left-aligned beside vertical ones. Use the same
+presentation for interpolated and exact values. Put their origin in the
+tooltip. Use independent chain buttons for DCR and L tolerance.
+Optional capacitor ESR labels remain future work.
 Keep optional part specifications distinct from simulation inputs.
 For [schematic export and parts lists](product-requirements.md#schematic-export--bill-of-materials-bom),
 use the complete drawing independently of the current view, selection

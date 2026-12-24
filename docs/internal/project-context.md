@@ -1,5 +1,13 @@
 # LoudspeakerStudio project context
 
+## Automatic inductor parameters · 8.3.3-B
+
+Use [selected facts and bounded interpolation](../development/coil-references.md).
+Preserve saved electrical values on load. Manual overrides are independent.
+A gap in automatic resistance is a calculation error on a participating
+branch. Tolerance remains nominal field data. Keep proprietary source
+material and research extracts outside Git.
+
 [8.3.2-E](../development/maintenance-832e.md) keeps the shared property
 editors parented before show, the splash in the Windows launcher and the
 full public source companion. The Alpha 7 exception was for one release.

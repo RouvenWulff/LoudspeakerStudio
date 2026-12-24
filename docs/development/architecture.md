@@ -488,8 +488,7 @@ Follow the [Enclosure requirements](../internal/enclosure.md). Keep driver param
 on project definitions, cabinet variants in the same project and optional
 extension settings on the associated driver and crossover version. Future
 persistence must reproduce these choices without relying on local plot
-preferences. Only [development schema 7](project-format.md#schema-7) stores
-chamber definitions.
+preferences. Chamber definitions require [schema 7](project-format.md#schema-7) or later.
 
 Keep cabinet physics and [complex merging](../internal/enclosure.md#signal-path-and-validation)
 Qt-free. The application must resolve references and invalidate dependent
@@ -1241,7 +1240,9 @@ For compatible edits the existing passive or source caption changes in
 place. Qt updates its text bounds. The symbol centres or aligns the text
 again and retains any ground clearance. The canvas extends the reachable
 area for overhangs. DCR, ESR and tolerance edits leave the displayed
-nominal value alone. A selected part still refreshes the property panel.
+nominal value alone. The extra inductor line updates independently,
+including the transition to or from a known zero. A selected part still
+refreshes the property panel.
 Undo and redo use the same path. The [scene tests](../../tests/test_incremental_schematic.py)
 compare item identity, geometry and rendered pixels against fresh scenes.
 
@@ -1518,7 +1519,10 @@ nor tolerances change them. Only the specified series resistances are modeled.
 - `measured_impedance(measurement)` accepts an `ImpedanceMeasurement`.
   Element `i` corresponds to `measurement.frequency_hz[i]` on its original
   grid. Both functions return a new NumPy `complex128` array in Ω.
-- A missing `dcr_ohm` or `esr_ohm` contributes 0 Ω in this calculation
+- An unresolved [automatic resistance](coil-references.md) on an active
+  branch raises `missing_dcr`. Keep that state distinct in result keys.
+  Resolved construction and provenance have no effect on nominal results.
+- Otherwise a missing `dcr_ohm` or `esr_ohm` contributes 0 Ω in this calculation
   only. The component retains `None`. Pass a list as `diagnostics` to
   collect one frozen `SimulationDiagnostic` per successful call that
   assumes zero. Its `code` is `assumed_zero_series_resistance`. It includes

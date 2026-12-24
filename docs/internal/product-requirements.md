@@ -317,7 +317,8 @@ Preserve ordinary two-finger panning and consider the distance-based
 | `D` | Loudspeaker driver |
 
 New resistors start at 1 Ω, inductors at 1 mH and capacitors at 10 µF.
-Tolerance, DCR and ESR remain unspecified. Place drivers using the
+New inductors start at 0.48 Ω and ±3%. Resistor and capacitor
+tolerances and ESR remain unspecified. Place drivers using the
 [assignment workflow](#driver-assignment-in-phase-64).
 Use the first available positive suffix per type within the version.
 Start with open terminals except for previewed direct attachments or
@@ -548,7 +549,7 @@ when the corresponding models have been validated.
 
 In the two-way native review, the L4 value almost touched driver D2.
 Investigate collision-aware placement between labels, neighboring parts,
-terminals and wiring before adding further lines such as DCR. Test dense
+terminals and wiring including the DCR line. Test dense
 layouts, all supported orientations, extra property labels, long values
 and driver names, enlarged fonts, high pixel densities and several zoom
 levels. Consider optional manual label offsets. Keep each label visibly
@@ -557,21 +558,17 @@ future schematic editor work.
 
 ### Future inductor labels and component specifications
 
-Offer optional technical annotations beside compact schematic symbols in
-either orientation. Show inductor DC resistance (DCR) below inductance
-and capacitor ESR beside the corresponding value. Display only explicitly
-supplied values, including zero. Unset or null values take no space.
-Review [label collisions](#future-schematic-label-spacing) first.
-
-For **new placements only**, start with 1 mH, 0.5 Ω DCR, optional 1.0 mm wire
-diameter and unspecified tolerance. The editable DCR is a practical
-starting value with no calculation behind it. Edit inductance, DCR and
-wire diameter independently. Neither inductance nor wire diameter may
-change DCR automatically. Require no coil geometry or resistance estimate.
-Preserve all saved electrical properties, including absent DCR values.
+Phase 8.3.3-B supersedes the proposed fixed inductor default. Follow
+[coil settings](../user-guide/schematic-editor.md#coil-settings) and
+[reference selection](../development/coil-references.md). Preserve legacy
+values and unknown construction. Link resistance and tolerance separately
+for new inductors. Show nonzero DCR below inductance. Only tooltips and
+stored metadata distinguish validated estimates. Keep purchasing groups
+separate by construction and wire. Capacitor ESR labels and automatic
+[collision handling](#future-schematic-label-spacing) remain future work.
 
 A future component-model extension will support optional resistor power
-rating (W), capacitor voltage rating (V), inductor wire diameter (mm),
+rating (W), capacitor voltage rating (V),
 manufacturer and manufacturer part number. These describe parts for
 documentation and purchasing. Keep them separate from electrical inputs
 such as DCR. Leave unknown specifications unspecified.
@@ -609,13 +606,13 @@ lower-limit constraints and unchanged frequency axis.
 
 ### Component tolerances
 
-Resistors, inductors and capacitors start with undefined tolerance. Let users
+Resistors and capacitors start with undefined tolerance. New inductors use ±3%. Let users
 explicitly enable and enter a validated percentage. Never infer it from the
 E-series. Distinguish nominal, minimum and maximum values. Save the tolerance
 with the component in its crossover version.
 
 Current nominal simulations must reuse results on tolerance-only edits.
-Offer Not specified, ±1%, ±2%, ±5%, ±10%, ±20% and Custom. Preserve
+Offer Not specified, ±1%, ±2%, ±3% (L only), ±5%, ±10%, ±20% and Custom. Preserve
 explicit zero. Store the nominal percentage independently of DCR and ESR.
 
 **Future analysis and display.** Give calculated envelopes an
@@ -718,7 +715,8 @@ coherently. Calculate angular responses from compatible measurements.
   Never silently substitute nominal resistance for missing measured impedance
   or fabricate acoustic or angular data.
 
-For nominal impedance calculations only, treat unspecified inductor DCR
+An unresolved automatic DCR blocks its active branch.
+For nominal impedance calculations only, treat unspecified manual DCR
 or capacitor ESR as 0 Ω. Preserve the unspecified model value and expose
 the assumption through structured diagnostics. Distinguish an explicit
 zero from an assumed zero. This exception never applies to missing measured
@@ -880,8 +878,7 @@ estimation. The following scope includes future diagram work.
 6. **7.3-A.2** improves schematic selection, menus and curve styles.
    Use the [Spinorama context menu](ui-design-guidelines.md#spinorama-header-in-phase-73-a2)
    for application-wide settings. [Delayed curve identification](ui-design-guidelines.md#delayed-curve-identification)
-   supplements immediate highlighting. The separate inductor label
-   requirement remains open.
+   supplements immediate highlighting. Phase 8.3.3-B implements the inductor label.
 7. **7.3-A.3** stabilizes [error presentation and schematic accents](../development/error-presentation.md).
    The maintainer accepted 7.3-A.1 through 7.3-A.3 and the current balance
    correction on Apple Silicon. [Component electrical states](#component-electrical-states)

@@ -6,6 +6,10 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
+- Review [linked coils](../user-guide/schematic-editor.md#coil-settings)
+  manually. Require a rights review before broadening the reference set.
+  Keep Low Frequency Extension next.
+
 - Confirm the [direct measurement workflow](../user-guide/measurement-import.md)
   with the maintainer. Keep decimal grouping and ambiguous batch decisions
   separate from the historical Alpha 7 report.
@@ -113,9 +117,8 @@ baseline and carry relevant fixes forward with regression cases.
   and applicable transparency. Require no file selection, confirm briefly
   and retain ordinary file export.
 - Review [overlap and label spacing](product-requirements.md#future-schematic-label-spacing)
-  for compact optional [DCR and ESR annotations and purchasing specifications](product-requirements.md#future-inductor-labels-and-component-specifications).
-  Preserve explicit zero and leave no gap for absent values. Purchasing
-  metadata must never change electrical parameters.
+  for dense drawings with DCR and future [ESR annotations and purchasing specifications](product-requirements.md#future-inductor-labels-and-component-specifications).
+  Keep manual values independent of construction changes.
 - Retain [rotation during movement](product-requirements.md#future-rotation-during-movement)
   and optional [editable circuit templates](product-requirements.md#circuit-templates)
   to support less experienced designers. Keep freeform editing available.

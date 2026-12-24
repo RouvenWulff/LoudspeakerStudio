@@ -216,6 +216,9 @@ columns.
 
 **Individual** keeps one row per placement. **Grouped** compares exact
 stored values in SI units, component type, state, tolerance, DCR and ESR.
+Coil type and wire diameter also affect grouping. Tabular exports include
+Coil type and Wire (mm) when specified. PDF adds both to Component.
+A linked resistance without a reliable value reads **Missing**.
 Blank means unspecified. An explicit zero remains distinct. Hiding columns
 does not change grouping. Separate project drivers remain distinct, even
 with the same display name. Unassigned drivers stay individual. Future

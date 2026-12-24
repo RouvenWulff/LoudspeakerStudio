@@ -113,9 +113,29 @@ Q disables its loss, including an explicit null Ql. Omit defaults only.
 No computed response, peak or transfer is archived. Keep schema 7 and
 retain an original for older readers with strict key validation.
 
+## Schema 8
+
+Write schema 8 when any version contains a configured inductor.
+Use the extended definition encoding and include the existing enclosure
+object when variants exist. Older parts may coexist without a `coil`
+object. Preserve their original fields, including nulls and explicit zeros.
+The desktop warns before replacing an older archive. Save As keeps a
+copy readable by Alpha 8.
+
+The optional inductor `coil` object records `family`, integer `wire_um`,
+independent Boolean `auto_dcr` and `auto_tolerance`, and nullable DCR
+`source`, `article` and `revision`. Both construction fields are required
+for either link. The existing `dcr_ohm` and `tolerance_percent` fields
+are authoritative. Validate combinations and types, never consult the
+current catalogue on load. A linked null DCR has no source and requires
+resolution. An interpolated value has source `Interpolation` and no
+article. A manual resistance has no reference provenance. See
+[reference selection](coil-references.md). Without coil settings the
+previous schema rules below apply unchanged.
+
 ## Schema 7
 
-Only a project with at least one enclosure variant uses schema 7.
+Projects with enclosure variants and no coil settings use schema 7.
 It includes schema 6 driver specifications and an `enclosures` object
 in `project.json`. Its `selected` UUID refers to one of the ordered
 `variants`. Each variant has an ID, a name, an ordered `chambers` list
@@ -152,8 +172,8 @@ decimal input. Reject nonpositive, nonfinite and out-of-float64-range
 values, noncanonical strings and JSON numbers in that field. Existing
 cabinet and displacement numbers retain their representation. The
 extension requires the cabinet record. Older development builds may
-reject it, so use Save As before editing. Projects without variants
-retain their existing schema selection and public Alpha 6 compatibility.
+reject it, so use Save As before editing. Projects without variants or coil settings
+retain their existing schema selection.
 
 The 8.2.4 schema 7 writer adds `tuning` alongside `cabinet` and `added_kg`
 on every instance. Require both extensions together. Earlier development
@@ -221,7 +241,7 @@ Removing all variants restores the existing schema selection rules.
 
 ## Schema 6
 
-Without variants, the writer selects schema 6 if a definition has non-default
+Without variants or coil settings, the writer selects schema 6 if a definition has non-default
 [extended specifications](driver-library.md#scientific-boundaries). Each
 definition then carries a `specifications` object with nominal impedance,
 ratings, Xmech, mechanical dimensions and displacement, TSP origin, datasheet,
@@ -297,7 +317,7 @@ versions are errors.
 | `references.json` | Project digest, recording declarations and confirmed assumptions |
 | `samples/N.f64` | One planar numerical payload for measurement index N |
 | `sources/N.bin` | Exact imported bytes if measurement N has an origin |
-| `photos/N.bin` | Original photograph for definition N in schema 6 or 7, if present |
+| `photos/N.bin` | Original photograph for definition N in schema 6 or later, if present |
 
 Digests are lowercase SHA-256 hex over member bytes. The manifest checks
 both JSON payloads. Each measurement descriptor checks its sample data
@@ -380,8 +400,8 @@ Moving a directly attached Ground separately preserves the reference node.
 ### Graph and measurements
 
 `project.json` holds `id`, `name`, `notes`, `drivers`, `definitions`,
-`measurements`, `versions`, `active` and `next_number`. Only schema 7 also requires
-`enclosures`. All table indices
+`measurements`, `versions`, `active` and `next_number`. Schema 7 requires
+`enclosures`. Schema 8 includes it when populated. All table indices
 are zero-based and local to this snapshot. Only domain UUIDs are durable
 identifiers. The [schema mapping](../../src/loudspeakerstudio/persistence/_project.py)
 lists the exact permitted scalar fields and component tags.

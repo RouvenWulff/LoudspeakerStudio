@@ -92,6 +92,18 @@ electrical and independent of acoustic polarity. The `diagnostics` tuple
 retains the [assumed DCR and ESR](../development/architecture.md#complex-impedance-foundations)
 reports once per applicable part.
 
+## Inductor series resistance
+
+Whether entered, selected from an exact reference or interpolated,
+the stored resistance enters `Z = R + j 2π f L` once. The solver neither
+looks up parts nor infers physics from construction. The small-signal
+model omits saturation, hysteresis, frequency-dependent core losses,
+nonlinear distortion and temperature effects. A linked missing resistance
+blocks the participating branch. Only an unspecified manual or legacy
+loss permits the existing assumed-zero diagnostic. Inductance tolerance
+uses the existing percentage and endpoint validation. Nominal solutions
+do not propagate L or DCR tolerances. See [sources, checks and limits](../development/coil-references.md).
+
 ## Topology and equations
 
 Use the positive-exponent convention exp(+jωt), RMS phasors and SI units.
