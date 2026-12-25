@@ -432,12 +432,16 @@ def test_keyboard_at_minimum_size(window: MainWindow) -> None:
     d.list.setFocus()
     mechanical = {
         "diameter_m",
+        "frame_width",
+        "frame_height",
+        "opening_width",
+        "opening_height",
         "flange_m",
         "depth_m",
         "cutout_m",
     }
     assert {
-        key for key, field in d.editor.fields.items() if field.isHidden()
+        key for key, field in d.editor.fields.items() if not field.isVisible()
     } == mechanical
     fields: list[QWidget] = [
         field for key, field in d.editor.fields.items() if key not in mechanical

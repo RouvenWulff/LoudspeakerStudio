@@ -4,6 +4,7 @@ from decimal import Decimal, localcontext
 
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtWidgets import (
+    QDoubleSpinBox,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -14,10 +15,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .appearance import title_font
+from .appearance import secondary_font, title_font
 from .driver_assignment import Choice
 
 SECTION_SPACING = 6
+
+
+def hint_label(text: str) -> QLabel:
+    label = QLabel(text)
+    label.setObjectName("driverHint")
+    label.setWordWrap(True)
+    label.setFont(secondary_font())
+    return label
 
 
 def section_toggle(name: str) -> QToolButton:
@@ -119,7 +128,7 @@ def numeric_row(
     grid: QGridLayout,
     row: int,
     caption: str,
-    editor: QLineEdit | QSpinBox | QLabel | Choice,
+    editor: QLineEdit | QSpinBox | QDoubleSpinBox | QLabel | Choice,
     suffix: str = "",
 ) -> None:
     title = QLabel(caption)

@@ -14,6 +14,7 @@ from loudspeakerstudio.models.enclosure import (
     Connection,
     Enclosures,
     Instance,
+    Mount,
     Principle,
     ReflexMode,
     Role,
@@ -23,6 +24,7 @@ from loudspeakerstudio.models.enclosure import (
     VolumeDefinition,
     VolumeMode,
 )
+from loudspeakerstudio.models.partitions import Internal, Partition
 from loudspeakerstudio.models.ports import Ends, Port, Shape, TuningMode
 
 from ._archive import Object, check, fields, scalar, sequence, uid
@@ -56,6 +58,59 @@ def encode_enclosures(designs: Enclosures) -> Object:
         "variants": [
             {
                 "id": str(v.id),
+                **(
+                    {
+                        "physical": {
+                            **(
+                                {
+                                    "partitions": [
+                                        {
+                                            **asdict(w),
+                                            "id": str(w.id),
+                                            "source": str(w.source),
+                                            "other": str(w.other),
+                                        }
+                                        for w in v.partitions
+                                    ],
+                                    "owners": [str(i) for i in v.owners],
+                                    **(
+                                        {
+                                            "internals": [
+                                                {
+                                                    **asdict(w),
+                                                    "source": str(w.source),
+                                                    "other": str(w.other),
+                                                }
+                                                for w in v.internals
+                                            ]
+                                        }
+                                        if v.internals
+                                        else {}
+                                    ),
+                                }
+                                if v.constructed
+                                else {}
+                            ),
+                            "shell": asdict(v.shell) if v.shell else None,
+                            "independent": [
+                                {"id": str(i.id), "driver": str(i.driver_id)}
+                                for i in v.independent
+                            ],
+                            "mounts": [
+                                {
+                                    "id": str(m.id),
+                                    "face": m.face,
+                                    "x": m.x,
+                                    "y": m.y,
+                                    **({"rotated": True} if m.rotated else {}),
+                                }
+                                for m in v.mounts
+                            ],
+                        }
+                    }
+                    if v.physical
+                    else {}
+                ),
                 **({"resistance_ohm": v.resistance_ohm} if v.resistance_ohm else {}),
                 **(
                     {"voltage_rms_v": v.voltage_rms_v}
@@ -73,6 +128,23 @@ def encode_enclosures(designs: Enclosures) -> Object:
                     {
                         "id": str(c.id),
                         "name": c.name,
+                        **(
+                            {"port_ids": [str(i) for i in c.port_ids]}
+                            if c.port_ids
+                            else {}
+                        ),
+                        **(
+                            {"individual": [_port_data(d) for d in c.individual]}
+                            if c.individual
+                            else {}
+                        ),
+                        **({"hybrid": True} if c.hybrid else {}),
+                        **(
+                            {"empty_passive_plan": True} if c.empty_passive_plan else {}
+                        ),
+                        **(
+                            {"plan": _encode_volume(c.plan)["volume"]} if c.plan else {}
+                        ),
                         "principle": c.principle.value,
                         "cabinet": asdict(c.cabinet),
                         **(
@@ -231,7 +303,94 @@ def _tuning(
     )
 
 
-def decode_enclosures(value: object) -> Enclosures:
+def _physical(
+    raw: object, schema: int
+) -> tuple[
+    Cabinet | None,
+    tuple[Instance, ...],
+    tuple[Mount, ...],
+    tuple[Partition, ...],
+    tuple[UUID, ...],
+    tuple[Internal, ...],
+]:
+    cuts = schema >= 11 and isinstance(raw, dict) and "partitions" in raw
+    data = fields(
+        raw,
+        "shell independent mounts"
+        + (" partitions owners" if cuts else "")
+        + (
+            " internals"
+            if cuts and schema >= 12 and isinstance(raw, dict) and "internals" in raw
+            else ""
+        ),
+    )
+    internals = []
+    for entry in sequence(data.get("internals", []), 255):
+        rec = fields(
+            entry,
+            "source other face x y width height depth thickness "
+            "full_width full_height full_depth",
+        )
+        if schema < 14 and any(type(rec[key]) is not int for key in ("x", "y")):
+            raise ValueError("Fractional centres require schema 14.")
+        internals.append(
+            Internal(
+                _id(rec["source"]),
+                _id(rec["other"]),
+                rec["face"],
+                rec["x"],
+                rec["y"],
+                rec["width"],
+                rec["height"],
+                rec["depth"],
+                rec["thickness"],
+                rec["full_width"],
+                rec["full_height"],
+                rec["full_depth"],
+            )
+        )
+    walls = []
+    for record in sequence(data.get("partitions", []), 255):
+        t = fields(record, "id source other horizontal position thickness")
+        walls.append(
+            Partition(
+                _id(t["source"]),
+                _id(t["other"]),
+                t["horizontal"],
+                t["position"],
+                t["thickness"],
+                _id(t["id"]),
+            )
+        )
+    drivers = []
+    for record in sequence(data["independent"], 512):
+        d = fields(record, "id driver")
+        drivers.append(Instance(_id(d["driver"]), Role.DRIVER, _id(d["id"])))
+    mounts = []
+    for record in sequence(data["mounts"], 8192):
+        m = fields(
+            record,
+            "id face x y"
+            + (
+                " rotated"
+                if schema >= 13 and isinstance(record, dict) and "rotated" in record
+                else ""
+            ),
+        )
+        mounts.append(
+            Mount(_id(m["id"]), m["face"], m["x"], m["y"], m.get("rotated", False))
+        )
+    return (
+        _cabinet(data["shell"]) if data["shell"] is not None else None,
+        tuple(drivers),
+        tuple(mounts),
+        tuple(walls),
+        tuple(_id(i) for i in sequence(data.get("owners", []), 3)),
+        tuple(internals),
+    )
+
+
+def decode_enclosures(value: object, schema: int = 14) -> Enclosures:
     data = fields(value, "selected variants")
     variants = []
     for row in sequence(data["variants"], 256):
@@ -239,6 +398,11 @@ def decode_enclosures(value: object) -> Enclosures:
         v = fields(
             row,
             "id name selected chambers"
+            + (
+                " physical"
+                if schema >= 10 and isinstance(row, dict) and "physical" in row
+                else ""
+            )
             + (
                 " resistance_ohm"
                 if isinstance(row, dict) and "resistance_ohm" in row
@@ -255,6 +419,17 @@ def decode_enclosures(value: object) -> Enclosures:
             c = fields(
                 item,
                 "id name principle instances"
+                + "".join(
+                    " " + key
+                    for key in (
+                        "port_ids",
+                        "individual",
+                        "hybrid",
+                        "plan",
+                        "empty_passive_plan",
+                    )
+                    if schema >= 14 and isinstance(item, dict) and key in item
+                )
                 + (" cabinet" if extended else "")
                 + (" volume" if has_volume else "")
                 + (" initial" if extended and "initial" in item else "")
@@ -304,6 +479,20 @@ def decode_enclosures(value: object) -> Enclosures:
                     c.get("initial", False),
                     pr_ql,
                     pr_qa,
+                    tuple(_id(x) for x in sequence(c.get("port_ids", []), 128)),
+                    tuple(
+                        _tuning(
+                            {
+                                "port": x,
+                                "radiator_mode": "fixed",
+                                "radiator_target_hz": None,
+                            }
+                        )[0]
+                        for x in sequence(c.get("individual", []), 128)
+                    ),
+                    c.get("hybrid", False),
+                    _volume(c["plan"]) if "plan" in c else None,
+                    c.get("empty_passive_plan", False),
                 )
             )
         selected = _id(v["selected"]) if v["selected"] is not None else None
@@ -318,6 +507,11 @@ def decode_enclosures(value: object) -> Enclosures:
                 if "capacitor" in v
                 else Capacitor(farads=390e-6),
                 scalar(v.get("resistance_ohm", 0)),
+                *(
+                    _physical(v["physical"], schema)
+                    if "physical" in v
+                    else (None, (), ())
+                ),
             )
         )
     check(bool(variants), "Schema 7 requires an enclosure variant")

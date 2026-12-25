@@ -10,13 +10,14 @@ from PySide6.QtGui import QKeyEvent, QResizeEvent, QWheelEvent
 from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
+    QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
 from loudspeakerstudio.application.box_alignment import port_advice
 from loudspeakerstudio.application.enclosure_response import Response
-from loudspeakerstudio.models.enclosure import Chamber, Principle
+from loudspeakerstudio.models.enclosure import Chamber, Principle, VolumeMode
 from loudspeakerstudio.models.ports import Ends, Port, PortResult, Shape, TuningMode
 from loudspeakerstudio.models.tuning import radiator_result, switch_tuning
 from loudspeakerstudio.models.volume import resolve_port
@@ -29,6 +30,7 @@ from .driver_assignment import Choice
 from .enclosure_form import (
     SECTION_SPACING,
     choice_row,
+    hint_label,
     litres,
     number,
     numeric_row,
@@ -88,7 +90,7 @@ def _changed(c: Chamber, key: Key, raw: Decimal | None) -> Chamber:
     if key == "count":
         if not raw or raw != int(raw):
             raise ValueError("Enter a positive whole port count.")
-        return replace(c, port=replace(c.port, count=int(raw), auto_size=False))
+        return c.resize_ports(int(raw))
     value = None if raw is None else float(raw / _scale(key))
     if key == "added_kg":
         return c.with_added_mass(value)
@@ -266,6 +268,11 @@ class TuningInputs(QWidget):
         self.message.setWordWrap(True)
         self.message.setFont(secondary_font())
         self.outer.addWidget(self.message)
+        self.duct: UUID | None = None
+        self.apply_ports = QPushButton("Apply to all ports in this chamber")
+        self.apply_ports.clicked.connect(self._apply_ports)
+        self.apply_ports.hide()
+        self.outer.addWidget(self.apply_ports)
         self.expanded = False
         self.mass_line: QLabel | None = None
 
@@ -304,20 +311,19 @@ class TuningInputs(QWidget):
 
     def _advanced(self, passive: bool = False) -> None:
         button = section_toggle("Advanced Loss Parameters")
-        self.grid.setVerticalSpacing(SECTION_SPACING)
-        self.grid.addWidget(button, self.grid.rowCount(), 0, 1, 3)
-        panel = QWidget()
-        self.grid.addWidget(panel, self.grid.rowCount(), 0, 1, 3)
+        layout = self.panel.layout()
+        assert layout
+        layout.addWidget(button)
+        panel = self.loss_panel = QWidget()
+        layout.addWidget(panel)
         self.grid = QGridLayout(panel)
         self.grid.setVerticalSpacing(SECTION_SPACING)
         self.grid.setContentsMargins(0, 0, 0, 0)
-        note = QLabel(
+        note = hint_label(
             "At ideal Fb. Leave blank to disable a loss."
             if passive
             else "Assumed at Fb. Clear all Q fields for ideal box and ports."
         )
-        note.setWordWrap(True)
-        note.setFont(secondary_font())
         self.grid.addWidget(note, 0, 0, 1, 3)
         for key, label in (_PR_LOSSES if passive else _LOSSES).items():
             self._field(key, label, "")
@@ -349,7 +355,11 @@ class TuningInputs(QWidget):
         self.mass_line = None
         self.panel = QWidget()
         self.outer.insertWidget(self.outer.indexOf(self.mode_row) + 1, self.panel)
-        self.grid = QGridLayout(self.panel)
+        layout = QVBoxLayout(self.panel)
+        layout.setContentsMargins(0, 0, 0, 0)
+        self.hardware = QWidget()
+        layout.addWidget(self.hardware)
+        self.grid = QGridLayout(self.hardware)
         self.grid.setContentsMargins(0, 0, 0, 0)
         if c.principle == Principle.REFLEX:
             self.title.setText("Bass Reflex")
@@ -405,20 +415,62 @@ class TuningInputs(QWidget):
             self._advanced(True)
         self.panel.show()
 
+    def inspector(self, designer: bool, acoustic: bool, hardware: bool) -> None:
+        if not self.bound or not self.structure:
+            return
+        c = self.session.project.enclosures.chamber
+        if not c or c.principle == Principle.CLOSED:
+            return
+        reflex = c.principle == Principle.REFLEX
+        self.alignment_row.setVisible(acoustic and reflex)
+        self.mode_row.setVisible(hardware and not reflex)
+        self.hardware.setVisible(hardware)
+        self.advanced.setVisible(acoustic)
+        self.loss_panel.setVisible(acoustic and self.expanded)
+        self.title.setVisible(not designer or hardware)
+
     def _current(self) -> Chamber:
         c = self.session.project.enclosures.chamber
         if not c or self.bound != c.id:
             raise ValueError("Select the original enclosure.")
+        return self._selected(c)
+
+    def _selected(self, c: Chamber) -> Chamber:
+        if c.individual and self.duct in c.openings:
+            return replace(
+                c, individual=(), port=c.individual[c.openings.index(self.duct)]
+            )
         return c
+
+    def _apply_ports(self) -> None:
+        designs = self.session.project.enclosures
+        c = designs.chamber
+        if c and self.duct and self.duct in c.openings:
+            updated = c.edit_duct(self.duct, self._selected(c).port, all_ports=True)
+            self.session.edit_enclosure(designs._edit(updated), "Apply Port Dimensions")
 
     def _save(self, c: Chamber, key: Key | None = None) -> None:
         designs = self.session.project.enclosures
         current = designs.chamber
         if current and current.automatic and not c.automatic:
             designs = designs.set_reflex(False)
-        designs = designs.set_tuning(c)
+        if (
+            current
+            and current.id == c.id
+            and c.port.count == current.port.count
+            and self.duct
+            and self.duct in current.openings
+            and current.ducts
+        ):
+            base = designs.chamber
+            assert base
+            designs = designs._edit(base.edit_duct(self.duct, c.port))
+        else:
+            designs = designs.set_tuning(c)
         self.session.edit_enclosure(
-            designs, "Edit Tuning", (c.id, key) if key is not None else None
+            designs,
+            "Edit Tuning",
+            (self.duct or c.id, key) if key is not None else None,
         )
 
     def _align(self, index: int) -> None:
@@ -572,6 +624,13 @@ class TuningInputs(QWidget):
                     str(_value(c, key))
                 ) * _scale(key):
                     return c
+            if (
+                key in ("diameter_m", "width_m", "height_m", "length_m", "wall_m")
+                and raw is not None
+                and raw.is_finite()
+                and raw != raw.to_integral_value()
+            ):
+                raise ValueError("Enter whole millimetres.")
             return _changed(c, key, raw)
         except DecimalException as exc:
             raise ValueError("Enter a number.") from exc
@@ -584,6 +643,14 @@ class TuningInputs(QWidget):
             self.preview.emit(None)
             self._feedback(str(exc))
         else:
+            current = self.session.project.enclosures.chamber
+            if (
+                current
+                and self.duct
+                and self.duct in current.openings
+                and current.ducts
+            ):
+                c = current.edit_duct(self.duct, c.port)
             self.preview.emit(c)
 
     def finish(self) -> None:
@@ -612,15 +679,20 @@ class TuningInputs(QWidget):
         editor.confirmed()
 
     def _step(self, key: Key, count: int, coarse: bool) -> None:
-        if self.pending is not None:
+        if self.pending is not None or (
+            key == "count" and self.inputs[key].isReadOnly()
+        ):
             return
         c = self._current()
         step = (
             Decimal(1)
-            if key in ("count", "diameter_m", "width_m", "height_m", "length_m")
+            if key
+            in ("count", "diameter_m", "width_m", "height_m", "length_m", "wall_m")
             else Decimal(".1")
         )
         value = self._independent(c, key) or Decimal(0)
+        if key in ("diameter_m", "width_m", "height_m", "length_m", "wall_m"):
+            value = value.to_integral_value()
         if key == "target_hz" and (c.automatic or c.port.mode == TuningMode.FIXED):
             value = Decimal(number(value, 2))
         try:
@@ -637,6 +709,11 @@ class TuningInputs(QWidget):
             for field in self.inputs.values():
                 field.disarm()
         self.bound = c.id if c else None
+        self.apply_ports.setVisible(
+            bool(c and c.individual and self.duct in c.openings)
+        )
+        if c:
+            c = self._selected(c)
         if not c or c.principle == Principle.CLOSED:
             self.hide()
             return
@@ -671,6 +748,18 @@ class TuningInputs(QWidget):
                 self.shape.setCurrentIndex(tuple(Shape).index(c.port.shape))
                 self.ends.setCurrentIndex(tuple(Ends).index(c.port.ends))
                 self.ends.setToolTip(self.ends.currentData(Qt.ItemDataRole.ToolTipRole))
+        v = self.session.project.enclosures.variant
+        if reflex:
+            self.inputs["count"].setReadOnly(
+                bool(
+                    v
+                    and v.constructed
+                    or c.volume_mode == VolumeMode.DIMENSIONS
+                    and c.cabinet.geometry().clear
+                )
+            )
+        self.panel.setEnabled(not c.individual or self.duct in c.openings)
+        self.alignment.setEnabled(not c.individual)
         for key, editor in self.inputs.items():
             if reflex and (
                 (key == "target_hz" and not target) or (key == "length_m" and target)

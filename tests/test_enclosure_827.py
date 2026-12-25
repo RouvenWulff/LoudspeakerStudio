@@ -44,8 +44,10 @@ def test_design_ports_and_history(qtbot: QtBot, tmp_path: Path) -> None:
     e.principle.setCurrentIndex(1)
     assert t.isVisible()
     e.inputs.displacement.click()
-    assert not t.mode.isVisible() and t.shape.isVisible()
     assert e.inputs.port_volume.isVisible() and e.inputs.port_volume.text() == "—"
+    assert not t.shape.isVisible()
+    e.components.select(e.components.scene.parts[0].id)
+    assert not t.mode.isVisible() and t.shape.isVisible()
     for key, text in [("diameter_m", "60"), ("wall_m", "2"), ("length_m", "160")]:
         enter(t.inputs[key], text)
     c = e.designs.chamber
@@ -54,11 +56,13 @@ def test_design_ports_and_history(qtbot: QtBot, tmp_path: Path) -> None:
         e.inputs.port_volume.text() == "0.45"
         and "geometry" in e.inputs.port_volume.toolTip()
     )
-    assert e.view.values[2].text() == "0.45 L" and e.view.values[-1].text() == "34.5 L"
+    assert e.view.values[2].text() == "0.5 L" and e.view.values[-1].text() == "34.5 L"
     assert "34.68 Hz" in e.view.values[4].text()
-    enter(t.inputs["count"], "1.2")
-    assert e.designs.chamber == c and t.message.isVisible()
-    enter(t.inputs["count"], "2")
+    assert t.inputs["count"].isReadOnly()
+    # Load an existing identical pair. Individual edits now require propagation.
+    s.edit_enclosure(
+        e.designs.set_tuning(replace(c, port=replace(c.port, count=2))), "Pair"
+    )
     c = e.designs.chamber
     assert c and c.port.count == 2
     b = balance(c, s.project)
@@ -76,10 +80,12 @@ def test_design_ports_and_history(qtbot: QtBot, tmp_path: Path) -> None:
     s.redo()
     assert t.inputs["length_m"].text() == "180"
     t.shape.setCurrentIndex(1)
+    t.apply_ports.click()
     assert e.inputs.port_volume.text() == "—" and e.view.values[-1].text() == "35.0 L"
     enter(t.inputs["width_m"], "45")
     enter(t.inputs["height_m"], "40")
     enter(t.inputs["length_m"], "160")
+    t.apply_ports.click()
     assert e.designs.chamber and e.designs.chamber.port == RECT
     assert e.inputs.port_volume.text() == "0.61"
     assert (
@@ -88,6 +94,7 @@ def test_design_ports_and_history(qtbot: QtBot, tmp_path: Path) -> None:
     )
     t.ends.setCurrentIndex(3)
     enter(t.inputs["correction_m"], "35,123")
+    t.apply_ports.click()
     saved = e.designs
     assert (
         saved.chamber
@@ -95,9 +102,12 @@ def test_design_ports_and_history(qtbot: QtBot, tmp_path: Path) -> None:
         and saved.chamber.port.correction_m == 0.035123
     )
     s.edit_enclosure(saved.add_variant(duplicate=True), "Duplicate")
-    enter(t.inputs["count"], "3")
+    e.components.select(e.components.scene.parts[0].id)
+    enter(t.inputs["length_m"], "177")
+    t.apply_ports.click()
     assert e.designs.variants[0] == saved.variant
     modified = e.designs
+    e.components.select(None)
     for index in (0, 2):
         e.principle.setCurrentIndex(index)
         assert not e.inputs.port_volume.isVisible()
@@ -126,6 +136,8 @@ def test_design_target_length(qtbot: QtBot, tmp_path: Path) -> None:
     e.tabs.setCurrentIndex(0)
     enter(t.inputs["target_hz"], "38")
     e.tabs.setCurrentIndex(1)
+    e.components.select(e.components.scene.parts[0].id)
+    assert t.hardware.isVisible()
     assert not t.mode.isVisible() and "target_hz" in t.inputs and "length_m" in t.inputs
     length = t.inputs["length_m"]
     assert length.text() == "126" and not length.isReadOnly()
@@ -194,9 +206,12 @@ def test_radiator_controls(qtbot: QtBot, tmp_path: Path) -> None:
     assert d.chamber
     first, second = d.chamber.instances
     s.edit_enclosure(d.override(second.id, 0.00014), "Radiators")
-    assert "(2)" in e.radiators.title.text() and e.view.values[2].text() == "0.14 L"
-    assert e.tuning.isVisible() and e.radiators.isVisible()
+    assert "(2)" in e.radiators.title.text() and e.view.values[2].text() == "0.1 L *"
+    assert not e.radiators.isVisible() and not e.tuning.hardware.isVisible()
+    e.components.select(second.id)
+    assert e.tuning.isVisible() and e.tuning.hardware.isVisible()
     e.tabs.setCurrentIndex(0)
+    assert e.radiators.isVisible()
     enter(e.tuning.inputs["added_kg"], "12.5")
     e.tuning.mode.setCurrentIndex(1)
     enter(e.tuning.inputs["radiator_target_hz"], "28")

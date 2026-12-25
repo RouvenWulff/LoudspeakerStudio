@@ -102,6 +102,9 @@ class Project:
         if not isinstance(self.enclosures, Enclosures):
             raise TypeError("Expected Enclosures")
         for variant in self.enclosures.variants:
+            for back in variant.independent:
+                if back.driver_id not in ids or ids[back.driver_id].definition.passive:
+                    raise ValueError("Sealed-back components require a project driver.")
             for position, chamber in enumerate(variant.chambers, 1):
                 for number, instance in enumerate(chamber.instances, 1):
                     if instance.driver_id not in ids:
@@ -264,6 +267,10 @@ class Project:
             for v in self.enclosures.variants
             for c in v.chambers
             if any(i.driver_id == driver_id for i in c.instances)
+        ) + tuple(
+            v.name
+            for v in self.enclosures.variants
+            if any(i.driver_id == driver_id for i in v.independent)
         )
 
     def remove_driver(self, driver_id: UUID) -> "Project":

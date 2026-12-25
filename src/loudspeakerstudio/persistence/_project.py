@@ -7,6 +7,7 @@ from uuid import UUID
 
 from loudspeakerstudio import models as m
 from loudspeakerstudio.models.circuits import BassExtension, Coil
+from loudspeakerstudio.models.drivers import Frame
 from loudspeakerstudio.models.enclosure import Enclosures
 from loudspeakerstudio.models.specifications import (
     DATASETS,
@@ -208,6 +209,7 @@ def project_data(
                 "id": str(d.driver_id),
                 "name": d.name,
                 "definition": indices[key],
+                **({"frame": asdict(d.frame)} if d.frame != Frame() else {}),
                 "settings": _values(d.settings, _SETTINGS),
                 **(
                     {"horizontal_symmetry": d.settings.horizontal_symmetry.value}
@@ -249,10 +251,22 @@ def read_project(
         names = "id name definition settings"
         if schema >= 5 and isinstance(item, dict) and "horizontal_symmetry" in item:
             names += " horizontal_symmetry"
+        if schema >= 10 and isinstance(item, dict) and "frame" in item:
+            names += " frame"
         d = fields(item, names)
+        frame = (
+            Frame(
+                **fields(
+                    d["frame"], "frame_width frame_height opening_width opening_height"
+                )
+            )
+            if "frame" in d
+            else Frame()
+        )
         drivers.append(
             m.ProjectDriver(
                 driver_id=uid(d["id"]),
+                frame=frame,
                 name=d["name"],
                 definition=lookup(definitions, d["definition"]),
                 settings=m.DriverSimulationSettings(
@@ -270,7 +284,9 @@ def read_project(
         name=p["name"],
         notes=p["notes"],
         drivers=drivers,
-        enclosures=decode_enclosures(p["enclosures"]) if enclosed else Enclosures(),
+        enclosures=decode_enclosures(p["enclosures"], schema)
+        if enclosed
+        else Enclosures(),
         crossover_versions=m.CrossoverVersions(
             versions=[_read_version(v, schema) for v in sequence(p["versions"], 256)],
             active_version_id=uid(p["active"]),

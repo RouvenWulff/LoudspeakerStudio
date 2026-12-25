@@ -9,6 +9,7 @@ from loudspeakerstudio.models.enclosure import (
     Chamber,
     Principle,
     Role,
+    VolumeMode,
     WiringState,
 )
 from loudspeakerstudio.models.ports import PortResult
@@ -17,6 +18,8 @@ from loudspeakerstudio.models.volume import effective_volume, resolve_port
 from loudspeakerstudio.simulation.bass_reflex import Vent
 from loudspeakerstudio.simulation.closed_box import Drive, Prediction, predict
 from loudspeakerstudio.simulation.passive import Diaphragm, Load, passive_response
+
+from .rooms import geometry_error
 
 
 @dataclass(frozen=True, slots=True)
@@ -61,6 +64,19 @@ def response(
 ) -> Response:
     if chamber is None:
         return Response("Check cabinet inputs")
+
+    if (
+        chamber.principle == Principle.PASSIVE
+        and chamber.legacy_radiators
+        and not any(
+            v.constructed and chamber in v.chambers for v in project.enclosures.variants
+        )
+        and chamber.volume_mode == VolumeMode.NET
+    ):
+        return Response("Legacy radiators · Select one model and a common added mass.")
+    problem = chamber.issue or geometry_error(project, chamber)
+    if problem:
+        return Response(problem)
     vent = None
     if chamber.principle == Principle.REFLEX:
         geometry = port or resolve_port(chamber, project)

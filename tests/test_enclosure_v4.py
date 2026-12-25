@@ -324,9 +324,9 @@ def test_shared_views_and_charts(
     )
     field = e.inputs.inputs[key]
     assert internal and key == "depth" and field.selectedText() == "302"
-    QTest.keyClicks(field, "304,5")
+    QTest.keyClicks(field, "305")
     QTest.keyClick(field, Qt.Key.Key_Return)
-    assert e.designs.chamber.cabinet.depth == pytest.approx(0.3425)
+    assert e.designs.chamber.cabinet.depth == pytest.approx(0.343)
     s.undo()
     assert e.designs.chamber.cabinet == REFERENCE
     before = s.project

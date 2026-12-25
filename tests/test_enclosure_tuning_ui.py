@@ -55,13 +55,16 @@ def test_port_edits(qtbot: QtBot, tmp_path: Path) -> None:
             ROUND, whole_mm=True
         )
         e.tabs.setCurrentIndex(1)
-        assert e.view.values[2].text() == "0.45 L"
+        assert e.view.values[2].text() == "0.5 L"
+        assert t.inputs["count"].isReadOnly()
         e.tabs.setCurrentIndex(0)
         assert (
             t.inputs["target_hz"].text() == "34.68"
             and t.readout.cells[2][1].text() == "34.68 Hz"
         )
+        e.inputs.volume_mode.setCurrentIndex(1)
         f = t.inputs["count"]
+        assert not f.isReadOnly()
         f.setFocus()
         f.selectAll()
         QTest.keyClicks(f, "1.5")
@@ -74,6 +77,7 @@ def test_port_edits(qtbot: QtBot, tmp_path: Path) -> None:
         wheel(f, 120, Qt.KeyboardModifier.ShiftModifier)
         assert f.text() == "12"
         enter(f, "1")
+        e.inputs.volume_mode.setCurrentIndex(0)
         assert "length_m" in t.inputs and "target_hz" in t.inputs
         enter(t.inputs["target_hz"], "38")
         assert (

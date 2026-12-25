@@ -282,19 +282,29 @@ def _tune(c: Chamber, project: Project) -> Chamber:
 
 def tune_project(project: Project, previous: Project | None = None) -> Project:
     """Include dependent dimensions of shared drivers in the same history entry."""
+    from .chambers import sync
+
     designs = project.enclosures
     variants = []
     unchanged = set()
     if previous and project.drivers is previous.drivers:
         unchanged = {
-            (id(v.chambers), v.resistance_ohm) for v in previous.enclosures.variants
+            (id(v.chambers), v.resistance_ohm, v.independent)
+            for v in previous.enclosures.variants
         }
     for v in designs.variants:
-        if (id(v.chambers), v.resistance_ohm) in unchanged:
+        if v.constructed:
+            variants.append(sync(project, v))
+            continue
+        if (id(v.chambers), v.resistance_ohm, v.independent) in unchanged:
             variants.append(v)
             continue
         chambers = tuple(_tune(c, project) for c in v.chambers)
-        variants.append(v if chambers == v.chambers else replace(v, chambers=chambers))
+        variants.append(
+            v
+            if chambers == v.chambers
+            else v.revise(chambers, v.selected, v.independent)
+        )
     if tuple(variants) == designs.variants:
         return project
     return replace(project, enclosures=replace(designs, variants=tuple(variants)))

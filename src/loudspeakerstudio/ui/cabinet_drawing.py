@@ -11,6 +11,7 @@ from PySide6.QtGui import (
     QPainter,
     QPaintEvent,
     QPen,
+    QPixmap,
     QPolygonF,
     QResizeEvent,
 )
@@ -21,14 +22,18 @@ from PySide6.QtWidgets import (
     QLabel,
     QScrollArea,
     QSizePolicy,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
+from loudspeakerstudio.application.construction import Allocation
 from loudspeakerstudio.models.cabinet import Cabinet, Geometry
+from loudspeakerstudio.models.mounting import surface
 from loudspeakerstudio.models.volume import Balance, VolumeIssue
 
 from .appearance import DARK, Theme, secondary_font, title_font
+from .cabinet_canvas import FACES, Interactive, Scene
 from .driver_assignment import Choice
 from .enclosure_form import litres, number
 
@@ -54,6 +59,28 @@ def projection(
     """Apply one uniform transform. Rear elevation reverses left and right."""
     outer, clear = geometry.outer, geometry.clear
     assert outer and clear
+    if view > 2:
+        s = surface(cabinet, FACES[view])
+        factor = min(area.width() / s.width, area.height() / s.height)
+        rect = QRectF(0, 0, s.width * factor, s.height * factor)
+        rect.moveCenter(area.center())
+        air = rect.adjusted(
+            s.left * factor, s.top * factor, -s.right * factor, -s.bottom * factor
+        )
+        return Projection(
+            rect,
+            air,
+            tuple(
+                f"{n:.0f} mm"
+                for n in (
+                    s.width,
+                    s.height,
+                    s.width - s.left - s.right,
+                    s.height - s.top - s.bottom,
+                )
+            ),
+            rect.bottom() - factor * cabinet.recess * 1000,
+        )
     width = outer.width if view else outer.depth
     span = clear.width if view else clear.depth
     near = cabinet.panel(("front", "left", "right")[view])
@@ -76,17 +103,19 @@ def projection(
     return Projection(rect, air, labels, rect.bottom() - scale * cabinet.recess)
 
 
-class Drawing(QWidget):
+class Drawing(Interactive):
     dimension = Signal(str, bool)
 
-    def __init__(self, parent: QWidget) -> None:
-        super().__init__(parent)
+    def __init__(self, parent: QWidget, scene: Scene) -> None:
+        super().__init__(parent, scene)
         self.theme = DARK
         self.cabinet = Cabinet()
         self.geometry_data = Geometry()
         self.view = 0
+        self.anchor = QPointF()
         self.shared_scale: float | None = None
-        self.targets: list[tuple[QRectF, str, bool]] = []
+        self._background = QPixmap()
+        self._stamp: object = None
         self.setToolTip("Double-click a dimension to edit its value.")
         self.setAccessibleName("Dimensioned cabinet drawing")
         self.setFont(secondary_font())
@@ -103,9 +132,43 @@ class Drawing(QWidget):
             area = QRectF(self.rect()).adjusted(
                 left, margin + self.fontMetrics().height() + 6, -right, -margin
             )
-        return projection(
+        data = projection(
             area, self.cabinet, self.geometry_data, self.view, scale=self.shared_scale
         )
+        origin = data.outline.center()
+        if self.shared_scale is not None:
+            shift = self.anchor - origin
+            return Projection(
+                data.outline.translated(shift),
+                data.air.translated(shift),
+                data.labels,
+                data.floor + shift.y(),
+            )
+
+        def mapped(rect: QRectF) -> QRectF:
+            return QRectF(
+                origin + self.pan + (rect.topLeft() - origin) * self.zoom,
+                rect.size() * self.zoom,
+            )
+
+        return Projection(
+            mapped(data.outline),
+            mapped(data.air),
+            data.labels,
+            origin.y() + self.pan.y() + (data.floor - origin.y()) * self.zoom,
+        )
+
+    def refresh_projection(self) -> Projection | None:
+        """Map the cursor after camera changes, even before the next paint."""
+        data = self.layout_data()
+        self.scale = 0.0
+        if data:
+            self.frame = data.outline
+            self.scale = (
+                self.frame.width()
+                / surface(self.cabinet, self.face if self.view else "left").width
+            )
+        return data
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
@@ -116,11 +179,38 @@ class Drawing(QWidget):
         super().mouseDoubleClickEvent(event)
 
     def paintEvent(self, event: QPaintEvent) -> None:
+        # Only the component overlay changes during a drag.
+        ratio = self.devicePixelRatioF()
+        stamp = (
+            self.size(),
+            ratio,
+            self.font(),
+            self.theme,
+            self.view,
+            self.cabinet,
+            self.geometry_data,
+            self.shared_scale,
+            QPointF(self.anchor),
+            self.zoom,
+            QPointF(self.pan),
+        )
+        if stamp != self._stamp:
+            self._stamp = stamp
+            self._background = QPixmap(self.size() * ratio)
+            self._background.setDevicePixelRatio(ratio)
+            self._draw_shell()
+        with QPainter(self) as p:
+            p.drawPixmap(0, 0, self._background)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            self.overlay(p)
+
+    def _draw_shell(self) -> None:
         self.targets.clear()
         t = self.theme
-        with QPainter(self) as p:
+        with QPainter(self._background) as p:
+            p.setFont(self.font())
             p.fillRect(self.rect(), QColor(t.canvas))
-            data = self.layout_data()
+            data = self.refresh_projection()
             if not data:
                 p.setPen(QColor(t.muted if self.geometry_data.missing else t.accent))
                 p.drawText(
@@ -161,7 +251,7 @@ class Drawing(QWidget):
                     void = QRectF(
                         a.left(), data.floor, a.width(), r.bottom() - data.floor
                     )
-                    p.fillRect(void, QColor(t.canvas))
+                    p.fillRect(void, QColor(t.header))
                     p.setBrush(Qt.BrushStyle.NoBrush)
                     p.drawPolyline(
                         QPolygonF(
@@ -173,12 +263,12 @@ class Drawing(QWidget):
                             ]
                         )
                     )
-                    p.setPen(QPen(QColor(t.canvas), 2))
+                    p.setPen(QPen(QColor(t.text), 1.2))
                     p.drawLine(void.bottomLeft(), void.bottomRight())
             outline = QPen(QColor(t.symbol_accent), 1.2)
             if self.view:
                 outline.setStyle(Qt.PenStyle.DashLine)
-                if self.cabinet.recess:
+                if self.cabinet.recess and self.view < 5:
                     p.setPen(outline)
                     p.drawLine(
                         QPointF(a.left(), data.floor), QPointF(a.right(), data.floor)
@@ -262,7 +352,11 @@ class Drawing(QWidget):
         x = (-shift if vertical else shift) - radius
         label_box = QRectF(x, side * (height / 2 + 3) - height / 2, 2 * radius, height)
         p.drawText(label_box, _CENTER, label)
-        key = "height" if vertical else ("width" if self.view else "depth")
+        key = (
+            ("depth" if self.view >= 5 else "height")
+            if vertical
+            else ("depth" if self.view in (0, 3, 4) else "width")
+        )
         self.targets.append(
             (p.transform().mapRect(label_box).adjusted(-2, -2, 2, 2), key, side > 0)
         )
@@ -274,14 +368,20 @@ class CabinetDrawings(QWidget):
 
     def __init__(self) -> None:
         super().__init__()
-        self.drawings = (Drawing(self), Drawing(self), Drawing(self))
+        self.scene = Scene(self)
+        self.scene.camera.connect(self.camera)
+        self.drawings = (
+            Drawing(self, self.scene),
+            Drawing(self, self.scene),
+            Drawing(self, self.scene),
+        )
         self.drawings[2].view = 2
         self.setMinimumHeight(216)
         self.combined = False
 
     def arrange(self, index: int) -> None:
         front, side, rear = self.drawings
-        front.view = (1, 1, 0, 2)[index]
+        front.view = (1, 1, 0, 2, 3, 4, 5, 6)[index]
         self.combined = index == 0 and front.geometry_data.outer is not None
         side.setVisible(self.combined)
         rear.setVisible(self.combined)
@@ -291,7 +391,19 @@ class CabinetDrawings(QWidget):
         super().resizeEvent(event)
         self._place()
 
+    def camera(self, zoom: float, pan: QPointF) -> None:
+        self.scene.zoom_changed.emit(zoom)
+        for drawing in self.drawings:
+            drawing.zoom = zoom
+            drawing.pan = pan
+        self._place()
+
     def _place(self) -> None:
+        z = self.drawings[0].zoom
+        pan = self.drawings[0].pan
+        dx, dy = self.width() * (z - 1) / 2, self.height() * (z - 1) / 2
+        for d in self.drawings:
+            d.pan = QPointF(max(-dx, min(dx, pan.x())), max(-dy, min(dy, pan.y())))
         front, side, rear = self.drawings
         outer = front.geometry_data.outer
         if not self.combined or not outer:
@@ -322,17 +434,25 @@ class CabinetDrawings(QWidget):
             (available - minimum - 2 * gap) / (2 * outer.width),
             (available - 2 * minimum - gap) / outer.depth,
         )
+        # Clip three rendering tiles to one viewport. Their world centres
+        # and cell boundaries follow the same camera, even across seams.
         face = max(minimum, outer.width * scale + gap)
         section = max(minimum, outer.depth * scale + gap)
-        spare = max(0.0, available - 2 * face - section)
-        split = margin + round(face + spare / 3)
-        for drawing, x, width in (
-            (front, 0, split),
-            (side, split, self.width() - 2 * split),
-            (rear, self.width() - split, split),
+        mid = self.width() / 2 + front.pan.x()
+        cy = self.height() / 2 + front.pan.y() + (metrics.height() + 6) * z / 2
+        distance = (face + section) * z / 2
+        x1, x2 = [
+            min(self.width(), max(0, round(mid + sign * section * z / 2)))
+            for sign in (-1, 1)
+        ]
+        for drawing, x, end, cx in (
+            (front, 0, x1, mid - distance),
+            (side, x1, x2, mid),
+            (rear, x2, self.width(), mid + distance),
         ):
-            drawing.shared_scale = scale
-            drawing.setGeometry(x, 0, width, self.height())
+            drawing.anchor = QPointF(cx - x, cy)
+            drawing.shared_scale = scale * z
+            drawing.setGeometry(x, 0, end - x, self.height())
             drawing.update()
 
 
@@ -352,9 +472,25 @@ class CabinetView(QWidget):
         self.title.setFont(title_font())
         controls.addWidget(self.title, 1)
         self.views = Choice("Cabinet view")
-        self.views.addItems(["Combined", "Front", "Side Section", "Rear"])
+        self.fit = QToolButton()
+        self.fit.setText("Fit")
+        self.fit.setToolTip("Fit to View")
+        self.fit.clicked.connect(self.reset_view)
+        self.fit.hide()
+        self.views.addItems(
+            [
+                "Combined",
+                "Front",
+                "Side Section",
+                "Rear",
+                "Left",
+                "Right",
+                "Top",
+                "Bottom",
+            ]
+        )
         self.views.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
-        self.views.setMinimumWidth(164)
+        self.views.setMinimumWidth(128)
         controls.addWidget(self.views)
         layout.addWidget(header)
         self.strip = CabinetDrawings()
@@ -370,7 +506,7 @@ class CabinetView(QWidget):
         )
         self.drawing_scroll.setWidget(self.strip)
         layout.addWidget(self.drawing_scroll, 1)
-        self.views.currentIndexChanged.connect(self._view)
+        self.views.currentIndexChanged.connect(self.reset_view)
         self._view(0)
         self.legend = QLabel()
         self.legend.setAlignment(_CENTER)
@@ -414,12 +550,18 @@ class CabinetView(QWidget):
         grid.addWidget(self.warning, 4, 0, 1, 3)
         layout.addWidget(self.metrics)
 
+    def reset_view(self) -> None:
+        self.strip.scene.zoom_changed.emit(1.0)
+        for drawing in self.strip.drawings:
+            drawing.fit()
+        self._view(self.views.currentIndex())
+
     def _view(self, index: int) -> None:
         self.strip.arrange(index)
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
-        self.title.setVisible(self.width() >= 390)
+        self.title.setVisible(self.width() >= 280)
         cols = 6 if self.width() >= 740 else 3
         if cols == self.columns:
             return
@@ -447,12 +589,34 @@ class CabinetView(QWidget):
         )
         self.legend.setVisible(self.drawing.geometry_data.outer is not None)
 
-    def show_balance(self, cabinet: Cabinet, result: Balance) -> None:
+    def show_shared(self, box: Cabinet, totals: Allocation) -> None:
+        """Display allocations without implying a verified internal partition."""
+        self.show_geometry(box, box.geometry())
+        titles = (
+            "Interior",
+            "Assigned",
+            "Known displacement",
+            "Remaining",
+            "Tuning",
+            "Chamber net",
+        )
+        for name, title in zip(self.names, titles, strict=True):
+            name.setText(title)
+        values = (totals.available, totals.assigned, totals.occupied, totals.remaining)
+        for metric, amount in zip(self.values[:4], values, strict=True):
+            metric.setText(litres(amount) + (" *" if totals.missing else ""))
+            metric.setToolTip("Known allocations only. Partitions are unverified.")
+        self.warning.hide()
+
+    def show_geometry(self, cabinet: Cabinet, geometry: Geometry) -> None:
         for drawing in self.strip.drawings:
             drawing.cabinet = cabinet
-            drawing.geometry_data = result.geometry
+            drawing.geometry_data = geometry
         self._view(self.views.currentIndex())
         self._legend()
+
+    def show_balance(self, cabinet: Cabinet, result: Balance) -> None:
+        self.show_geometry(cabinet, result.geometry)
         self.names[2].setText("Ports" if result.port else "Radiators")
         for label, amount in zip(
             self.values,

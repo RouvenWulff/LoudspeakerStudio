@@ -69,18 +69,22 @@ def test_numeric_draft_and_navigation(qtbot: QtBot, tmp_path: Path) -> None:
         f.setFocus()
         f.selectAll()
         QTest.keyClicks(f, "810,5")
-        assert d.geometry_data.clear == (0.7425, 0.197, 0.302)
+        QTest.keyClick(f, Qt.Key.Key_Return)
+        assert s.project is old and e.inputs.error.isVisible()
+        f.selectAll()
+        QTest.keyClicks(f, "811")
+        assert d.geometry_data.clear == (0.743, 0.197, 0.302)
         assert s.project is old
         QTest.keyClick(f, Qt.Key.Key_Return)
         assert (
             s.modified
             and e.designs.chamber
-            and e.designs.chamber.cabinet.height == 0.8105
+            and e.designs.chamber.cabinet.height == 0.811
         )
         w.undo_action.trigger()
         assert not s.modified and d.geometry_data.gross == Decimal(".043549608")
         w.redo_action.trigger()
-        assert f.text() == "810" and f.toolTip() == "810.5"
+        assert f.text() == "811" and f.toolTip() == "811"
         QTest.keyClick(f, Qt.Key.Key_Up)
         assert f.text() == "812"
         QTest.keyClick(f, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
@@ -91,14 +95,14 @@ def test_numeric_draft_and_navigation(qtbot: QtBot, tmp_path: Path) -> None:
         g.setFocus()
         QTest.keyClick(g, Qt.Key.Key_Up, Qt.KeyboardModifier.ShiftModifier)
         assert g.text() == "24" and f.text() == "734"
-        assert e.designs.chamber.cabinet.height == 0.8115
+        assert e.designs.chamber.cabinet.height == 0.812
         e.inputs.panels.click()
         fields["front"].stepped.emit(1, False)
         assert fields["front"].text() == "25"
         assert fields["depth"].text() == "302"
         e.inputs.mode.setCurrentIndex(0)
         assert fields["depth"].text() == "351"
-        assert d.geometry_data.clear == (0.7335, 0.197, 0.302)
+        assert d.geometry_data.clear == (0.734, 0.197, 0.302)
         g.selectAll()
         QTest.keyClicks(g, "nan")
         assert d.layout_data() is None
@@ -130,11 +134,15 @@ def test_override_and_driver_navigation(qtbot: QtBot, tmp_path: Path) -> None:
     e.inputs.displacement.click()
     field = e.inputs.inputs[key]
     assert field.placeholderText() == "Unknown"
-    assert e.view.values[-1].text() == "43.5 L"
-    assert "driver" in e.view.values[-1].toolTip() and e.view.values[1].text() == "—"
+    assert e.view.values[-1].text() == "43.5 L *"
+    assert (
+        "driver" in e.view.values[-1].toolTip() and e.view.values[1].text() == "0.0 L"
+    )
     field.setFocus()
     QTest.keyClicks(field, "0")
+    # The live draft is a known zero before Return commits it.
     assert e.view.values[-1].text() == "43.5 L"
+    assert e.designs.chamber.instances[0].displacement_m3 is None
     QTest.keyClick(field, Qt.Key.Key_Return)
     assert e.designs.chamber.instances[0].displacement_m3 == 0
     assert (

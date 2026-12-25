@@ -50,9 +50,20 @@ def _minimum(
     rear: list[float] = []
     depth = 0.0
     incomplete = False
-    for instance in c.active_instances:
-        spec = project.get_driver(instance.driver_id).definition.specifications
-        if not spec.diameter_m or not spec.depth_m:
+    independent = tuple(
+        i
+        for v in project.enclosures.variants
+        if not v.shell and v.independent and any(ch.id == c.id for ch in v.chambers)
+        for i in v.independent
+    )
+    for instance in (*c.active_instances, *independent):
+        driver = project.get_driver(instance.driver_id)
+        spec = driver.definition.specifications
+        if driver.frame.rectangular:
+            side = max(driver.frame.frame_width or 0, driver.frame.frame_height or 0)
+            (rear if instance.role == Role.RADIATOR else front).append(side / 1000)
+            incomplete |= not (driver.frame.frame_width and driver.frame.frame_height)
+        if not (spec.diameter_m or driver.frame.rectangular) or not spec.depth_m:
             incomplete = True
         if spec.diameter_m:
             (rear if instance.role == Role.RADIATOR else front).append(spec.diameter_m)

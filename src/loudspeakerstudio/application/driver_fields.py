@@ -109,7 +109,15 @@ ADJUSTMENTS = (
     NumericField("time_offset_s", "Time offset", "ms", -3, optional=False),
     NumericField("target_distance_m", "Target distance", "m"),
 )
-_NUMERIC = {field.key: field for field in PARAMETERS + ADJUSTMENTS + SPEC_FIELDS}
+RECTANGLE = (
+    NumericField("frame_width", "Frame width", "mm"),
+    NumericField("frame_height", "Frame height", "mm"),
+    NumericField("opening_width", "Cutout width", "mm"),
+    NumericField("opening_height", "Cutout height", "mm"),
+)
+_NUMERIC = {
+    field.key: field for field in PARAMETERS + ADJUSTMENTS + SPEC_FIELDS + RECTANGLE
+}
 
 
 def display_fields(driver: ProjectDriver) -> dict[str, str]:
@@ -125,6 +133,8 @@ def display_fields(driver: ProjectDriver) -> dict[str, str]:
     for field in PARAMETERS:
         value = getattr(definition.thiele_small, field.key, None)
         result[field.key] = field.display(value)
+    for field in RECTANGLE:
+        result[field.key] = field.display(getattr(driver.frame, field.key))
     for field in SPEC_FIELDS:
         result[field.key] = field.display(getattr(definition.specifications, field.key))
     for field in ADJUSTMENTS:
@@ -149,6 +159,15 @@ def edit_field(driver: ProjectDriver, key: str, text: str) -> ProjectDriver:
         return replace(driver, definition=replace(definition, notes=text or None))
     field = _NUMERIC[key]
     value = field.parse(text)
+    if field in RECTANGLE:
+        if value is not None and value != int(value):
+            raise ValueError("Enter whole millimetres.")
+        return replace(
+            driver,
+            frame=replace(
+                driver.frame, **{key: int(value) if value is not None else None}
+            ),
+        )
     if field in SPEC_FIELDS:
         spec = definition.specifications
         match key:

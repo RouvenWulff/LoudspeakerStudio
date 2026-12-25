@@ -4,13 +4,14 @@ from dataclasses import dataclass, field, replace
 from decimal import Decimal
 from enum import StrEnum
 from math import isfinite, sqrt
-from uuid import UUID, uuid4
+from uuid import UUID, uuid4, uuid5
 
 from ._identity import validate_id
 from ._numeric import finite_scalar
-from .cabinet import AXES, Cabinet, check_quantity
+from .cabinet import AXES, PANELS, Cabinet, check_quantity
 from .drivers import is_radiator
-from .ports import Port, TuningMode, quantity
+from .partitions import Internal, Partition, subdivide
+from .ports import Ends, Port, Shape, TuningMode, quantity
 
 
 class ReflexMode(StrEnum):
@@ -241,6 +242,118 @@ class Chamber:
     initial: bool = False
     radiator_ql: float | None = None
     radiator_qa: float | None = None
+    # Ordinary equal arrays use implicit IDs until one opening moves or differs.
+    port_ids: tuple[UUID, ...] = ()
+    individual: tuple[Port, ...] = ()
+    hybrid: bool = False
+    plan: VolumeDefinition | None = None
+    empty_passive_plan: bool = False
+
+    @property
+    def openings(self) -> tuple[UUID, ...]:
+        return self.port_ids or tuple(
+            opening(self.id, n) for n in range(min(self.port.count, MAX_OPENINGS))
+        )
+
+    @property
+    def ducts(self) -> tuple[tuple[UUID, Port], ...]:
+        if self.principle != Principle.REFLEX:
+            return ()
+        return tuple(
+            (uid, self.individual[n] if self.individual else self.port)
+            for n, uid in enumerate(self.openings)
+        )
+
+    @property
+    def issue(self) -> str:
+        if self.mixed:
+            return (
+                "Different driver models share the same air volume. "
+                "Add a partition or an internal chamber."
+            )
+        if self.hybrid:
+            return (
+                "Ports and passive radiators share one chamber. "
+                "Separate them to simulate."
+            )
+        if self.principle == Principle.REFLEX and self.individual:
+            return "Ports in the same chamber must have identical dimensions."
+        if self.principle == Principle.PASSIVE and self.legacy_radiators:
+            return "Passive radiators need one model and the same added mass."
+        return ""
+
+    def physical_loading(self) -> "Chamber":
+        """An unpopulated passive plan is not a physical diaphragm."""
+        if (
+            self.volume_mode == VolumeMode.DIMENSIONS
+            and self.principle == Principle.PASSIVE
+            and not self.radiators
+            and self.cabinet.geometry().clear
+        ):
+            return replace(self, principle=Principle.CLOSED, empty_passive_plan=True)
+        return self
+
+    def installed(
+        self, ducts: tuple[tuple[UUID, Port], ...], passive: bool
+    ) -> "Chamber":
+        """Derive loading from mounted hardware. Preserve dormant tuning."""
+        if not ducts:
+            return replace(
+                self,
+                principle=Principle.PASSIVE if passive else Principle.CLOSED,
+                empty_passive_plan=self.empty_passive_plan and not passive,
+                port_ids=() if self.principle == Principle.REFLEX else self.port_ids,
+                individual=()
+                if self.principle == Principle.REFLEX
+                else self.individual,
+                hybrid=False,
+                port=replace(self.port, count=1)
+                if self.principle == Principle.REFLEX
+                else self.port,
+            )
+        if len(ducts) > MAX_OPENINGS:
+            raise ValueError("Too many physical ports to resolve.")
+        ids = tuple(uid for uid, _ in ducts)
+        ports = tuple(replace(p, count=len(ids)) for _, p in ducts)
+        common = ports[0]
+        distinct = any(port_signature(p) != port_signature(common) for p in ports[1:])
+        if ids == tuple(opening(self.id, i) for i in range(len(ids))):
+            ids = ()
+        return replace(
+            self,
+            principle=Principle.REFLEX,
+            port=common,
+            empty_passive_plan=False,
+            port_ids=ids,
+            individual=ports if distinct else (),
+            hybrid=passive,
+        )
+
+    def resize_ports(self, count: int) -> "Chamber":
+        """Keep existing placements when resizing an acoustic plan."""
+        if self.individual:
+            raise ValueError("Resolve different ports in Cabinet Designer first.")
+        port = replace(self.port, count=count, auto_size=False)
+        if not self.port_ids:
+            return replace(self, port=port)
+        if count > MAX_OPENINGS:
+            raise ValueError("Too many individual port assignments.")
+        retained = self.port_ids[:count]
+        return replace(
+            self,
+            port=port,
+            port_ids=retained + tuple(uuid4() for _ in range(count - len(retained))),
+        )
+
+    def edit_duct(self, uid: UUID, port: Port, *, all_ports: bool = False) -> "Chamber":
+        if uid not in self.openings or not self.ducts:
+            raise ValueError("Select an installed port.")
+        return self.installed(
+            tuple(
+                (key, port if key == uid or all_ports else p) for key, p in self.ducts
+            ),
+            self.hybrid,
+        )
 
     @property
     def automatic(self) -> bool:
@@ -272,7 +385,12 @@ class Chamber:
                     wall_m=0.002, mode=TuningMode.TARGET, whole_mm=True, auto_size=True
                 ),
             )
-        return replace(self, principle=principle, initial=False)
+        return replace(
+            self,
+            principle=principle,
+            initial=False,
+            hybrid=self.hybrid and principle == Principle.REFLEX,
+        )
 
     @property
     def targeting(self) -> bool:
@@ -341,19 +459,45 @@ class Chamber:
     def with_instances(self, items: tuple[Instance, ...]) -> "Chamber":
         """Changing the population cannot silently reinterpret a fixed topology."""
         choice = self.connection
-        if (
-            isinstance(choice, Balanced)
-            and sum(i.role == Role.DRIVER for i in items)
-            != choice.series * choice.parallel
+        if isinstance(choice, Balanced) and (
+            sum(i.role == Role.DRIVER for i in items) != choice.series * choice.parallel
+            or len({i.driver_id for i in items if i.role == Role.DRIVER}) > 1
         ):
             choice = None
-        return replace(self, instances=items, connection=choice)
+        return replace(
+            self,
+            instances=items,
+            connection=choice,
+            hybrid=self.hybrid and any(i.role == Role.RADIATOR for i in items),
+        )
 
     @property
     def volume_mode(self) -> VolumeMode:
         return self.volume.mode if self.volume else VolumeMode.DIMENSIONS
 
     def __post_init__(self) -> None:
+        if type(self.empty_passive_plan) is not bool:
+            raise ValueError("Invalid pending passive plan.")
+        if self.plan and self.plan.mode != VolumeMode.DIMENSIONS:
+            raise ValueError("Invalid retained air target.")
+        if type(self.hybrid) is not bool or (
+            self.hybrid and (self.principle != Principle.REFLEX or not self.radiators)
+        ):
+            raise ValueError("Invalid hybrid loading.")
+        if self.port_ids and (
+            len(self.port_ids) != self.port.count
+            or len(set(self.port_ids)) != len(self.port_ids)
+            or len(self.port_ids) > MAX_OPENINGS
+        ):
+            raise ValueError("Invalid port identities.")
+        for uid in self.port_ids:
+            validate_id("port", uid)
+        if self.individual and (
+            len(self.individual) != self.port.count
+            or self.individual[0] != self.port
+            or any(p.count != self.port.count for p in self.individual)
+        ):
+            raise ValueError("Invalid individual port data.")
         if self.connection is not None and not isinstance(
             self.connection, (Connection, Balanced)
         ):
@@ -391,7 +535,7 @@ class Chamber:
     @property
     def active_instances(self) -> tuple[Instance, ...]:
         """Keep dormant radiators and their overrides for later restoration."""
-        if self.principle == Principle.PASSIVE:
+        if self.principle == Principle.PASSIVE or self.hybrid:
             return self.instances
         return self.drivers
 
@@ -399,6 +543,7 @@ class Chamber:
         return replace(
             self,
             name=name,
+            port_ids=(),
             initial=False,
             id=uuid4(),
             instances=tuple(replace(x, id=uuid4()) for x in self.instances),
@@ -408,6 +553,70 @@ class Chamber:
 def _selection(ids: tuple[UUID, ...], active: UUID | None) -> None:
     if (ids and active not in ids) or (not ids and active is not None):
         raise ValueError("Invalid enclosure selection")
+
+
+def port_signature(p: Port) -> tuple[object, ...]:
+    """Compare active dimensions, independent of mounting orientation."""
+    bore = (
+        (p.diameter_m,)
+        if p.shape == Shape.ROUND
+        else tuple(sorted((p.width_m or 0, p.height_m or 0)))
+    )
+    return (
+        p.shape,
+        bore,
+        p.wall_m,
+        p.ends,
+        p.correction_m if p.ends == Ends.MANUAL else None,
+        p.mode,
+        p.length_m if p.mode == TuningMode.FIXED else (p.target_hz, p.whole_mm),
+    )
+
+
+def opening(chamber: UUID, index: int) -> UUID:
+    """An opening follows its equal-duct slot across tuning changes."""
+    return uuid5(chamber, f"port/{index}")
+
+
+MAX_OPENINGS = 128
+
+
+@dataclass(frozen=True, slots=True)
+class Mount:
+    """Mechanical centre in integral mm, seen from outside the named panel."""
+
+    id: UUID
+    face: str
+    x: int
+    y: int
+    rotated: bool = False
+
+    def __post_init__(self) -> None:
+        validate_id("mount", self.id)
+        if type(self.rotated) is not bool:
+            raise ValueError("Invalid mounting rotation.")
+        if self.face not in PANELS or any(
+            type(n) is not int or abs(n) > 10**9 for n in (self.x, self.y)
+        ):
+            raise ValueError("Invalid mounting surface or centre.")
+
+
+def physical_ids(
+    chambers: tuple[Chamber, ...], independent: tuple[Instance, ...]
+) -> tuple[UUID, ...]:
+    active = {
+        uid for c in chambers if c.principle == Principle.REFLEX for uid in c.openings
+    }
+    return (
+        *(i.id for i in independent),
+        *(i.id for c in chambers for i in c.instances),
+        *(
+            uid
+            for c in chambers
+            for uid in c.openings
+            if c.principle == Principle.REFLEX or uid not in active
+        ),
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -420,6 +629,39 @@ class Variant:
     voltage_rms_v: float = 2.83
     capacitor: Capacitor = Capacitor(farads=390e-6)
     resistance_ohm: float = 0.5
+    shell: Cabinet | None = None
+    independent: tuple[Instance, ...] = ()
+    mounts: tuple[Mount, ...] = ()
+    partitions: tuple[Partition, ...] = ()
+    owners: tuple[UUID, ...] = ()
+    internals: tuple[Internal, ...] = ()
+
+    @property
+    def constructed(self) -> bool:
+        return bool(self.partitions or self.internals)
+
+    @property
+    def active_count(self) -> int:
+        return len(self.independent) + sum(len(c.drivers) for c in self.chambers)
+
+    @property
+    def physical(self) -> bool:
+        return bool(self.shell or self.independent or self.mounts)
+
+    def revise(
+        self,
+        chambers: tuple[Chamber, ...],
+        selected: UUID | None,
+        independent: tuple[Instance, ...],
+    ) -> "Variant":
+        valid = set(physical_ids(chambers, independent)) if self.mounts else set()
+        return replace(
+            self,
+            chambers=chambers,
+            selected=selected,
+            independent=independent,
+            mounts=tuple(m for m in self.mounts if m.id in valid),
+        )
 
     def __post_init__(self) -> None:
         if self.resistance_ohm is None:
@@ -433,6 +675,41 @@ class Variant:
         _name(self.name)
         _validate(self.chambers, Chamber, 256)
         _selection(tuple(c.id for c in self.chambers), self.selected)
+        _validate(self.mounts, Mount, 8192)
+        _validate(self.independent, Instance, 512)
+        if self.shell is not None and (
+            not isinstance(self.shell, Cabinet)
+            or not self.chambers
+            or any(c.volume_mode != VolumeMode.NET for c in self.chambers)
+        ):
+            raise ValueError("A shared shell requires net chamber allocations.")
+        if any(
+            i.role != Role.DRIVER or i.displacement_m3 is not None
+            for i in self.independent
+        ):
+            raise ValueError("A sealed-back driver requires an active project model.")
+        if self.independent and not self.shell and len(self.chambers) != 1:
+            raise ValueError("Select one cabinet for sealed-back drivers.")
+        _validate(self.partitions, Partition, 255)
+        _validate(self.internals, Internal, 255)
+        if self.constructed:
+            if not self.shell:
+                raise ValueError("Partitions require shared construction.")
+            layout = subdivide(self.shell, self.partitions, self.internals)
+            if (
+                not layout.cells.keys() <= {c.id for c in self.chambers}
+                or len(self.owners) != 3
+                or not set(self.owners) <= layout.cells.keys()
+            ):
+                raise ValueError("Unknown chamber in partition layout.")
+        elif self.owners:
+            raise ValueError("Unexpected partition allocations.")
+        if self.mounts or any(c.port_ids for c in self.chambers):
+            ids = physical_ids(self.chambers, self.independent)
+            if len(set(ids)) != len(ids) or len(
+                {m.id for m in self.mounts} & set(ids)
+            ) != len(self.mounts):
+                raise ValueError("Unknown or duplicate physical component.")
 
     @property
     def driver_ids(self) -> frozenset[UUID]:
@@ -455,8 +732,11 @@ class Enclosures:
         _selection(tuple(v.id for v in self.variants), self.selected)
         ids = [v.id for v in self.variants]
         for v in self.variants:
+            ids.extend(w.id for w in v.partitions)
+            ids.extend(i.id for i in v.independent)
             for c in v.chambers:
                 ids.append(c.id)
+                ids.extend(c.port_ids)
                 ids.extend(i.id for i in c.instances)
         if len(ids) > 8192:
             raise ValueError("Too many enclosure entries in this project.")
@@ -491,11 +771,10 @@ class Enclosures:
     def _edit(self, updated: Chamber) -> "Enclosures":
         v = self._variant()
         return self._update(
-            replace(
-                v,
-                chambers=tuple(
-                    updated if c.id == updated.id else c for c in v.chambers
-                ),
+            v.revise(
+                tuple(updated if c.id == updated.id else c for c in v.chambers),
+                v.selected,
+                v.independent,
             )
         )
 
@@ -515,6 +794,23 @@ class Enclosures:
                 ),
                 None,
             )
+            independent = tuple(replace(i, id=uuid4()) for i in source.independent)
+            mapping = {
+                a.id: b.id for a, b in zip(source.independent, independent, strict=True)
+            }
+            # Dormant opening numbers may also be live in a different room.
+            pairs = list(zip(source.chambers, chambers, strict=True))
+            for old, duplicate_room in sorted(
+                pairs, key=lambda pair: pair[0].principle == Principle.REFLEX
+            ):
+                mapping.update(zip(old.openings, duplicate_room.openings, strict=True))
+                mapping.update(
+                    (a.id, b.id)
+                    for a, b in zip(
+                        old.instances, duplicate_room.instances, strict=True
+                    )
+                )
+            rooms = {a.id: b.id for a, b in zip(source.chambers, chambers, strict=True)}
             new = Variant(
                 _unique(source.name, names, copy=True),
                 chambers,
@@ -522,6 +818,18 @@ class Enclosures:
                 voltage_rms_v=source.voltage_rms_v,
                 capacitor=source.capacitor,
                 resistance_ohm=source.resistance_ohm,
+                shell=source.shell,
+                partitions=tuple(
+                    replace(w, id=uuid4(), source=rooms[w.source], other=rooms[w.other])
+                    for w in source.partitions
+                ),
+                owners=tuple(rooms[i] for i in source.owners),
+                internals=tuple(
+                    replace(w, source=rooms[w.source], other=rooms[w.other])
+                    for w in source.internals
+                ),
+                independent=independent,
+                mounts=tuple(replace(m, id=mapping[m.id]) for m in source.mounts),
             )
         else:
             first = Chamber("Chamber 1")
@@ -552,7 +860,10 @@ class Enclosures:
             source = self._chamber()
             new = source.copy(_unique(source.name, names, copy=True))
         else:
-            new = Chamber(_unique("Chamber", names))
+            new = Chamber(
+                _unique("Chamber", names),
+                volume=VolumeDefinition(VolumeMode.NET, None) if v.shell else None,
+            )
         return self._update(replace(v, chambers=(*v.chambers, new), selected=new.id))
 
     def rename_chamber(self, name: str) -> "Enclosures":
@@ -563,9 +874,7 @@ class Enclosures:
         chamber = self._chamber()
         remaining = tuple(c for c in v.chambers if c.id != chamber.id)
         return self._update(
-            replace(
-                v, chambers=remaining, selected=remaining[0].id if remaining else None
-            )
+            v.revise(remaining, remaining[0].id if remaining else None, v.independent)
         )
 
     def configure(self, principle: Principle) -> "Enclosures":
@@ -593,6 +902,15 @@ class Enclosures:
             )
         )
 
+    def keep_dimensions(self) -> "Enclosures":
+        """A physical component edit must not resize a constructed cabinet."""
+        c = self._chamber()
+        return (
+            self.unlink()
+            if c.linked and c.volume_mode == VolumeMode.DIMENSIONS
+            else self
+        )
+
     def unlink(self) -> "Enclosures":
         return self._edit(self._chamber().manual())
 
@@ -608,12 +926,21 @@ class Enclosures:
 
     def set_tuning(self, chamber: Chamber) -> "Enclosures":
         current = self._chamber()
+        if current.port_ids != chamber.port_ids:
+            shared = min(len(current.port_ids), len(chamber.port_ids))
+            if (
+                not shared
+                or current.port.count == chamber.port.count
+                or current.port_ids[:shared] != chamber.port_ids[:shared]
+            ):
+                raise ValueError("Select the original port array.")
         # Reject stale editors rather than replacing assignments or geometry.
         if (
             len(current.instances) != len(chamber.instances)
             or replace(
                 chamber,
                 port=current.port,
+                port_ids=current.port_ids,
                 radiator_mode=current.radiator_mode,
                 radiator_target_hz=current.radiator_target_hz,
                 radiator_ql=current.radiator_ql,
@@ -642,7 +969,32 @@ class Enclosures:
             chamber = chamber.manual()
         return self._edit(chamber)
 
+    def place(self, mount: Mount, visible: tuple[Mount, ...] = ()) -> "Enclosures":
+        """Freeze provisional neighbours too, keeping dormant assignments intact."""
+        v = self._variant()
+        positions = {m.id: m for m in (*v.mounts, *visible, mount)}
+        return self._update(replace(v, mounts=tuple(positions.values())))
+
+    def sealed_back(self, driver: UUID) -> "Enclosures":
+        v = self._variant()
+        if len(v.chambers) != 1 and not v.shell:
+            raise ValueError("Select a single cabinet first.")
+        return self._update(
+            replace(v, independent=(*v.independent, Instance(driver, Role.DRIVER)))
+        )
+
+    def remove_back(self, uid: UUID) -> "Enclosures":
+        v = self._variant()
+        return self._update(
+            v.revise(
+                v.chambers, v.selected, tuple(i for i in v.independent if i.id != uid)
+            )
+        )
+
     def set_cabinet(self, cabinet: Cabinet) -> "Enclosures":
+        v = self._variant()
+        if v.shell:
+            return self._update(replace(v, shell=cabinet))
         return self._edit(replace(self._chamber(), cabinet=cabinet, initial=False))
 
     def override(self, uid: UUID, value: float | None) -> "Enclosures":
@@ -760,11 +1112,21 @@ class Enclosures:
         c = self._chamber()
         if c.principle != Principle.PASSIVE:
             raise ValueError("Select the Passive Radiator principle first.")
-        return self._edit(c.with_instances(c.drivers))
+        updated = c.with_instances(c.drivers)
+        if c.volume_mode == VolumeMode.DIMENSIONS and c.cabinet.geometry().clear:
+            updated = updated.installed((), False)
+        return self._edit(updated)
 
     def unassign(self, uid: UUID) -> "Enclosures":
         c = self._chamber()
         remaining = tuple(x for x in c.instances if x.id != uid)
         if len(remaining) == len(c.instances):
             raise ValueError("Unknown driver instance")
-        return self._edit(c.with_instances(remaining))
+        updated = c.with_instances(remaining)
+        if (
+            c.volume_mode == VolumeMode.DIMENSIONS
+            and c.cabinet.geometry().clear
+            and (c.hybrid or c.principle == Principle.PASSIVE)
+        ):
+            updated = updated.installed(c.ducts, bool(updated.radiators))
+        return self._edit(updated)

@@ -28,7 +28,17 @@ from PySide6.QtWidgets import (
 )
 
 from loudspeakerstudio.application.box_alignment import advice, aligned
+from loudspeakerstudio.application.cabinet_edit import primary
+from loudspeakerstudio.application.chambers import (
+    Account,
+    fit_room,
+    ledger,
+    structure,
+    sync,
+)
+from loudspeakerstudio.application.construction import allocation, components
 from loudspeakerstudio.application.enclosure_response import Response, response
+from loudspeakerstudio.application.rooms import geometry_error
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import DriverDefinition
 from loudspeakerstudio.models.cabinet import Geometry
@@ -39,10 +49,13 @@ from loudspeakerstudio.models.enclosure import (
     Principle,
     Role,
     Topology,
+    Variant,
     VolumeMode,
     connections,
 )
+from loudspeakerstudio.models.project import Project
 from loudspeakerstudio.models.proposals import adopt
+from loudspeakerstudio.models.tuning import radiator_result
 from loudspeakerstudio.models.volume import balance, effective_volume, resolve_port
 from loudspeakerstudio.simulation.driver_parameters import NAMES
 
@@ -55,6 +68,7 @@ from .appearance import (
     symbol,
     title_font,
 )
+from .cabinet_components import Components
 from .cabinet_drawing import CabinetView
 from .cabinet_inputs import CabinetInputs
 from .cabinet_proposals import CabinetProposals
@@ -185,7 +199,7 @@ class AssignmentSection(QWidget):
 class EnclosureWorkspace(QWidget):
     """Keep the editor and its overview mounted across workspace changes."""
 
-    library_requested = Signal(object)
+    library_requested = Signal(object, bool)
     parameters_requested = Signal(object)
     history_changed = Signal()
     selection_changed = Signal()
@@ -232,6 +246,13 @@ class EnclosureWorkspace(QWidget):
             for name in ("simulation", "cabinet", "analysis")
         ]
         self.centre = self._canvas()
+        self.components = Components(self)
+        self.pinned.insertWidget(2, self.components)
+        self.form.insertWidget(1, self.components.structures)
+        self.form.insertWidget(2, self.components.details)
+        self.last_cabinet: Project | None = None
+        self.designer_id: UUID | None = None
+        self.designer_history = self.session.history
         charts.addWidget(self.empty)
         for plots in self.pages:
             charts.addWidget(plots, 1)
@@ -255,11 +276,12 @@ class EnclosureWorkspace(QWidget):
         self.properties.finish()
 
     def _switch(self, index: int) -> None:
+        self.components.tools.cancel()
         self.finish()
         self.panes.activate(index)
-        # Cabinet Designer and Analysis keep their driver-first form.
+        # Construction comes first in the designer. Analysis stays driver-first.
         self.form.removeWidget(self.cabinet_section)
-        position = 0 if index == 0 else self.form.indexOf(self.tuning)
+        position = 0 if index in (0, 1) else self.form.indexOf(self.tuning)
         self.form.insertWidget(position, self.cabinet_section)
         self.refresh()
         if index == 0 and self.browser.list.currentItem() is not None:
@@ -271,16 +293,24 @@ class EnclosureWorkspace(QWidget):
     def designs(self) -> Enclosures:
         return self.edits.project.enclosures
 
+    def resizeEvent(self, event: QResizeEvent) -> None:
+        super().resizeEvent(event)
+        if self.components.isVisible():
+            self.components.fit_rows()
+
     def _editor(self) -> QWidget:
         editor = QWidget()
         editor.setMinimumWidth(300)
-        pinned = QVBoxLayout(editor)
+        self.pinned = pinned = QVBoxLayout(editor)
         pinned.setContentsMargins(0, 6, 0, 0)
         pinned.setSpacing(4)
-        self.design_box = _menu("Enclosure design")
+        self.design_box = Choice("Enclosure design")
         self.design_box.setPlaceholderText("No enclosure design")
         self.design_box.currentIndexChanged.connect(self._select_design)
-        pinned.addWidget(self.design_box)
+        top = QHBoxLayout()
+        top.setContentsMargins(10, 0, 10, 0)
+        top.addWidget(self.design_box)
+        pinned.addLayout(top)
         self.legacy = _menu("Legacy volume")
         self.legacy.setToolTip(
             "Earlier project · select the volume to edit. All volumes are preserved."
@@ -324,10 +354,16 @@ class EnclosureWorkspace(QWidget):
         cabinet.setContentsMargins(0, 0, 0, 0)
         cabinet.setSpacing(form.spacing())
         cabinet.addWidget(self.caption)
-        cabinet.addLayout(choice_row("Enclosure type", self.principle))
+        self.context_layout = QVBoxLayout()
+        cabinet.addLayout(self.context_layout)
+        self.kind_row = QWidget()
+        self.kind_row.setLayout(choice_row("Enclosure type", self.principle))
+        cabinet.addWidget(self.kind_row)
         self.inputs = CabinetInputs(self.edits)
+        self.edits.fit_geometry = self._fit_alignment
         self.inputs.summary.setWordWrap(True)
         self.inputs.preview.connect(self._preview)
+        self.inputs.shell_preview.connect(self._shell)
         self.inputs.history_changed.connect(self.history_changed.emit)
         cabinet.addWidget(self.inputs)
         self.closed = ClosedTuning(self.edits)
@@ -440,6 +476,10 @@ class EnclosureWorkspace(QWidget):
             f"QLabel#engineeringWarning {{color:{theme.open_pin};}}"
             f"QLabel#cabinetError {{color:{theme.accent};}}"
         )
+        self.components.tree.apply_theme(theme)
+        self.components.tools.apply_theme(theme)
+        self.components.add.setIcon(symbol("new", theme))
+        self.components.remove.setIcon(symbol("delete", theme))
         self.view.apply_theme(theme)
         self.manual_view.apply_theme(theme)
         self.properties.apply_theme(theme)
@@ -487,6 +527,18 @@ class EnclosureWorkspace(QWidget):
         self._focus_name()
 
     def _select_design(self, index: int) -> None:
+        if self.sender() is self.design_box and self.tabs.currentIndex() == 1:
+            uid = self.design_box.currentData()
+            if isinstance(uid, UUID):
+                self.finish()
+                match = next(
+                    (i for i, row in enumerate(self.rows) if row.variant == uid), None
+                )
+                if match is None:
+                    return
+                index = match
+            else:
+                return
         if index < 0 or index >= len(self.rows):
             return
         row = self.rows[index]
@@ -541,6 +593,16 @@ class EnclosureWorkspace(QWidget):
                     current = i
             if browser.list.currentRow() != current:
                 browser.list.setCurrentRow(current)
+            if self.tabs.currentIndex() == 1:
+                self.design_box.clear()
+                for variant in project.enclosures.variants:
+                    self.design_box.addItem(variant.name, variant.id)
+                    self.design_box.setItemData(
+                        self.design_box.count() - 1,
+                        variant.name,
+                        Qt.ItemDataRole.ToolTipRole,
+                    )
+                current = self.design_box.findData(selected) if selected else -1
             self.design_box.setCurrentIndex(current)
             self.design_box.setToolTip(
                 self.design_box.currentData(Qt.ItemDataRole.ToolTipRole) or ""
@@ -567,6 +629,7 @@ class EnclosureWorkspace(QWidget):
             self.session.select_enclosure(uid, chamber=True)
 
     def _dimension(self, key: str, internal: bool) -> None:
+        self.components.select(None)
         self.inputs.expand.setChecked(True)
         self.inputs.mode.setCurrentIndex(int(internal))
         field = self.inputs.inputs[key]
@@ -698,11 +761,14 @@ class EnclosureWorkspace(QWidget):
         )
 
     def _request(self, action: str, role: Role) -> None:
+        self.request_component(action, role, False)
+
+    def request_component(self, action: str, role: Role, back: bool) -> None:
         before = self.session.project
         if self.designs.variant not in self.selection.variants:
             return
         if action == "library":
-            self.library_requested.emit(role)
+            self.library_requested.emit(role, back)
             return
         if action == "new":
             picker = ProjectPicker(self, before, role)
@@ -710,14 +776,14 @@ class EnclosureWorkspace(QWidget):
             uid = picker.selected
             picker.deleteLater()
             if ok and uid and self.session.project is before:
-                self.assign_existing(uid, role)
+                self.assign_existing(uid, role, back=back)
         else:
             dialog = QuickEntry(self, role, self.theme)
             ok = dialog.exec()
             definition = dialog.definition
             dialog.deleteLater()
             if ok and self.session.project is before:
-                self.create_copy(definition, role, "Quick Entry")
+                self.create_copy(definition, role, "Quick Entry", back=back)
 
     def _confirm(self, role: Role, name: str, uid: UUID | None = None) -> bool:
         before = self.session.project
@@ -753,10 +819,23 @@ class EnclosureWorkspace(QWidget):
         dialog.deleteLater()
         return accepted and self.session.project is before
 
-    def assign_existing(self, uid: UUID, role: Role) -> bool:
+    def assign_existing(self, uid: UUID, role: Role, *, back: bool = False) -> bool:
+        if self.components.tools.choosing:
+            return self.components.tools.driver(uid, role, back)
         try:
+            if back:
+                self.session.edit_enclosure(
+                    self.designs.sealed_back(uid).keep_dimensions(),
+                    "Add Sealed-back Driver",
+                )
+                return True
             if self._confirm(role, self.session.project.get_driver(uid).name, uid):
-                self.session.assign_to_chamber(uid, role=role, replace_model=True)
+                self.session.assign_to_chamber(
+                    uid,
+                    role=role,
+                    replace_model=True,
+                    keep_dimensions=self.tabs.currentIndex() == 1,
+                )
                 return True
         except ValueError as exc:
             QMessageBox.warning(self.window(), "Assign Driver", str(exc))
@@ -769,21 +848,34 @@ class EnclosureWorkspace(QWidget):
         label: str,
         *,
         from_library: bool = False,
+        back: bool = False,
     ) -> bool:
         name = (
             " ".join(filter(None, (definition.manufacturer, definition.model)))
             or "New driver"
         )
-        if not self._confirm(role, name):
+        if self.components.tools.choosing:
+            return self.components.tools.copy(definition, role, back, from_library)
+        if not back and not self._confirm(role, name):
             return False
         try:
             if from_library:
                 self.session.add_from_library(
-                    definition, to_chamber=True, role=role, replace_model=True
+                    definition,
+                    to_chamber=True,
+                    role=role,
+                    replace_model=True,
+                    keep_dimensions=self.tabs.currentIndex() == 1,
+                    independent=back,
                 )
             else:
                 self.session.create_driver_copy(
-                    definition, label, role=role, replace_model=True
+                    definition,
+                    label,
+                    role=role,
+                    replace_model=True,
+                    keep_dimensions=self.tabs.currentIndex() == 1,
+                    independent=back,
                 )
             return True
         except ValueError as exc:
@@ -808,6 +900,164 @@ class EnclosureWorkspace(QWidget):
             self._edit("Unassign Drivers", designs.clear_drivers)
         else:
             self._edit("Unassign Driver", lambda: self.designs.unassign(uid))
+
+    def _fit_alignment(self, designs: Enclosures) -> Enclosures | None:
+        """Apply an explicit alignment once to the chosen physical partition."""
+        c = designs.chamber
+        v = designs.variant
+        if not v or not c or c.id not in structure(v).cells:
+            return designs
+        project = replace(self.edits.project, enclosures=designs)
+        suggestion = aligned(c, project)
+        volume = suggestion.chamber.volume
+        try:
+            if suggestion.error or not volume or not volume.manual_m3:
+                raise ValueError(suggestion.error or "No alignment volume available.")
+            proposed = designs._edit(suggestion.chamber.manual())
+            return fit_room(
+                replace(project, enclosures=proposed),
+                volume.manual_m3,
+                self.inputs.wall.currentData(),
+            )
+        except ValueError as exc:
+            self.refresh()
+            self.inputs._message(str(exc))
+            return None
+
+    def _shell(self, v: Variant) -> None:
+        if v.shell and self.tabs.currentIndex() == 1:
+            self.components.bind(v, v.shell)
+            if v.constructed:
+                self.view.show_geometry(v.shell, v.shell.geometry())
+                self.view.names[-2].setText("Tuning")
+                self.view.names[-1].setText("Chamber net")
+                self.view.warning.hide()
+                self.partition_balance(v)
+            else:
+                self.view.show_shared(
+                    v.shell,
+                    allocation(self.edits.project, v, self.components.scene.parts),
+                )
+            self.view.metrics.show()
+
+    def partition_balance(self, v: Variant, draft: Chamber | None = None) -> None:
+        """Show the whole physical ledger or only the selected acoustic space."""
+        project = self.edits.project
+        scene = self.components.scene
+        c = draft or v.chamber
+        if not c:
+            return
+        wood = Decimal()
+        omissions = ""
+        if v.shell and v.constructed:
+            if v != project.enclosures.variant:
+                v = sync(project, v)
+                current = project.enclosures.variant
+                if (
+                    v.shell
+                    and current
+                    and (
+                        scene.pending
+                        or scene.internals != current.internals
+                        or scene.walls != current.partitions
+                    )
+                ):
+                    scene.preview_geometry(v.shell, components(project, v, v.shell))
+            layout = structure(v)
+            assert v.shell
+            interior = v.shell.geometry().gross
+            wood = sum((b.gross for b in layout.boards.values()), Decimal())
+            wood += sum((layout.material(uid) for uid in layout.envelopes), Decimal())
+            accounts = ledger(project, v)
+        elif not v.shell and c.volume_mode == VolumeMode.DIMENSIONS:
+            result = balance(c, project)
+            omissions = result.omission_note
+            interior = result.geometry.gross
+            if interior is None:
+                return
+            drivers = result.drivers or Decimal()
+            passive = result.radiators or Decimal()
+            extras = result.additional or Decimal()
+            duct = result.port.displacement_m3 if result.port else None
+            accounts = {
+                c.id: Account(
+                    interior,
+                    drivers + passive + extras,
+                    duct or Decimal(),
+                    bool(result.omission_note),
+                    result.net,
+                    drivers,
+                    passive,
+                    extras,
+                )
+            }
+        else:
+            return
+        part = next(
+            (p for p in scene.preview_parts or scene.parts if p.id == scene.uid), None
+        )
+        uid = part.chamber if part else scene.room
+        account = accounts.get(uid) if uid else None
+        missing = any(a.missing for a in accounts.values())
+        gross = sum((a.gross for a in accounts.values()), Decimal())
+        displacement = sum((a.fixed + a.ducts for a in accounts.values()), Decimal())
+        net = (
+            sum((a.net or Decimal() for a in accounts.values()), Decimal())
+            if all(a.net is not None for a in accounts.values())
+            else None
+        )
+        note = " *" if missing else ""
+        rows = (
+            ("Interior volume", litres(interior)),
+            ("Internal panels", litres(wood)),
+            ("Total displacement", litres(displacement) + note),
+            ("Chambers", str(len(accounts))),
+            ("Total gross volume", litres(gross)),
+            ("Total net volume", litres(net) + note),
+        )
+        warning = next((room.issue for room in v.chambers if room.issue), "")
+        if account:
+            room = c if not v.shell else next(r for r in v.chambers if r.id == uid)
+            warning = room.issue
+            missing = account.missing
+            fb = None
+            if not warning:
+                if room.principle == Principle.REFLEX:
+                    fb = resolve_port(room, project).fb_hz
+                elif room.principle == Principle.PASSIVE:
+                    fb = radiator_result(room, project).fb_hz
+            rows = (
+                ("Chamber gross", litres(account.gross)),
+                ("Drivers", litres(account.drivers)),
+                ("Ports / radiators", litres(account.ducts + account.radiators)),
+                (
+                    "Displacement",
+                    litres(account.fixed + account.ducts) + (" *" if missing else ""),
+                ),
+                ("Tuning", f"{fb:.2f} Hz" if fb else "—"),
+                ("Chamber net", litres(account.net)),
+            )
+        if not warning:
+            checks = scene.preview_checks or scene.checks
+            for item in scene.preview_parts or scene.parts:
+                if account and item.chamber != uid:
+                    continue
+                status = checks.get(item.id)
+                if status and status.collisions:
+                    warning = f"{item.name} · {status.collisions[0]}"
+                    break
+        if (account.net if account else net) is None and not warning:
+            warning = "Check available air volume, displacements and port dimensions."
+        if missing:
+            warning += " * Only known displacements deducted."
+        self.view.warning.setText(warning.strip())
+        self.view.warning.setVisible(bool(warning))
+        for name, value, (title, display) in zip(
+            self.view.names, self.view.values, rows, strict=True
+        ):
+            name.setText(title)
+            value.setText(display)
+            value.setToolTip(omissions or title)
 
     def _preview(self, chamber: Chamber | None) -> None:
         project = self.edits.project
@@ -1009,6 +1259,9 @@ class EnclosureWorkspace(QWidget):
                 field.setToolTip(field.toolTip().removeprefix(hint + "\n"))
         if self.tabs.currentIndex() != 1:
             return
+        v = project.enclosures.variant
+        if v and chamber and not v.shell:
+            self.components.bind(v, chamber.cabinet)
         if not self.manual_view.isHidden():
             self.manual_view.show_options(None if issue else chamber, project)
             return
@@ -1017,7 +1270,20 @@ class EnclosureWorkspace(QWidget):
             self.inputs.show_port_volume(
                 result.port.displacement_m3 if result.port else None
             )
-            self.view.show_balance(chamber.cabinet, result)
+            if v and v.shell:
+                self._shell(v)
+                self.view.values[-1].setText(litres(net))
+                self.view.values[-1].setToolTip(chamber.name)
+                self.view.warning.hide()
+            else:
+                self.view.show_balance(chamber.cabinet, result)
+                for n, label in (
+                    (0, "Gross volume"),
+                    (1, "Drivers"),
+                    (3, "Additional"),
+                    (5, "Net volume"),
+                ):
+                    self.view.names[n].setText(label)
         else:
             self.inputs.show_port_volume(None)
             self.view.drawing.geometry_data = Geometry(error="Check the current entry.")
@@ -1030,6 +1296,9 @@ class EnclosureWorkspace(QWidget):
             if caption.startswith("Fb ")
             else "—"
         )
+
+        if chamber and v and self.tabs.currentIndex() == 1:
+            self.partition_balance(v, chamber)
 
     def _use_proposal(self, index: int) -> None:
         options = self.manual_view.art.options
@@ -1089,6 +1358,7 @@ class EnclosureWorkspace(QWidget):
             c.legacy_radiators if c else False,
             c.connection if c else None,
             project.drivers,
+            self.tabs.currentIndex() == 1,
         )
         if self._shown == key:
             return
@@ -1278,7 +1548,50 @@ class EnclosureWorkspace(QWidget):
 
     def refresh(self) -> None:
         project = self.session.project
+        current = project.enclosures.variant
+        if self.designer_history is not self.session.history:
+            self.designer_history = self.session.history
+            self.designer_id = self.components.design_id = None
+            self.components.collapsed.clear()
+            self.components.tree_key = None
+        if current and self.tabs.currentIndex() == 1 and self.designer_id != current.id:
+            self.designer_id = current.id
+            self.components.scene.uid = self.components.scene.room = None
+            main = primary(current)
+            if main and main != current.selected:
+                self.session.select_enclosure(main, chamber=True)
+                return
+        prev = self.last_cabinet
+        old = prev.enclosures.variant if prev else None
+        self.last_cabinet = project if self.tabs.currentIndex() == 1 else None
+        if (
+            prev
+            and prev.drivers is project.drivers
+            and self.last_cabinet
+            and current
+            and old
+            and current.chamber
+            and old.id == current.id
+            and old.chambers == current.chambers
+            and old.independent == current.independent
+            and old.mounts != current.mounts
+            and replace(current, mounts=old.mounts) == old
+            and geometry_error(prev, current.chamber)
+            == geometry_error(project, current.chamber)
+            and effective_volume(current.chamber, prev)
+            == effective_volume(current.chamber, project)
+            and not self.edits.transient
+        ):
+            if current.shell:
+                self._shell(current)
+            else:
+                self.components.bind(current, current.chamber.cabinet)
+            return
         v = self.selection.refresh(project)
+        if v and v.shell and v.chamber and v.chamber.drivers:
+            first_driver = v.chamber.drivers[0].driver_id
+            if first_driver in self.selection.groups:
+                self.selection.driver = first_driver
         c = v.chamber if v else None
         uid = self.selection.driver
         driver = project.get_driver(uid) if uid else None
@@ -1297,13 +1610,26 @@ class EnclosureWorkspace(QWidget):
             c = self.designs.chamber
         self._populate_designs(v.id if v else None)
         legacy = bool(v and len(v.chambers) > 1)
-        self.legacy.setVisible(legacy)
+        shared = bool(v and v.shell)
+        self.legacy.setAccessibleName(
+            "Active acoustic chamber" if shared else "Legacy volume"
+        )
+        self.legacy.setToolTip(
+            "Select the simulation shown in the diagrams."
+            if shared
+            else "Earlier project · select the volume to edit."
+        )
+        self.legacy.setVisible(legacy and (index != 1 or not shared))
         with QSignalBlocker(self.legacy):
             self.legacy.clear()
             if legacy and v:
                 for n, item in enumerate(v.chambers, 1):
                     label = f"Legacy volume {n}/{len(v.chambers)}"
-                    if item.name != f"Chamber {n}":
+                    if shared:
+                        volume_label = litres(effective_volume(item, project).net_m3)
+                        kind = PRINCIPLES[item.principle]
+                        label = f"{item.name} · {kind} · {volume_label}"
+                    elif item.name != f"Chamber {n}":
                         label += f" · {item.name}"
                     self.legacy.addItem(label, item.id)
                     if item.id == v.selected:
@@ -1332,25 +1658,70 @@ class EnclosureWorkspace(QWidget):
         if c:
             self.graphs.set_principle(c.principle)
         self.view.setVisible(
-            bool(c and index == 1 and c.volume_mode == VolumeMode.DIMENSIONS)
+            bool(
+                c and index == 1 and (shared or c.volume_mode == VolumeMode.DIMENSIONS)
+            )
         )
         self.manual_view.setVisible(
-            bool(c and index == 1 and c.volume_mode == VolumeMode.NET)
+            bool(c and index == 1 and not shared and c.volume_mode == VolumeMode.NET)
         )
-        self.caption.setText("Cabinet" if index == 1 else "Enclosure")
+        self.cabinet_section.show()
+        self.kind_row.show()
+
+        self.caption.show()
+        self.caption.setText(
+            ("Acoustic chamber" if shared else "Cabinet") if index == 1 else "Enclosure"
+        )
         self.marker.bind(advice(c, self.edits.project))
         with QSignalBlocker(self.principle):
             self.principle.setCurrentIndex(
                 tuple(PRINCIPLES).index(c.principle) if c else 0
             )
         self._rows(c)
+        physical = bool(
+            v
+            and v.constructed
+            or c
+            and c.volume_mode == VolumeMode.DIMENSIONS
+            and c.cabinet.geometry().clear
+        )
+        self.principle.setEnabled(not physical)
+        self.radiator_batch.setEnabled(not physical)
         self.closed.bind(c)
+        if index != 1:
+            self.tuning.duct = None
         self.tuning.refresh(c)
         self.tuning.setVisible(bool(c and c.principle != Principle.CLOSED))
         self.inputs.presentation(index != 1)
         self.signal.setVisible(bool(c))
         self.signal.bind(self.designs.variant)
+        self.components.setVisible(index == 1 and bool(c))
+        if index != 1:
+            self.tuning.inspector(False, True, True)
+        if index != 1 or not c:
+            self.components.structures.hide()
+            self.components.structures.room.hide()
+            self.components.structures.inner.hide()
+            self.components.details.hide()
+        self.inputs.expand.setText(
+            "Construction" if index == 1 else "Cabinet dimensions"
+        )
         self.inputs.refresh(c)
+        if index == 1:
+            for widget in (
+                self.configuration_title,
+                self.closed,
+                self.drivers,
+                self.batch,
+                self.wiring,
+                self.load_row,
+                self.signal,
+            ):
+                widget.hide()
+            if v and c:
+                self.components.tools.context(
+                    v, self.components.scene.part(self.components.scene.uid)
+                )
         if not c:
             self.tuning.result.hide()
             self.tuning.readout.hide()

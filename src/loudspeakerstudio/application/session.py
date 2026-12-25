@@ -35,6 +35,7 @@ from .driver_fields import edit_field
 from .editing import History, State
 from .measurement_target import MeasurementTarget
 from .project_files import load_project, save_project
+from .rooms import protect_links
 from .simulation import WorkspaceSimulation
 
 if TYPE_CHECKING:
@@ -72,6 +73,7 @@ class ProjectSession:
         self.library_sources: dict[UUID, UUID] = {}
         self._modified = False
         self._path: Path | None = None
+        self.geometry_original: Path | None = None
         self.simulation = WorkspaceSimulation(self.project.project_id)
         self.simulation.on_reference_change = self._changed
         self.history = History()
@@ -112,7 +114,15 @@ class ProjectSession:
         target = self.path if path is None else path.absolute()
         if target is None:
             raise ValueError("Choose a project file first")
+        if (
+            self.geometry_original
+            and target.resolve() == self.geometry_original.resolve()
+        ):
+            raise OSError(
+                "Save the geometry update to a new file to preserve the original."
+            )
         save_project(target, self.project, self.simulation)
+        self.geometry_original = None
         self.end_gesture()
         self.history.saved = self.history.revision
         self._path = target
@@ -136,7 +146,31 @@ class ProjectSession:
                     overwritten = True
                 if overwritten:
                     project, simulation = load_project(path)
+        from .chambers import sync
+        from .rooms import resolve
+
+        variants = []
+        for v in project.enclosures.variants:
+            if v.shell and v.shell.geometry().clear:
+                updated = sync(project, v) if v.constructed else resolve(project, v)
+                if updated != v:
+                    v = updated
+            elif not v.shell and len(v.chambers) == 1:
+                c = v.chambers[0].physical_loading()
+                if c is not v.chambers[0]:
+                    v = replace(v, chambers=(c,))
+            variants.append(v)
+        migrated = tuple(variants) != project.enclosures.variants
+        if migrated:
+            project = protect_links(
+                project,
+                replace(
+                    project,
+                    enclosures=replace(project.enclosures, variants=tuple(variants)),
+                ),
+            )
         self._replace(project, simulation, path)
+        self.geometry_original = path if migrated else None
         return True
 
     def new_project(self) -> None:
@@ -152,6 +186,7 @@ class ProjectSession:
         *,
         recovered: bool = False,
     ) -> None:
+        self.geometry_original = None
         self.library_sources.clear()
         self.history = History()
         self.reference = None
@@ -219,7 +254,7 @@ class ProjectSession:
             updated.enclosures is not self.project.enclosures
             or updated.drivers is not self.project.drivers
         ):
-            updated = tune_project(updated, self.project)
+            updated = protect_links(self.project, tune_project(updated, self.project))
         if updated == self.project:
             return
         before = self.state()
@@ -551,12 +586,34 @@ class ProjectSession:
         )
         self._apply(updated, label, key)
 
+    def place_component(
+        self, base: Project, proposed: Project, source: tuple[UUID, UUID] | None = None
+    ) -> None:
+        """Publish a staged assignment and its mount as one history entry."""
+        if base is not self.project:
+            raise ValueError("Project changed. Choose the component again.")
+        updated = proposed.checked_against(base)
+        if source:
+            self.library_sources[source[0]] = source[1]
+        try:
+            self._apply(updated, "Place Cabinet Component")
+        finally:
+            if source and self.project is base:
+                self.library_sources.pop(source[0], None)
+
     def assign_to_chamber(
-        self, driver_id: UUID, *, role: Role | None = None, replace_model: bool = False
+        self,
+        driver_id: UUID,
+        *,
+        role: Role | None = None,
+        replace_model: bool = False,
+        keep_dimensions: bool = False,
     ) -> None:
         updated = self.project.assign_to_chamber(
             driver_id, role=role, replace_model=replace_model
         )
+        if keep_dimensions:
+            updated = replace(updated, enclosures=updated.enclosures.keep_dimensions())
         self._apply(updated, "Assign Driver")
 
     def clear_unused_polarities(self, driver_id: UUID) -> None:
@@ -594,6 +651,8 @@ class ProjectSession:
         definition: DriverDefinition,
         *,
         to_chamber: bool = False,
+        independent: bool = False,
+        keep_dimensions: bool = False,
         replace_model: bool = False,
         role: Role | None = None,
     ) -> UUID:
@@ -604,6 +663,8 @@ class ProjectSession:
             source=definition.definition_id,
             role=role,
             to_chamber=to_chamber,
+            independent=independent,
+            keep_dimensions=keep_dimensions,
             replace_model=replace_model,
         )
         return driver_id
@@ -616,6 +677,8 @@ class ProjectSession:
         role: Role | None,
         source: UUID | None = None,
         to_chamber: bool = True,
+        independent: bool = False,
+        keep_dimensions: bool = False,
         replace_model: bool = False,
     ) -> UUID:
         """Publish the new driver only after its intended assignment succeeds."""
@@ -633,10 +696,16 @@ class ProjectSession:
             name=name, definition=replace(definition, definition_id=uuid4())
         )
         project = self.project.add_driver(driver)
-        if to_chamber:
+        if independent:
+            project = replace(
+                project, enclosures=project.enclosures.sealed_back(driver.driver_id)
+            )
+        elif to_chamber:
             project = project.assign_to_chamber(
                 driver.driver_id, role=role, replace_model=replace_model
             )
+        if keep_dimensions and to_chamber:
+            project = replace(project, enclosures=project.enclosures.keep_dimensions())
         if source is not None:
             self.library_sources[driver.driver_id] = source
         self._apply(project, label)
@@ -652,6 +721,7 @@ class ProjectSession:
             name=name,
             definition=replace(source.definition, definition_id=uuid4()),
             settings=source.settings,
+            frame=source.frame,
         )
         if driver_id in self.library_sources:
             self.library_sources[copy.driver_id] = self.library_sources[driver_id]

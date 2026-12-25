@@ -12,8 +12,10 @@ from loudspeakerstudio.application.project_files import PersistenceError
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.persistence.project import (
     has_coil_data,
+    has_construction,
     has_extension,
     needs_upgrade,
+    requires_schema_14,
 )
 
 from .appearance import APP_NAME
@@ -168,7 +170,20 @@ class ProjectActions:
         box.setText(f"“{path.name}” requires a newer project format.")
         box.setInformativeText(
             (
-                "Older versions cannot read low frequency extension settings. "
+                "This cabinet needs schema 14. Keep a copy for older readers. "
+                if requires_schema_14(self.session.project)
+                else "Rotated openings require schema 13. "
+                if any(
+                    m.rotated
+                    for v in self.session.project.enclosures.variants
+                    for m in v.mounts
+                )
+                else "Partitions require schema 11 and internal chambers schema 12. "
+                "Keep a copy for older readers. "
+                if any(v.constructed for v in self.session.project.enclosures.variants)
+                else "Alpha 9 and earlier cannot read construction data. "
+                if has_construction(self.session.project)
+                else "Older versions cannot read low frequency extension settings. "
                 if has_extension(self.session.project)
                 else "Alpha 8 and older versions cannot open files with coil settings. "
                 if has_coil_data(self.session.project)
@@ -194,6 +209,14 @@ class ProjectActions:
 
     def save(self, *, choose: bool = False) -> bool:
         self.finish()
+        if self.session.geometry_original:
+            QMessageBox.information(
+                self.parent,
+                "Cabinet geometry",
+                "Chambers were resolved from the physical layout. "
+                "Use Save As to keep the original planning data.",
+            )
+            choose = True
         path = (
             self.choose_save()
             if choose or self.session.path is None
@@ -213,7 +236,7 @@ class ProjectActions:
                     return False
                 path = other
             self.session.save(path)
-        except PersistenceError as error:
+        except (PersistenceError, OSError) as error:
             self._error("Save", path, error)
             return False
         self._remember()

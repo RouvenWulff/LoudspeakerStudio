@@ -30,6 +30,7 @@ from loudspeakerstudio.application.driver_fields import (
     PARAMETERS,
     RADIATOR_SPECS,
     RATED,
+    RECTANGLE,
     NumericField,
     display_fields,
 )
@@ -39,7 +40,7 @@ from loudspeakerstudio.models.drivers import PASSIVE_RADIATOR, is_radiator
 
 from .appearance import DARK, Theme, header_height, symbol, title_font
 from .dropdown import Dropdown
-from .enclosure_form import detail, number
+from .enclosure_form import detail, number, section_toggle
 
 _CLASSIFICATIONS = (
     "Tweeter",
@@ -139,11 +140,32 @@ class DriverProperties(QScrollArea):
             xmax = next(f for f in PARAMETERS if f.key == "xmax_m")
             mechanics = (xmax, *RADIATOR_SPECS)
         mechanical = section("Mechanical")
+        if not enclosure:
+            self.mounting = section_toggle("Mounting dimensions")
+            self.rectangle = section_toggle("Rectangular frame or cutout")
+            for button in (self.mounting, self.rectangle):
+                button.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+            self.mounting.toggled.connect(self.show_mounting)
+            self.rectangle_panel = QWidget()
+            self.rectangle_panel.hide()
+            self.rectangle.toggled.connect(self.rectangle_panel.setVisible)
+            self.rectangle.setToolTip(
+                "Project dimensions. Clear the corresponding diameter first."
+            )
         for row, field in enumerate(mechanics):
             for column, widget in enumerate(self._numeric(field)):
                 if not enclosure and field.key not in ("xmech_m", "displacement_m3"):
                     self._mechanical.append(widget)
                 mechanical.addWidget(widget, row, column)
+        if not enclosure:
+            layout.insertWidget(layout.count() - 1, self.mounting)
+            layout.addWidget(self.rectangle)
+            layout.addWidget(self.rectangle_panel)
+            rectgrid = QGridLayout(self.rectangle_panel)
+            rectgrid.setContentsMargins(0, 0, 0, 0)
+            for n, entry in enumerate(RECTANGLE):
+                for col, control in enumerate(self._numeric(entry)):
+                    rectgrid.addWidget(control, n, col)
         if enclosure:
             numeric_grids.append(mechanical)
             for column in (0, 2):
@@ -258,12 +280,18 @@ class DriverProperties(QScrollArea):
         unit.setObjectName("driverUnit")
         return QLabel(field.label), line, unit
 
+    def show_mounting(self, enabled: bool) -> None:
+        for widget in self._mechanical:
+            widget.setVisible(enabled)
+        self.rectangle.setVisible(enabled)
+        self.rectangle_panel.setVisible(enabled and self.rectangle.isChecked())
+
     def _visibility(self, passive: bool) -> None:
         self._passive = passive
         for widget in self._settings:
             widget.setVisible(not passive)
-        for widget in self._mechanical:
-            widget.setVisible(passive)
+        if not self.enclosure:
+            self.show_mounting(passive or self.mounting.isChecked())
         columns, self._columns = self._columns, 0
         self._arrange(columns)
 
@@ -409,6 +437,12 @@ class DriverProperties(QScrollArea):
         for key in keys:
             self._set(key, values.get(key, ""))
         self.driver_id = driver.driver_id if driver else None
+        if not self.enclosure and driver:
+            self.rectangle.setChecked(driver.frame.rectangular or driver.frame.slot)
+            self.mounting.setChecked(
+                driver.definition.passive or self.rectangle.isChecked()
+            )
+            self.show_mounting(self.mounting.isChecked())
         self.verticalScrollBar().setValue(0)
 
     def finish(self) -> None:

@@ -218,6 +218,32 @@ class DriverSimulationSettings:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class Frame:
+    """Optional rectangular mounting dimensions shared by project instances (mm)."""
+
+    frame_width: int | None = None
+    frame_height: int | None = None
+    opening_width: int | None = None
+    opening_height: int | None = None
+
+    def __post_init__(self) -> None:
+        for f in fields(self):
+            value = getattr(self, f.name)
+            if value is not None and (
+                type(value) is not int or not 1 <= value <= 10**9
+            ):
+                raise ValueError("Enter positive whole millimetres.")
+
+    @property
+    def rectangular(self) -> bool:
+        return bool(self.frame_width or self.frame_height)
+
+    @property
+    def slot(self) -> bool:
+        return bool(self.opening_width or self.opening_height)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class ProjectDriver:
     """One project instance with a required nonblank name and driver definition.
 
@@ -231,6 +257,7 @@ class ProjectDriver:
     definition: DriverDefinition
     driver_id: UUID = field(default_factory=uuid4)
     settings: DriverSimulationSettings = field(default_factory=DriverSimulationSettings)
+    frame: Frame = Frame()
 
     def __post_init__(self) -> None:
         validate_id("driver_id", self.driver_id)
@@ -240,5 +267,12 @@ class ProjectDriver:
             raise ValueError("name must contain at least one non-whitespace character")
         if not isinstance(self.definition, DriverDefinition):
             raise TypeError("definition must be a DriverDefinition")
+        if not isinstance(self.frame, Frame):
+            raise TypeError("Invalid mounting dimensions.")
+        spec = self.definition.specifications
+        if self.frame.rectangular and spec.diameter_m:
+            raise ValueError("Clear the outer diameter or rectangular frame first.")
+        if self.frame.slot and spec.cutout_m:
+            raise ValueError("Clear the round or rectangular cutout first.")
         if not isinstance(self.settings, DriverSimulationSettings):
             raise TypeError("settings must be DriverSimulationSettings")

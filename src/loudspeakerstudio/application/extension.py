@@ -3,10 +3,11 @@
 from loudspeakerstudio.models import AcousticMeasurement, DriverElement, Project
 from loudspeakerstudio.models.circuits import BassExtension
 from loudspeakerstudio.models.enclosure import Capacitor, Chamber, Variant
-from loudspeakerstudio.models.volume import effective_volume
+from loudspeakerstudio.models.volume import effective_volume, sealed_drivers
 from loudspeakerstudio.simulation.closed_box import Spectrum
 
 from .enclosure_response import response
+from .rooms import geometry_error
 
 
 def initial_limits(record: AcousticMeasurement | None) -> BassExtension:
@@ -44,6 +45,9 @@ def target(project: Project, link: BassExtension) -> Chamber | None:
 def _inputs(project: Project, chamber: Chamber) -> tuple[object, ...]:
     return (
         chamber,
+        geometry_error(project, chamber),
+        effective_volume(chamber, project).net_m3,
+        sealed_drivers(chamber, project),
         tuple(
             (d.thiele_small, d.specifications, d.passive)
             for i in chamber.active_instances

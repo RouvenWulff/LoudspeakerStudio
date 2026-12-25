@@ -265,7 +265,12 @@ def test_independent_splits_and_active_edits(qtbot: QtBot, tmp_path: Path) -> No
         e.tabs.setCurrentIndex(page)
         QApplication.processEvents()
         assert e.selection.driver == ids[0] and e.edits.transient
-        assert (e.cabinet_section.y() < e.batch.y()) == (page == 0)
+        if page == 1:
+            assert e.components.isVisible() and e.batch.isHidden()
+            assert e.cabinet_section.y() < e.components.y()
+        else:
+            assert e.components.isHidden()
+            assert (e.cabinet_section.y() < e.batch.y()) == (page == 0)
     assert s.project.get_driver(ids[0]).definition.model == "Edited"
     assert not s.project.enclosures.variants and split.sizes() == moved
     w.files.settings.sync()

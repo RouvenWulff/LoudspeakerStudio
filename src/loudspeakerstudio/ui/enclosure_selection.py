@@ -1,6 +1,7 @@
 """Driver-specific views over existing project references. No new ownership."""
 
 import re
+from collections.abc import Callable
 from dataclasses import dataclass, replace
 from uuid import UUID
 
@@ -195,7 +196,11 @@ class DriverSelection:
                     else "Assign a driver"
                 )
                 if v and len(v.chambers) > 1:
-                    kind = f"Legacy · {len(v.chambers)} volumes"
+                    kind = (
+                        f"{len(v.chambers)} chambers"
+                        if v.shell
+                        else f"Legacy · {len(v.chambers)} volumes"
+                    )
                 compact = " · ".join(
                     filter(
                         None,
@@ -264,6 +269,7 @@ class EnclosureEdits:
 
     def __init__(self, session: ProjectSession) -> None:
         self.session = session
+        self.fit_geometry: Callable[[Enclosures], Enclosures | None] | None = None
         self._base: Enclosures | None = None
         self._draft: Enclosures | None = None
         self._driver: UUID | None = None
@@ -314,4 +320,15 @@ class EnclosureEdits:
         self, designs: Enclosures, label: str, key: object = None
     ) -> None:
         if designs != self.project.enclosures:
+            if (
+                self.fit_geometry
+                and designs.chamber
+                and designs.chamber.linked
+                and designs.variant
+                and designs.variant.constructed
+            ):
+                fitted = self.fit_geometry(designs)
+                if fitted is None:
+                    return
+                designs = fitted
             self.session.edit_enclosure(designs, label, key)

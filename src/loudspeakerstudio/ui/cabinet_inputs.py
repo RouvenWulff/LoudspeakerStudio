@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from loudspeakerstudio.application.box_alignment import aligned
+from loudspeakerstudio.application.chambers import fit_room, structure, sync
 from loudspeakerstudio.models.cabinet import AXES, EXTRAS, PANELS, exact
 from loudspeakerstudio.models.enclosure import (
     Chamber,
@@ -37,6 +38,7 @@ from .enclosure_form import (
     choice_row,
     collapsible_section,
     detail,
+    hint_label,
     litres,
     number,
     numeric_row,
@@ -61,6 +63,7 @@ def _display(value: float | None) -> str:
 
 class CabinetInputs(QWidget):
     preview = Signal(object)
+    shell_preview = Signal(object)
     history_changed = Signal()
 
     def __init__(self, session: EnclosureEdits) -> None:
@@ -77,7 +80,9 @@ class CabinetInputs(QWidget):
         self.volume_mode = Choice("Volume definition")
         self.volume_mode.addItems(["Dimensions", "Net Volume"])
         self.volume_mode.currentIndexChanged.connect(self._switch_volume)
-        outer.addLayout(choice_row("Define by", self.volume_mode))
+        self.definition = QWidget()
+        self.definition.setLayout(choice_row("Define by", self.volume_mode))
+        outer.addWidget(self.definition)
         self.manual = QWidget()
         manual = QVBoxLayout(self.manual)
         manual.setContentsMargins(0, 0, 0, 0)
@@ -90,6 +95,10 @@ class CabinetInputs(QWidget):
         net.addWidget(self.info, 0, 0, Qt.AlignmentFlag.AlignRight)
         self.inputs[NET].setPlaceholderText("Unspecified")
         outer.addWidget(self.manual)
+        self.wall = Choice("Adjust partition")
+        self.actuator = QWidget()
+        self.actuator.setLayout(choice_row("Adjust", self.wall))
+        outer.addWidget(self.actuator)
         self.axes: dict[UUID, int] = {}
         self.last_mode: tuple[UUID, VolumeMode] | None = None
         self.axis = Choice("Adjustable cabinet dimension")
@@ -100,10 +109,15 @@ class CabinetInputs(QWidget):
         self.axis.setToolTip("Only this dimension changes when fitting net volume.")
         outer.addWidget(self.adjust)
         self.simulation = False
+        self.shell_context = True
+        self.acoustic_context = True
+        self.unit: UUID | None = None
         self.summary = QLabel()
         self.summary.setFont(secondary_font())
         self.summary.setObjectName("cabinetError")
         outer.addWidget(self.summary)
+        self.inner_layout = QVBoxLayout()
+        outer.addLayout(self.inner_layout)
         self.expand = section_toggle("Cabinet dimensions")
         self.expand.toggled.connect(self._visibility)
         outer.addWidget(self.expand)
@@ -138,13 +152,16 @@ class CabinetInputs(QWidget):
         advanced.addLayout(panel_grid)
         for i, k in enumerate(PANELS):
             self._field(panel_grid, i, k, k.title())
-        self.displacement, extra = collapsible_section(layout, "Displacement")
-        hint = QLabel(
+        self.deductions = QWidget()
+        outer.addWidget(self.deductions)
+        deduction_layout = QVBoxLayout(self.deductions)
+        deduction_layout.setContentsMargins(0, 0, 0, 0)
+        self.displacement, extra = collapsible_section(deduction_layout, "Displacement")
+        hint = hint_label(
             "Clear overrides to use driver data. Missing values count as zero."
         )
-        hint.setWordWrap(True)
-        hint.setObjectName("driverHint")
-        hint.setFont(secondary_font())
+        self.displacement_hint = hint
+        hint.setTextFormat(Qt.TextFormat.PlainText)
         extra.addWidget(hint)
         self.rows = QGridLayout()
         extra.addLayout(self.rows)
@@ -154,10 +171,14 @@ class CabinetInputs(QWidget):
         self.port_volume = QLabel("—")
         numeric_row(port_grid, 0, "Port displacement", self.port_volume, "L")
         extra.addWidget(self.port_row)
-        more = QGridLayout()
-        extra.addLayout(more)
+        self.common = QWidget()
+        more = QGridLayout(self.common)
+        more.setContentsMargins(0, 0, 0, 0)
+        extra.addWidget(self.common)
         for i, k in enumerate(EXTRAS):
             self._field(more, i, k, k.title())
+        self.allocation = QVBoxLayout()
+        extra.addLayout(self.allocation)
         self.error = QLabel()
         self.error.setObjectName("cabinetError")
         self.error.setWordWrap(True)
@@ -182,13 +203,60 @@ class CabinetInputs(QWidget):
 
     def presentation(self, simulation: bool) -> None:
         self.simulation = simulation
+        self.shell_context = self.acoustic_context = True
+        self.unit = None
         self._visibility()
 
     def _visibility(self) -> None:
         calculated = self.volume_mode.currentIndex() == 0
-        self.adjust.setVisible(calculated)
-        self.expand.setVisible(calculated)
-        self.dimensions.setVisible(calculated and self.expand.isChecked())
+        v = self.session.project.enclosures.variant
+        shared = bool(v and v.shell)
+        self.definition.setVisible(
+            self.shell_context and (not shared or not self.simulation)
+        )
+        self.volume_mode.setEnabled(not shared)
+        if shared and not self.simulation and v and v.shell:
+            with QSignalBlocker(self.volume_mode):
+                self.volume_mode.setCurrentIndex(0 if v.shell.geometry().clear else 1)
+        self.adjust.setVisible(self.acoustic_context and calculated and not shared)
+        calculated = (not shared and calculated) or bool(
+            shared
+            and not self.simulation
+            and v
+            and v.shell
+            and v.shell.geometry().clear
+        )
+        self.manual.setVisible(self.acoustic_context)
+        self.actuator.setVisible(self.acoustic_context and self.wall.count() > 1)
+        self.expand.setVisible(calculated and self.shell_context)
+        self.dimensions.setVisible(
+            calculated and self.shell_context and self.expand.isChecked()
+        )
+        self.deductions.setVisible(
+            calculated
+            and (
+                self.shell_context
+                and self.expand.isChecked()
+                or not self.shell_context
+                and (self.acoustic_context or self.unit is not None)
+            )
+        )
+        self.common.setVisible(self.shell_context)
+        self.displacement_hint.setVisible(self.acoustic_context)
+        self.displacement.setText(
+            "Displacement" if not self.unit else "Displacement override"
+        )
+        for i, uid in enumerate(self.driver_keys):
+            for col in range(3):
+                item = self.rows.itemAtPosition(i, col)
+                widget = item.widget() if item else None
+                if widget:
+                    widget.setVisible(self.acoustic_context or uid == self.unit)
+        c = self.session.project.enclosures.chamber
+        self.port_row.setVisible(
+            bool(self.acoustic_context and c and c.principle == Principle.REFLEX)
+        )
+        self.summary.setVisible(self.acoustic_context and bool(self.summary.text()))
 
     def _axis_changed(self, index: int) -> None:
         if self.bound:
@@ -232,7 +300,9 @@ class CabinetInputs(QWidget):
     def _value(self, c: Chamber, key: Key) -> float | None:
         if isinstance(key, UUID):
             return next(i.displacement_m3 for i in c.instances if i.id == key)
-        return c.cabinet.dimension(key, self.internal)
+        v = self.session.project.enclosures.variant
+        box = v.shell if v and v.shell else c.cabinet
+        return box.dimension(key, self.internal)
 
     def _updated(self, key: Key, value: float | None) -> Enclosures:
         designs = self.session.project.enclosures
@@ -241,7 +311,9 @@ class CabinetInputs(QWidget):
             raise ValueError("Select an enclosure first.")
         if isinstance(key, UUID):
             return designs.override(key, value)
-        updated = c.cabinet.change(key, value, self.internal)
+        v = designs.variant
+        box = v.shell if v and v.shell else c.cabinet
+        updated = box.change(key, value, self.internal)
         if (
             c.linked
             and c.volume_mode == VolumeMode.DIMENSIONS
@@ -249,13 +321,23 @@ class CabinetInputs(QWidget):
             and updated != c.cabinet
         ):
             designs = designs.unlink()
-        return designs.set_cabinet(updated)
+        result = designs.set_cabinet(updated)
+        if result.variant and result.variant.constructed:
+            return result._update(
+                sync(self.session.project, result.variant, require_air=True)
+            )
+        return result
 
     def _manual(self, value: Decimal | None) -> Enclosures:
         designs = self.session.project.enclosures
         c = designs.chamber
         if not c or self.bound != c.id:
             raise ValueError("Select an enclosure first.")
+        v = designs.variant
+        if v and c.id in structure(v).cells:
+            if value is None:
+                raise ValueError("Enter the desired net volume.")
+            return fit_room(self.session.project, value, self.wall.currentData())
         if c.volume_mode == VolumeMode.DIMENSIONS:
             if value is None:
                 raise ValueError("Enter the desired net volume.")
@@ -293,6 +375,12 @@ class CabinetInputs(QWidget):
             if key == NET:
                 with localcontext(prec=64):
                     return self._manual(raw.scaleb(-3))
+            if (
+                key in (*AXES, *PANELS, "thickness", "recess")
+                and raw.is_finite()
+                and raw != raw.to_integral_value()
+            ):
+                raise ValueError("Enter whole millimetres.")
             number = float(text)
         except DecimalException as exc:
             raise ValueError("Enter a number.") from exc
@@ -312,7 +400,12 @@ class CabinetInputs(QWidget):
             self.preview.emit(None)
         else:
             self._message("")
-            self.preview.emit(designs.chamber)
+            variant = designs.variant
+            current = self.session.project.enclosures.variant
+            if variant and current and variant.shell and variant.shell != current.shell:
+                self.shell_preview.emit(variant)
+            else:
+                self.preview.emit(designs.chamber)
 
     def _message(self, text: str) -> None:
         self.error.setText(text)
@@ -385,7 +478,10 @@ class CabinetInputs(QWidget):
                 else "10"
             )
             if key in PANELS and value is None:
-                value = c.cabinet.thickness
+                v = self.session.project.enclosures.variant
+                value = (v.shell if v and v.shell else c.cabinet).thickness
+        if key in (*AXES, *PANELS, "thickness", "recess") and value:
+            value = round(value * 1000) / 1000
         new = exact(value or 0) + count * Decimal(step) / 1000
         try:
             designs = self._updated(key, float(new))
@@ -406,10 +502,49 @@ class CabinetInputs(QWidget):
         manual = bool(c and c.volume_mode == VolumeMode.NET)
         with QSignalBlocker(self.volume_mode):
             self.volume_mode.setCurrentIndex(int(manual))
-        marker = (c.id, c.volume_mode) if c else None
+        variant = self.session.project.enclosures.variant
+        previous = self.wall.currentData()
+        self.wall.clear()
+        if c and variant and c.id in structure(variant).cells:
+            adjacent = structure(variant).adjacent(c.id)
+            for i, w in enumerate(variant.partitions, 1):
+                if w.id in adjacent:
+                    self.wall.addItem(
+                        f"{i} · {'Horizontal' if w.horizontal else 'Vertical'}"
+                        f" · {w.position} mm",
+                        w.id,
+                    )
+                    if w.id == previous:
+                        self.wall.setCurrentIndex(self.wall.count() - 1)
+            for inner in variant.internals:
+                if inner.other == c.id:
+                    for axis, full in zip(
+                        ("depth", "width", "height"),
+                        (inner.full_depth, inner.full_width, inner.full_height),
+                        strict=True,
+                    ):
+                        if not full:
+                            self.wall.addItem(axis.title(), axis)
+                            if previous == axis:
+                                self.wall.setCurrentIndex(self.wall.count() - 1)
+        self.actuator.setVisible(self.wall.count() > 1)
+        self.inputs[NET].setReadOnly(
+            bool(
+                c
+                and variant
+                and c.id in structure(variant).cells
+                and not self.wall.count()
+            )
+        )
+        marker = (
+            (variant.id if variant and variant.shell else c.id, c.volume_mode)
+            if c
+            else None
+        )
         if marker != self.last_mode:
             self.last_mode = marker
-            self.expand.setChecked(bool(c and not manual))
+            v = self.session.project.enclosures.variant
+            self.expand.setChecked(bool(c and (not manual or (v and v.shell))))
         self._visibility()
         with QSignalBlocker(self.axis):
             self.axis.setCurrentIndex(
@@ -420,7 +555,11 @@ class CabinetInputs(QWidget):
                 else 0
             )
         self.port_row.setVisible(
-            bool(c and c.principle == Principle.REFLEX and not manual)
+            bool(
+                c
+                and c.principle == Principle.REFLEX
+                and (not manual or (variant and variant.shell))
+            )
         )
         if c:
             pending = c.linked and aligned(c, self.session.project).error
@@ -459,6 +598,8 @@ class CabinetInputs(QWidget):
                 self._field(self.rows, n, uid, f"{n + 1} · {name}")
         if not c:
             return
+        variant = self.session.project.enclosures.variant
+        box = variant.shell if variant and variant.shell else c.cabinet
         for key, field in self.inputs.items():
             if key == NET:
                 continue
@@ -491,8 +632,8 @@ class CabinetInputs(QWidget):
                 field.setToolTip("Leave empty for no bottom recess (0 mm).")
             elif key in PANELS:
                 field.setPlaceholderText(
-                    number(c.cabinet.thickness * 1000, 0)
-                    if c.cabinet.thickness is not None
+                    number(box.thickness * 1000, 0)
+                    if box.thickness is not None
                     else "Common"
                 )
                 field.setToolTip(
@@ -514,7 +655,5 @@ class CabinetInputs(QWidget):
                         field.toolTip()
                         + "\nCalculated. Editing switches to Fixed Volume."
                     )
-                field.setEnabled(
-                    not self.internal or c.cabinet.allowance(key) is not None
-                )
+                field.setEnabled(not self.internal or box.allowance(key) is not None)
         self.preview.emit(c)

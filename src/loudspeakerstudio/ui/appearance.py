@@ -170,12 +170,24 @@ LIGHT = Theme(
 
 # Original line symbols in a common 24-unit view box.
 _SYMBOLS = {
+    "cabinet": "M5 2h14v20H5z M16 9a4 4 0 1 1-8 0a4 4 0 1 1 8 0 "
+    "M14 17a2 2 0 1 1-4 0a2 2 0 1 1 4 0",
+    "cabinet-driver": "M2 3v18 M3 5l11 4v6L3 19 M14 8h6v8h-6 M8 4h3 M9.5 2.5v3",
+    "cabinet-radiator": "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0 "
+    "M18 12a6 6 0 1 1-12 0a6 6 0 1 1 12 0 M9 12h6",
+    "cabinet-inner": "M3 2h18v20H3z M3 6h11v9H3 M7 10.5h4 M9 8.5v4",
+    "cabinet-fit": "M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6 M8 8h8v8H8z",
     "linked": "M9 15l6-6 M10 7l2-2a5 5 0 0 1 7 7l-2 2 M14 17l-2 2a5 5 0 0 1 -7 -7l2-2",
     "unlinked": "M12 5a5 5 0 0 1 7 7l-1 1 M12 19a5 5 0 0 1 -7 -7l1-1 M4 4l16 16",
     "library": "M3 4h4v16H3z M9 4h4v16H9z M15 5l4-1 3 15-4 1z",
     "store": "M4 3h13l3 3v15H4z M8 3v7h8V3 M8 21v-7h8v7",
     "export": "M4 14v6h16v-6 M12 16V3 M7 8l5-5 5 5",
     "layout": "M3 4h18v16H3zM3 11h18M11 11v9",
+    "round-port": "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0"
+    "M18 12a6 6 0 1 1-12 0a6 6 0 1 1 12 0",
+    "slot-port": "M2 5h20v14H2z M5 8h14v8H5z",
+    "horizontal-partition": "M4 2h16v20H4z M4 10h16M4 14h16",
+    "vertical-partition": "M2 4h20v16H2z M10 4v16M14 4v16",
     "compare": "M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4",
     "reference": "M2 14C8 14 6 3 12 9S18 12 22 5M2 19C8 19 6 8 12 14S18 17 22 10",
     "restore": "M4 5v6h6M4 11a8 8 0 1 1 2 7",

@@ -33,6 +33,7 @@ def test_only_main_window_shown(
         )
         qtbot.addWidget(window)
         assert not shown
+        assert not window.enclosure.components.tree.isWindow()
         window.show()
         qapp.processEvents()
         assert shown == ["MainWindow"]

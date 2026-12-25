@@ -69,6 +69,22 @@ def load_project(path: Path) -> tuple[Project, WorkspaceSimulation]:
 
 def _restore(snapshot: storage.Snapshot) -> tuple[Project, WorkspaceSimulation]:
     project = snapshot.project
+    for variant in project.enclosures.variants:
+        if variant.constructed:
+            from .chambers import ledger
+
+            try:
+                accounts = ledger(project, variant)
+                if any(
+                    c.id in accounts
+                    and (not c.volume or c.volume.manual_m3 != accounts[c.id].net)
+                    for c in variant.chambers
+                ):
+                    raise ValueError("Chamber volumes do not match partition geometry.")
+            except (TypeError, ValueError, KeyError) as exc:
+                raise PersistenceError(
+                    "reference", f"Invalid chamber layout. {exc}"
+                ) from exc
     workspace = WorkspaceSimulation(project.project_id)
     try:
         for d in snapshot.declarations:

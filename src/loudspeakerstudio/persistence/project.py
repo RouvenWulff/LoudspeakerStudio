@@ -36,7 +36,17 @@ from ._archive import (
 )
 from ._project import Measurement, lookup, project_data, read_project
 
-SCHEMA = 9
+SCHEMA = 14
+
+
+def requires_schema_14(project: Project) -> bool:
+    return any(
+        w.x % 1 or w.y % 1 for v in project.enclosures.variants for w in v.internals
+    ) or any(
+        c.port_ids or c.individual or c.hybrid or c.plan or c.empty_passive_plan
+        for v in project.enclosures.variants
+        for c in v.chambers
+    )
 
 
 @dataclass(frozen=True)
@@ -85,10 +95,26 @@ def has_coil_data(project: Project) -> bool:
     )
 
 
+def has_construction(project: Project) -> bool:
+    return any(d.frame.rectangular or d.frame.slot for d in project.drivers) or any(
+        v.physical for v in project.enclosures.variants
+    )
+
+
 def needs_upgrade(path: Path, project: Project) -> bool:
     """Ask before introducing incompatible driver, enclosure or coil data."""
     required = (
         SCHEMA
+        if requires_schema_14(project)
+        else 13
+        if any(m.rotated for v in project.enclosures.variants for m in v.mounts)
+        else 12
+        if any(v.internals for v in project.enclosures.variants)
+        else 11
+        if any(v.partitions for v in project.enclosures.variants)
+        else 10
+        if has_construction(project)
+        else 9
         if has_extension(project)
         else 8
         if has_coil_data(project)
@@ -105,7 +131,7 @@ def needs_upgrade(path: Path, project: Project) -> bool:
     check(
         manifest.get("format") == "LoudspeakerStudio"
         and type(schema) is int
-        and schema in (1, 2, 3, 4, 5, 6, 7, 8, SCHEMA),
+        and schema in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, SCHEMA),
         "Unsupported destination project.",
         "schema",
     )
@@ -118,7 +144,13 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
     enclosed = bool(snapshot.project.enclosures.variants)
     coils = has_coil_data(snapshot.project)
     linked = has_extension(snapshot.project)
-    extended = linked or coils or enclosed or _extended(snapshot.project)
+    extended = (
+        linked
+        or coils
+        or enclosed
+        or _extended(snapshot.project)
+        or has_construction(snapshot.project)
+    )
     body = project_data(snapshot.project, records, z, extended)
     body["measurements"] = [_measurements.store(z, i, r) for r, i in records.items()]
     digest = z.put("project.json", encode(body))
@@ -154,6 +186,20 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
             {
                 "format": "LoudspeakerStudio",
                 "schema": SCHEMA
+                if requires_schema_14(snapshot.project)
+                else 13
+                if any(
+                    m.rotated
+                    for v in snapshot.project.enclosures.variants
+                    for m in v.mounts
+                )
+                else 12
+                if any(v.internals for v in snapshot.project.enclosures.variants)
+                else 11
+                if any(v.partitions for v in snapshot.project.enclosures.variants)
+                else 10
+                if has_construction(snapshot.project)
+                else 9
                 if linked
                 else 8
                 if coils
@@ -245,9 +291,10 @@ def load(path: Path) -> Snapshot:
         )
         version = manifest.get("schema")
         check(
-            type(version) is int and version in (1, 2, 3, 4, 5, 6, 7, 8, SCHEMA),
+            type(version) is int
+            and version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, SCHEMA),
             f"Unsupported project schema {version!r} (expected 1, 2, "
-            f"3, 4, 5, 6, 7, 8 or {SCHEMA})",
+            f"3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 or {SCHEMA})",
             "schema",
         )
         assert isinstance(version, int)

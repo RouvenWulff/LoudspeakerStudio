@@ -239,7 +239,7 @@ class MainWindow(QMainWindow):
         self.enclosure.library_requested.connect(self._choose_for_chamber)
         self.enclosure.parameters_requested.connect(self._driver_parameters)
         self.enclosure.history_changed.connect(self._edit_actions)
-        self._library_target: tuple[UUID, UUID, Role] | None = None
+        self._library_target: tuple[UUID, UUID, Role, bool] | None = None
         self._crossover_initialized = False
         central = QWidget()
         layout = QVBoxLayout(central)
@@ -641,17 +641,24 @@ class MainWindow(QMainWindow):
     def _driver_parameters(self, uid: UUID) -> None:
         self._navigate(self.drivers)
         self.drivers.refresh(uid)
+        self.drivers.editor.mounting.setChecked(True)
+        field = self.drivers.editor.fields.get("diameter_m")
+        if field:
+            self.drivers.editor.ensureWidgetVisible(field)
+            field.setFocus()
 
-    def _choose_for_chamber(self, role: Role) -> None:
+    def _choose_for_chamber(self, role: Role, back: bool = False) -> None:
         project = self.session.project
         chamber = project.enclosures.chamber
         if chamber is None or (
-            role == Role.RADIATOR and chamber.principle != Principle.PASSIVE
+            role == Role.RADIATOR
+            and chamber.principle != Principle.PASSIVE
+            and not self.enclosure.components.tools.choosing
         ):
             return
         self._library()
         if self.library and self.pages.currentWidget() is self.library:
-            self._library_target = project.project_id, chamber.id, role
+            self._library_target = project.project_id, chamber.id, role, back
             variant = project.enclosures.variant
             assert variant
             self.library.set_assignment_role(role, variant.name)
@@ -744,7 +751,7 @@ class MainWindow(QMainWindow):
             self.enclosure.select_driver(uid)
             return
         if self._library_target is not None:
-            project_id, chamber_id, role = self._library_target
+            project_id, chamber_id, role, back = self._library_target
             project = self.session.project
             chamber = project.enclosures.chamber
             if (
@@ -759,10 +766,10 @@ class MainWindow(QMainWindow):
             if Role.for_classification(definition.classification) != role:
                 return
             if existing:
-                if not self.enclosure.assign_existing(existing, role):
+                if not self.enclosure.assign_existing(existing, role, back=back):
                     return
             elif not self.enclosure.create_copy(
-                definition, role, "Add from Library", from_library=True
+                definition, role, "Add from Library", from_library=True, back=back
             ):
                 return
             self.drivers.refresh(self.drivers.editor.driver_id)
@@ -1071,7 +1078,6 @@ class MainWindow(QMainWindow):
                 if designs.variant in self.enclosure.selection.variants
                 else None
             )
-            chamber = self.enclosure.designs.chamber
             title = self.enclosure.design_box.currentText() if variant else ""
             title = self.active.fontMetrics().elidedText(
                 title, Qt.TextElideMode.ElideRight, 260
@@ -1081,7 +1087,7 @@ class MainWindow(QMainWindow):
             self.active.setText(f"  ·  {title}" if title else "")
             self.counts.setText(
                 f"Designs  {len(designs.variants)}     ·     "
-                f"Drivers  {len(chamber.drivers) if chamber else 0}"
+                f"Drivers  {variant.active_count if variant else 0}"
             )
             return
         selected = self.crossover.versions.currentText()
