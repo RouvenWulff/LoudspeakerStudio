@@ -1,5 +1,64 @@
 # Current development status
 
+## Physical cabinet rooms · 8.4.5
+
+The editor now resolves geometry, hardware and per-room loading together.
+Deleting walls merges their spaces. A prior allocation survived each
+deletion and could make the reported remaining volume negative. Regression
+coverage includes 110 randomized split/merge cycles, port identity and
+repair, shared panels, individual edge resizing and acoustic links.
+[Schema 14](../development/project-format.md#schema-14) is conditional.
+The original example 03 retained exactly the same net volume through
+100 repeated identical cuts and merges. Independent integer checks
+covered 32 additional combinations of through cuts and internal boxes.
+The macOS Cocoa 2× interaction check covered Side Section selection,
+one-sided height and depth changes, port placement outside the selected
+room and partition deletion. The maintainer confirmed acceptance through 8.4.5.
+Native Windows verification remains open.
+
+## Graphical Cabinet Designer · 8.4.4
+
+The [native tools](../user-guide/enclosure.md#position-components) support
+one-shot placement and rotation, driver-based box sizing, contextual
+properties and reversible removal. The physical Cabinet root replaces the
+duplicate main chamber row. Example 12 exposed an incorrect parent after
+a through cut. The split now preserves world envelopes. Examples 09, 10
+and 12–15 were checked locally with separate save/reopen copies. The
+macOS Retina smoke test covered toolbar use, zoom, rotation, placement
+and deletion. Maintainer acceptance and Windows review remain open.
+
+## Cabinet Designer since Alpha 9 · 8.4.1–8.4.3
+
+The feature branch retains version 0.1.0a9. Interactive placement added
+shared shells, sealed-back units, driver and port placement, mechanical
+data and collision feedback. Refinement added through partitions,
+bidirectional sizing, linked projections and a pinned component tree.
+The compact Drivers-style rows now use the same canvas and respond to
+window height. Chamber identity and geometry are separate.
+
+[Internal boxes](../user-guide/enclosure.md#add-an-internal-chamber)
+add six mounting faces, shared boundaries, direct manipulation, a
+single displacement breakdown and connected air accounting. A separate
+millimetre occupancy check covers 160 configurations. Four local examples
+were saved and reopened. Equal acoustic inputs with and without internal
+geometry produced identical spectrum arrays. Keep test data external.
+Visual acceptance and fabrication checks remain open.
+
+## Cabinet refinement · 8.4.2 · previous review
+
+A shared camera, pinned physical design and component selection, and
+[rectangular cuts](../development/project-format.md#schema-11) now support
+constructed chambers. Verify actual net volume after rounding, partial
+mechanical data and undoable board deletion. No publication or version change.
+
+## Interactive Cabinet Designer · 8.4.1 · first review completed
+
+Native placement, independent sealed-back components, shared construction
+and per-chamber plots are under review on the Alpha 9 baseline. New
+[physical data](../development/project-format.md#schema-10) requires a newer
+reader. No release or version change. Keep geometry validation distinct
+from acoustic prediction and fabrication approval.
+
 ## Alpha 9 · 8.4.1-C
 
 Version `0.1.0a9` adds [alternative system sums](../science/low-frequency-extension.md#comparing-alternative-system-sums).

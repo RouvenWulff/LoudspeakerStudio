@@ -1,5 +1,62 @@
 # Start a development session
 
+## Cabinet Designer · 8.4.5 · accepted
+
+The maintainer accepted the development state through 8.4.5.
+Keep the external Phase-8.4.5 backup. Native Windows review is pending.
+Open unchanged example 12 in Combined at Fit. Select Cabinet and compare
+its totals with the midrange chamber. Try one edge, Shift resizing, a
+400 mm partition and removal. Removing the midrange box must preserve its
+driver and flag incompatible models. Review [port repair](../user-guide/enclosure.md#build-a-shared-cabinet)
+and the protected Save As flow for historical allocations on copies.
+Keep version 0.1.0a9. No publication or merge.
+
+## Cabinet Designer · 8.4.4 · previous review
+
+Continue on `feature/interactive-cabinet-841`. Preserve the uncommitted
+work through 8.4.4. The verified pre-edit archive and local checks are in
+the external research folder `Phase-8.4.4`. Open the original example 12
+in Combined at Fit with Cabinet selected. Check the [drawing tools](../user-guide/enclosure.md#position-components).
+Try a horizontal partition at 400 mm. The midrange must stay in place,
+now under the upper chamber. Crossing it at 380 mm must be blocked.
+Use Undo or close without saving. Retain the examples outside Git.
+Check [rotated hardware](../development/project-format.md#schema-13)
+on a copy. No release, build or version change.
+
+## Cabinet Designer · 8.4.3 · previous review
+
+Use `feature/interactive-cabinet-841` based on Alpha 9. On the development
+Mac use the external research folder `Phase-8.4.1/Examples`. Open 12 in
+Cabinet Designer, select Midrange and inspect its 5.0 L result. Compare
+13 for full width, 14 for two boxes and a partition, 15 for deliberate
+conflicts. Preserve 01–11. The pre-change snapshot and local checks are
+in `Phase-8.4.3`. Keep private projects and driver data outside Git.
+Check [shared faces and sizing](../user-guide/enclosure.md#add-an-internal-chamber)
+before saving. No release or merge. Native Windows review remains open.
+
+## Cabinet refinement · 8.4.2 · previous review
+
+Continue on `feature/interactive-cabinet-841`. The earlier uncommitted
+work and seven original examples have an external backup in the sibling
+research folder `Phase-8.4.2`. Examples 08–11 are alongside 01–07 in
+`Phase-8.4.1/Examples`. Start with 09 and move the horizontal board.
+Try inverse net volume, then 10 for nested cuts and 11 for conflicts.
+Keep private driver data outside Git. See [partition controls](../user-guide/enclosure.md#construct-partitions).
+
+## Interactive Cabinet Designer · initial review
+
+Development starts at the published Alpha 9 revision `17f8d38`.
+Review [placement and shared airspaces](../user-guide/enclosure.md#position-components)
+on the feature branch. Check a two-way box, the selected chamber of a
+three-way box, dual radiators and a slot. Try Escape, Undo, changing faces
+and Save As. Preserve the release.
+The local example archives contain private driver data and stay outside Git.
+On the development Mac, use the sibling research folder
+`Phase-8.4.1/Examples`. Start with 02, then 04 for chamber switching
+and 07 for deliberate collisions. Keep original files when adopting
+schema 10. Offscreen checks covered all seven examples at 1366 × 768.
+A focused macOS interaction test passed. Windows acceptance is outstanding.
+
 Alpha 9 combines direct imports, coil estimates and on-axis enclosure
 integration. Check both alternative sums after selecting a linked driver. Preserve Alpha 7 and its one-time exception as history. For configured Windows guest tasks read the ignored .vscode/LOCAL.md first.
 See [maintenance notes](../development/maintenance-832e.md).

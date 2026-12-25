@@ -474,6 +474,163 @@ after half a second. Staging and final application are separate jobs so
 no live write transaction spans the import mode or confirmation dialogs.
 The persistent library remains on SQLite version 3.
 
+### Interactive construction
+
+The component tree projects one selectable Cabinet root onto the design
+UUID. The main acoustic chamber keeps its identity. Through partitions
+leave the root construction-only. Each inner box uses its acoustic UUID
+once beneath its physical parent. Legacy independent volumes keep their
+selector. One active object controls the inspector, selection feedback
+and deletion. The tree retains standard arrow navigation. Drawing keys
+stay local to the canvas.
+
+`ui.cabinet_tools` uses the schematic toolbar sizing and theme with
+separate commands. `ui.cabinet_placement` converts logical pixels through
+the shared camera and paints overlays above the cached shell. Each preview
+derives a candidate from an immutable snapshot. The final session edit
+checks that the starting snapshot is still current, records library
+provenance and commits assignment and position in one undo step.
+Cursor motion runs geometry and volume checks only. Rotating a rectangular
+part swaps local frame and cutout axes on projection, leaving source
+specifications and shared port tuning intact.
+
+`application.cabinet_edit` starts a free internal box at half the available
+spans, with height capped at 1.5 times its width. Allow at least two panel
+thicknesses plus a millimetre of air before checking actual fit. For a known
+driver, start with the larger of frame and opening on each axis plus one
+panel thickness on each side. Depth starts at least one thickness beyond
+known mounting depth. These editable starting sizes are layout choices,
+not verified mechanical clearances. Reuse shared walls at coincident
+edges, link full spans and use the existing inverse depth fit for a reused
+net target. Keep the final opening, depth and air checks.
+
+Before a split, resolve internal envelopes in world coordinates. Reassign
+only direct children lying wholly above or left of the board. Reject
+intersections and any change to resolved outer envelopes, including linked
+spans. Removing a board promotes its retained subtree. Removing an
+internal box frees its envelope. In both cases the obsolete leaf retires
+and the surviving room receives its installed hardware. After the last
+merge the original rectangular shell returns to the single chamber.
+
+`application.rooms.resolve` maps each opening to the connected air behind
+its mounting panel, verifies its footprint against the panels and checks
+the far mouth of straight ducts. Failed penetrations remain identifiable
+and block the affected response. A split freezes any provisional mounts.
+Explicit sealed backs stay independent. The physical ledger assigns their
+displacement to the air at the entry surface. Component IDs survive moves.
+The surviving room keeps its own name, settings and explicit displacement
+owners. The shell supplies the shared extras exactly once.
+
+`application.chambers.sync` derives the loading and evaluates each room's
+air balance before session history, observers or response caches see the
+edit. Direct Net Volume plans remain outside the ledger. Multiplicity alone
+never splits connected air. The acoustic kernel accepts one active model
+and either a single equal duct array or a uniform passive radiator group.
+Report incompatible hardware locally. Sum known fixed duct displacements
+individually even when the response is blocked. Never infer a tuning
+frequency for unequal ports. See [schema 14](project-format.md#schema-14).
+
+`models.mounting` maps local integer mm to world mm from the front top
+left, with X right, Y down and Z rearward. For panel coordinates (x,y)
+and inward depth u, use the following transforms.
+
+| Face | World point |
+| --- | --- |
+| Front | (x, y, u) |
+| Rear | (W−x, y, D−u) |
+| Left | (u, y, D−x) |
+| Right | (W−u, y, x) |
+| Top | (x, u, D−y) |
+| Bottom | (x, H−recess−u, y) |
+
+Resolve mechanical data from project drivers and port geometry from the
+existing duct model. Circle and rectangle intersections use the actual
+footprint. Depth envelopes are conservative. Intersecting bounding boxes
+alone cannot establish contact between baskets. Missing dimensions stay
+unknown. The section is a projection. Limit the editor to the first 128
+openings of an extreme duct array, leaving the acoustic count intact.
+Beyond 512 physical parts skip pairwise checks and mark the uncertainty.
+
+[Partition records](project-format.md#schema-11) encode an ordered binary
+subdivision in the front plane. Work in decimal mm from the outside.
+A horizontal cut at y with thickness t leaves the upper child ending at y
+and the lower child starting at y + t. Apply the same rule to x for a
+vertical cut. Each leaf and board spans the clear depth. Thus each parent
+equals its two children plus one board. Divide cubic mm by 10⁹ for m³.
+Deduct the recess only from clear height.
+
+`application.chambers` assigns driver and radiator overrides once, shared
+extras by owner, and sealed-back displacement by the entry point. Equal
+straight ports use the existing resolver with mean panel thickness, since
+the sum of identical outer areas times penetration is linear in thickness.
+Require all panels to clear. A collision makes the design unsuitable for
+fabrication even when a nominal net volume is available. The chamber
+balance remains a known-displacement estimate if inputs are missing.
+
+An inverse edit estimates the new leading edge from the requested change
+in occupied plus air volume divided by the perpendicular cross-section.
+Compare adjacent whole-mm candidates by replaying the complete subdivision
+and duct balance. Only the chosen wall moves. Apply explicit alignment
+requests once, then use measured geometry as the volume authority.
+Do not iterate alignment and subdivision. Use the existing single-box
+acoustic equations for compatible inputs.
+
+#### Internal chambers
+
+[Internal records](project-format.md#schema-12) reuse acoustic identities.
+Resolve the shell and ordered cuts first. Project an enclosing clear
+cuboid onto the signed face axes above. Start at its near surface and
+centre the two tangential extents on the whole or half mm input. Full spans adopt
+both parent limits. Inset each non-coincident face once by the child's
+panel thickness. Transform the outer and clear cuboids back to world
+coordinates. Decimal bounds preserve half-millimetre edges.
+
+Subtract each outer cuboid from the parent's current air by peeling
+non-overlapping slabs along X, Y and Z. The removed volume must equal
+the entire outer volume. Reject overlaps and out-of-bounds inputs.
+A face-connected traversal must reach every remaining slab. Edges and
+points do not connect volumes. Reject an empty parent and limit each
+decomposition to 1,024 pieces. Air connectivity concerns the constructed
+walls. Scalar driver, duct and bracing displacements cannot describe
+a blocked passage. Sibling boxes own separate panels. Shared faces use
+the parent's existing boundaries.
+
+For each box, new panel volume equals outer minus clear, before subtracting
+any children. The sum of gross air, partition material and internal panels
+equals shell clear volume. Apply assigned displacements once to each
+gross air total. The inverse uses clear cross-section, fixed loads, target
+duct volume and occupied child space. Test integer neighbours and the
+flush limit separately because an entire panel can disappear there.
+Subtract the cross-section of each child that spans the adjusted axis.
+A change in sealed-back ownership can make the estimate infeasible. Reject a miss larger than one mm of cross-sectional
+volume. Use the actual forward result in the existing lumped model.
+Connected air implies one pressure variable. No modal, diffraction or
+narrow-channel prediction follows from connectivity.
+
+The [independent occupancy checks](../../tests/test_internal_chambers.py)
+enumerate millimetre cubes and use a separate integer depth search.
+[Widget tests](../../tests/test_internal_ui.py) cover drag cancellation,
+selection, display scale, panel cuts and callouts. Mechanical checks use
+known openings and axial depth with a small floating-point contact margin.
+Schematic profile proportions never enter the model or collision tests.
+
+The native scene uses one camera across clipped projection tiles.
+Fit centres the sheet and disables pan. A board drag previews geometry
+until release, then publishes one history entry and affected air volumes.
+The native scene uses a cached background and a transient overlay.
+A drag edits a pending mount until release. Position changes invalidate a linked result when room membership,
+air volume or opening validity changes. A deleted chamber key cannot
+resolve to another room. If a surviving room loses linked drivers during
+construction, clear the ambiguous chamber selection in the same history
+step. Preserve the design key and crossover parameters.
+The [existing on-axis extension](../science/low-frequency-extension.md)
+still uses a single coherent chamber prediction. Future method E requires
+separate complex source terms, panel normals, radiation areas and independent
+acoustic offsets in SI units. Apply diffraction to the model before residual
+gain and delay alignment. Avoid applying baffle or delay effects twice to
+a measured path. A mechanical centre alone cannot supply an acoustic offset.
+No diffraction, room, cavity mode or spatial summation model is active here.
+
 ### Future Enclosure integration
 
 Keep the [personal library](../internal/product-requirements.md#user-driver-library)

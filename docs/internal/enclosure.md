@@ -48,10 +48,10 @@ Follow the [native layout](ui-design-guidelines.md#enclosure-workspace).
 ### Variants and chambers
 
 New variants own one Closed Box volume. Preserve chamber identities
-internally. Only legacy projects with several chambers expose an
-additional volume selector. Never combine or silently drop them.
-Initializing an empty legacy variant is explicit. No controls add
-further chambers. Duplicating a legacy variant preserves the complete set.
+internally. A second explicit chamber enables shared construction, a
+hierarchical component tree and a simulation selector. Preserve earlier
+independent chamber geometries without merging. Initializing an empty
+legacy variant is explicit. Duplicate the complete set.
 
 A chamber has an explicit principle and zero or more independent instances
 of project drivers. Instances distinguish active drivers from passive
@@ -250,27 +250,33 @@ clearances and construction feasibility.
 
 ### Interactive construction after Alpha 7
 
-The current drawing is a projection of one rectangular envelope. The
-combined views share one scale and vertical origin. External dimensions
+The current drawing projects a rectangular shell, through partitions and
+[internal chambers](../user-guide/enclosure.md#add-an-internal-chamber).
+In Dimensions the installed hardware determines the loading of each room.
+Net Volume keeps manual planning and alignment. The Cabinet readout totals
+gross air and additional panel material separately. A continuous residual
+volume stays one acoustic chamber. Disconnected
+residuals are rejected. Box cavity modes remain outside this model. The
+combined views share one camera and vertical origin. See [rectangular subdivisions](../user-guide/enclosure.md#construct-partitions). External dimensions
 are authoritative. The front uses the left panel as its near edge, the
 section uses the front panel and the rear uses the right panel. The
 bottom recess moves the floor in all three views. At small widths reserve
 label space and allow scrolling. A dimension hit selects a numeric field.
 
-For a future interactive cabinet editor, keep physical positions in
-metres relative to a documented cabinet datum. A rear view must reflect
+Use [panel coordinates](../development/architecture.md#interactive-construction)
+in whole mm for mounts and half mm for internal centres. Convert to metres at future acoustic boundaries. A rear view must reflect
 the physical horizontal coordinate across cabinet width exactly once.
 Derive each view and its inverse pointer mapping from the same geometry.
 Keep screen-space targets, hit tolerances and zoom out of saved placements.
-A section needs an explicit cut plane before it can show internal objects.
+The side section overlays projected depths, without inferring contact from the projection.
 
 Synchronize driver, passive radiator and front or rear port placement
 across orthographic views. Use **Smart-Guides** for centerline alignment,
 symmetry and live dimension feedback. Evaluate boundaries, mounting
 depth and collisions in physical space. Projected overlap alone cannot
 establish contact. An optional horizontal top section, braces and absorber
-structures need real geometry and clearance rules. None of these placements,
-constraints or manufacturing details is implemented in the current drawing.
+structures need real geometry and clearance rules. The current checks cover mounting footprints, openings,
+panels and straight depths. Detailed manufacturing checks remain open.
 
 ### Construction plans
 

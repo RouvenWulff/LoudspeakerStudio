@@ -228,7 +228,7 @@ Project drivers remain available. Choosing a replacement requires confirmation. 
 and local overrides for replaced drivers are cleared. Cancel keeps the
 original assignments and creates no copy.
 
-Select one passive radiator model per volume. **Quantity** changes
+Select one passive radiator model per volume. In Net Volume, **Quantity** changes
 the number of identical units. They share a card and a trim value in
 grams per unit. Reducing quantity asks before dropping trailing units.
 Individual displacement overrides remain available in Dimensions.
@@ -276,7 +276,7 @@ Check [Crossover assignments](schematic-editor.md#assign-a-driver) too.
 
 ## Choose a volume definition
 
-Choose **Define by** on any page. Each variant keeps
+Choose **Define by** on an undivided design. Each variant keeps
 both sets of inputs, even when you change the enclosure principle.
 
 - **Dimensions** opens the dimension controls automatically. Set the cabinet dimensions, then check
@@ -290,7 +290,7 @@ both sets of inputs, even when you change the enclosure principle.
 For a legacy dimensional design without a manual entry, the first switch
 copies the available positive net volume. In Fixed Volume, later switches
 restore the prior entry, including a cleared field. Hover for extra digits.
-You can collapse **Cabinet dimensions** on any page. Routine edits leave
+Collapse **Construction** in the designer or **Cabinet dimensions** in the other views. Routine edits leave
 the section collapsed. Net Volume hides Adjust and the entire construction
 section, including displacement. These settings are kept for Dimensions
 and for previewing cabinet proposals.
@@ -365,7 +365,204 @@ Select an individual view for a larger drawing with both sets of dimensions.
 In a very narrow pane, scroll horizontally or widen the drawing area.
 Double-click any dimension to select its field and entry convention.
 Type a value to preview the updated geometry and press Return to confirm.
-The views omit cutouts, component positions and detailed joints.
+### Position components
+
+Choose **Dimensions** or adopt a cabinet proposal to work on a drawing.
+You can stay in **Net Volume** indefinitely. Unplaced parts receive a
+starting position. Check it before building. Select an item in **Components**
+or click its centre on a face. Click the outer outline or empty background
+to return to **Cabinet**. This row provides dimensions, panel thicknesses,
+bottom recess and common displacement. It also represents the main air
+volume until a partition divides the box. In a fully divided cabinet,
+select a chamber to see its acoustic inputs. Select hardware to see its
+own mounting position and relevant settings. The property area scrolls
+independently below the tree and remembers the position for each object.
+
+In **Dimensions**, choose a drawing tool for a driver, port, passive
+radiator, partition or internal chamber. Choose the model when prompted. Move over a suitable view, check dimensions
+and click once to place. Blue indicates a possible placement. Red blocks
+placement and the drawing reports the conflict. Missing mechanical data
+still needs checking. Right-click during placement to turn a board, box
+or rectangular opening. Escape or another tool discards the preview,
+including any pending library copy. Zoom remains available. Each placement
+is one Undo step. Use Ctrl+Z (Command+Z on Mac) and add Shift to redo.
+
+Outside placement, right-click the drawing or tree for object commands.
+Use the bin, Delete or Backspace to remove the selected object. Deleting a
+unit retains the project driver. Removing a wall joins the air spaces and retains the
+installed parts. Undo restores the previous rooms and assignments together.
+Review affected Low Frequency Extension links before continuing. Cabinet
+itself is protected.
+The list shows the model or, if absent, the project driver name. Matching
+labels are numbered in placement order. Hover for the full name and
+mounting face. Missing photos use the same classification artwork as
+Drivers. Scroll within the list to see additional parts.
+Missing manufacturer values appear in component properties and tooltips.
+An exclamation mark indicates a mechanical or acoustic conflict. Hover over the item
+for details. A part outside the view remains accessible in the list.
+
+- Look at each surface from outside. X runs right from its left edge and
+  Y down from its top edge, in whole mm to the centre. The top view has
+  the rear edge at the top. The bottom view has the front edge at the top.
+- Drag to move. Centre lines and other centres attract each axis within
+  five screen pixels. Hold Alt to bypass snapping. Escape cancels a drag.
+  Releasing the mouse commits a single undoable move.
+- Use the arrow keys for 1 mm steps or Shift for 10 mm. Edit **Position X**
+  and **Position Y** or use **Center X** and **Center Y**. Changing the
+  mounting surface keeps the coordinates. Check the new edges.
+- Combined shares one scale and pan across all three views. Zoom with
+  the wheel. Once enlarged, drag the background or use the middle button.
+  Zoom all the way out or choose **Fit** to centre and lock the sheet.
+  Choose Left, Right, Top
+  or Bottom to inspect parts on those panels.
+- The solid frame, dashed opening and area-equivalent diaphragm have
+  different meanings. PR identifies a passive radiator. Use **Mechanical
+  parameters…** to edit shared data in Drivers. Under **Mounting dimensions**
+  expand **Rectangular frame or cutout** for rectangular hardware. Clear
+  the corresponding diameter first. These dimensions apply to every
+  instance of this project driver and do not modify the library.
+  The side section projects known depths and straight ducts onto one plane.
+  It combines different lateral
+  locations. Two projected parts can coincide without touching.
+
+### Build a shared cabinet
+
+Choose **Add driver** on the drawing toolbar. In Net Volume use
+**Components → +**. Pick a project reference or import a driver from
+the library. Choose the sealed-back option only if you know the unit
+has its own closed rear volume. This choice belongs to the installation.
+It needs no air allocation. To correct it, remove that instance and add the
+same project driver in the intended chamber. The project driver survives.
+
+Adding or removing hardware in a dimensioned box keeps the outer size.
+This takes over from automatic dimension fitting. Undo restores the link.
+Add identical units without copying their specifications. Set electrical
+wiring in Simulation. In **Net Volume**, choose the enclosure type, air
+target, count and alignment directly. These are acoustic plans.
+
+In **Dimensions**, each connected air space determines one enclosure.
+Place parts directly on the desired face, regardless of the previous tree
+selection. Check the highlighted destination and any opening or depth
+conflicts. Moving a part across a partition changes its acoustic owner.
+Sealed-back units remain under Cabinet. Their known displacement still
+counts in the room behind the mounting surface.
+
+- A room starts as Closed Box. **Add bass reflex port** creates one port
+  per click and selects Bass Reflex. Another port takes the dimensions
+  of the destination array. A fixed length stays fixed as count changes.
+  With target tuning, check the recalculated length and fit.
+- Select an individual port to edit its dimensions. If they differ, use
+  **Apply to all ports in this chamber** on the desired example. Undo
+  reverses the complete change. Location and rotation remain individual.
+- Place a passive radiator to select Passive Radiator. Use one model and
+  the same added mass per unit. Remove the last vent or radiator to return
+  to Closed Box when no other loading remains.
+- Separate unlike open drivers, incompatible radiators, or ports and
+  radiators sharing one space. The editor keeps the hardware and reports
+  the conflict. Only supported rooms can provide a response.
+
+Select **Cabinet** for the clear interior, extra panel material, known
+displacement, room count and total gross and net air. An asterisk marks
+incomplete displacement information. Totals are rounded independently
+to 0.1 L. Select a room or its hardware for individual values and applicable
+tuning. In **Side Section** pick the part, wall or clear air. Use the tree
+for overlapping projections. A click on the outer outline selects Cabinet.
+
+Older shared cabinets may contain acoustic allocations with no separating
+wall. The editor resolves their physical rooms on opening and requires a
+new file when this changes the design. Keep the original for its planning
+data. Check older crossover links and reselect any unresolved chamber.
+
+### Construct partitions
+
+Choose the physical design at the top. **Components** stays above the
+scrollable properties. Click a chamber name, a component or a constructed
+region in Front or Rear to inspect its chamber. Edit **Chamber name** in
+the properties. The status bar counts all active physical units, including
+sealed-back units. Passive radiators and ports are excluded.
+
+1. Choose a dimensioned box and select **Add partition**. Start horizontally
+   or right-click for a vertical cut. Click in the intended region.
+   The new rooms appear automatically. Select either
+   region to subdivide it further. Existing internal boxes follow the side
+   containing their entire envelope. A cut through a box is blocked.
+2. Select the partition in the tree or drawing. Position measures from the
+   outside top or left to its leading edge in Front. Drag or use arrow
+   keys, the wheel in a numeric control, or enter whole mm. Check the
+   inherited thickness. Dashed lines show hidden edges. The central side
+   cut hatches intersected boards. The unhatched skirt below a recessed
+   floor contributes no air.
+3. Set **Net volume** for a constructed chamber. Select **Adjust**
+   when several boards border it. The field returns the actual volume
+   at an attainable millimetre position. The outer dimensions stay fixed.
+   An explicit automatic alignment fits once to the chosen partition.
+   Further edits use actual geometry. Use Undo to restore the prior fit.
+4. Under **Construction → Displacement**, assign the total for each extra
+   category to its chamber. The initial owner is the original chamber.
+   A sealed-back unit displaces air where its mounting centre enters the
+   cabinet. Check the component tooltips for incomplete or uncertain fits.
+5. **Remove partition** returns the board material to the air volume.
+   Removing the final subdivision restores the single Cabinet.
+   Never enter internal panels again as additional displacement.
+
+Detailed joints, moving clearances and acoustic effects of location remain
+unverified. Check penetrations manually for conflicting ducts. The editor displays up to
+128 ports per chamber. Pairwise checks are unavailable above 512 parts.
+
+### Add an internal chamber
+
+Use **Add internal chamber** on the drawing toolbar. Select a driver
+first for **Enclose selected driver**. Place the preview over the driver
+centre on its mounting face. The full opening must fit. Select an existing
+internal chamber as the parent to nest another box. A fixed construction
+takes over from automatic volume alignment.
+
+**Chamber name**, **Enclosure type** and **Net volume** belong to the
+selected chamber. **Construction** describes the common shell. Expand
+**Displacement** there to assign each common extra once. Use a selected
+driver or radiator to inspect its own displacement override. The calculated breakdown includes
+sealed-back units with drivers. Internal panels are included in each
+child's outer volume. Never enter them again as extra displacement.
+
+- Select **Mounting surface**. Face the chosen panel from outside. Width
+  runs across it, height runs down it and depth starts at the parent's
+  clear boundary and points inward. X/Y locate the centre from the top
+  left of the cabinet face. For Top the rear is at the top of the view.
+  For Bottom the front is at the top. Changing face recentres the box.
+- Enter outer sizes in whole mm. Check **Full** beside any size to follow
+  the parent's clear span. Coincident faces use the existing wall, including
+  a through partition. Uncheck to recover the previous free size if it
+  still fits. Otherwise the control uses a fitting span. Free coordinates
+  stay fixed on shell resize. An impossible edit is rejected.
+- Click the chamber heading or a clear part of the projected chamber.
+  Drag to move in the mounting plane, or drag a free edge while the opposite
+  edge stays fixed. Centre coordinates can change by half a millimetre.
+  Hold Shift for symmetric sizing. Drag the rear edge in Side Section to
+  change depth while the mounting face stays fixed. Hold Alt to
+  suppress guides and snapping. Escape cancels a drag. Use middle drag
+  to pan while zoomed. Choose **Adjust** before editing net litres when
+  multiple dimensions are free. Review the rounded result. Full spans
+  cannot be adjusted. A surrounding residual volume without an adjustable
+  partition is read-only.
+- **Remove internal chamber** returns its volume to its parent and keeps
+  the installed parts. Remove nested boxes from inside out.
+
+The centre section hatches material on the cutting plane. Dashed basket and
+magnet profiles are schematic. Check mounting depth, hole size and magnet
+clearance against real hardware. A component conflict invalidates the fit
+even when the nominal volume is positive. Hidden edges and projected
+hardware can overlap on screen without touching.
+
+A front chamber measuring 180 × 250 × 160 mm with 19 mm panels and
+a shared front encloses 142 × 212 × 141 mm of air. The parent loses
+7.2 L, including 2.955336 L of new material. Only the child loses its
+driver displacement from its 4.244664 L gross. Air at the sides and
+behind the chamber counts together only while connected. Use a partition
+when the construction would separate the remaining air. The lumped model
+does not predict standing waves, narrow-passage coupling or cabinet modes.
+Use **Save As** to keep an older file when rotating rectangular parts
+([schema 13](../development/project-format.md#schema-13)) or for [schema 12](../development/project-format.md#schema-12)
+if older readers must still open the original.
 
 ## Read the volume balance
 
@@ -374,7 +571,7 @@ Gross volume uses the clear height, width and depth. For example, an
 732 × 197 × 302 mm of clear space. The display rounds 43.549608 L to
 **43.5 L**. Gross and net volumes show one decimal. Displacements show
 two. Cabinet dimensions and calculated duct lengths display
-whole millimetres. Custom port sizes and fixed lengths retain fractions. Port walls and added masses show one decimal, tuning and
+whole millimetres. Enter new panel, opening, wall and duct dimensions in whole mm. Existing fractional values survive opening and saving. Added masses show one decimal, tuning and
 nominal impedance two. Very small nonzero values use scientific notation
 when needed. Hover for additional digits. Focus and navigation leave the
 stored values unchanged. A dash indicates an unavailable result.
@@ -505,13 +702,18 @@ calculation band, avoiding a separate low-frequency lobe. See the
 [model and its limits](../science/passive-radiator.md).
 
 Arrow keys and the focused wheel step lengths and bore dimensions by
-1 mm, count by one, wall and correction by 0.1 mm, mass by 0.1 g and
+1 mm, count by one, wall by 1 mm, correction by 0.1 mm, mass by 0.1 g and
 frequency by 0.1 Hz. Hold Shift for ten times the step. Changing a principle retains inactive settings.
 
 ## Save and return
 
 Use **Edit → Undo** or **Redo** for design changes. Selecting a variant keeps the current modified state. An explicit save remembers the
 selection. Drawing view and entry convention are display choices.
+
+A saved placement, shared shell or sealed-back assignment requires
+[format 10](../development/project-format.md#schema-10). Alpha 9 cannot
+read it. Use **Save As…** to keep an older original. Simply viewing
+a suggested arrangement leaves the format unchanged.
 
 Projects with variants require at least [format 7](../development/project-format.md#schema-7).
 Alpha 6 and earlier cannot read them. Choose **Save As…** to keep an older

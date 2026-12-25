@@ -61,9 +61,14 @@ Recheck [V6.5](../user-guide/enclosure.md) on all three pages. Check design
 selection, draft Undo, design-only duplication, independent Drivers copies,
 three cabinet proposals, clearance warnings, rounding, adoption Undo,
 explicit dimension transfer, P-32 through P-35, shared port geometry, bidirectional length and frequency, automatic displacement, full
-precision in storage, rear orientation and all dimension links. Retain
+precision in storage, rear orientation and all dimension links. Review
 the [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
-and its positioning guides for after Alpha 7. Also check
+and its graphical tools, object properties, partitions and internal chambers
+with the maintainer. Review the Cabinet totals, split and merge, Side
+Section picking, Shift sizing and unequal port repair in example copies.
+Check placement and removal on Windows separately.
+Check shared faces, real magnet clearances and remaining air paths. Keep irregular shapes,
+acoustic centres and physical diffraction validation open. Also check
 the design toolbar, diagram layout, combined and individual views,
 internal dimension edits, direct volume, port and radiator tuning,
 [Quick Entry](../science/quick-entry.md), replacement, partial displacements, balanced

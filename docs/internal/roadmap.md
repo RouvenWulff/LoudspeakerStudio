@@ -141,12 +141,14 @@ simulated free-air comparison. None of these operations is enabled in 8.3.1.
 
 ### After Alpha 7
 
-Plan an [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
-with synchronized projections, **Smart-Guides**, symmetry, live dimensions
-and physical boundary and collision checks. Keep this outside Alpha 7.
+Review the [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
+with Phase 8.4.2 subdivisions and [8.4.3 internal chambers](../user-guide/enclosure.md#add-an-internal-chamber) and
+[8.4.4 graphical placement](../user-guide/enclosure.md#position-components) plus
+[8.4.5 physical room ownership](../user-guide/enclosure.md#build-a-shared-cabinet).
+The released Alpha 9 baseline remains unchanged.
 
-Defer graphical cabinet and driver positioning, clearances, joints and
-shared partitions, detailed baffle diffraction, position-dependent port
+Defer full basket clearances, joints and
+non-rectangular partitions, detailed baffle diffraction, position-dependent port
 behavior, [standing waves](enclosure.md#internal-modes), port leakage and
 [internal Helmholtz absorbers](enclosure.md#internal-helmholtz-absorber).
 Validate absorber sizing and coupled effectiveness separately. Retain

@@ -113,6 +113,101 @@ Q disables its loss, including an explicit null Ql. Omit defaults only.
 No computed response, peak or transfer is archived. Keep schema 7 and
 retain an original for older readers with strict key validation.
 
+## Schema 14
+
+Use the lowest sufficient schema. Version 14 supports half-mm internal
+centre coordinates and optional chamber fields. Sizes remain positive
+whole millimetres. Reject other fractions and invalid identities.
+
+- `port_ids` lists stable UUIDs in duct order when the usual slot sequence
+  no longer describes the physical openings. Copying a design remaps them.
+- `individual` retains one port record per opening when dimensions differ.
+  The first matches the ordinary port record. Keep the common count.
+- `hybrid` marks a vented room with installed passive radiators. Preserve
+  both component types and block unsupported acoustic calculations.
+- `plan` carries a previously entered volume definition during subdivision.
+  Its target never contributes physical air.
+- `empty_passive_plan` remembers a manually chosen passive plan with no
+  installed diaphragm. The dimensioned box stays closed until populated.
+
+Validate the original ledger before resolving older shared construction.
+If physical resolution changes a project, protect the source path and
+require Save As. Independent historical volumes without a shared shell
+retain their original records. No measurement or driver definition is
+rewritten by geometry resolution.
+
+## Schema 13
+
+Write only if a mount needs a quarter turn. Its optional Boolean
+`rotated` is true when the local width and height axes of the frame
+and opening exchange places. False is omitted. Earlier files default
+to the original orientation and retain their minimum schema. Reject the
+field before schema 13 and reject non-Boolean values. The shared driver
+definition, duct dimensions and tuning remain unchanged. Preserve the
+incompatible-overwrite prompt. The camera, tool and preview stay local.
+
+## Schema 12
+
+Write only when a variant has internal chambers. Keep the schema 11
+partition array (possibly empty) and three owners. The optional physical
+`internals` array contains up to 255 ordered records. Each specifies
+`source` (parent chamber UUID), `other` (existing acoustic UUID receiving
+geometry), `face`, positive integer mm `x`, `y`, `width`, `height`,
+`depth`, `thickness` and Boolean `full_width`, `full_height`, `full_depth`.
+Keep the free values even while linked. Never serialize preview bounds,
+material cells, alerts, schematic profiles or camera state.
+
+Replay partitions first. With none, the first source occupies the shell.
+Resolve parents in order, rejecting multiple placements, unknown owners,
+cycles, overlaps, insufficient space and disconnected air. Validate stored
+net volumes on restore. Duplication remaps both chamber references.
+Older projects have no implicit internals. Preserve the previous minimum
+schema and require confirmation before an incompatible overwrite.
+
+## Schema 11
+
+Use only for explicit partitions. Preserve earlier schemas for files without
+them. The physical object adds an ordered `partitions` list (maximum 255)
+and three `owners` chamber UUIDs in bracing, crossover, additional order.
+A cut has a unique `id`, a current leaf `source`, a distinct, unallocated
+`other` chamber, Boolean `horizontal` and positive integer `position` and
+`thickness` in mm. Each cut passes through the full depth of its parent.
+The first source occupies the initial interior. Replay in order, rejecting
+unknown references, invalid cuts and nonpositive spans. Duplicate designs
+remap all chamber, partition, component and allocation identities. Check
+derived volumes against the physical ledger on project restore. Never
+infer a partition from older acoustic volumes.
+
+## Schema 10
+
+Write this format for physical construction data or project driver frames.
+The optional driver `frame` stores `frame_width`, `frame_height`,
+`opening_width` and `opening_height` in positive whole millimetres or
+null. Neither pair may coexist with its corresponding circular diameter.
+These dimensions belong to the project driver, shared by its instances.
+
+Retain the schema 9 signal path and all older options. A variant may contain
+a `physical` object with three required keys.
+
+- `shell` holds the shared rectangular Cabinet in SI units or null for a
+  single cabinet or separate historical envelopes. Shared chambers must
+  have explicit net definitions, which may be incomplete while editing.
+- `independent` is an ordered list of sealed-back installations. Each
+  record has an `id` and an electrical project `driver` UUID. Its definition
+  remains shared. Check existence, type, removal and duplicate IDs.
+- `mounts` is a sparse list of `id`, `face`, `x` and `y`. Faces use the
+  existing lower-case panel names. Coordinates are signed integer
+  millimetres from the outer top left as viewed from that panel.
+  Negative positions remain editable. Each ID must resolve uniquely
+  to an owned instance or an equal duct slot. Derive a slot UUID with
+  UUIDv5, chamber namespace and UTF-8 name `port/N` with zero-based N.
+  Keep dormant mounts. Reducing a count drops trailing slots.
+
+Cloning a design remaps all local owners and retains driver references.
+It leaves existing crossover links on the original. Preserve original data during [physical resolution](#schema-14). Viewing proposals, selecting a face, panning and
+zooming add no records. Use the normal upgrade warning before overwriting
+an older file. Reject construction fields in older schema variants.
+
 ## Schema 9
 
 Use schema 9 only if a driver symbol in any version stores an optional

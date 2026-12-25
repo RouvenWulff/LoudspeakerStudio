@@ -1,5 +1,24 @@
 # LoudspeakerStudio project context
 
+## Cabinet ownership
+
+In Dimensions only connected physical air defines an active chamber.
+Keep surviving room and hardware UUIDs. Retire a merged room and require
+a new choice for ambiguous acoustic links. Never infer partitions
+on load. [Internal boxes](../development/architecture.md#internal-chambers)
+remove their whole envelope from the parent's connected air. Edit a
+single adjacent board or a free internal size to fit net volume while
+holding the shell fixed. Preserve unbound dimensions and reject separated
+residual air. Never use schematic magnet profiles for mechanical checks.
+
+Use a single selectable Cabinet root. It represents the primary volume
+until through partitions leave only construction at the root. Keep the
+inspector local to the selected object and stage all graphical placements.
+Sealed-back assignment is explicit per installation. A chamber owns its
+array and tuning. The variant owns positions and any shared shell. Keep
+project driver and extension identities stable. See the [construction
+contract](../development/architecture.md#interactive-construction).
+
 ## On-axis bass extension
 
 [Low Frequency Extension](../science/low-frequency-extension.md) consumes
