@@ -6,6 +6,12 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
+- First perform [8.6-A owner acceptance](acceptance-86a.md). Collect corrections.
+  Review the reported Light Mode mismatch on the original profile if possible.
+  Retain legacy project copies and compare actual driver and library edits.
+  Check selection latency with mixed systems. [8.6-B](roadmap.md#phase-86-b)
+  requires a separate instruction.
+
 - Keep 8.4.6 follow-up separate. Review cross-brace section accuracy,
   physical driver-to-brace collisions, bar width from panel thickness,
   50 mm thickness default, one, two or four windows with both two-window

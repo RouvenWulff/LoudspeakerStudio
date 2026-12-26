@@ -1509,23 +1509,18 @@ The CSV approval here covers purchasing data only.
 ## Enclosure workspace
 
 The [Enclosure requirements](enclosure.md) define the approved scope and
-[delivery sequence](roadmap.md#enclosure-after-publication). 8.5-R2 provides
-[Simulation, Cabinet Designer and Resonances](../user-guide/enclosure.md), independent
-variants, [classification-based assignment](enclosure.md#assignment-rules),
-[Quick Entry](../science/quick-entry.md), nominal wiring, preserved inactive
-settings and [volume definitions](enclosure.md#volume-definition).
-Use [Simulation](../user-guide/enclosure.md#compare-designs-in-simulation)
-for direct editing and independent chamber comparison. Keep
-[Resonances](../user-guide/enclosure.md#explore-resonances) for temporary
+[delivery sequence](roadmap.md#enclosure-after-publication). 8.6-A starts [Simulation](../user-guide/enclosure.md#explore-the-workspace)
+with an explicit choice of active driver. A successful choice creates
+one visible net-volume variant. Use one RMS input across the project.
+Keep wiring, filters and principle history specific to each variant.
+Duplicate shares the project driver. Create Cabinet captures separate
+data. Preserve [assignment rules](enclosure.md#assignment-rules), nominal
+wiring and legacy [volume definitions](enclosure.md#volume-definition).
+Keep [Resonances](../user-guide/enclosure.md#explore-resonances) for temporary
 placement and cavity and duct frequencies. Preserve the existing complex
 response. Exclude unvalidated position, absorber and material effects.
-Manage designs in one list. Offer Compact, Floorstanding and Low Profile
-as geometric proposals with checked whole-millimetre dimensions and a
-single undoable adoption step. New variants use one volume. Keep earlier data recoverable. Preview a
-Closed Box without recording edits. Materialize it on the first change.
-Variants share active project driver identities. Only the Drivers workspace
-duplicates a project driver. Keep electrical assignment order independent
-of enclosure quantity and variant management.
+Offer Compact, Floorstanding and Low Profile as checked geometric
+proposals in Cabinet Designer. Retain one-step undoable adoption.
 Keep **Drivers | Enclosure | Crossover** in one
 project. Enclosure is optional. Preserve measurement-only design without
 complete Thiele-Small data. Retain one Crossover workspace with optional

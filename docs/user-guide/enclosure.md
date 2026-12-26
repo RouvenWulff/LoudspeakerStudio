@@ -9,15 +9,33 @@ in Crossover. Keep the cabinet settings here.
 
 ## Explore the workspace
 
-**Simulation** opens first. Select a row in **Enclosure Designs**.
-Each saved design shows its driver, enclosure type, and net volume. Designs for the same project driver share its parameters.
-The list and **Driver Parameters** scroll independently. Drag their divider
-to resize them. Double-click it to restore the initial split.
+**Simulation** opens first. Use **+** in **Simulations** to choose an
+active **Project Driver**, browse and filter **Driver Library**, or
+**Create Driver**. Cancel leaves the project alone. Create Driver saves a
+personal library record and uses it immediately. Supply a model or maker
+and the [parameters for your calculation](#closed-box-simulation).
+Photos, cabinet dimensions and measurements can wait. A missing input can
+leave a curve unavailable. No trial driver is inserted.
 
-Edit the selected project driver below the list. **Advanced Parameters**
-and **Mechanical** are always expanded. Changes apply to the same driver
-in Drivers, Crossover and all referencing variants. Empty parameters stay
-empty. **Save to Library** explicitly creates a separate library entry.
+Select a row to edit **Parameters**. Open **Thiele-Small Parameters** to
+inspect the data. Use **Change…** to replace the driver for this simulation.
+Other simulations retain their driver. Manual settings stay in place
+where possible. Automatic alignments recalculate against the new data.
+
+**The pencil beside Thiele-Small Parameters saves to the library.**
+Review the library version if it differs from the project. Saving applies
+the edited fields to linked drivers in this open project. Every simulation
+using those drivers sees the change. Unrelated projects on disk keep
+their data. If there is no verified record you can save a new one and
+link this copy. A concurrent change can block saving. Reopen the editor
+to review it. Undo or closing without saving the project leaves a successful
+library save intact. For project-only edits use **Drivers**.
+
+Simulation uses net litres. Choose Closed Box, Bass Reflex or Passive
+Radiator. Each keeps its last volume and tuning. On first use check the
+suggested alignment. For a passive system assign a radiator before
+expecting a response. Editing an alignment-controlled value releases its
+automatic constraint. Select the alignment again to restore it.
 
 **Cabinet Designer** puts the drawing and volume balance beside the
 controls. Use the complete design selector above its configuration.
@@ -51,44 +69,28 @@ is complete. Physical validation against measured enclosures is pending.
 
 ### Compare designs in Simulation
 
-Tick a design or chamber to draw its curves. Tick a parent to change
-all its chambers. Click a name to edit just that system, even when it is
-hidden. Use the arrow keys to navigate, Space to toggle visibility and
-Enter to edit. Right-click a chamber for **Show only this system**.
-A stripe marks the edit selection. The coloured swatch identifies each
-system in a comparison. Use **Move design up** or **Move design down**
-on the context menu to reorder saved designs.
-Designs with one chamber use one row. Set up assignments and wiring in
-Simulation and physical positions in Cabinet Designer.
+Check a row to display a simulation. Click its name to edit it, even
+while hidden. Arrow keys move the selection. Space toggles visibility.
+Right-click for **Show only this system**, **Curve Color…**, **Reset
+Curve Color** and ordering. The number beside each name matches its
+curves. Hover over the row to read a long name.
 
-Check the RMS voltage, series resistance, capacitor, ESR and driver
-wiring before comparing curves. **Common RMS voltage** starts with the
-selected value and temporarily overrides the voltage for the comparison.
-Clear the checkbox to recover individual voltages. Equal voltage does
-not imply equal power. Only the sources within each system sum coherently.
-Use **Curves** for individual contributions when comparing multiple totals.
-Coincident limits may share a label listing their system numbers.
-
-1. Select a saved design. For a second editable version, use **Duplicate**
-   before changing it. The copy keeps the construction and shares the
-   project drivers. A crossover bass extension stays linked to its original
-   design and chamber.
-2. Click **Set Reference** to freeze the current result, including the
-   comparison drive. Change **Target Fb**, a length or a series element.
-   Compare the live total with the dash-dot reference. **Compare** lets
-   you hide, rename and remove references.
-3. Edits go straight into the project. Use **Undo** and **Redo**.
-   A geometric volume remains subject to the cabinet's adjustment and
-   chamber constraints. To work with litres alone choose **Net Volume**
-   where available. Use **Cabinet Designer** to change physical boundaries.
-
-The **Signal** checkbox changes the comparison drive only. Saving or
-duplicating keeps each design's own voltage. Visibility, frozen references
-and common drive end when you close the project. References are separate
-on the two comparison pages. A single live system uses the usual colours
-for physical quantities. In comparisons read both the system and quantity
-in the legend. The checked rows determine the curves, including when you
-edit a hidden system.
+- With one simulation visible, colours identify physical quantities.
+  With several, each simulation has its own colour. Response starts with
+  totals. Use **Curves** for contributions. Equal limits may share a label.
+  Only sources in the same acoustic system are added coherently.
+- **Signal → Input voltage (RMS)** changes all simulations, including hidden
+  rows. Resistance, capacitor, ESR, quantity and wiring stay individual.
+  Equal voltage does not imply equal power. Crossover has its own input.
+- Click **Set Reference** on the main toolbar before changing a setting.
+  Compare against the frozen result at its original voltage. Use **Compare**
+  to show, hide, rename or remove references. Simulation and Resonances
+  keep separate references until you close the project.
+- Save the project to keep comparison voltage, variant order, visibility
+  and colour. Use Undo and Redo for edits. Older projects initially use
+  the first eligible simulation's voltage. Original per-design values
+  remain in the file. Use **Save As** to keep an older compatible copy
+  before using [format 16](../development/project-format.md#schema-16).
 
 Use the six-panel grid for more quantities, including phase. Deliberately
 repeated choices are allowed. On first use, existing Simulation settings
@@ -153,7 +155,7 @@ show where a curve exceeds a supplied limit. Xmech takes priority over
 Xmax when both are exceeded. Missing travel ratings have no guide.
 For more room, maximize a diagram. Hover over the **Signal** heading for
 reference conditions, coil selection, derived values and impedance details.
-Check flagged T/S values in Driver Parameters using their field tips.
+Check flagged T/S values in Drivers using their field tips.
 
 ## Choose an enclosure
 
@@ -163,7 +165,7 @@ insufficient data or no clear choice. All three options remain available.
 The [method](../science/enclosure-alignment.md) checks electrical damping,
 sealed volume and the vented acoustic response independently of port size.
 
-A new design starts with Net Volume, 2.83 V RMS and no series capacitor.
+A new simulation starts with net volume, project voltage and no series capacitor.
 A sole Bass Reflex recommendation starts a vented design. Both, neither
 or Closed Box starts a sealed one. With incomplete data the first decision
 can wait for the remaining driver parameters. Choose a principle yourself
@@ -214,10 +216,9 @@ same enclosed air. The voltage applies to the complete array.
 
 Select **Signal → Input voltage (RMS)**. Type a positive value or
 click the field and use the wheel or arrow keys. Shift changes the step
-from 0.01 to 0.1 V. The initial setting is 2.83 V per design.
-Adjusting a preview saves that design in the project. Undo restores it.
+from 0.01 to 0.1 V. A new project starts at 2.83 V RMS.
 
-Use **Advanced Parameters** for optional Z1k and Z10k. Enter total
+Use the driver editor for optional Z1k and Z10k. Enter total
 free-air impedance magnitudes in Ω from a suitable data sheet or test.
 A usable pair selects a lossy coil estimate. Otherwise the solver uses
 Re and Le or, without Le, just Re. Hover over **Signal** for the chosen
@@ -260,26 +261,21 @@ Volume too. Check the resulting Qtc after adoption.
 
 ## Organize alternatives
 
-1. Select an unused driver to preview its initial enclosure. The initial construction
-   example has 800 × 235 × 340 mm outside dimensions, 19 mm panels and
-   an empty bottom recess field. The target determines the actual air volume. Selecting the preview,
-   saving or editing driver parameters leaves the design out of the project.
-   Your first enclosure edit records the design and change together.
-   One Undo returns to the preview.
-2. Use **+** above the list to create a design for an existing driver or
-   start a new project driver. With no active drivers, **+** starts a
-   driver directly. **Add from Library** opens the matching driver or a new copy.
-   Use **Enclosure type** to override the initial choice.
-3. Use the pencil to name the design. Clear the name for automatic labels.
-   Duplicate copies geometry, wiring, tuning and individual overrides
-   into a separate design. Remove deletes only the selected design.
-   Its project drivers and crossover assignments remain. Removing the
-   last design for a driver restores its preview.
-4. For a separately editable driver, use **Duplicate Driver** in Drivers.
+1. Use **+** and select a driver. The new simulation appears selected and
+   visible. The list pencil renames it. Clear the name for automatic labels.
+2. **Duplicate** creates a visible copy with its own number, colour and
+   tuning history. It shares the project driver. Edit its volume or tuning
+   without changing the original. Existing crossover links keep their target.
+3. **Create Cabinet** opens a separate construction copy, including its
+   own driver data and the current voltage. Check dimensions and displaced
+   volume in Cabinet Designer. Changes to the source do not update this copy.
+   Initial dimensions are a starting point and may miss the acoustic target.
+4. **Delete** removes the selected simulation. Its project driver remains.
+   Check any bass extension targeting that simulation before removing it.
 
 ## Assign drivers
 
-Manage active drivers through **Enclosure Designs**. Extra assignment
+Use **New Simulation** or **Change…** for active drivers. Extra assignment
 controls remain for empty designs, legacy volumes and incompatible
 assignments. **Passive Radiator Tuning** offers the following
 actions for mechanical diaphragms in a Passive Radiator enclosure.
@@ -334,6 +330,9 @@ the exact former values. Save a copy before repairing an original.
 Only electrically driven chassis are eligible for Crossover.
 
 ### Quick Entry
+
+This short form is for assignment controls where offered. To create an
+active driver in Simulation use **Create Driver** in the picker.
 
 Enter the available data using a point or comma. Press Tab for the next
 field. Expand **Advanced Parameters** for less common active driver inputs.

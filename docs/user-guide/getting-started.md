@@ -32,8 +32,8 @@ restarts. The sun/moon button saves the opposite of the visible theme.
 [Enclosure](enclosure.md) is optional. Skip it when working with
 measurements alone. Keep a separate copy before saving enclosure data
 for the first time if you still need to open a project with Alpha 6 or
-earlier. Start in Design or Simulation and use [Quick Entry](enclosure.md#quick-entry)
-to add a project driver directly.
+earlier. In **Simulation** use **+** to [choose a driver](enclosure.md#explore-the-workspace).
+Use **Save As** for new simulation data if you also use Alpha 9.
 
 Open **Drivers** and use **+** to add an empty project driver. Edit its
 name, manufacturer, model, classification, Thiele-Small parameters,

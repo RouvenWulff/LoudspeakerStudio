@@ -121,6 +121,38 @@ Comparison visibility, common drive, snapshots, uncommitted position
 trials and frequency curves stay outside the file. Layout migration
 reads local settings only. Existing LFE links keep their target IDs.
 
+## Schema 16
+
+Select 16 when any project version uses the new fields. Other files retain
+the lowest sufficient schema. The 8.5-R2 comparison rules above describe
+the previous session-only implementation.
+
+- An optional `simulation_voltage` (finite positive RMS volts) on enclosures
+  is the common Simulation drive, retained even with no remaining designs.
+  With no key, use the first eligible acoustic design in saved order or
+  2.83 V when none exists. Preserve all original `voltage_rms_v` values
+  including conflicting ones. These remain useful for historical and
+  construction data. Reordering simulations pins the effective drive.
+- A variant may carry `simulation` with a unique zero-based rank, Boolean
+  visibility, automatic colour or explicit RGB hex, and remembered inactive
+  net volumes by principle. The active volume belongs to the chamber.
+  Sealed settings, vent geometry and radiator masses already have separate
+  records. Keep driver, array and electrical inputs shared across principle
+  changes within that variant. A cabinet handoff uses `cabinet_copy` and
+  separate driver and component identities.
+- Existing homogeneous single net volumes with active drivers and no
+  physical ownership, hybrid or individual ports can appear in Simulation.
+  Do not convert a dimensioned, braced or subdivided cabinet on opening.
+  Keep component UUIDs and LFE links. Never match by row number.
+- Optional driver fields `library_id`, `library_generation` and
+  `library_revision` travel together. Embed definitions as before.
+  Persist no database paths. Absent or stale identities cannot authorize
+  overwriting a different record.
+
+Frozen comparison curves, temporary mount trials, caches and workspace
+layout stay outside the file. Use Save As for interoperability with older
+readers. Version 16 is a development format.
+
 ## Schema 15
 
 Write only for variants with explicit construction braces. Preserve the

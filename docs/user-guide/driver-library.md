@@ -67,9 +67,9 @@ Q, and measurement controls are hidden. Switching back restores the stored
 values and recordings. A project copy can have a different classification
 from the library entry. When opened from [Enclosure](enclosure.md#assign-drivers),
 the library offers only the chassis allowed in the selected section.
-The Enclosure Designs toolbar uses **Add to Project** for an active
-driver. Reusing an existing driver recalls its design or preview.
-**Save driver data to Library** saves the driver definition alone. Choose the enclosure type explicitly.
+In **Simulation**, select an active driver to start a new acoustic variant.
+The [T/S pencil](enclosure.md#explore-the-workspace) edits the actual
+library entry and updates linked copies in this open project.
 
 Search by part of a name, classification or nominal impedance. Combine
 manufacturer and classification filters. Sort by manufacturer, model,
@@ -168,7 +168,11 @@ phase where present and frequency samples. Measurements remain optional.
   **Add to Project**. This saves any valid current library draft. A new copy
   receives a unique project name and initial simulation settings. Undo and
   Redo apply to that addition. Use Drivers for another independent copy.
-- In **Enclosure**, a known library entry opens its existing project copy
+- In **Simulation** the picker can reuse one matching project driver at
+  the same library identity, generation and revision with compatible data.
+  Choose **Project Drivers** for a specific edited copy or ambiguous match.
+  Project measurements stay embedded. Opening a project never pulls changes.
+- In legacy chamber assignment a known library entry opens its existing project copy
   with current project values. A menu appears only for multiple matches.
   Matching uses the library entry ID and local records for the project,
   driver and definition IDs. Names and parameters never establish identity.
@@ -184,7 +188,8 @@ phase where present and frequency samples. Measurements remain optional.
   Importing it again adds an independent copy. Use the same toolbar menus
   for a complete library.
 
-Projects embed the data needed on other computers. Extended specifications
+Projects embed the data needed on other computers. Saving linked copies
+requires [format 16](../development/project-format.md#schema-16). Extended specifications
 or a photograph require [project schema 6](../development/project-format.md#schema-6).
 The published Alpha 4 cannot open this format. Before overwriting an older
 project, choose **Save As…** to keep it, **Upgrade and Save** to replace it

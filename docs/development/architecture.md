@@ -75,31 +75,30 @@ reset write or remove these preferences. This covers Crossover width, all
 three Drivers columns and the Measurements plot/inventory split. The
 expanded properties height remains a separate logical-pixel preference.
 
-Enclosure reuses the native `ProjectDrivers` list, `DriverProperties`
-scroll area, `ParameterForm` and one configuration across three pages.
-`DriverSelection` indexes existing instance UUID references. Its
-per-driver selection history and adjustable axes are local UI state.
-The Simulation list and parameter editor use the separate
-`workspace/enclosureDriverRows` split. The editor shares the native
-field definitions and commit behavior with Drivers. `EnclosureEdits`
-overlays a provisional Closed Box on the immutable project only for the
-enclosure views. The first change passes the whole updated design to
-`ProjectSession.edit_enclosure` once. The draft stays outside project
-storage, history and crossover selection until then.
+Simulation uses a driver-led picker, a parameter scroll area and the
+existing native plots. The initial weights are 20/25/55. A stored split
+wins. The drawing pane belongs to construction and resonance views.
+`ui.simulation_picker` reuses ProjectPicker and DriverLibrary. No
+provisional variant enters project storage or history on opening.
+[Study operations](../../src/loudspeakerstudio/application/studies.py)
+stage a complete project change. The session checks the original project
+and adopts it once. Standard tuning runs on adoption.
 
-Enclosure Designs maps each variant to one list row. The two other pages
-share a synchronized design dropdown. An unused driver has a preview row.
-Generated variant names remain compatible with existing projects.
 `models.proposals` shares the inverse volume budget and the forward port
 and balance logic. The native `CabinetProposals` comparison owns no project
 geometry. Adoption revalidates the preview before one history edit.
 Duplication
 renews variant, volume and instance identities while retaining project
-driver UUIDs. Drivers duplicates only a project driver. The session tracks library UUIDs for independent
-imports and duplicates. Local `librarySources` preferences associate them
-with project, driver and definition UUIDs across reopen. They provide no
-live library link and require no project schema change. Only eligible
-drivers with the same known source are candidates for reuse in Enclosure.
+driver UUIDs. Legacy cabinet copy suggestions can still use the local
+`librarySources` mapping. Simulation requires portable record and generation
+identity for library writes. The picker reads the saved record for editing,
+warns on divergent revisions and checks the generation and revision again
+inside the SQLite save. The edit preflights project constraints, then
+merges edited fields into the matching open project copies. Untouched
+measurements and specification fields survive. The database and project
+history are independent. Undo, discarding a project or a crash after a
+library write cannot roll back that external transaction. Opening a
+project never refreshes it from the database.
 
 The shared inspection overlay paints published cutoff samples and limit
 labels without adding plot rows. Changes to `enclosure/markers` update only
@@ -2255,13 +2254,16 @@ target separately before claiming support.
 [DesignBrowser](../../src/loudspeakerstudio/ui/analysis.py) shares the
 project column and driver delegate between Simulation and Resonances.
 Variant order, active chamber and visible UUIDs have different lifetimes.
-The saved variant order is an undoable edit. Selecting a row does not
-write a history entry. Checkboxes and frozen results stay local to each
-page and are cleared at project boundaries.
+Simulation order, visibility, colour and RMS voltage are project data.
+Selection alone creates no edit. The project's embedded definition is
+authoritative for calculation. A net-only study reuses Variant and Chamber
+with [schema 16](project-format.md#schema-16) state. Copying an acoustic
+study allocates a different rank and fresh identities. A cabinet handoff
+also clones driver definitions and captures drive. It remains editable
+in construction after deleting or changing the source. It is an initial
+copy, with no Update Target command or independent construction optimizer.
 
-Simulation uses the existing volume, signal, tuning and geometry editors
-directly. A common drive overrides only the voltage passed into preview
-and comparison. [Comparison](../../src/loudspeakerstudio/application/study.py)
+[Comparison](../../src/loudspeakerstudio/application/study.py)
 reuses the response path for additional visible chambers. Its result key
 includes effective volume, resolved port, electrical conditions, driver
 definitions and geometry validity. Selected results come from the live

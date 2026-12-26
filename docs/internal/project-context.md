@@ -4,8 +4,8 @@
 
 [Simulation and Resonances](../development/architecture.md#enclosure-studies-and-cavity-analysis)
 share design selection controls and the existing response calculation.
-Simulation owns direct edits. The drive override, visibility and
-references stay local. Keep driver links when duplicating, with fresh
+The project owns the common RMS input, variant visibility and colour.
+Frozen comparisons stay local. Keep driver links when duplicating, with fresh
 placement IDs and unchanged crossover targets. Only explicit adoption
 writes a temporary mount trial. A geometric volume retains its constraints.
 Require real dimensions for cavity frequencies and explicit consent to
@@ -110,11 +110,11 @@ and directional behavior, and export diagrams and bills of materials.
 In Crossover, [Smart-Guides](../user-guide/schematic-editor.md#smart-guides)
 assist alignment. The user chooses each wire destination. The editor
 connects intermediate contacts and shows feedback at the lower left.
-Enclosure Designs is the sole design management list. Geometric proposals
-use the ordinary balance and tuning checks. Rounded construction sizes
-require deliberate adoption. Enclosure variants reference existing project drivers by UUID. Duplicate
-in Enclosure creates another variant. Duplicate in Drivers creates an
-independent driver. Unedited previews stay outside the project.
+Simulation manages net-volume variants. Create Cabinet copies the
+acoustic inputs with independent driver IDs. Geometric proposals use
+ordinary balance and tuning checks. Rounded sizes require deliberate
+adoption. Acoustic duplicates reference the same project driver by UUID.
+Use Drivers for an independent driver. See [record ownership](../development/project-format.md#schema-16).
 [Starting choices and series filters](../science/enclosure-alignment.md)
 are independent of measured crossover data.
 [Closed Box](../science/closed-box.md) and [Bass Reflex](../science/bass-reflex.md)

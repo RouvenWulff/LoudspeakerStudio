@@ -17,6 +17,36 @@ measurement resolution and report invalid inputs and limits openly.
 Support experienced users without making occasional users learn a
 circuit simulator first.
 
+## Phase 8.6-A
+
+Driver-based net-volume simulation and independent comparisons precede
+construction. [Manual review](acceptance-86a.md) and any corrections come
+first. Keep Alpha 9 unchanged.
+
+## Phase 8.6-B
+
+**Cabinet Designer & Acoustic Optimization** is planned only. Wait for a
+separate request.
+
+- Transfer a chosen simulation into an automatically dimensioned starting
+  cabinet with 19 mm stock. Default to free construction. Offer independent
+  volume and tuning-frequency locks and a persistent target/actual volume
+  balance. Preserve a frozen acoustic target, Show Target, Update Target
+  and direct acoustic comparison. Allow extra physical drivers without
+  forcing an acoustic study.
+- Integrate Resonances into Cabinet Designer. Use shared geometry without
+  intermediate Apply/Discard states. Investigate position-dependent port
+  output, enclosure and duct resonances, damping and internal Helmholtz
+  absorbers including their coupled air volume. Require evidence for each
+  physical effect before exposing predictions.
+- Finish cross-brace section views, driver/brace collisions, bar width
+  from stock thickness and default thickness of 50 mm. Support window
+  braces with one, two or four windows, horizontal and vertical division,
+  an isolated dimensioned brace view and a T-brace.
+- Empty cabinet entry comes later. Multiple constructions per source are
+  optional. Retain geometric baffle diffraction and bass extension method E.
+  Exclude freely rotating 3D views and mechanical structural simulation.
+
 ## Available today
 
 **Drivers** organizes project drivers and their acoustic and impedance
@@ -146,7 +176,7 @@ with Phase 8.4.2 subdivisions and [8.4.3 internal chambers](../user-guide/enclos
 [8.4.4 graphical placement](../user-guide/enclosure.md#position-components) plus
 [8.4.5 physical room ownership](../user-guide/enclosure.md#build-a-shared-cabinet).
 These stages are accepted. Review [8.4.6 construction braces](../user-guide/enclosure.md#add-braces)
-and [8.5-R2 Simulation](../user-guide/enclosure.md#compare-designs-in-simulation)
+and [8.6-A Simulation](../user-guide/enclosure.md#compare-designs-in-simulation)
 plus [Resonances](../user-guide/enclosure.md#explore-resonances).
 Review the rigid cavity and isolated longitudinal duct references.
 Keep geometric baffle diffraction and Low Frequency Extension method E
@@ -166,7 +196,7 @@ construction drawings, cutting lists and later principles including TML and TQWT
 The following numbering and scheduling need maintainer approval. Neither
 changes the Alpha scope or the start conditions for 8.1.
 
-- **8.6** could cover additional [principles](enclosure.md#drivers-and-model-scope),
+- A later phase could cover additional [principles](enclosure.md#drivers-and-model-scope),
   including fourth- and sixth-order bandpass systems, open baffle, transmission lines and TQWT.
 - **8.7** could cover [construction plans](enclosure.md#construction-plans)
   and manufacturing documentation. The functionality is approved. Its

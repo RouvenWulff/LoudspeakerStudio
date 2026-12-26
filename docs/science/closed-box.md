@@ -10,6 +10,24 @@ individual instrument uncertainty, trailing zeros or per-field provenance.
 Inputs can be typed, copied or previously adopted in Quick Entry. Do not
 infer a measurement from a model name. Resolution never writes back.
 
+## Comparing enclosure simulations
+
+The common project voltage acts before each variant's series network.
+Equal applied RMS voltage can yield different currents and input powers.
+Solve each array and its coupled air load separately. Preserve the complex
+sum of sources within one system. An overlay compares independent systems.
+A reference retains its original excitation. Crossover and LFE retain
+their own signal and normalization rules.
+
+The 8.6-A regression compared 13 identical legacy inputs at 2.83 V across
+sealed, vented and twin-radiator designs, multiple driver data sets and
+wiring configurations. Frequency, complex pressure, impedance and SPL
+matched element for element across 52 arrays (53,812 values).
+Extending the same comparison to all numerical spectrum fields, including
+peak excursion, group delay and complex contributions where present, gave
+197,891 equal values in 356 arrays and scalar entries. This checks
+implementation continuity. It supplies no additional experimental evidence.
+
 ## Coordinates and precision
 
 Use SI, exp(+jωt), s = j2πf, ρ = 1.204 kg/m³, c = 343.2 m/s and

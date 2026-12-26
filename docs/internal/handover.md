@@ -1,5 +1,112 @@
 # Start a development session
 
+## Phase 8.6-A · manual product review next
+
+Use `feature/86a-driver-based-simulation`. Verify HEAD against GitHub
+and the handoff receipt. The previous checkpoint is `8ca36d0` (8.4.6
+bracing, 8.5 cavity analysis and R1/R2 native refinements). Alpha 9
+(`0.1.0a9`) remains the last release. No merge or publication.
+
+8.6-A is technically implemented. The product owner has **not** accepted
+it manually. First run the [review checklist](acceptance-86a.md) and
+collect corrections. Retain the open brace, placement and measurement
+checks from the earlier phases. **Do not start [8.6-B](roadmap.md#phase-86-b)
+without a separate assignment.** Older entries below are history. They
+are not current branch or startup instructions.
+
+## Mac setup
+
+Use Git, native Python 3.13 with venv and pip, and optionally VS Code
+with Python and Python Debugger. Work in a new directory. On an existing
+clone first check `git status --short --branch`. Preserve its local edits
+and use a sibling clone or the worktree instructions below. Do not copy
+another machine's environment or pull main into this branch.
+
+From a parent directory for a new clone run
+
+```sh
+git clone --single-branch --branch feature/86a-driver-based-simulation https://github.com/RouvenWulff/LoudspeakerStudio.git LoudspeakerStudio-86a
+cd LoudspeakerStudio-86a
+```
+
+Alternatively, from the existing repository root with the correct origin,
+an unused local branch name and a free sibling directory, run
+
+```sh
+git status --short --branch
+git remote get-url origin
+branch=feature/86a-driver-based-simulation
+git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch" &&
+git worktree add --track -b "$branch" ../LoudspeakerStudio-86a "origin/$branch" &&
+cd ../LoudspeakerStudio-86a
+```
+
+If that branch is already local, use a fresh sibling clone instead of
+overwriting it. A single-branch clone may have a narrow fetch refspec.
+Use the fresh clone route for that case too. Stop on any error or mismatch.
+
+From the new root verify the branch, then set up and launch
+
+```sh
+git status --short --branch
+git rev-parse HEAD
+git ls-remote --heads origin refs/heads/feature/86a-driver-based-simulation
+python3.13 -c 'import platform,sys; print(platform.machine(), sys.version)'
+/bin/sh tools/setup_macos.sh
+open -a "Visual Studio Code" LoudspeakerStudio.code-workspace
+.venv/bin/python tools/simulation_examples.py --open 27
+```
+
+Check for native arm64 or x86_64 as appropriate. Setup creates the local
+environment, installs the dev group and editable checkout and verifies
+imports. It may be repeated. The checked-in workspace provides
+**LoudspeakerStudio – macOS Setup**, **LoudspeakerStudio – macOS Development**
+and **LoudspeakerStudio – Example 27**. The launch configuration pins this
+checkout's interpreter and source. Use `.venv/bin/python -m loudspeakerstudio`
+for normal startup. Avoid a task in an old editor window.
+
+[The generator](../../tools/simulation_examples.py) writes standalone
+synthetic projects under ignored `build/examples` and preserves existing
+files. Use `--output` with a fresh folder for new copies. 26 is a single
+recommended alignment, 27 compares five alignments, 28 compares woofers,
+29 compares quantities and series/parallel wiring. These numbers belong
+to this generator. Older private R2 examples with overlapping numbers
+are different files and are unnecessary for this setup.
+
+## Engineering handoff
+
+- Read [current checks](development-status.md), [product decisions](product-decisions.md),
+  [ownership](project-context.md), [native UI](ui-design-guidelines.md),
+  [architecture](../development/architecture.md#enclosure-studies-and-cavity-analysis),
+  [schema 16](../development/project-format.md#schema-16) and the
+  [operating guide](../user-guide/enclosure.md). Use isolated settings and
+  temporary SQLite databases. Preserve older files with Save As.
+- Project UUID references own calculations. Simulation shares one drive
+  and project driver records, keeping variant-specific tuning memories.
+  Only explicit library edits write through. Project Undo never reverses
+  SQLite. The construction handoff is an independent editable copy.
+  Permanent target comparison and automatic construction belong to 8.6-B.
+- Keep the validated [baseline](../science/closed-box.md#comparing-enclosure-simulations),
+  [alignment](../science/enclosure-alignment.md) and
+  [cavity limits](../science/internal-modes.md#position-and-port-output).
+  The normalized modal overview predicts frequencies. The lumped response
+  has no position dependence. Validate port radiation, damping, coupled
+  absorber volumes, irregular cavities and physical PR/LFE behaviour
+  separately. See [remaining work](backlog.md#current-verification-and-triage).
+- Use the commands below from the new root. Start with the focused tests.
+  Run the full suite separately when warranted by AGENTS.md.
+
+```sh
+QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q tests/test_driver_studies.py tests/test_analysis.py
+.venv/bin/python -m ruff check .
+.venv/bin/python -m ruff format --check .
+.venv/bin/python -m mypy --strict src tests tools
+.venv/bin/python -m pip check
+QT_QPA_PLATFORM=offscreen .venv/bin/python -m pytest -q
+```
+
+## Historical notes
+
 ## Enclosure 8.5-R2 · pending manual acceptance
 
 Continue on `feature/interactive-cabinet-841` at `4a86be4` with the

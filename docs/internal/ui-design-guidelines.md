@@ -215,11 +215,11 @@ displays **No component selected**.
 
 Place [Enclosure](enclosure.md#one-project-and-four-conceptual-views)
 between Drivers and Crossover. Use **Simulation | Cabinet Designer |
-Resonances** in secondary navigation. Use the same checkable Enclosure
-Designs tree, project typography, product imagery, reference actions and
-selection stripe on both comparison pages. Keep editing independent of
-visibility and flag a hidden edit selection. Avoid a technical summary
-when the fields and row already give the same facts.
+Resonances** in secondary navigation. Use the common checkable tree, project typography,
+product imagery and selection stripe. Show only acoustic simulations on
+the first page. Keep physical hierarchy in Resonances. Editing and curve
+visibility are independent. Place Set Reference and Compare immediately
+before Layout in the main toolbar as in Crossover.
 
 Give Resonances a 23/37/40 split between selection and controls, cabinet
 projections and the two charts. Use axial families by default and optional
@@ -234,11 +234,11 @@ limit and warning colours. For comparisons use stable system numbers,
 physical roles and reference patterns in chart and legend. Recheck
 theme inheritance after recreating a panel or changing principle.
 
-Simulation starts at 23/24/53. Split the left column 42/58 between the
-native design list and Driver Parameters. Scroll each independently.
-Remember the divider and reset it on double-click. Keep Advanced Parameters
-and Mechanical open. Reserve the middle column for enclosure configuration
-and the right half for configurable diagrams. Prefer aligned labels and numeric fields, with accessible
+Start **Simulations | Parameters | Graphs** at 20/25/55 with aligned
+headings. Preserve saved widths. Only the middle pane scrolls through
+driver, collapsed read-only T/S, array, enclosure, tuning, losses and
+signal. Display small volumes as readable decimals. Match the row number
+to the legend. Prefer aligned labels and numeric fields, with accessible
 minus and plus controls around editable quantities. Show the resulting
 nominal impedance separately. Place radiator assignment within its tuning
 section. Display gross and net litres to one decimal, displacements,

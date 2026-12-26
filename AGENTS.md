@@ -286,6 +286,12 @@ verification records. Permanent cleanup requires separate explicit approval.
 
 ### Multi-computer sessions and handover
 
+- On `feature/86a-driver-based-simulation`, read the
+  [acceptance checklist](docs/internal/acceptance-86a.md) with the handover.
+  Use the checked-out workspace and a local Python 3.13 environment.
+  Keep private examples and personal libraries out of tests. Start with
+  generated example 27. Await explicit direction before phase 8.6-B.
+
 - Start each session by reading the [session handover](docs/internal/handover.md)
   and [current status](docs/internal/development-status.md)
   and checking `git status --short --branch` before editing files.

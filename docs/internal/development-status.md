@@ -1,5 +1,44 @@
 # Current development status
 
+## Driver-based simulation · 8.6-A
+
+On `feature/86a-driver-based-simulation`, start with the
+[Mac handoff](handover.md#mac-setup) and [owner checklist](acceptance-86a.md).
+Technical implementation is ready for manual review. Preserve Alpha 9.
+No owner acceptance, cross-platform certification or release is implied.
+
+- Native Intel macOS with Python 3.13, Qt Cocoa at 2× and separate
+  offscreen tests. Used isolated settings and libraries. Checked generated
+  examples 26–29, top-level resources, five live curves in 27, voltage,
+  volume editing and save/reopen from a fresh staged checkout.
+- Compared Drivers, Crossover and Simulation. Tested light and dark at
+  1280×800, 1440×900, 1512×982, 1728×1117 and 1920×1080 with 62 logical
+  pixels reserved for chrome. Corrected compact legend placement and
+  heading alignment. The earlier recreation defect is covered by R2's
+  theme inheritance test. Fresh and restored preferences, plot backgrounds,
+  page switches and maximization reproduced no mismatch in the checkpoint
+  or current code. Request original profile details if it recurs.
+- [Scientific comparison](../science/closed-box.md#comparing-enclosure-simulations)
+  is unchanged. 28 older projects with 36 variants survived temporary
+  save/reopen checks, including multi-chamber and braced designs. Source
+  hashes remained unchanged.
+- Cocoa 2× at 1440×840, eight alternating edits per case including event
+  processing. Median voltage updates took 39/85/124 ms for one/three/six
+  visible simulations. Principle changes took 175/241/299 ms. Selection
+  took 17 ms for three similar designs and 287 ms in the mixed six-design
+  case. Review mixed-principle responsiveness on the target machine.
+- The first complete run found four failures (toolbar action order and
+  three legacy assignment paths). Restored the Crossover action sequence,
+  exposed independent chamber assignments in Cabinet Designer and tested
+  them there. Focused runs passed 29 and 86 cases. Native modal checks
+  exercised Create Driver, search, reuse, T/S editing and cabinet transfer
+  against an isolated database. The final complete run passed all 3,973
+  tests in 24 min 34 s from an independently installed staged tree.
+  The final 38 cases at 2×, Ruff including format, strict mypy and
+  dependency checks passed. Apple Silicon, Windows and
+  Linux remain unverified for this branch. Normal feature pushes have no
+  automatic main-branch CI coverage.
+
 ## Unified Simulation and Resonances · 8.5-R2
 
 [Simulation](../user-guide/enclosure.md#compare-designs-in-simulation)

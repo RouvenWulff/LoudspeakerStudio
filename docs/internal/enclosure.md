@@ -39,17 +39,19 @@ workspaces in the order above. The native secondary navigation now uses
 Simulation, Cabinet Designer and Resonances. The V3 absorber
 workflow remains research only.
 
-Keep the V6.4 Simulation split with Enclosure Designs above Driver Parameters.
-Expose one row per stored variant and a transient Closed Box preview for
-each unused active driver. Only the first enclosure change creates project
-data. Keep design commands on the list toolbar. Cabinet Designer selects a complete
-design. Simulation and Resonances reuse the same chamber tree. Retain all legacy volumes,
-unassigned designs and repair actions. Keep passive assignments in tuning.
+Start Simulation with a project, library or newly saved active driver.
+Keep all simulations in one list, net-only editing in the middle and
+graphs on the right. The read-only T/S group links to a deliberate
+library edit. A successful library edit updates associated open project
+copies. Driver changes and duplicates preserve independent manual tunings.
+Use Cabinet Designer for construction and Resonances for physical
+chambers. Keep legacy volumes, unassigned designs and repair actions.
+Keep passive assignments in tuning.
 Follow the [native layout](ui-design-guidelines.md#enclosure-workspace).
 
 ### Variants and chambers
 
-New variants own one Closed Box volume. Preserve chamber identities
+A new simulation owns one volume with the recommended starting principle. Preserve chamber identities
 internally. A second explicit chamber enables shared construction, a
 hierarchical component tree and a simulation selector. Preserve earlier
 independent chamber geometries without merging. Initializing an empty

@@ -1,5 +1,11 @@
 # Product decisions
 
+- **8.6-A.** Driver selection starts a saved acoustic study. Keep geometry
+  in Cabinet Designer. Share project voltage and driver data. Duplicate
+  an alignment without linking variant parameters. The T/S pencil writes
+  to a verified library record with explicit scope. References are frozen.
+  Keep Resonances separate until [8.6-B](roadmap.md#phase-86-b).
+  Await [owner acceptance](acceptance-86a.md) before further work.
 - **8.5-R2.** Merge comparison and live enclosure editing in Simulation.
   Retire detached acoustic parameter studies. Use Undo, Duplicate and
   Set Reference. Preserve direct net volume and physical constraints.
