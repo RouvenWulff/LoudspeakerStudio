@@ -16,6 +16,7 @@ from PySide6.QtCore import (
 from PySide6.QtGui import QColor, QIcon, QKeyEvent, QPainter, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QColorDialog,
     QFrame,
     QHBoxLayout,
     QInputDialog,
@@ -35,14 +36,14 @@ from loudspeakerstudio.models.project import Project
 from loudspeakerstudio.models.volume import effective_volume
 from loudspeakerstudio.simulation.resonances import Band
 
-from .appearance import DARK, Theme, secondary_font, symbol
+from .appearance import DARK, ICON_SIZE, Theme, secondary_font, symbol
 from .curve_styles import driver
 from .diagram_selector import DropdownButton
 from .driver_images import picture
 from .drivers import DriverDelegate, ProjectColumn
 from .enclosure_form import litres
 from .enclosure_layout import Trace
-from .enclosure_selection import PRINCIPLES, DesignRow
+from .enclosure_selection import PRINCIPLES, DesignRow, custom_name
 
 
 def detail() -> QLabel:
@@ -56,6 +57,9 @@ def detail() -> QLabel:
 def tool(title: str, dropdown: bool = False) -> QToolButton:
     b = DropdownButton() if dropdown else QToolButton()
     b.setText(title)
+    b.setAccessibleName(title)
+    b.setToolTip(title)
+    b.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
     b.setAutoRaise(True)
     b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
     b.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
@@ -81,7 +85,22 @@ class DesignTree(QTreeWidget):
 
     theme = DARK
 
+    command_requested = Signal(str)
+
     def keyPressEvent(self, event: QKeyEvent) -> None:
+        mod = event.modifiers()
+        key = event.key()
+        if mod == Qt.KeyboardModifier.NoModifier and key in (
+            Qt.Key.Key_F2,
+            Qt.Key.Key_Delete,
+        ):
+            self.command_requested.emit("rename" if key == Qt.Key.Key_F2 else "delete")
+            event.accept()
+            return
+        if mod == Qt.KeyboardModifier.ControlModifier and key == Qt.Key.Key_D:
+            self.command_requested.emit("duplicate")
+            event.accept()
+            return
         # QTreeWidget's Return activation depends on the platform style.
         row = self.currentItem()
         if row and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
@@ -112,6 +131,7 @@ class DesignBrowser(ProjectColumn):
     """Chamber tree, independent visibility and frozen snapshots for both pages."""
 
     chosen = Signal(object)
+    color_changed = Signal(object, str)
     reorder = Signal(object, int)
     visibility = Signal()
     requested = Signal()
@@ -140,7 +160,9 @@ class DesignBrowser(ProjectColumn):
         self.tree = DesignTree()
         self.delegate = DriverDelegate(self.tree)
         self.tree.setItemDelegate(self.delegate)
-        self.tree.setAccessibleName("Enclosure Designs")
+        self.tree.setAccessibleName("Enclosure Designs" if physical else "Simulations")
+        if not physical:
+            self.tree.command_requested.connect(self.shortcut)
         self.tree.setHeaderHidden(True)
         self.order: list[UUID] = []
         self.tree.setIconSize(QSize(26, 26))
@@ -160,7 +182,8 @@ class DesignBrowser(ProjectColumn):
         layout.addWidget(self.tree, 1)
         self.tools = QWidget()
         tools = QHBoxLayout(self.tools)
-        tools.setContentsMargins(5, 0, 5, 0)
+        tools.setContentsMargins(0, 0, 0, 0)
+        tools.setSpacing(1)
         self.freeze = tool("Set Reference")
         self.freeze.clicked.connect(self.requested.emit)
         tools.addWidget(self.freeze)
@@ -170,7 +193,8 @@ class DesignBrowser(ProjectColumn):
         self.compare.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.menu.aboutToShow.connect(self.manage)
         tools.addWidget(self.compare)
-        layout.insertWidget(layout.count() - 1, self.tools)
+        self.tools.setParent(self)
+        self.tools.hide()
         self.hint = detail()
         self.hint.setContentsMargins(8, 3, 8, 4)
         layout.addWidget(self.hint)
@@ -211,6 +235,24 @@ class DesignBrowser(ProjectColumn):
         )
         self.paint_rows()
 
+    def ink(self, uid: UUID) -> QColor:
+        state = (
+            self.systems[uid][0].simulation
+            if uid in self.systems and not self.physical
+            else None
+        )
+        return (
+            QColor(state.color)
+            if state and state.color
+            else driver(self.ranks[uid], self.theme)
+        )
+
+    def choose_color(self, uid: UUID) -> None:
+        v = self.systems[uid][0]
+        color = QColorDialog.getColor(self.ink(uid), self, "Curve Color")
+        if color.isValid():
+            self.color_changed.emit(v.id, color.name())
+
     def paint_rows(self) -> None:
         with QSignalBlocker(self.tree):
             for uid, row in self.rows.items():
@@ -219,7 +261,7 @@ class DesignBrowser(ProjectColumn):
                 row.setBackground(
                     0, QColor(self.theme.hover if active else self.theme.canvas)
                 )
-                ink = driver(self.ranks[uid], self.theme)
+                ink = self.ink(uid)
                 if uid in self.images:
                     pix = self.images[uid][1].copy()
                     with QPainter(pix) as painter:
@@ -231,7 +273,7 @@ class DesignBrowser(ProjectColumn):
 
     def bind(self, p: Project, entries: list[DesignRow], selected: UUID | None) -> None:
         variants = {v.id: v for v in p.enclosures.variants}
-        self.order = list(variants)
+        self.order = [item.variant for item in entries if item.variant]
         ratio = self.tree.devicePixelRatioF()
         images: dict[UUID, tuple[object, QPixmap]] = {}
         leaves: list[tuple[UUID, Variant | None, str, str]] = []
@@ -240,6 +282,11 @@ class DesignBrowser(ProjectColumn):
         }
         self.systems = {}
         self.labels = {}
+        self.ranks = (
+            {k: n for k, n in self.ranks.items() if k in self.rows}
+            if self.physical
+            else {}
+        )
         for entry in entries:
             v = variants.get(entry.variant) if entry.variant else None
             if self.physical and not v:
@@ -264,6 +311,39 @@ class DesignBrowser(ProjectColumn):
                     lines.append(entry.model)
                 volume = litres(effective_volume(c, p).net_m3)
                 lines.append(f"{PRINCIPLES[c.principle]} · {volume}")
+                if not self.physical and v.acoustic:
+                    state = p.enclosures.state(v)
+                    self.ranks[c.id] = state.rank
+                    if state.visible:
+                        self.visible.add(c.id)
+                    else:
+                        self.visible.discard(c.id)
+                    item_driver = p.get_driver(c.drivers[0].driver_id)
+                    model = (
+                        " ".join(
+                            filter(
+                                None,
+                                (
+                                    item_driver.definition.manufacturer,
+                                    item_driver.definition.model,
+                                ),
+                            )
+                        )
+                        or item_driver.name
+                    )
+                    label = custom_name(v.name) or model
+                    lines = [f"{state.rank + 1} · {label}"]
+                    if label != model:
+                        lines.append(f"{len(c.drivers)} × {model}")
+                    else:
+                        lines[0] = f"{state.rank + 1} · {len(c.drivers)} × {model}"
+                    summary = entry.summary.replace("Passive Radiator", "PR")
+                    if c.targeting and c.sealed.qtc:
+                        summary = (
+                            summary.replace("Closed Box", "CB")
+                            + f" · Qtc {c.sealed.qtc:.3f}"
+                        )
+                    lines.append(summary)
                 self.labels[c.id] = label + (f" / {c.name}" if parent else "")
                 leaves.append(
                     (
@@ -299,6 +379,7 @@ class DesignBrowser(ProjectColumn):
         rebuild = self.key != structure
         previous = set(self.rows)
         self.key = structure
+        changed_selection = selected != self.selected
         self.selected = selected
         folded = {
             item.data(0, 256)
@@ -326,7 +407,7 @@ class DesignBrowser(ProjectColumn):
                         parent_item if parent and parent_item else self.tree
                     )
                     row.setData(0, 256, uid)
-                    if uid == selected and uid not in previous:
+                    if self.physical and uid == selected and uid not in previous:
                         self.visible.add(uid)
                     if uid in self.systems:
                         row.setCheckState(
@@ -336,15 +417,27 @@ class DesignBrowser(ProjectColumn):
                             else Qt.CheckState.Unchecked,
                         )
                 row = self.rows[uid]
+                if not self.physical and uid in self.systems:
+                    row.setCheckState(
+                        0,
+                        Qt.CheckState.Checked
+                        if uid in self.visible
+                        else Qt.CheckState.Unchecked,
+                    )
                 if parent:
                     node = row.parent()
                     assert node
                     node.setText(0, label)
                     node.setToolTip(0, label)
                 row.setText(0, text)
-                row.setToolTip(0, text)
+                row.setToolTip(
+                    0,
+                    text.replace("PR · ", "Passive Radiator · ").replace(
+                        "CB · ", "Closed Box · "
+                    ),
+                )
             self.visible.intersection_update(self.rows)
-            if selected and selected in self.rows:
+            if selected and selected in self.rows and (rebuild or changed_selection):
                 self.tree.setCurrentItem(self.rows[selected])
         self.paint_rows()
         self.tree.setVisible(bool(leaves))
@@ -356,6 +449,11 @@ class DesignBrowser(ProjectColumn):
             else "Use + to add a design."
         )
         self.hint.setVisible(not leaves)
+
+    def shortcut(self, key: str) -> None:
+        item = self.tree.currentItem()
+        if item and item.data(0, 256) in self.rows:
+            self.command(item, self.buttons[key])
 
     def context_menu(self, point: QPoint) -> None:
         item = self.tree.itemAt(point)
@@ -374,6 +472,12 @@ class DesignBrowser(ProjectColumn):
                 ),
             )
             menu.addAction("Show only this system", partial(self.solo, item))
+            if not self.physical:
+                menu.addAction("Curve Color…", partial(self.choose_color, uid))
+                menu.addAction(
+                    "Reset Curve Color",
+                    partial(self.color_changed.emit, self.systems[uid][0].id, ""),
+                )
         if not self.physical and uid in self.rows:
             menu.addSeparator()
             for key, button in self.buttons.items():
@@ -437,7 +541,7 @@ class DesignBrowser(ProjectColumn):
             self.references[self.serial] = (
                 replace(
                     self.current,
-                    name=f"R{self.serial} · {self.current.name}",
+                    name=f"R{self.serial}",
                     frozen=True,
                 ),
                 self.condition,
@@ -459,19 +563,35 @@ class DesignBrowser(ProjectColumn):
             selected = uid == self.selected
             if not selected and uid not in self.visible:
                 continue
+            project_drive = p.enclosures.drive if v.acoustic else v.voltage_rms_v
             live = (
                 result
                 if selected
-                else self.cache.solve(p, v, c, voltage if common else v.voltage_rms_v)
+                else self.cache.solve(p, v, c, voltage if common else project_drive)
             )
+            if (
+                not self.physical
+                and live.prediction
+                and live.prediction.qtc is not None
+                and not c.targeting
+            ):
+                row = self.rows[uid]
+                with QSignalBlocker(self.tree):
+                    title = (
+                        row.text(0)
+                        .split(" · Qtc ")[0]
+                        .replace("Closed Box · ", "CB · ")
+                    )
+                    row.setText(0, title + f" · Qtc {live.prediction.qtc:.3f}")
             rank = self.ranks[uid]
             trace = Trace(
-                f"{rank + 1} · {self.labels[uid]}",
+                str(rank + 1),
                 rank,
                 live,
                 bands=self.bands.get(uid, ()),
+                ink=v.simulation.color if v.simulation and not self.physical else "",
             )
-            drive = voltage if common or selected else v.voltage_rms_v
+            drive = voltage if common or selected else project_drive
             condition = conditions(replace(v, voltage_rms_v=drive) if drive else v, c)
             if selected:
                 self.current = trace

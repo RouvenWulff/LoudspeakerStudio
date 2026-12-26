@@ -621,6 +621,49 @@ def physical_ids(
 
 
 @dataclass(frozen=True, slots=True)
+class SimulationState:
+    """Only independent acoustic variants remember one net volume per principle.
+
+    Sealed alignment, duct and radiator tuning already have separate owners
+    in Chamber. Never snapshot shared driver assignments or wiring here.
+    """
+
+    rank: int
+    visible: bool = True
+    color: str = ""
+    volumes: tuple[tuple[Principle, VolumeDefinition], ...] = ()
+
+    def __post_init__(self) -> None:
+        if (
+            type(self.rank) is not int
+            or not 0 <= self.rank <= 8192
+            or type(self.visible) is not bool
+        ):
+            raise ValueError("Invalid simulation appearance.")
+        if (
+            not isinstance(self.color, str)
+            or self.color
+            and (
+                len(self.color) != 7
+                or not self.color.startswith("#")
+                or any(char not in "0123456789abcdefABCDEF" for char in self.color[1:])
+            )
+        ):
+            raise ValueError("Invalid simulation colour.")
+        if (
+            not isinstance(self.volumes, tuple)
+            or len(dict(self.volumes)) != len(self.volumes)
+            or any(
+                not isinstance(key, Principle)
+                or not isinstance(volume, VolumeDefinition)
+                or volume.mode != VolumeMode.NET
+                for key, volume in self.volumes
+            )
+        ):
+            raise ValueError("Invalid tuning history.")
+
+
+@dataclass(frozen=True, slots=True)
 class Variant:
     name: str
     chambers: tuple[Chamber, ...]
@@ -638,6 +681,25 @@ class Variant:
     internals: tuple[Internal, ...] = ()
     braces: tuple[Brace, ...] = ()
     include_manual: bool = False
+    simulation: SimulationState | None = None
+    cabinet_copy: bool = False
+
+    @property
+    def acoustic(self) -> bool:
+        c = self.chamber
+        return bool(
+            not self.cabinet_copy
+            and not self.physical
+            and not self.constructed
+            and not self.braces
+            and len(self.chambers) == 1
+            and c
+            and c.volume_mode == VolumeMode.NET
+            and not c.hybrid
+            and not c.individual
+            and c.drivers
+            and not c.mixed
+        )
 
     @property
     def constructed(self) -> bool:
@@ -667,6 +729,19 @@ class Variant:
         )
 
     def __post_init__(self) -> None:
+        if (
+            type(self.cabinet_copy) is not bool
+            or self.simulation is not None
+            and (
+                not isinstance(self.simulation, SimulationState)
+                or self.cabinet_copy
+                or self.physical
+                or len(self.chambers) != 1
+                or self.chambers[0].volume_mode != VolumeMode.NET
+                or self.chambers[0].principle in dict(self.simulation.volumes)
+            )
+        ):
+            raise ValueError("Invalid simulation state.")
         if self.resistance_ohm is None:
             raise ValueError("Missing series resistance.")
         quantity(self.resistance_ohm, zero=True)
@@ -736,9 +811,45 @@ class Enclosures:
 
     variants: tuple[Variant, ...] = ()
     selected: UUID | None = None
+    simulation_voltage: float | None = None
+
+    @property
+    def drive(self) -> float:
+        """Retain old voltages. Initially use the first acoustic design."""
+        return self.simulation_voltage or next(
+            (v.voltage_rms_v for v in self.variants if v.acoustic), 2.83
+        )
+
+    def state(self, v: Variant) -> SimulationState:
+        if v.simulation:
+            return v.simulation
+        used = {item.simulation.rank for item in self.variants if item.simulation}
+        for item in self.variants:
+            if not item.simulation and item.acoustic:
+                rank = next(i for i in range(len(used) + 1) if i not in used)
+                if item.id == v.id:
+                    return SimulationState(rank)
+                used.add(rank)
+        raise ValueError("Select a volume simulation.")
+
+    def present(self, uid: UUID, state: SimulationState) -> "Enclosures":
+        v = next(item for item in self.variants if item.id == uid)
+        if not v.acoustic:
+            raise ValueError("Select an acoustic simulation.")
+        return replace(
+            self._update(replace(v, simulation=state)), simulation_voltage=self.drive
+        )
 
     def __post_init__(self) -> None:
-        _validate(self.variants, Variant, 256)
+        if (
+            self.simulation_voltage is not None
+            and finite_scalar("Input voltage", self.simulation_voltage) <= 0
+        ):
+            raise ValueError("Enter a positive RMS voltage.")
+        _validate(self.variants, Variant, 8192)
+        ranks = [v.simulation.rank for v in self.variants if v.simulation]
+        if len(set(ranks)) != len(ranks):
+            raise ValueError("Duplicate simulation number.")
         _selection(tuple(v.id for v in self.variants), self.selected)
         ids = [v.id for v in self.variants]
         for v in self.variants:
@@ -834,6 +945,7 @@ class Enclosures:
                     replace(b, room=rooms[b.room], id=uuid4()) for b in source.braces
                 ),
                 include_manual=source.include_manual,
+                cabinet_copy=source.cabinet_copy,
                 partitions=tuple(
                     replace(w, id=uuid4(), source=rooms[w.source], other=rooms[w.other])
                     for w in source.partitions
@@ -849,7 +961,18 @@ class Enclosures:
         else:
             first = Chamber("Chamber 1")
             new = Variant(_unique("Variant", names), (first,), first.id)
-        return Enclosures((*self.variants, new), new.id)
+        result = replace(self, variants=(*self.variants, new), selected=new.id)
+        if duplicate and source.acoustic:
+            result = result.present(
+                new.id,
+                replace(
+                    self.state(source),
+                    rank=result.state(new).rank,
+                    visible=True,
+                    color="",
+                ),
+            )
+        return result
 
     def set_capacitor(self, capacitor: Capacitor) -> "Enclosures":
         return self._update(replace(self._variant(), capacitor=capacitor))
@@ -858,6 +981,7 @@ class Enclosures:
         return self._update(replace(self._variant(), resistance_ohm=ohms))
 
     def set_voltage(self, voltage: float) -> "Enclosures":
+        """Historical per-design excitation, used by construction views only."""
         return self._update(replace(self._variant(), voltage_rms_v=voltage))
 
     def rename_variant(self, name: str) -> "Enclosures":
@@ -866,7 +990,14 @@ class Enclosures:
     def delete_variant(self) -> "Enclosures":
         v = self._variant()
         remaining = tuple(x for x in self.variants if x.id != v.id)
-        return Enclosures(remaining, remaining[0].id if remaining else None)
+        return replace(
+            self,
+            variants=remaining,
+            selected=remaining[0].id if remaining else None,
+            simulation_voltage=self.drive
+            if v.acoustic and remaining
+            else self.simulation_voltage,
+        )
 
     def add_chamber(self, *, duplicate: bool = False) -> "Enclosures":
         v = self._variant()
@@ -893,7 +1024,16 @@ class Enclosures:
         )
 
     def configure(self, principle: Principle) -> "Enclosures":
-        return self._edit(self._chamber().choose(principle))
+        c = self._chamber()
+        v = self._variant()
+        if not v.simulation or c.principle == principle:
+            return self._edit(c.choose(principle))
+        memory = dict(v.simulation.volumes)
+        assert c.volume
+        memory[c.principle] = c.volume
+        updated = replace(c.choose(principle), volume=memory.pop(principle, c.volume))
+        state = replace(v.simulation, volumes=tuple(memory.items()))
+        return self._update(replace(v, chambers=(updated,), simulation=state))
 
     def set_sealed(self, settings: SealedTuning) -> "Enclosures":
         return self._edit(replace(self._chamber(), sealed=settings, initial=False))

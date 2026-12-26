@@ -210,8 +210,8 @@ def test_radiator_controls(qtbot: QtBot, tmp_path: Path) -> None:
     assert not e.radiators.isVisible() and not e.tuning.hardware.isVisible()
     e.components.select(second.id)
     assert e.tuning.isVisible() and e.tuning.hardware.isVisible()
-    e.tabs.setCurrentIndex(0)
-    assert e.radiators.isVisible()
+    assert e.components.isVisible()
+    assert not e.radiators.isVisible()
     enter(e.tuning.inputs["added_kg"], "12.5")
     e.tuning.mode.setCurrentIndex(1)
     enter(e.tuning.inputs["radiator_target_hz"], "28")
@@ -219,6 +219,8 @@ def test_radiator_controls(qtbot: QtBot, tmp_path: Path) -> None:
     e.tabs.setCurrentIndex(1)
     assert e.tuning.isVisible() and e.inputs.inputs[second.id].text() == "0.14"
     e.tabs.setCurrentIndex(0)
+    assert e.empty.isVisible()
+    e.tabs.setCurrentIndex(1)
     assert (
         e.designs == before
         and e.tuning.mass_line
@@ -233,7 +235,7 @@ def test_radiator_controls(qtbot: QtBot, tmp_path: Path) -> None:
         (".041799608", "41.8 L"),
         (".00014", "0.1 L"),
         (".05", "50.0 L"),
-        (".000000002", "2.00e-6 L"),
+        (".000000002", "0.000002 L"),
         (".012344999999999999999999999999999999", "12.3 L"),
     ],
 )
@@ -275,7 +277,7 @@ def test_precision_survives_focus_history_and_reload(
         e.inputs.displacement.setChecked(True)
         assert (
             e.inputs.inputs[key].text() == "0.14"
-            and e.inputs.inputs["bracing"].text() == "1.23e-6"
+            and e.inputs.inputs["bracing"].text() == "0.00000123"
         )
         for field in (e.inputs.inputs[key], e.inputs.inputs["bracing"]):
             field.setFocus()
@@ -304,7 +306,7 @@ def test_quick_entry_displacement(qtbot: QtBot) -> None:
     field.setFocus()
     QTest.keyClicks(field, "0,00123")
     dialog.fields["model"].setFocus()
-    assert field.text() == "1.23e-3"
+    assert field.text() == "0.00123"
     dialog.fields["model"].setText("Second edit")
     assert dialog.definition.specifications.displacement_m3 == 0.00000123
     field.setFocus()

@@ -37,7 +37,11 @@ def test_only_main_window_shown(
         window.show()
         qapp.processEvents()
         assert shown == ["MainWindow"]
-        for editor in (window.drivers.editor, window.enclosure.properties):
-            assert all(not field.isWindow() for field in editor.fields.values())
+        assert all(
+            not field.isWindow() for field in window.drivers.editor.fields.values()
+        )
+        assert all(
+            not value.isWindow() for _, value in window.enclosure.card.rows.values()
+        )
     finally:
         qapp.removeEventFilter(monitor)

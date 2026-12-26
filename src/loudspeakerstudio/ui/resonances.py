@@ -197,7 +197,9 @@ class Resonances(QWidget):
             self.base = replace(self.original, enclosures=d)
             b.selected = uid
             b.paint_rows()
-            self.live = b.cache.solve(self.base, v, c, v.voltage_rms_v)
+            self.live = b.cache.solve(
+                self.base, v, c, d.drive if v.acoustic else v.voltage_rms_v
+            )
         else:
             self.live = Response("Create a design in Simulation.")
         with QSignalBlocker(self.ideal):
@@ -336,7 +338,13 @@ class Resonances(QWidget):
         self.groups["Port"].setVisible(has_port)
         source = self.base.enclosures.variant
         lines = b.traces(
-            self.original, self.live, source.voltage_rms_v if source else None
+            self.original,
+            self.live,
+            self.original.enclosures.drive
+            if source and source.acoustic
+            else source.voltage_rms_v
+            if source
+            else None,
         )
         self.snapshots = {
             i: value for i, value in self.snapshots.items() if i in b.references

@@ -63,7 +63,7 @@ def number(value: Decimal | float, places: int) -> str:
     """Fixed engineering precision, retaining tiny non-zero quantities."""
     n = Decimal(str(value))
     rounded = f"{n:.{places}f}"
-    return f"{n:.2e}" if n and not Decimal(rounded) else rounded
+    return detail(n) if n and not Decimal(rounded) else rounded
 
 
 def detail(value: Decimal | float) -> str:

@@ -5,7 +5,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from uuid import UUID
 
-from loudspeakerstudio.application.box_alignment import aligned, tune_project
+from loudspeakerstudio.application.box_alignment import aligned
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models.cabinet import Cabinet
 from loudspeakerstudio.models.enclosure import (
@@ -135,10 +135,8 @@ class DriverSelection:
             return current
         return None
 
-    def rows(
-        self, project: Project, starts: dict[UUID, Principle] | None = None
-    ) -> list[DesignRow]:
-        """One selectable row per saved design and each unused driver."""
+    def rows(self, project: Project) -> list[DesignRow]:
+        """One selectable row per saved design."""
         names = driver_names(project)
         rows = []
         for uid, variants in self.groups.items():
@@ -148,8 +146,7 @@ class DriverSelection:
                 d = driver.definition
                 model = " ".join(filter(None, (d.manufacturer, d.model)))
                 category = d.classification or "Active driver"
-            options: tuple[Variant | None, ...] = tuple(variants) or (None,)
-            for v in options:
+            for v in variants:
                 c = v.chamber if v else None
                 if v and uid:
                     # Follow the same driver as the field editor, including
@@ -164,18 +161,7 @@ class DriverSelection:
                         continue
                 custom = custom_name(v.name) if v else ""
                 label = names[uid] if uid else "Unassigned"
-                summary = (
-                    _summary(c, project)
-                    if c
-                    else "Empty design"
-                    if v
-                    else PRINCIPLES[
-                        starts.get(uid, Principle.CLOSED)
-                        if starts and uid
-                        else Principle.CLOSED
-                    ]
-                    + " · Preview"
-                )
+                summary = _summary(c, project) if c else "Empty design"
                 short = (
                     summary.replace("Closed Box", "CB")
                     .replace("Bass Reflex", "BR")
@@ -224,7 +210,7 @@ class DriverSelection:
                         compact,
                     )
                 )
-        # Reordering saved designs leaves unused driver previews in their slots.
+        # The persisted variant order is independent of driver order.
         saved = {r.variant: r for r in rows if r.variant}
         ordered = iter(saved[v.id] for v in project.enclosures.variants)
         rows = [next(ordered) if r.variant else r for r in rows]
@@ -265,57 +251,15 @@ def new_design(designs: Enclosures, driver: UUID | None) -> Enclosures:
 
 
 class EnclosureEdits:
-    """One view of the project's designs shared by the three page editors.
-
-    A provisional variant belongs to the view. Saving, editing driver data
-    and looking up electrical assignments always use the real session.
-    """
+    """Route confirmed edits through the active project and its history."""
 
     def __init__(self, session: ProjectSession) -> None:
         self.session = session
         self.fit_geometry: Callable[[Enclosures], Enclosures | None] | None = None
-        self._base: Enclosures | None = None
-        self._draft: Enclosures | None = None
-        self._driver: UUID | None = None
-        self.starts: dict[UUID, Principle] = {}
-        self._project_id: UUID | None = None
-        self._source: Project | None = None
-        self._preview: Project | None = None
-
-    def bind(self, driver: UUID | None) -> None:
-        designs = self.session.project.enclosures
-        if self._project_id != self.session.project.project_id:
-            self.starts.clear()
-            self._project_id = self.session.project.project_id
-        if driver == self._driver and designs is self._base:
-            return
-        self._source = self._preview = None
-        self._driver = driver
-        self._base = designs
-        self._draft = None
-        if driver:
-            self._draft = new_design(designs, driver)
-            if driver in self.starts:
-                self._draft = self._draft.configure(self.starts[driver])
-
-    @property
-    def transient(self) -> bool:
-        return self._draft is not None and self._base is self.session.project.enclosures
 
     @property
     def project(self) -> Project:
-        project = self.session.project
-        if self.transient:
-            assert self._draft
-            if project is not self._source or not self._preview:
-                self._preview = tune_project(replace(project, enclosures=self._draft))
-                self._draft = self._preview.enclosures
-                c = self._draft.chamber
-                if c and not c.initial and self._driver:
-                    self.starts[self._driver] = c.principle
-                self._source = project
-            return self._preview
-        return project
+        return self.session.project
 
     def gesture_boundary(self, begin: bool) -> None:
         self.session.gesture_boundary(begin)

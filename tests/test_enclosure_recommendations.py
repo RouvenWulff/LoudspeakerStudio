@@ -11,11 +11,11 @@ from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 from test_closed_box import T
 from test_component_properties import wheel
-from test_enclosure_ui import window
+from test_enclosure_ui import choose, window
 from test_enclosure_v64 import type_value
 
 from loudspeakerstudio.models import DriverDefinition
-from loudspeakerstudio.models.enclosure import Capacitor, Principle, Role, VolumeMode
+from loudspeakerstudio.models.enclosure import Capacitor, Principle, VolumeMode
 from loudspeakerstudio.models.ports import TuningMode
 from loudspeakerstudio.models.volume import resolve_port
 from loudspeakerstudio.simulation.alignments import FitModel
@@ -26,26 +26,21 @@ from loudspeakerstudio.ui.enclosure_layout import DiagramType
 B = replace(T, fs_hz=55, vas_m3=0.01)
 
 
-@pytest.mark.parametrize("choose", [True, False])
-def test_pending_choice(qtbot: QtBot, tmp_path: Path, choose: bool) -> None:
+@pytest.mark.parametrize("explicit", [True, False])
+def test_pending_choice(qtbot: QtBot, tmp_path: Path, explicit: bool) -> None:
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     e = w.enclosure
-    e.create_button.click()
-    assert e.create_copy(
-        DriverDefinition(thiele_small=replace(B, vas_m3=None)),
-        Role.DRIVER,
-        "Add",
-        from_library=True,
-    )
+    w.session.add_from_library(DriverDefinition(thiele_small=replace(B, vas_m3=None)))
+    choose(w)
     c = e.designs.chamber
     assert c and c.initial
-    if choose:
+    if explicit:
         e.principle.activated.emit(0)
     uid = c.drivers[0].driver_id
     w.session.edit_driver_field(uid, "vas_m3", "10")
     active = e.designs.chamber
-    assert active and not active.initial and active.automatic != choose
+    assert active and not active.initial and active.automatic != explicit
     assert e.marker.advice.choices == (Principle.REFLEX,)
     assert e.principle.itemText(1) == "Bass Reflex"
     assert (
@@ -60,7 +55,7 @@ def test_pending_choice(qtbot: QtBot, tmp_path: Path, choose: bool) -> None:
     w.session.undo()
     assert e.designs.chamber == active
     w.session.redo()
-    assert e.principle.currentIndex() == (0 if choose else 1)
+    assert e.principle.currentIndex() == (0 if explicit else 1)
 
 
 def test_unfiltered_fit(qtbot: QtBot, tmp_path: Path) -> None:
@@ -68,7 +63,8 @@ def test_unfiltered_fit(qtbot: QtBot, tmp_path: Path) -> None:
     s, e = w.session, w.enclosure
     uid = s.add_from_library(DriverDefinition(thiele_small=B))
     w.enclosure_button.click()
-    e.select_driver(uid)
+    choose(w)
+    assert e.selection.driver == uid
     c = e.designs.chamber
     assert c and c.automatic and c.volume_mode == VolumeMode.NET
     assert (
@@ -85,7 +81,7 @@ def test_unfiltered_fit(qtbot: QtBot, tmp_path: Path) -> None:
     assert e.graphs.result.prediction
     field = t.inputs["target_hz"]
     type_value(field, field.text())
-    assert e.edits.transient
+    assert e.designs.chamber == c
     type_value(t.inputs["diameter_m"], "65")
     changed = e.designs.chamber
     assert changed and changed.automatic and changed.volume == c.volume
@@ -122,6 +118,7 @@ def test_series(qtbot: QtBot, tmp_path: Path, index: int) -> None:
     e, s = w.enclosure, w.session
     s.add_from_library(DriverDefinition(thiele_small=T))
     w.enclosure_button.click()
+    choose(w)
     e.principle.setCurrentIndex(index)
     base = e.designs.chamber
     old = e.graphs.result.prediction
@@ -174,6 +171,7 @@ def test_unified_default(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     w.session.add_from_library(DriverDefinition(thiele_small=T))
     w.enclosure_button.click()
+    choose(w)
     e = w.enclosure
     e.tabs.setCurrentIndex(0)
     g = e.graphs
@@ -193,24 +191,18 @@ def test_unified_default(qtbot: QtBot, tmp_path: Path) -> None:
             DiagramType.IMPEDANCE,
             DiagramType.CONE,
         ]
-        assert e.inputs.definition.isVisible()
-        e.tabs.setCurrentIndex(0)
-        e.inputs.volume_mode.setCurrentIndex(0)
-        assert e.inputs.expand.isChecked() and e.inputs.sizes.isVisible()
-        e.inputs.expand.click()
-        e.tabs.setCurrentIndex(0)
-        e.tabs.setCurrentIndex(0)
-        assert not e.inputs.expand.isChecked()
-        e.tabs.setCurrentIndex(0)
-        e.inputs.volume_mode.setCurrentIndex(1)
-        e.tabs.setCurrentIndex(0)
+        assert not e.inputs.definition.isVisible()
         assert not e.inputs.sizes.isVisible()
+        assert not e.inputs.expand.isVisible()
+        assert e.inputs.inputs["net_volume"].isVisible()
+        assert e.designs.chamber.volume_mode == VolumeMode.NET
     g.arrange(Arrangement.FOUR)
     g.select(Position.TOP_LEFT, DiagramType.DELAY)
     g.store.sync()
     w2 = window(qtbot, tmp_path)
     w2.session.add_from_library(DriverDefinition(thiele_small=T))
     w2.enclosure_button.click()
+    choose(w2)
     w2.enclosure.tabs.setCurrentIndex(0)
     other = w2.enclosure.graphs
     assert (

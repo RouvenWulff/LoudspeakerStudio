@@ -12,7 +12,7 @@ from pytestqt.qtbot import QtBot
 from test_component_properties import wheel
 from test_enclosure_recommendations import B
 from test_enclosure_tuning import BOX, ROUND
-from test_enclosure_ui import window
+from test_enclosure_ui import choose, window
 from test_enclosure_v64 import type_value
 from test_numeric_edit import scroll
 
@@ -34,6 +34,7 @@ def test_first_wheel_keeps_focus(qtbot: QtBot, tmp_path: Path, key: str) -> None
     w = window(qtbot, tmp_path)
     w.session.add_from_library(DriverDefinition(thiele_small=B))
     w.enclosure_button.click()
+    choose(w)
     e = w.enclosure
     e.principle.setCurrentIndex(1)
     w.raise_()
@@ -76,6 +77,7 @@ def test_direction_and_custom_bore(qtbot: QtBot, tmp_path: Path) -> None:
     s, e = w.session, w.enclosure
     s.add_from_library(DriverDefinition(thiele_small=B))
     w.enclosure_button.click()
+    choose(w)
     t = e.tuning
     fb, length = t.inputs["target_hz"], t.inputs["length_m"]
     assert t.bore.isEditable() and not t.mode.isVisible()
@@ -137,6 +139,7 @@ def test_signal_history(qtbot: QtBot, tmp_path: Path) -> None:
     s, e = w.session, w.enclosure
     uid = s.add_from_library(DriverDefinition(thiele_small=B))
     w.enclosure_button.click()
+    choose(w)
     sig = e.signal
     rs = sig.resistance
     assert rs.isVisible() and rs.text() == "0.5"
@@ -257,6 +260,7 @@ def test_limit_export(qtbot: QtBot, tmp_path: Path) -> None:
         )
     )
     w.enclosure_button.click()
+    choose(w)
     e.tabs.setCurrentIndex(0)
     e.graphs.arrange(Arrangement.FOUR)
     for theme in (LIGHT, DARK):

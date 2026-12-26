@@ -12,11 +12,11 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QInputDialog, QPushButton
 from pytestqt.qtbot import QtBot
 from test_closed_box import T
-from test_enclosure_ui import window
+from test_enclosure_ui import choose, window
 from test_enclosure_v64 import type_value
 
 from loudspeakerstudio.models import DriverDefinition
-from loudspeakerstudio.models.enclosure import Capacitor, Enclosures, Principle
+from loudspeakerstudio.models.enclosure import Capacitor
 from loudspeakerstudio.models.proposals import proposals
 from loudspeakerstudio.models.specifications import Specifications
 from loudspeakerstudio.models.volume import resolve_port
@@ -37,6 +37,8 @@ def test_empty_recess_and_direct_controls(qtbot: QtBot, tmp_path: Path) -> None:
     s, e = w.session, w.enclosure
     s.add_from_library(DriverDefinition(thiele_small=T))
     w.enclosure_button.click()
+    choose(w)
+    e.create_cabinet()
     field = e.inputs.inputs["recess"]
     c = e.designs.chamber
     assert c and c.cabinet.recess == 0 and not field.text()
@@ -84,29 +86,22 @@ def test_reuse_by_origin_only(qtbot: QtBot, tmp_path: Path) -> None:
     source = DriverDefinition(model="Twin", manufacturer="Test", thiele_small=T)
     db.save(source)
     w = window(qtbot, tmp_path)
-    s, e = w.session, w.enclosure
+    s = w.session
     other = s.add_from_library(
         DriverDefinition(model="Twin", manufacturer="Test", thiele_small=T)
     )
     w.enclosure_button.click()
-    s.edit_enclosure(Enclosures().add_variant().configure(Principle.REFLEX), "Empty")
     before = s.project
     with patch.object(QInputDialog, "getItem", side_effect=AssertionError):
-        e.drivers.library.click()
-        lib = w.library
-        assert lib
-        lib.add.click()
+        choose(w, 1)
         now = s.project
         uid = now.drivers[-1].driver_id
         c = now.enclosures.chamber
+        assert uid != other and c and c.drivers[0].driver_id == uid
         assert (
             len(now.drivers) == 2
-            and uid != other
-            and c
-            and c.drivers[0].driver_id == uid
+            and now.get_driver(uid).library_id == source.definition_id
         )
-        assert c.principle == Principle.REFLEX
-        assert now.crossover_versions == before.crossover_versions
         s.undo()
         assert s.project == before
         s.redo()
@@ -118,9 +113,9 @@ def test_reuse_by_origin_only(qtbot: QtBot, tmp_path: Path) -> None:
         reopened = window(qtbot, tmp_path)
         assert reopened.session.open_project(tmp_path / "driver.lss")
         reopened.enclosure_button.click()
-        reopened.enclosure.browser.from_library.click()
-        assert reopened.library
-        reopened.library.add.click()
+        assert (
+            reopened.session.project.get_driver(uid).library_id == source.definition_id
+        )
         assert reopened.enclosure.selection.driver == uid
         assert reopened.session.project == saved and not reopened.session.modified
         reopened.enclosure.browser.buttons["duplicate"].click()
@@ -159,8 +154,7 @@ def test_total_cutoffs(qtbot: QtBot, tmp_path: Path, vented: bool) -> None:
     s, e = w.session, w.enclosure
     uid = s.add_from_library(DriverDefinition(thiele_small=T))
     w.enclosure_button.click()
-    if e.edits.transient:
-        e._command("new")
+    choose(w)
     e.principle.setCurrentIndex(int(vented))
     e.tabs.setCurrentIndex(0)
     plots = e.graphs
@@ -200,6 +194,7 @@ def test_total_cutoffs(qtbot: QtBot, tmp_path: Path, vented: bool) -> None:
         True,
     ]
     actions[3].trigger()
+    e.create_cabinet()
     for page in (1, 2, 0):
         e.tabs.setCurrentIndex(page)
         check_markers(e.graphs.plots[Position.TOP_RIGHT if page == 2 else TOP])
@@ -232,6 +227,7 @@ def test_limits_colors_and_fixed_heights(qtbot: QtBot, tmp_path: Path) -> None:
         )
     )
     w.enclosure_button.click()
+    choose(w)
     e.principle.setCurrentIndex(1)
     e.tabs.setCurrentIndex(0)
     plots = e.graphs
@@ -293,7 +289,9 @@ def test_sections_retain_construction_and_share_style(
     s, e = w.session, w.enclosure
     s.add_from_library(DriverDefinition(thiele_small=T))
     w.enclosure_button.click()
+    choose(w)
     e.principle.setCurrentIndex(1)
+    e.create_cabinet()
     form = e.inputs
     form.volume_mode.setCurrentIndex(0)
     form.panels.click()
@@ -329,6 +327,7 @@ def test_sections_retain_construction_and_share_style(
         assert not form.expand.isVisible() and not form.dimensions.isVisible()
         assert not form.inputs["bracing"].isVisible()
         assert e.tuning.advanced.isVisible() == (page != 2)
+    e.tabs.setCurrentIndex(1)
     form.volume_mode.setCurrentIndex(0)
     assert e.designs.chamber and e.designs.chamber.cabinet == c.cabinet
     assert form.expand.isChecked() and form.inputs["front"].text() == "22"
@@ -345,6 +344,7 @@ def test_contributions_legend_export_and_rounding(qtbot: QtBot, tmp_path: Path) 
     s, e = w.session, w.enclosure
     s.add_from_library(DriverDefinition(thiele_small=T))
     w.enclosure_button.click()
+    choose(w)
     e.principle.setCurrentIndex(1)
     c = e.designs.chamber
     assert c

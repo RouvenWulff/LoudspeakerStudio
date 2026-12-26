@@ -258,9 +258,28 @@ class ProjectDriver:
     driver_id: UUID = field(default_factory=uuid4)
     settings: DriverSimulationSettings = field(default_factory=DriverSimulationSettings)
     frame: Frame = Frame()
+    library_id: UUID | None = None
+    library_generation: UUID | None = None
+    library_revision: int | None = None
 
     def __post_init__(self) -> None:
         validate_id("driver_id", self.driver_id)
+        if any(
+            value is not None
+            for value in (
+                self.library_id,
+                self.library_generation,
+                self.library_revision,
+            )
+        ):
+            if (
+                not isinstance(self.library_id, UUID)
+                or not self.library_id.int
+                or not isinstance(self.library_generation, UUID)
+                or type(self.library_revision) is not int
+                or not 1 <= self.library_revision < 2**63
+            ):
+                raise ValueError("Invalid library link.")
         if not isinstance(self.name, str):
             raise TypeError("name must be a string")
         if not self.name.strip():

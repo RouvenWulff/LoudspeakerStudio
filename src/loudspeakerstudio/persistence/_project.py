@@ -207,6 +207,15 @@ def project_data(
         drivers.append(
             {
                 "id": str(d.driver_id),
+                **(
+                    {
+                        "library_id": str(d.library_id),
+                        "library_generation": str(d.library_generation),
+                        "library_revision": d.library_revision,
+                    }
+                    if d.library_id
+                    else {}
+                ),
                 "name": d.name,
                 "definition": indices[key],
                 **({"frame": asdict(d.frame)} if d.frame != Frame() else {}),
@@ -231,6 +240,7 @@ def project_data(
         **(
             {"enclosures": encode_enclosures(project.enclosures)}
             if project.enclosures.variants
+            or project.enclosures.simulation_voltage is not None
             else {}
         ),
     }
@@ -253,6 +263,8 @@ def read_project(
             names += " horizontal_symmetry"
         if schema >= 10 and isinstance(item, dict) and "frame" in item:
             names += " frame"
+        if schema >= 16 and isinstance(item, dict) and "library_id" in item:
+            names += " library_id library_generation library_revision"
         d = fields(item, names)
         frame = (
             Frame(
@@ -266,6 +278,11 @@ def read_project(
         drivers.append(
             m.ProjectDriver(
                 driver_id=uid(d["id"]),
+                library_id=uid(d["library_id"]) if "library_id" in d else None,
+                library_generation=uid(d["library_generation"])
+                if "library_id" in d
+                else None,
+                library_revision=d.get("library_revision"),
                 frame=frame,
                 name=d["name"],
                 definition=lookup(definitions, d["definition"]),

@@ -190,8 +190,7 @@ class Components(QWidget):
                 )
             )
         if v.shell or len(v.chambers) == 1:
-            if not e.edits.transient:
-                add_group("Add sealed-back driver", Role.DRIVER, True)
+            add_group("Add sealed-back driver", Role.DRIVER, True)
             if (
                 c.volume_mode == VolumeMode.NET
                 and not v.constructed
@@ -204,7 +203,7 @@ class Components(QWidget):
                 self.more_ports
             )
         if c.principle == Principle.PASSIVE:
-            if not c.radiators and not e.edits.transient:
+            if not c.radiators:
                 add_group("Add passive radiator", Role.RADIATOR)
             elif c.radiators and not c.legacy_radiators:
                 self.menu.addAction("Add identical radiator").triggered.connect(
@@ -319,7 +318,7 @@ class Components(QWidget):
             else uid
         )
         self.scene.room = None if cabinet or p or wall or brace else target
-        if target and v.selected != target and not e.edits.transient:
+        if target and v.selected != target:
             e.session.select_enclosure(target, chamber=True)
         self.highlight()
         current = self.selected_id()

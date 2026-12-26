@@ -114,11 +114,7 @@ class Structures(QWidget):
 
     def options(self, menu: QMenu, v: Variant) -> None:
         c = v.chamber
-        if (
-            not c
-            or self.e.edits.transient
-            or (not v.shell and c.volume_mode == VolumeMode.NET)
-        ):
+        if not c or (not v.shell and c.volume_mode == VolumeMode.NET):
             return
         box = v.shell or c.cabinet
         cells = structure(v).cells

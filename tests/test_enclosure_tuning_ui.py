@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 from test_component_properties import wheel
 from test_enclosure_tuning import BOX, ROUND
-from test_enclosure_ui import window
+from test_enclosure_ui import start, window
 
 from loudspeakerstudio.models import DriverDefinition, ThieleSmallParameters
 from loudspeakerstudio.models.enclosure import Enclosures, Principle, Role
@@ -35,10 +35,21 @@ def test_port_edits(qtbot: QtBot, tmp_path: Path) -> None:
     assert all(
         not e.browser.buttons[k].isEnabled() for k in ("rename", "duplicate", "delete")
     )
-    e._command("new")
+    start(w)
     e.closed.mode.setCurrentIndex(0)
-    e.inputs.volume_mode.setCurrentIndex(0)
-    w.session.edit_enclosure(e.designs.set_cabinet(BOX), "Dimensions")
+    from loudspeakerstudio.models.enclosure import VolumeDefinition, VolumeMode
+    from loudspeakerstudio.models.volume import balance
+
+    sample = Enclosures().add_variant().set_cabinet(BOX)
+    assert sample.chamber
+    physical = balance(
+        replace(sample.chamber, principle=Principle.REFLEX, port=ROUND),
+        w.session.project,
+    )
+    w.session.edit_enclosure(
+        e.designs.set_volume(VolumeDefinition(VolumeMode.NET, physical.net)),
+        "Net reference",
+    )
     e.principle.setCurrentIndex(1)
     assert not t.mode.isVisible()
     assert t.alignment.currentText() == "Maximally Flat"
@@ -56,8 +67,13 @@ def test_port_edits(qtbot: QtBot, tmp_path: Path) -> None:
         assert e.designs.chamber and e.designs.chamber.port == replace(
             ROUND, whole_mm=True
         )
-        e.tabs.setCurrentIndex(1)
-        assert e.view.values[2].text() == "0.5 L"
+        e.create_cabinet()
+        w.session.edit_enclosure(e.designs.set_cabinet(BOX), "Dimensions")
+        e.inputs.volume_mode.setCurrentIndex(0)
+        assert (
+            e.view.values[2].text() == "0.5 L *"
+            and "driver" in e.view.values[2].toolTip()
+        )
         assert t.inputs["count"].isReadOnly()
         e.tabs.setCurrentIndex(0)
         assert (
@@ -79,7 +95,7 @@ def test_port_edits(qtbot: QtBot, tmp_path: Path) -> None:
         wheel(f, 120, Qt.KeyboardModifier.ShiftModifier)
         assert f.text() == "12"
         enter(f, "1")
-        e.inputs.volume_mode.setCurrentIndex(0)
+        assert e.inputs.definition.isHidden()
         assert "length_m" in t.inputs and "target_hz" in t.inputs
         enter(t.inputs["target_hz"], "38")
         assert (
@@ -122,7 +138,8 @@ def test_instance_edits(qtbot: QtBot, tmp_path: Path) -> None:
     original = s.project.get_driver(uid)
     w.enclosure_button.click()
     e = w.enclosure
-    s.edit_enclosure(Enclosures().add_variant().configure(Principle.PASSIVE), "Start")
+    start(w)
+    e.principle.setCurrentIndex(2)
     e.inputs.volume_mode.setCurrentIndex(1)
     net = e.inputs.inputs["net_volume"]
     net.setFocus()
@@ -148,8 +165,8 @@ def test_instance_edits(qtbot: QtBot, tmp_path: Path) -> None:
     t.mode.setCurrentIndex(0)
     assert e.designs.chamber
     saved = e.designs.chamber
-    assert saved.instances[0].added_kg == saved.instances[1].added_kg
-    assert saved.instances[0].added_kg != 0.02
+    assert saved.radiators[0].added_kg == saved.radiators[1].added_kg
+    assert saved.radiators[0].added_kg != 0.02
     assert len(t.inputs["added_kg"].text()) <= 10
     s.undo()
     assert e.designs.chamber.radiator_mode == TuningMode.TARGET
@@ -167,7 +184,9 @@ def test_independent_layout(qtbot: QtBot, tmp_path: Path) -> None:
     w.enclosure_button.click()
     QApplication.processEvents()
     e = w.enclosure
-    e.create_button.click()
+    start(w)
+    e.create_cabinet()
+    e.tabs.setCurrentIndex(0)
     QApplication.processEvents()
     panes = e.panes
     panes.moveSplitter(392, 1)

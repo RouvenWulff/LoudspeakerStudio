@@ -5,6 +5,7 @@ from dataclasses import replace
 from decimal import Decimal
 from functools import partial
 from html import escape
+from pathlib import Path
 from uuid import UUID
 
 from PySide6.QtCore import QSettings, QSignalBlocker, QSize, Qt, Signal
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
+    QMenu,
     QMessageBox,
     QPushButton,
     QScrollArea,
@@ -26,6 +28,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from loudspeakerstudio.application import studies
 from loudspeakerstudio.application.box_alignment import advice, aligned
 from loudspeakerstudio.application.bracing import inspect as inspect_braces
 from loudspeakerstudio.application.cabinet_edit import primary
@@ -76,11 +79,10 @@ from .cabinet_proposals import CabinetProposals
 from .driver_assignment import Choice, driver_names
 from .driver_images import picture
 from .driver_measurements import tab_style
-from .driver_properties import DriverProperties
 from .driver_toolbar import column_heading
 from .drivers import driver_style
 from .enclosure_form import ParameterForm, choice_row, litres, number
-from .enclosure_layout import Cutoffs, DriverColumn, EnclosureLayout, SimulationPlots
+from .enclosure_layout import Cutoffs, EnclosureLayout, SimulationPlots
 from .enclosure_selection import (
     PRINCIPLES,
     DesignRow,
@@ -94,6 +96,8 @@ from .quick_entry import ProjectPicker, QuickEntry
 from .recommendation import Recommendation
 from .resonances import Resonances
 from .sealed_tuning import ClosedTuning
+from .simulation_driver import DriverCard
+from .simulation_picker import SimulationPicker
 from .tuning import TuningInputs
 
 
@@ -207,6 +211,8 @@ class EnclosureWorkspace(QWidget):
     history_changed = Signal()
     selection_changed = Signal()
 
+    library_saved = Signal()
+
     def __init__(self, session: ProjectSession, settings: QSettings) -> None:
         super().__init__()
         self.session = session
@@ -231,19 +237,26 @@ class EnclosureWorkspace(QWidget):
         self.rows: list[DesignRow] = []
         self.browser.reorder.connect(self._move_design)
         self.browser.chosen.connect(self._choose_system)
-        self.browser.visibility.connect(self._compare)
         self.browser.requested.connect(self._capture)
         self.live = Response("")
         self.browser.buttons["new"].clicked.connect(self._add_design)
         for key in ("duplicate", "rename", "delete"):
             self.browser.buttons[key].clicked.connect(partial(self._command, key))
-        self.properties = DriverProperties(session, enclosure=True)
-        self.driver_column = DriverColumn(self.browser, self.properties, settings)
+        self.library_path: Path | None = None
+        self.last_simulation: UUID | None = None
+        self.browser.buttons["cabinet"].clicked.connect(self.create_cabinet)
+        self.browser.color_changed.connect(self.choose_color)
+        self.browser.visibility.connect(self._visibility)
+        self.card = DriverCard()
+        self.card.change.clicked.connect(lambda: self.pick_driver(change=True))
+        self.card.pencil.clicked.connect(lambda: self.pick_driver(edit=True))
         self.editor = self._editor()
         self.charts = QWidget()
         charts = QVBoxLayout(self.charts)
         charts.setContentsMargins(0, 0, 0, 0)
         charts.setSpacing(0)
+        self.graph_title = column_heading("Graphs")
+        charts.addWidget(self.graph_title)
         cutoffs = Cutoffs(settings)
         self.pages = [
             SimulationPlots(settings, name, cutoffs)
@@ -267,7 +280,7 @@ class EnclosureWorkspace(QWidget):
         for plots in self.pages:
             charts.addWidget(plots, 1)
         self.panes = EnclosureLayout(
-            self.driver_column, self.editor, self.centre, self.charts, settings
+            self.browser, self.editor, self.centre, self.charts, settings
         )
         layout.addWidget(self.panes, 1)
         self._shown: object = None
@@ -293,7 +306,6 @@ class EnclosureWorkspace(QWidget):
         self.inputs.finish()
         self.tuning.finish()
         self.closed.finish()
-        self.properties.finish()
 
     def _switch(self, index: int) -> None:
         self.components.tools.cancel()
@@ -326,7 +338,19 @@ class EnclosureWorkspace(QWidget):
         self.design_box.currentIndexChanged.connect(self._select_design)
         top = QHBoxLayout()
         top.setContentsMargins(10, 0, 10, 0)
-        top.addWidget(self.design_box)
+        top.addWidget(self.design_box, 1)
+        self.manage_cabinets = QToolButton()
+        self.manage_cabinets.setAutoRaise(True)
+        self.manage_cabinets.setText("…")
+        self.manage_cabinets.setAccessibleName("Manage Cabinets")
+        self.manage_cabinets.setToolTip("Manage Cabinets")
+        self.manage_cabinets.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(self.manage_cabinets)
+        self.manage_cabinets.setMenu(menu)
+        menu.addAction("New Cabinet", self._new_cabinet)
+        for key in ("rename", "duplicate", "delete"):
+            menu.addAction(key.title() + " Cabinet", partial(self._command, key))
+        top.addWidget(self.manage_cabinets)
         pinned.addLayout(top)
         self.legacy = _menu("Legacy volume")
         self.legacy.setToolTip(
@@ -334,7 +358,7 @@ class EnclosureWorkspace(QWidget):
         )
         self.legacy.currentIndexChanged.connect(self._select_volume)
         pinned.addWidget(self.legacy)
-        self.parameter_title = column_heading("Simulation Parameters")
+        self.parameter_title = column_heading("Parameters")
         pinned.addWidget(self.parameter_title)
         self.viewport_scroll = QScrollArea()
         self.viewport_scroll.setWidgetResizable(True)
@@ -389,7 +413,7 @@ class EnclosureWorkspace(QWidget):
         self.closed.preview.connect(self._preview)
         self.closed.field.history_changed.connect(self.history_changed.emit)
         cabinet.addWidget(self.closed)
-        form.addWidget(self.cabinet_section)
+        form.addWidget(self.card)
         self.configuration_title = QLabel("Driver Configuration")
         self.configuration_title.setObjectName("driverSection")
         self.configuration_title.setFont(title_font())
@@ -410,7 +434,7 @@ class EnclosureWorkspace(QWidget):
         self.connection.setPlaceholderText("Select…")
         self.connection.currentIndexChanged.connect(self._connection)
         self.wiring = QWidget()
-        self.wiring.setLayout(choice_row("Connection", self.connection))
+        self.wiring.setLayout(choice_row("Wiring", self.connection))
         form.addWidget(self.wiring)
         self.load_row = QWidget()
         load = QHBoxLayout(self.load_row)
@@ -421,6 +445,7 @@ class EnclosureWorkspace(QWidget):
         self.nominal.setAlignment(Qt.AlignmentFlag.AlignRight)
         load.addWidget(self.nominal, 1)
         form.addWidget(self.load_row)
+        form.addWidget(self.cabinet_section)
         self.radiator_quantity = Quantity()
         self.radiator_quantity.valueChanged.connect(self._radiator_count)
         self.radiator_batch = QWidget()
@@ -504,7 +529,7 @@ class EnclosureWorkspace(QWidget):
         self.components.remove.setIcon(symbol("delete", theme))
         self.view.apply_theme(theme)
         self.manual_view.apply_theme(theme)
-        self.properties.apply_theme(theme)
+        self.card.apply_theme(theme)
         self.browser.apply_theme(theme)
         for plots in self.pages:
             plots.apply_theme(theme)
@@ -518,35 +543,60 @@ class EnclosureWorkspace(QWidget):
                 control.setIcon(symbol(key, theme))
         self.nominal.setStyleSheet(f"color:{theme.symbol_accent};")
 
-    def _focus_name(self) -> None:
-        name = self.properties.fields["name"]
-        self.properties.ensureWidgetVisible(name)
-        name.setFocus()
-        name.selectAll()
-
     def _add_design(self) -> None:
+        self.pick_driver()
+
+    def pick_driver(self, *, change: bool = False, edit: bool = False) -> None:
+        self.finish()
+        c = self.designs.chamber
+        if (change or edit) and (not c or not c.drivers):
+            return
+        d = (
+            self.session.project.get_driver(c.drivers[0].driver_id)
+            if edit and c
+            else None
+        )
+        picker = SimulationPicker(
+            self, self.session, self.theme, self.library_path, change=change, edit=d
+        )
+        picker.exec()
+        if picker.saved:
+            self.library_saved.emit()
+        picker.deleteLater()
+
+    def create_cabinet(self) -> None:
         self.finish()
         project = self.session.project
-        names = driver_names(project, electrical=True)
-        ids = list(names)
-        if ids:
-            options = [f"#{i} · {name}" for i, name in enumerate(names.values(), 1)]
-            options.append("New project driver…")
-            current = (
-                ids.index(self.selection.driver) if self.selection.driver in ids else 0
+        try:
+            target = studies.cabinet(project)
+            self.designer_id = target.enclosures.selected
+            self.session.adopt_study(project, target, "Create Cabinet")
+            if self.session.project is not project:
+                self.tabs.setCurrentIndex(1)
+        except ValueError as exc:
+            QMessageBox.warning(self, "Create Cabinet", str(exc))
+
+    def _visibility(self) -> None:
+        designs = self.session.project.enclosures
+        updated = designs
+        for uid, (v, _) in self.browser.systems.items():
+            state = designs.state(v)
+            visible = uid in self.browser.visible
+            if state.visible != visible:
+                updated = updated.present(v.id, replace(state, visible=visible))
+        if updated != designs:
+            self.session.edit_enclosure(updated, "Show Simulation Curves")
+        else:
+            self._compare()
+
+    def choose_color(self, uid: UUID, color: str) -> None:
+        designs = self.session.project.enclosures
+        v = next((v for v in designs.variants if v.id == uid), None)
+        if v and v.acoustic:
+            self.session.edit_enclosure(
+                designs.present(v.id, replace(designs.state(v), color=color)),
+                "Change Curve Color",
             )
-            choice, ok = QInputDialog.getItem(
-                self, "Add enclosure design", "Project driver", options, current, False
-            )
-            if not ok or project is not self.session.project:
-                return
-            index = options.index(choice)
-            if index < len(ids):
-                self.select_driver(ids[index])
-                self._command("new")
-                return
-        self.select_driver(self.session.add_driver())
-        self._focus_name()
 
     def _select_design(self, index: int) -> None:
         if self.sender() is self.design_box and self.tabs.currentIndex() == 1:
@@ -579,11 +629,25 @@ class EnclosureWorkspace(QWidget):
         items = list(designs.variants)
         for i, v in enumerate(items):
             if uid == v.id or any(uid == c.id for c in v.chambers):
-                j = i + offset
-                if 0 <= j < len(items):
+                indices = [n for n, item in enumerate(items) if item.acoustic]
+                if i not in indices:
+                    return
+                slot = indices.index(i) + offset
+                if 0 <= slot < len(indices):
+                    j = indices[slot]
+                    # Legacy ranks and the initial drive depend on file order.
+                    for n in (i, j):
+                        item = items[n]
+                        if item.simulation is None:
+                            items[n] = replace(item, simulation=designs.state(item))
                     items[i], items[j] = items[j], items[i]
                     self.session.edit_enclosure(
-                        replace(designs, variants=tuple(items)), "Move Enclosure Design"
+                        replace(
+                            designs,
+                            variants=tuple(items),
+                            simulation_voltage=designs.drive,
+                        ),
+                        "Move Enclosure Design",
                     )
                 return
 
@@ -616,18 +680,20 @@ class EnclosureWorkspace(QWidget):
             self.session.project,
             self.live,
             self.signal.voltage,
-            self.signal.shared.isChecked(),
+            True,
         )
         self.graphs.compare(traces)
         self.graphs.result = self.live
 
     def _populate_designs(self, selected: UUID | None) -> None:
         project = self.session.project
-        self.rows = self.selection.rows(project, self.edits.starts)
+        self.rows = self.selection.rows(project)
         browser = self.browser
         c = project.enclosures.chamber if selected else None
-        uid = c.id if c else selected or self.selection.driver
-        browser.bind(project, self.rows, uid)
+        if self.tabs.currentIndex() == 0:
+            ids = {v.id for v in project.enclosures.variants if v.acoustic}
+            self.rows = [row for row in self.rows if row.variant in ids]
+            browser.bind(project, self.rows, c.id if c else None)
         browser.tree.setVisible(bool(self.rows))
         browser.enable_actions(selected is not None)
         browser.to_library.setEnabled(self.selection.driver is not None)
@@ -636,7 +702,11 @@ class EnclosureWorkspace(QWidget):
         with QSignalBlocker(self.design_box):
             self.design_box.clear()
             items = (
-                [(v.id, v.name) for v in project.enclosures.variants]
+                [
+                    (v.id, v.name)
+                    for v in project.enclosures.variants
+                    if v.simulation is None
+                ]
                 if cabinet
                 else [(r.variant or r.driver, r.short) for r in self.rows]
             )
@@ -687,11 +757,23 @@ class EnclosureWorkspace(QWidget):
             QMessageBox.warning(self, label, str(exc))
             self.refresh()
 
+    def _new_cabinet(self) -> None:
+        def make() -> Enclosures:
+            designs = new_design(self.session.project.enclosures, self.selection.driver)
+            v = designs.variant
+            assert v
+            return designs._update(replace(v, cabinet_copy=True))
+
+        self._edit("Create Cabinet", make)
+
     def _start(self) -> None:
+        if self.tabs.currentIndex() == 0:
+            self.pick_driver()
+            return
         if self.designs.variant in self.selection.variants and not self.designs.chamber:
             self._edit("Initialize Enclosure", self.designs.add_chamber)
         else:
-            self._command("new")
+            self._new_cabinet()
 
     def _command(self, action: str) -> None:
         self.finish()
@@ -700,7 +782,10 @@ class EnclosureWorkspace(QWidget):
         label = f"{action.title()} Enclosure Design"
         uid = self.selection.driver
         if action == "new":
-            self._edit(label, lambda: new_design(designs, uid))
+            if uid and self.tabs.currentIndex() == 0:
+                self._edit(label, lambda: studies.start(designs, uid))
+            else:
+                self._edit(label, lambda: new_design(designs, uid))
         elif selected not in self.selection.variants:
             return
         elif action == "duplicate":
@@ -748,8 +833,6 @@ class EnclosureWorkspace(QWidget):
                     )
 
                 self._edit(label, delete)
-                if uid:
-                    self.select_driver(uid)
 
     def _confirm_principle(self, index: int) -> None:
         c = self.designs.chamber
@@ -757,9 +840,13 @@ class EnclosureWorkspace(QWidget):
             self._configure(index)
 
     def _configure(self, index: int) -> None:
+        designs = self.designs
+        v = designs.variant
+        if self.tabs.currentIndex() == 0 and v and v.acoustic and not v.simulation:
+            designs = designs.present(v.id, designs.state(v))
         self._edit(
             "Change Enclosure Principle",
-            lambda: self.designs.configure(tuple(PRINCIPLES)[index]),
+            lambda: designs.configure(tuple(PRINCIPLES)[index]),
         )
 
     def _quantity(self, count: int) -> None:
@@ -1299,20 +1386,16 @@ class EnclosureWorkspace(QWidget):
             self.signal.title.setToolTip("")
         prediction = result_view.prediction
         conflicts = prediction.driver.conflicts if prediction else ()
-        for key in NAMES:
-            field = self.properties.fields.get(key)
-            if field is None:
-                continue
+        for key, (title_label, data_label) in self.card.rows.items():
             hint = (
                 "Check redundant data · "
-                + NAMES[key]
+                + NAMES.get(key, key)
                 + " disagrees with the selected T/S basis."
+                if key in conflicts
+                else ""
             )
-            if key in conflicts:
-                if not field.toolTip().startswith(hint):
-                    field.setToolTip(hint + "\n" + field.toolTip())
-            elif field.toolTip().startswith(hint):
-                field.setToolTip(field.toolTip().removeprefix(hint + "\n"))
+            title_label.setToolTip(hint)
+            data_label.setToolTip(hint)
         if self.tabs.currentIndex() != 1:
             return
         v = project.enclosures.variant
@@ -1608,11 +1691,31 @@ class EnclosureWorkspace(QWidget):
         if self.designer_history is not self.session.history:
             self.designer_history = self.session.history
             self.browser.clear()
-            self.signal.reset_shared()
+            self.last_simulation = None
             self.resonances.clear()
             self.designer_id = self.components.design_id = None
             self.components.collapsed.clear()
             self.components.tree_key = None
+        index = self.tabs.currentIndex()
+        if current and (
+            index == 0
+            and not current.acoustic
+            or index == 1
+            and current.simulation is not None
+        ):
+            options = [
+                item
+                for item in project.enclosures.variants
+                if (item.acoustic if index == 0 else item.simulation is None)
+            ]
+            preferred = self.last_simulation if index == 0 else self.designer_id
+            if options:
+                target = next((v for v in options if v.id == preferred), options[0])
+                self.session.select_enclosure(target.id)
+                return
+            current = None
+        if current and index == 0:
+            self.last_simulation = current.id
         if current and self.tabs.currentIndex() == 1 and self.designer_id != current.id:
             self.designer_id = current.id
             self.components.scene.uid = self.components.scene.room = None
@@ -1639,38 +1742,39 @@ class EnclosureWorkspace(QWidget):
             == geometry_error(project, current.chamber)
             and effective_volume(current.chamber, prev)
             == effective_volume(current.chamber, project)
-            and not self.edits.transient
         ):
             if current.shell:
                 self._shell(current)
             else:
                 self.components.bind(current, current.chamber.cabinet)
             return
-        v = self.selection.refresh(project)
-        if v and v.shell and v.chamber and v.chamber.drivers:
-            first_driver = v.chamber.drivers[0].driver_id
-            if first_driver in self.selection.groups:
-                self.selection.driver = first_driver
+        self.selection.refresh(project)
+        v = current
         c = v.chamber if v else None
+        if v:
+            if c and c.drivers:
+                self.selection.driver = c.drivers[0].driver_id
+            elif v not in self.selection.variants:
+                self.selection.driver = next(
+                    (key for key, items in self.selection.groups.items() if v in items),
+                    None,
+                )
+            self.selection.last[self.selection.driver] = v.id
         uid = self.selection.driver
-        driver = project.get_driver(uid) if uid else None
-        if self._displayed is not driver:
-            self._displayed = driver
-            if not self.properties.committing or uid != self.properties.driver_id:
-                self.properties.show_driver(driver)
-        index = self.tabs.currentIndex()
-        self.properties.setEnabled(driver is not None)
+        self.card.setVisible(index == 0)
+        if index == 0 and c and c.drivers:
+            driver = project.get_driver(c.drivers[0].driver_id)
+            if self._displayed is not driver:
+                self._displayed = driver
+                self.card.bind(driver)
         error = ""
-        try:
-            self.edits.bind(uid if v is None else None)
-        except ValueError as exc:
-            error = str(exc)
-        if self.edits.transient:
-            c = self.designs.chamber
         self.resonances.setVisible(index == 2)
         self.design_box.setVisible(index == 1)
+        self.manage_cabinets.setVisible(index == 1 and v is not None)
         self.viewport_scroll.setVisible(index != 2)
         self.parameter_title.setVisible(index == 0)
+        self.graph_title.setVisible(index == 0)
+        self.pinned.setContentsMargins(0, 0 if index == 0 else 6, 0, 0)
         if index == 2:
             for widget in (
                 self.empty,
@@ -1713,7 +1817,9 @@ class EnclosureWorkspace(QWidget):
         self.details.setVisible(bool(c))
         self.empty.setVisible(not c)
         self.intro.setText(
-            error or ("Empty legacy variant" if v else "No enclosure yet")
+            "Select a driver to begin"
+            if index == 0
+            else ("Empty legacy variant" if v else "No cabinet yet")
         )
         self.create_button.setVisible(not error)
         compact = bool(
@@ -1724,10 +1830,14 @@ class EnclosureWorkspace(QWidget):
             and uid
             and project.chamber_role(c.drivers[0].driver_id) == Role.DRIVER
         )
-        self.drivers.setVisible(not compact and not self.edits.transient)
-        self.configuration_title.setVisible(compact or self.edits.transient)
+        self.drivers.setVisible(not compact)
+        self.configuration_title.setVisible(compact)
         self.create_button.setText(
-            "Initialize Enclosure" if v else "Create empty design"
+            "New Simulation"
+            if index == 0
+            else "Initialize Enclosure"
+            if v
+            else "Create empty design"
         )
         for plots in self.pages:
             plots.setVisible(bool(c and plots is self.graphs))
@@ -1749,6 +1859,14 @@ class EnclosureWorkspace(QWidget):
             ("Acoustic chamber" if shared else "Cabinet") if index == 1 else "Enclosure"
         )
         self.marker.bind(advice(c, self.edits.project))
+        if c is None:
+            self._shown = None
+            self.components.hide()
+            self.browser.freeze.setEnabled(False)
+            self.signal.bind(None)
+            self.live = Response("Select a driver")
+            self.graphs.publish(self.live)
+            return
         with QSignalBlocker(self.principle):
             self.principle.setCurrentIndex(
                 tuple(PRINCIPLES).index(c.principle) if c else 0

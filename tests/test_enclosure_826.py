@@ -12,7 +12,7 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 from pytestqt.qtbot import QtBot
-from test_enclosure_ui import window
+from test_enclosure_ui import start, window
 from test_wiring import routed_network
 
 from loudspeakerstudio.application.session import ProjectSession
@@ -278,6 +278,7 @@ def test_shared_columns(qtbot: QtBot, tmp_path: Path, size: tuple[int, int]) -> 
         Enclosures()
         .add_variant()
         .set_cabinet(CABINET)
+        .set_volume(VolumeDefinition(VolumeMode.NET, Decimal(".05")))
         .assign(uid, Role.DRIVER)
         .quantity(6)
         .configure(Principle.REFLEX)
@@ -347,7 +348,7 @@ def test_shared_columns(qtbot: QtBot, tmp_path: Path, size: tuple[int, int]) -> 
     assert all(ends.itemData(i, Qt.ItemDataRole.ToolTipRole) for i in range(4))
     assert (
         "50.0" in e.inputs.inputs["net_volume"].text()
-        and "zero" in e.inputs.info.toolTip()
+        and "displacement" in e.inputs.info.toolTip()
         and not e.inputs.summary.isVisible()
     )
     e.principle.setCurrentIndex(2)
@@ -362,7 +363,7 @@ def test_independent_toolbar_and_axes(qtbot: QtBot, tmp_path: Path) -> None:
     w.diagrams.arrange(Arrangement.TWO)
     w.enclosure_button.click()
     e = w.enclosure
-    e.create_button.click()
+    start(w)
     QApplication.processEvents()
     assert w.layout_picker.isVisible()
     assert e.graphs.arrangement == Arrangement.ONE_TWO
@@ -410,7 +411,7 @@ def test_independent_toolbar_and_axes(qtbot: QtBot, tmp_path: Path) -> None:
     g.store.sync()
     other = window(qtbot, tmp_path)
     other.enclosure_button.click()
-    other.enclosure.create_button.click()
+    start(other)
     other.enclosure.tabs.setCurrentIndex(0)
     saved = other.enclosure.graphs
     assert (

@@ -11,7 +11,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialogButtonBox, QMessageBox
 from pytestqt.qtbot import QtBot
 from test_cabinet import REFERENCE
-from test_enclosure_ui import window
+from test_enclosure_ui import start, window
 
 from loudspeakerstudio.models import DriverDefinition, ThieleSmallParameters
 from loudspeakerstudio.models.derivations import suggestions
@@ -128,6 +128,8 @@ def test_quick_assignment_and_history(qtbot: QtBot, tmp_path: Path) -> None:
     assert s.project == before
     s.redo()
     assert s.project == created
+    e.tabs.setCurrentIndex(0)
+    e._command("new")
     e.quantity.setValue(3)
     assert not e.designs.chamber.connection
     e.connection.setCurrentIndex(1)
@@ -175,7 +177,7 @@ def test_quick_cancel_and_passive(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     e = w.enclosure
-    e.create_button.click()
+    start(w)
     e.principle.setCurrentIndex(2)
     before = w.session.project
 
@@ -197,8 +199,8 @@ def test_quick_cancel_and_passive(qtbot: QtBot, tmp_path: Path) -> None:
     assert "conflict" in q.message.text() and not q.use.isEnabled()
     assert q.definition.thiele_small and q.definition.thiele_small.fs_hz == 60
     assert e.create_copy(q.definition, Role.RADIATOR, "Quick Entry")
-    assert e.designs.chamber and e.designs.chamber.instances[0].role == Role.RADIATOR
-    assert not w.session.project.electrical_drivers
+    assert e.designs.chamber and e.designs.chamber.radiators[0].role == Role.RADIATOR
+    assert len(w.session.project.electrical_drivers) == 1
     previous = w.session.project
     new = DriverDefinition(classification="Passive Radiator")
     with patch.object(
@@ -208,14 +210,14 @@ def test_quick_cancel_and_passive(qtbot: QtBot, tmp_path: Path) -> None:
     assert w.session.project is previous
     with patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes):
         assert e.create_copy(new, Role.RADIATOR, "Quick Entry")
-    assert len(e.designs.chamber.instances) == 1
-    assert len(w.session.project.drivers) == 2
+    assert len(e.designs.chamber.radiators) == 1 and len(e.designs.chamber.drivers) == 1
+    assert len(w.session.project.drivers) == 3
     assert (
-        e.designs.chamber.instances[0].driver_id
+        e.designs.chamber.radiators[0].driver_id
         == w.session.project.drivers[-1].driver_id
     )
     w.session.undo()
-    assert len(w.session.project.drivers) == 1
+    assert len(w.session.project.drivers) == 2
     assert not (tmp_path / "test.db").exists()
 
 
@@ -244,17 +246,18 @@ def test_legacy_volume_repair(qtbot: QtBot, tmp_path: Path) -> None:
     assert s.project.enclosures == legacy
     w.enclosure_button.click()
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
     assert (
-        not e.legacy.isVisible()
-        and len(e.browser.rows) == 2
+        e.legacy.isVisible()
+        and e.legacy.count() == 2
         and e.compatibility.isVisible()
         and e.drivers.rows.count() == 2
     )
     assert not e.batch.isVisible()
     assert chamber_inputs(mixed, s.project).mixed_models
-    e.browser.activate(e.browser.rows[other.id])
+    e.legacy.setCurrentIndex(0)
     assert e.designs.chamber == other and not e.compatibility.isVisible()
-    e.browser.activate(e.browser.rows[mixed.id])
+    e.legacy.setCurrentIndex(1)
     with patch.object(
         QMessageBox, "exec", return_value=QMessageBox.StandardButton.Cancel
     ):
@@ -330,8 +333,11 @@ def test_shared_views_and_charts(
     assert e.designs.chamber.cabinet.depth == pytest.approx(0.343)
     s.undo()
     assert e.designs.chamber.cabinet == REFERENCE
-    before = s.project
+    physical = s.project.enclosures.variant
     e.tabs.setCurrentIndex(0)
+    assert e.empty.isVisible()
+    e._command("new")
+    before = s.project
     QApplication.processEvents()
     g = e.graphs
     assert w.layout_picker.isVisible() and w.layout_picker.diagrams is g
@@ -341,7 +347,7 @@ def test_shared_views_and_charts(
     assert e.viewport_scroll.isAncestorOf(e.inputs)
     assert e.inputs.isVisible() and not e.resonances.drawing.isVisible()
     assert not e.view.isVisible() and e.inputs.inputs["net_volume"].isVisible()
-    assert e.inputs.definition.isVisible()
+    assert not e.inputs.definition.isVisible()
     assert g.kinds[Position.MIDDLE_RIGHT] == DiagramType.DELAY
     original = g.plots[Position.TOP_LEFT]
     original.adjust(1, False)
@@ -372,13 +378,13 @@ def test_shared_views_and_charts(
     e.principle.setCurrentIndex(0)
     e.tabs.setCurrentIndex(0)
     assert g.kinds[Position.TOP_LEFT] == DiagramType.CONE
-    assert e.designs.chamber.cabinet == REFERENCE
-    e.inputs.volume_mode.setCurrentIndex(1)
+    assert physical and physical.chamber and physical.chamber.cabinet == REFERENCE
+    assert physical in e.designs.variants
     net = e.inputs.inputs["net_volume"]
     net.setFocus()
     net.selectAll()
     QTest.keyClicks(net, "22,5")
     QTest.keyClick(net, Qt.Key.Key_Return)
-    e.tabs.setCurrentIndex(1)
+    e.create_cabinet()
     assert e.manual_view.target.text() == "Target 22.5 L" and not e.view.isVisible()
     assert e.designs.chamber.principle == Principle.CLOSED

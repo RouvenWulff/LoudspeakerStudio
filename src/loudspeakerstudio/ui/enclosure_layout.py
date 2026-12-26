@@ -6,7 +6,7 @@ from functools import partial
 from math import ceil, floor
 
 import numpy as np
-from PySide6.QtCore import QEvent, QObject, QSettings, QSize, Qt, Slot
+from PySide6.QtCore import QObject, QSettings, QSize, Qt, Slot
 from PySide6.QtGui import QAction, QActionGroup, QColor, QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
@@ -153,6 +153,7 @@ class Trace:
     result: Response
     frozen: bool = False
     bands: tuple[Band, ...] = ()
+    ink: str = ""
 
 
 class StudyLegend(PlotLegend):
@@ -173,10 +174,10 @@ class StudyCurve(Curve):
     @property
     def style(self) -> tuple[int, bool, float | None, bool, str, bool, int]:
         # A rank-zero comparison can replace a neutral single-system total.
-        return (*super().style[:4], "comparison", self.index, self.slot)
+        return (*super().style[:4], "comparison" + self.owner, self.index, self.slot)
 
     def color(self, theme: Theme) -> QColor:
-        return driver(self.rank, theme)
+        return QColor(self.owner) if self.owner else driver(self.rank, theme)
 
     @property
     def pen_style(self) -> Qt.PenStyle:
@@ -290,7 +291,19 @@ class EnclosureDiagram(ResultDiagram):
             for c in lines:
                 name = c.name
                 if multiple or trace.frozen:
-                    name = f"{trace.name} · {c.name}"
+                    if kind == DiagramType.RESPONSE:
+                        role = (
+                            "Total"
+                            if c.total
+                            else "PR"
+                            if c.name == "Passive radiator"
+                            else c.name
+                        )
+                        name = f"{trace.name} · {role}"
+                    elif isinstance(c, Limit) or c.slot:
+                        name = f"{trace.name} · {c.name}"
+                    else:
+                        name = trace.name
                 if isinstance(c, Limit):
                     thresholds.setdefault((c.name, float(c.magnitude[0])), []).append(
                         replace(c, name=name)
@@ -308,6 +321,7 @@ class EnclosureDiagram(ResultDiagram):
                             c.magnitude,
                             c.phase,
                             rank=trace.rank,
+                            owner=trace.ink,
                             total=c.total,
                             dashed=trace.frozen,
                             slot=c.slot,
@@ -330,7 +344,12 @@ class EnclosureDiagram(ResultDiagram):
             )
             if len(lines_at_limit) > 1:
                 owners = ", ".join(line.name.split(" · ")[0] for line in lines_at_limit)
-                first = replace(first, name=f"{label} ({owners})")
+                first = replace(
+                    first,
+                    name=label
+                    if len(lines_at_limit) == len(traces)
+                    else f"{label} ({owners})",
+                )
             curves.append(first)
         self.draw_series(curves, "" if curves else message)
 
@@ -547,7 +566,12 @@ class EnclosureDiagram(ResultDiagram):
                     level = float(data.spl[i])
                 marks.append(
                     Annotation(
-                        f"{action.text()}\n{number(hz)} Hz",
+                        (
+                            f"{curve.name.split(' · ')[0]} · "
+                            f"{action.text().split()[0]}\n{number(hz)} Hz"
+                            if len(self.group) > 1
+                            else f"{action.text()}\n{number(hz)} Hz"
+                        ),
                         hz,
                         level,
                         curve.color(self.theme),
@@ -767,6 +791,8 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
                     if discrete
                     else (0.08, 0.12)
                     if kind in (DiagramType.CONE, DiagramType.RADIATOR)
+                    else (0.99, 0.02)
+                    if kind == DiagramType.IMPEDANCE
                     else (0.55, 1.0)
                 )
             if kind == DiagramType.RESPONSE:
@@ -944,35 +970,6 @@ class _Widths(SplitPreference):
             split.setSizes([round(available * w / total) for w in weights])
 
 
-class DriverColumn(QSplitter):
-    """Keep the driver list in place while scrolling through parameters."""
-
-    def __init__(self, browser: QWidget, editor: QWidget, settings: QSettings) -> None:
-        super().__init__(Qt.Orientation.Vertical)
-        self.setChildrenCollapsible(False)
-        self.setHandleWidth(max(6, HANDLE_WIDTH))
-        self.addWidget(browser)
-        self.addWidget(editor)
-        self.rows = SplitPreference(self, settings, "enclosureDriverRows", (42, 58))
-        handle = self.handle(1)
-        assert handle
-        handle.setToolTip("Double-click to reset driver panel heights")
-        handle.installEventFilter(self)
-
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if event.type() == QEvent.Type.MouseButtonDblClick and watched is self.handle(
-            1
-        ):
-            self.rows.reset()
-            return True
-        return super().eventFilter(watched, event)
-
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
-        if hasattr(self, "rows"):
-            self.rows.restore()
-
-
 class EnclosureLayout(QSplitter):
     """Keep the editor mounted while switching page-specific preferences."""
 
@@ -981,11 +978,11 @@ class EnclosureLayout(QSplitter):
         "cabinetColumns",
         "resonanceColumns",
     )
-    DEFAULTS = ((23, 24, 0, 53), (0, 24, 44, 32), (0, 23, 37, 40))
+    DEFAULTS = ((20, 25, 0, 55), (0, 24, 44, 32), (0, 23, 37, 40))
 
     def __init__(
         self,
-        browser: DriverColumn,
+        browser: QWidget,
         editor: QWidget,
         canvas: QWidget,
         charts: QWidget,
@@ -1028,5 +1025,3 @@ class EnclosureLayout(QSplitter):
 
     def reset(self) -> None:
         self.widths.reset()
-        if not self.browser.isHidden():
-            self.browser.rows.reset()

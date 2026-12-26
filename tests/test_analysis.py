@@ -46,13 +46,17 @@ def test_acoustic_studies(qtbot: QtBot, tmp_path: Path) -> None:
     before = s.project
     revision = s.history.revision
     port, sealed = a.rows
+    assert a.selected == sealed and a.visible == {sealed, port}
+    a.rows[port].setCheckState(0, Qt.CheckState.Unchecked)
     assert a.selected == sealed and a.visible == {sealed}
     QApplication.processEvents()
     rect = a.tree.visualItemRect(a.rows[port])
     checkbox = rect.center()
     checkbox.setX(rect.left() + 9)
     QTest.mouseClick(a.tree.viewport(), Qt.MouseButton.LeftButton, pos=checkbox)
-    assert a.selected == sealed and a.hint.isVisible()
+    assert (
+        a.selected == sealed and a.visible == {sealed, port} and not a.hint.isVisible()
+    )
     p = g.plots[TOP]
     assert len(p.curves) == 2 and p.picker and len(p.picker.available) == 4
     for theme in (DARK, LIGHT):
@@ -99,12 +103,10 @@ def test_acoustic_studies(qtbot: QtBot, tmp_path: Path) -> None:
     assert chamber and chamber.volume and chamber.volume.manual_m3 == Decimal(".055")
     assert chamber.volume_mode == VolumeMode.NET
     saved = s.project
-    e.signal.shared.click()
     type_value(e.signal.field, "4.5")
-    assert e.signal.common == 4.5 and s.project is saved
+    assert e.designs.drive == 4.5 and s.project is not saved
     assert e.designs.variant and e.designs.variant.voltage_rms_v == 3
     np.testing.assert_array_equal(p.curves[-1].magnitude, frozen)
-    e.signal.shared.click()
     a.activate(a.rows[port])
     assert e.designs.chamber == updated
     a.remove(1)
@@ -176,6 +178,9 @@ def test_chamber_and_slice(qtbot: QtBot, tmp_path: Path) -> None:
     w.enclosure_button.click()
     e = w.enclosure
     a, g = e.browser, e.graphs
+    assert not a.rows
+    e.tabs.setCurrentIndex(2)
+    a, g = e.resonances.browser, e.graphs
     root = a.rows[source.id].parent()
     assert root and root.checkState(0) == Qt.CheckState.PartiallyChecked
     root.setCheckState(0, Qt.CheckState.Checked)
@@ -183,8 +188,9 @@ def test_chamber_and_slice(qtbot: QtBot, tmp_path: Path) -> None:
     a.activate(a.rows[mid.id])
     assert (
         a.selected == mid.id
-        and s.project.enclosures.chamber
-        and s.project.enclosures.chamber.id == mid.id
+        and e.resonances.base.enclosures.chamber
+        and e.resonances.base.enclosures.chamber.id == mid.id
+        and s.project is before
     )
     assert (
         before.enclosures.variant
@@ -209,10 +215,13 @@ def test_physical_duplicate(qtbot: QtBot, tmp_path: Path) -> None:
     assert w.session.open_project(path)
     w.enclosure_button.click()
     e = w.enclosure
-    a = e.browser
+    assert not e.browser.rows
+    e.tabs.setCurrentIndex(2)
+    a = e.resonances.browser
     original = w.session.project
     a.capture()
-    a.buttons["duplicate"].click()
+    e.tabs.setCurrentIndex(1)
+    e._command("duplicate")
     new = w.session.project.enclosures.variant
     assert new and new.chamber and new.chamber.volume_mode == VolumeMode.DIMENSIONS
     assert new.chamber.id != c.id and new.chamber.cabinet == BOX

@@ -188,7 +188,6 @@ class CabinetTools(QWidget):
             and c.volume_mode == VolumeMode.NET
             or bool(v.shell and not v.shell.geometry().clear)
         )
-        editable = not e.edits.transient
         self.setVisible(not net)
         panel.add.setVisible(net)
         for name, button in self.buttons.items():
@@ -197,15 +196,13 @@ class CabinetTools(QWidget):
                 or len(v.chambers) == 1
                 or name not in ("inner", "partition", "brace")
             )
-            button.setEnabled(
-                editable and supported and bool(panel.box.geometry().clear)
-            )
+            button.setEnabled(supported and bool(panel.box.geometry().clear))
         acoustic = (
             not brace and not p and not wall and (not shell or primary(v) is not None)
         )
         hardware = bool(p and (not p.driver or p.radiator))
         self.trash.setEnabled(
-            not self.active and editable and bool(p or wall or self.scene.room or brace)
+            not self.active and bool(p or wall or self.scene.room or brace)
         )
         e.cabinet_section.setVisible(
             not brace and not wall and (not p or bool(p.driver and p.chamber))
@@ -213,7 +210,14 @@ class CabinetTools(QWidget):
         e.caption.setVisible(not p and not wall and not brace)
         e.caption.setText("Cabinet" if shell else "Acoustic chamber")
         e.kind_row.setVisible(acoustic)
-        e.principle.setEnabled(net)
+        # Old independent volumes have no shared shell to derive assignments
+        # from. Keep their explicit editor accessible after the workspace split.
+        legacy = not v.shell and len(v.chambers) > 1
+        assignments = net or legacy
+        e.drivers.setVisible(
+            acoustic and (legacy or (net and (not c.drivers or c.mixed)))
+        )
+        e.principle.setEnabled(assignments)
         e.closed.setVisible(acoustic and c.principle == Principle.CLOSED)
         inputs = e.inputs
         inputs.shell_context = shell
@@ -238,9 +242,14 @@ class CabinetTools(QWidget):
         tuning.readout.setVisible(
             tune and c.principle == Principle.REFLEX and (hardware or net)
         )
-        e.radiators.setVisible(net and acoustic and c.principle == Principle.PASSIVE)
+        e.radiators.setVisible(
+            assignments and acoustic and c.principle == Principle.PASSIVE
+        )
         e.radiator_batch.setVisible(
-            net and acoustic and bool(c.radiators) and c.principle == Principle.PASSIVE
+            assignments
+            and acoustic
+            and bool(c.radiators)
+            and c.principle == Principle.PASSIVE
         )
 
     def cancel(self) -> None:
@@ -303,7 +312,7 @@ class CabinetTools(QWidget):
         p = self.e.session.project
         v = p.enclosures.variant
         c = p.enclosures.chamber
-        if not v or not c or self.e.edits.transient:
+        if not v or not c:
             return
         button = self.buttons[key]
         menu = self.menu
@@ -402,7 +411,7 @@ class CabinetTools(QWidget):
         self.start("port", self.e.session.project, uuid4())
 
     def delete(self) -> None:
-        if self.active or not self.trash.isEnabled() or self.e.edits.transient:
+        if self.active or not self.trash.isEnabled():
             return
         e = self.e
         p = e.session.project
@@ -479,7 +488,7 @@ class CabinetTools(QWidget):
 
     def popup(self, pos: QPoint) -> None:
         v = self.e.designs.variant
-        if not v or self.e.edits.transient:
+        if not v:
             return
         menu = self.menu
         menu.clear()
@@ -624,7 +633,6 @@ class CabinetTools(QWidget):
             not tree
             and not self.draft
             and not d.panning
-            and not self.e.edits.transient
             and self.panel.brace_form.gesture(d, event)
         ):
             return True

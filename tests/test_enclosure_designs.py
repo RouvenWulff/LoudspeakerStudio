@@ -11,7 +11,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 from pytestqt.qtbot import QtBot
 from test_enclosure_tuning import DIRECT, ROUND
-from test_enclosure_ui import window
+from test_enclosure_ui import choose, window
 from test_enclosure_v64 import type_value
 
 from loudspeakerstudio.models.enclosure import Principle, VolumeMode
@@ -24,14 +24,12 @@ def test_design_list_commands(qtbot: QtBot, tmp_path: Path) -> None:
     uid = s.add_driver()
     original = s.project
     w.enclosure_button.click()
-    assert (
-        e.edits.transient and len(e.browser.rows) == 1 and not e.design_box.isVisible()
-    )
+    assert not e.browser.rows and not e.design_box.isVisible()
+    choose(w)
     e.principle.setCurrentIndex(1)
     first = e.designs.variant
     assert first
-    with patch.object(QInputDialog, "getItem", side_effect=lambda *a: (a[3][0], True)):
-        e.browser.buttons["new"].click()
+    choose(w)
     with patch.object(QInputDialog, "getText", return_value=("Studio", True)):
         e.browser.buttons["rename"].click()
     second = e.designs.variant
@@ -45,24 +43,18 @@ def test_design_list_commands(qtbot: QtBot, tmp_path: Path) -> None:
     assert s.project.drivers == original.drivers
     e._select_design(0)
     assert e.designs.variant == first and not e.drivers.isVisible()
-    for page, index in ((1, 1), (2, 0), (1, 2)):
-        e.tabs.setCurrentIndex(page)
-        if page == 2:
-            assert (
-                e.resonances.browser.tree.isVisible() and not e.design_box.isVisible()
-            )
-            assert first.chamber
-            e.resonances.browser.activate(e.resonances.browser.rows[first.chamber.id])
-            assert (
-                e.resonances.browser.selected == first.chamber.id
-                and e.designs.variant == second
-            )
-            continue
-        assert e.design_box.isVisible() and not e.drivers.isVisible()
-        assert e.design_box.currentIndex() == e.browser.tree.currentIndex().row()
-        e.design_box.setCurrentIndex(index)
-        assert e.design_box.toolTip() and e.designs.selected == e.rows[index].variant
-        assert e.browser.tree.currentIndex().row() == index
+    e.tabs.setCurrentIndex(1)
+    assert e.design_box.count() == 0 and not e.drivers.isVisible()
+    e.tabs.setCurrentIndex(2)
+    assert e.resonances.browser.tree.isVisible() and not e.design_box.isVisible()
+    assert second.chamber
+    e.resonances.browser.activate(e.resonances.browser.rows[second.chamber.id])
+    assert (
+        e.resonances.browser.selected == second.chamber.id
+        and e.designs.variant == first
+    )
+    e.tabs.setCurrentIndex(0)
+    e._select_design(2)
     w.resize(820, 600)
     QApplication.processEvents()
     e.tabs.setCurrentIndex(0)
@@ -72,7 +64,7 @@ def test_design_list_commands(qtbot: QtBot, tmp_path: Path) -> None:
     item = designs.topLevelItem(2)
     assert item
     assert designs.viewport().rect().intersects(designs.visualItemRect(item))
-    type_value(e.properties.fields["fs_hz"], "41,5")
+    s.edit_driver_field(uid, "fs_hz", "41,5")
     with patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes):
         e.browser.buttons["delete"].click()
     assert e.designs.variants == (first, second)
@@ -85,13 +77,14 @@ def test_choose_and_undo(qtbot: QtBot, tmp_path: Path, index: int) -> None:
     s, e = w.session, w.enclosure
     s.add_driver()
     w.enclosure_button.click()
+    choose(w)
     e.principle.setCurrentIndex(1)
     c = e.designs.chamber
     assert c
     s.edit_enclosure(
         e.designs.set_tuning(replace(c, port=ROUND)).set_volume(DIRECT), "Target"
     )
-    e.tabs.setCurrentIndex(1)
+    e.create_cabinet()
     pv = e.manual_view
     before = s.project
     for width, height in ((820, 600), (1440, 900), (1920, 1080)):
@@ -117,7 +110,7 @@ def test_choose_and_undo(qtbot: QtBot, tmp_path: Path, index: int) -> None:
     assert balance(fitted, s.project) == preview.result
     for page in (0, 2, 1):
         e.tabs.setCurrentIndex(page)
-        assert e.designs.chamber == fitted
+        assert (e.designs.chamber == fitted) == (page == 1)
     s.undo()
     assert s.project == before and pv.isVisible()
     s.redo()
@@ -131,8 +124,9 @@ def test_rounded_editors_and_live_preview(qtbot: QtBot, tmp_path: Path) -> None:
     s, e = w.session, w.enclosure
     s.add_driver()
     w.enclosure_button.click()
+    choose(w)
     e.quantity.setValue(2)
-    e.tabs.setCurrentIndex(1)
+    e.create_cabinet()
     e.closed.mode.setCurrentIndex(0)
     e.inputs.volume_mode.setCurrentIndex(0)
     field = e.inputs.inputs["net_volume"]

@@ -343,7 +343,7 @@ def test_manipulation(qtbot: QtBot, tmp_path: Path) -> None:
     assert s.project == before
     s.redo()
     e.tabs.setCurrentIndex(0)
-    assert e.batch.isVisible()
+    assert not e.batch.isVisible() and e.empty.isVisible()
     e.tabs.setCurrentIndex(1)
     assert e.batch.isHidden()
 

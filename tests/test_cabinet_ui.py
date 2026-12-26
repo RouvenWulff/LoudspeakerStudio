@@ -11,7 +11,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 from test_cabinet import REFERENCE
-from test_enclosure_ui import window
+from test_enclosure_ui import start, window
 
 from loudspeakerstudio.ui.cabinet_drawing import projection
 
@@ -167,7 +167,7 @@ def test_pane_preferences_and_resize_cycles(qtbot: QtBot, tmp_path: Path) -> Non
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     e = w.enclosure
-    e.create_button.click()
+    start(w)
     QApplication.processEvents()
     panes = e.panes
     assert panes.widths.preferred is None
@@ -185,7 +185,7 @@ def test_pane_preferences_and_resize_cycles(qtbot: QtBot, tmp_path: Path) -> Non
         for plot in e.graphs.plots.values():
             assert plot.empty.isVisible() and not tuple(plot.samples())
             plot.adjust(1, False)
-            assert plot.empty.text() == "Select a driver"
+            assert plot.empty.text() == e.graphs.result.message and plot.empty.text()
         e.tabs.setCurrentIndex(0)
         w.resize(1440, 900)
         QApplication.processEvents()

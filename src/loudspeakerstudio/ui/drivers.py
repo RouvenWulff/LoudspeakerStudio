@@ -83,6 +83,9 @@ class DriverDelegate(QStyledItemDelegate):
         opt = QStyleOptionViewItem(option)
         self.initStyleOption(opt, index)
         opt.text = ""
+        if index.data(257) is True:
+            opt.state |= QStyle.StateFlag.State_Selected
+            opt.state &= ~QStyle.StateFlag.State_HasFocus
         widget = opt.widget
         assert widget is not None
         widget.style().drawControl(
@@ -150,7 +153,7 @@ class ProjectColumn(QWidget):
         self.layout_column = layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        title = "Enclosure Designs" if designs else "Project Drivers"
+        title = "Simulations" if designs else "Project Drivers"
         if designs:
             layout.addWidget(column_heading(title))
         bar = DriverToolbar(title + " toolbar")
@@ -162,10 +165,11 @@ class ProjectColumn(QWidget):
         ]
         if designs:
             actions = [
-                ("new", "Add enclosure design…"),
-                ("rename", "Rename enclosure design…"),
-                ("duplicate", "Duplicate enclosure design"),
-                ("delete", "Remove enclosure design…"),
+                ("new", "New Simulation"),
+                ("rename", "Rename"),
+                ("duplicate", "Duplicate"),
+                ("delete", "Delete"),
+                ("cabinet", "Create Cabinet"),
             ]
         for icon, label in actions:
             if icon == "duplicate" and not designs:
@@ -176,6 +180,8 @@ class ProjectColumn(QWidget):
         self.from_library = bar.add_button("Add from Library")
         self.to_library = bar.add_button("Save to Library")
         if designs:
+            self.from_library.hide()
+            self.to_library.hide()
             self.to_library.setToolTip("Save driver data to Library")
             self.to_library.setAccessibleName(self.to_library.toolTip())
         self.toolbar = bar

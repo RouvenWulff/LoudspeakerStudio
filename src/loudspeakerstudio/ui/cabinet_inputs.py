@@ -228,9 +228,7 @@ class CabinetInputs(QWidget):
         calculated = self.volume_mode.currentIndex() == 0
         v = self.session.project.enclosures.variant
         shared = bool(v and v.shell)
-        self.definition.setVisible(
-            self.shell_context and (not shared or not self.simulation)
-        )
+        self.definition.setVisible(self.shell_context and not self.simulation)
         self.volume_mode.setEnabled(not shared)
         if shared and not self.simulation and v and v.shell:
             with QSignalBlocker(self.volume_mode):

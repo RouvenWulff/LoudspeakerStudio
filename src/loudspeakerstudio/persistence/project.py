@@ -36,7 +36,15 @@ from ._archive import (
 )
 from ._project import Measurement, lookup, project_data, read_project
 
-SCHEMA = 15
+SCHEMA = 16
+
+
+def requires_schema_16(project: Project) -> bool:
+    return (
+        project.enclosures.simulation_voltage is not None
+        or any(v.simulation or v.cabinet_copy for v in project.enclosures.variants)
+        or any(d.library_id for d in project.drivers)
+    )
 
 
 def requires_schema_15(project: Project) -> bool:
@@ -109,6 +117,8 @@ def needs_upgrade(path: Path, project: Project) -> bool:
     """Ask before introducing incompatible driver, enclosure or coil data."""
     required = (
         SCHEMA
+        if requires_schema_16(project)
+        else 15
         if requires_schema_15(project)
         else 14
         if requires_schema_14(project)
@@ -137,7 +147,7 @@ def needs_upgrade(path: Path, project: Project) -> bool:
     check(
         manifest.get("format") == "LoudspeakerStudio"
         and type(schema) is int
-        and schema in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, SCHEMA),
+        and schema in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, SCHEMA),
         "Unsupported destination project.",
         "schema",
     )
@@ -192,6 +202,8 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
             {
                 "format": "LoudspeakerStudio",
                 "schema": SCHEMA
+                if requires_schema_16(snapshot.project)
+                else 15
                 if requires_schema_15(snapshot.project)
                 else 14
                 if requires_schema_14(snapshot.project)
@@ -300,9 +312,9 @@ def load(path: Path) -> Snapshot:
         version = manifest.get("schema")
         check(
             type(version) is int
-            and version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, SCHEMA),
+            and version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, SCHEMA),
             f"Unsupported project schema {version!r} (expected 1, 2, "
-            f"3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 or {SCHEMA})",
+            f"3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15 or {SCHEMA})",
             "schema",
         )
         assert isinstance(version, int)

@@ -226,11 +226,18 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(self.enclosure)
         for plots in self.enclosure.pages:
             plots.layout_changed.connect(self.layout_picker.sync)
-        self.enclosure.properties.rejected.connect(
-            lambda message: self.statusBar().showMessage(message, 8000)
-        )
-        self.enclosure.browser.from_library.clicked.connect(self._choose_project_driver)
-        self.enclosure.browser.to_library.clicked.connect(self._save_to_library)
+        self.enclosure.library_path = self.library_path
+        self.enclosure.library_saved.connect(self._refresh_library)
+        self.study_controls = {
+            0: self.enclosure.browser,
+            2: self.enclosure.resonances.browser,
+        }
+        self.study_actions = {
+            i: self.toolbar.insertWidget(self.compare_entry, browser.tools)
+            for i, browser in self.study_controls.items()
+        }
+        for action in self.study_actions.values():
+            action.setVisible(False)
         self.enclosure.selection_changed.connect(self._workspace_status)
         self._project_target: UUID | None = None
         self.enclosure.tabs.currentChanged.connect(
@@ -528,7 +535,17 @@ class MainWindow(QMainWindow):
         if hasattr(self, "_theme"):
             self._navigation_style()
         style = Qt.ToolButtonStyle
-        controls = self.compare_controls.buttons
+        active = next(
+            (
+                self.study_controls[i]
+                for i, a in getattr(self, "study_actions", {}).items()
+                if a.isVisible()
+            ),
+            None,
+        )
+        controls = (
+            [active.compare, active.freeze] if active else self.compare_controls.buttons
+        )
         buttons = [self.new_button, self.layout_picker, *controls]
         fixed = 0
         for action in self.toolbar.actions():
@@ -538,7 +555,7 @@ class MainWindow(QMainWindow):
                 and w
                 and w
                 not in [
-                    self.compare_controls,
+                    active.tools if active else self.compare_controls,
                     self.project_name,
                     *buttons,
                 ]
@@ -589,6 +606,10 @@ class MainWindow(QMainWindow):
             self._library()
         else:
             self._navigate(self.drivers)
+
+    def _refresh_library(self) -> None:
+        if self.library and not self.library.dirty:
+            self.library.reload(self.library.entry.id if self.library.entry else None)
 
     def _library(self) -> None:
         """Open the per-user database only on explicit demand."""
@@ -694,7 +715,13 @@ class MainWindow(QMainWindow):
     def _from_library(self, definition: DriverDefinition) -> None:
         target = self._project_target, self._library_target
         if target == (None, None):
-            uid = self.session.add_from_library(definition)
+            entry = self.library.entry if self.library else None
+            uid = self.session.add_from_library(
+                definition,
+                source_key=entry.key
+                if entry and entry.id == definition.definition_id
+                else None,
+            )
             self.drivers.refresh(uid)
             self._navigate(self.drivers)
             return
@@ -777,11 +804,7 @@ class MainWindow(QMainWindow):
             return
 
     def _save_to_library(self) -> None:
-        editor = (
-            self.enclosure.properties
-            if self.pages.currentWidget() is self.enclosure
-            else self.drivers.editor
-        )
+        editor = self.drivers.editor
         editor.finish()
         uid = editor.driver_id
         if uid is None:
@@ -807,6 +830,10 @@ class MainWindow(QMainWindow):
         self.group_separator.setVisible(charts)
         self.layout_entry.setVisible(charts)
         self.compare_entry.setVisible(page is self.splitter)
+        for index, action in self.study_actions.items():
+            action.setVisible(
+                page is self.enclosure and self.enclosure.tabs.currentIndex() == index
+            )
         self.layout_action.setEnabled(charts)
         self.reset_diagrams.setEnabled(True)
         self.axis_menu.setEnabled(page is not self.enclosure)
@@ -822,6 +849,8 @@ class MainWindow(QMainWindow):
             self.session.select_enclosure(variant.id)
             if chamber:
                 self.session.select_enclosure(chamber.id, chamber=True)
+        if variant:
+            self.enclosure.tabs.setCurrentIndex(0 if variant.acoustic else 1)
         self._navigate(self.enclosure)
         if chamber and chamber.drivers:
             driver = chamber.drivers[0].driver_id
@@ -877,8 +906,6 @@ class MainWindow(QMainWindow):
                 self.enclosure.resonances.browser.tree.setFocus()
             elif self.enclosure.create_button.isVisible():
                 self.enclosure.create_button.setFocus()
-            elif self.enclosure.edits.transient:
-                self.enclosure.principle.setFocus()
             else:
                 (
                     self.enclosure.design_box
@@ -1087,10 +1114,11 @@ class MainWindow(QMainWindow):
             title = self.active.fontMetrics().elidedText(
                 title, Qt.TextElideMode.ElideRight, 260
             )
-            if self.enclosure.edits.transient and not (
-                self.enclosure.tabs.currentIndex() >= 2 and designs.variants
+            if self.enclosure.tabs.currentIndex() == 0 and (
+                not variant or not variant.acoustic
             ):
-                title = "Default preview"
+                variant = None
+                title = ""
             self.active.setText(f"  ·  {title}" if title else "")
             self.counts.setText(
                 f"Designs  {len(designs.variants)}     ·     "

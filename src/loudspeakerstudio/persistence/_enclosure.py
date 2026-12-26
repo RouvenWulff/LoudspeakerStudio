@@ -20,6 +20,7 @@ from loudspeakerstudio.models.enclosure import (
     ReflexMode,
     Role,
     SealedTuning,
+    SimulationState,
     Topology,
     Variant,
     VolumeDefinition,
@@ -55,10 +56,31 @@ def _port_data(port: Port) -> Object:
 
 def encode_enclosures(designs: Enclosures) -> Object:
     return {
-        "selected": str(designs.selected),
+        "selected": str(designs.selected) if designs.selected else None,
+        **(
+            {"simulation_voltage": designs.simulation_voltage}
+            if designs.simulation_voltage is not None
+            else {}
+        ),
         "variants": [
             {
                 "id": str(v.id),
+                **({"cabinet_copy": True} if v.cabinet_copy else {}),
+                **(
+                    {
+                        "simulation": {
+                            "rank": v.simulation.rank,
+                            "visible": v.simulation.visible,
+                            "color": v.simulation.color,
+                            "volumes": [
+                                {"principle": key.value, **_encode_volume(volume)}
+                                for key, volume in v.simulation.volumes
+                            ],
+                        }
+                    }
+                    if v.simulation
+                    else {}
+                ),
                 **(
                     {
                         "braces": [
@@ -434,14 +456,36 @@ def _brace(raw: object) -> Brace:
     )
 
 
-def decode_enclosures(value: object, schema: int = 15) -> Enclosures:
-    data = fields(value, "selected variants")
+def _simulation(raw: object) -> SimulationState:
+    row = fields(raw, "rank visible color volumes")
+    volumes = []
+    for item in sequence(row["volumes"], 2):
+        data = fields(item, "principle volume")
+        volumes.append((Principle(data["principle"]), _volume(data["volume"])))
+    return SimulationState(row["rank"], row["visible"], row["color"], tuple(volumes))
+
+
+def decode_enclosures(value: object, schema: int = 16) -> Enclosures:
+    shared = schema >= 16 and isinstance(value, dict) and "simulation_voltage" in value
+    data = fields(
+        value, "selected variants" + (" simulation_voltage" if shared else "")
+    )
     variants = []
-    for row in sequence(data["variants"], 256):
+    for row in sequence(data["variants"], 8192 if schema >= 16 else 256):
         voltage = isinstance(row, dict) and "voltage_rms_v" in row
         v = fields(
             row,
             "id name selected chambers"
+            + (
+                " simulation"
+                if schema >= 16 and isinstance(row, dict) and "simulation" in row
+                else ""
+            )
+            + (
+                " cabinet_copy"
+                if schema >= 16 and isinstance(row, dict) and "cabinet_copy" in row
+                else ""
+            )
             + (
                 " braces include_manual"
                 if schema >= 15 and isinstance(row, dict) and "braces" in row
@@ -563,7 +607,16 @@ def decode_enclosures(value: object, schema: int = 15) -> Enclosures:
                 ),
                 tuple(_brace(item) for item in sequence(v.get("braces", []), 128)),
                 v.get("include_manual", False),
+                _simulation(v["simulation"]) if "simulation" in v else None,
+                v.get("cabinet_copy", False),
             )
         )
-    check(bool(variants), "Schema 7 requires an enclosure variant")
-    return Enclosures(tuple(variants), _id(data["selected"]))
+    check(
+        bool(variants) or shared and data["selected"] is None,
+        "Missing enclosure variant",
+    )
+    return Enclosures(
+        tuple(variants),
+        _id(data["selected"]) if variants else None,
+        scalar(data["simulation_voltage"]) if shared else None,
+    )

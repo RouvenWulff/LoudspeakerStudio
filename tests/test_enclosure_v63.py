@@ -9,12 +9,12 @@ from unittest.mock import patch
 import pytest
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialogButtonBox, QInputDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QMessageBox
 from pytestqt.qtbot import QtBot
 from test_cabinet import REFERENCE
 from test_enclosure_tuning import BOX, DIRECT, ROUND, TOL
 from test_enclosure_tuning_ui import enter
-from test_enclosure_ui import window
+from test_enclosure_ui import choose, start, window
 
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import DriverDefinition
@@ -122,20 +122,17 @@ def test_shared_driver_variants(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     s, e = w.session, w.enclosure
     w.enclosure_button.click()
-    e.browser.from_library.click()
-    assert w.library and [item.model for item in w.library.list.rows.items] == [
-        "Active"
-    ]
-    w.library.add.click()
-    uid = e.properties.driver_id
-    assert uid and w.pages.currentWidget() is e and e.edits.transient
-    assert not s.project.enclosures.variants
-    field = e.properties.fields["model"]
+    picker = choose(w, 1)
+    assert [item.model for item in picker.pages[1].list.rows.items] == ["Active"]
+    uid = e.selection.driver
+    assert uid and w.pages.currentWidget() is e and len(e.designs.variants) == 1
+    w.drivers_button.click()
+    w.drivers.refresh(uid)
+    field = w.drivers.editor.fields["model"]
     field.setFocus()
     field.selectAll()
     QTest.keyClicks(field, "Edited")
-    w.drivers_button.click()
-    w.driver_tabs.setCurrentIndex(0)
+    QTest.keyClick(field, Qt.Key.Key_Tab)
     assert w.drivers.editor.fields["model"].text() == "Edited"
     assert s.project.get_driver(uid).definition.model == "Edited"
     assert (
@@ -143,7 +140,7 @@ def test_shared_driver_variants(qtbot: QtBot, tmp_path: Path) -> None:
         == definition
     )
     w.enclosure_button.click()
-    assert e.edits.transient
+    assert e.designs.variant and e.designs.variant.simulation
     e.quantity.setValue(6)
     assert e.nominal.text() == "—"
     for index, value in enumerate(("1.33", "5.33", "12.00", "48.00")):
@@ -156,24 +153,18 @@ def test_shared_driver_variants(qtbot: QtBot, tmp_path: Path) -> None:
     s.edit_enclosure(e.designs.set_cabinet(REFERENCE), "Box")
     second = e.designs.variant
     assert second and second != first
-    with patch.object(
-        QInputDialog, "getItem", return_value=("New project driver…", True)
-    ):
-        e.browser.buttons["new"].click()
-    other = e.selection.driver
-    assert other and other != uid and e.edits.transient and e.design_box.count() == 3
-    original = s.project
+    other = s.add_driver()
+    choose(w, 0, 1)
+    assert other != uid and e.design_box.count() == 3
+    third = e.designs.variant
     e._select_design(1)
     assert e.designs.variant == second
     e._select_design(2)
-    assert s.project == original and e.details.isVisible() and e.edits.transient
-    e._command("new")
+    assert e.details.isVisible() and e.designs.variant == third
     assert e.designs.chamber and e.designs.chamber.drivers[0].driver_id == other
     assert e.nominal.text() == "—"
-    e.tabs.setCurrentIndex(1)
-    e.design_box.setCurrentIndex(1)
+    e._select_design(1)
     assert e.designs.variant == second and e.design_box.count() == 3
-    e.tabs.setCurrentIndex(0)
     before = s.project
     e.browser.buttons["duplicate"].click()
     assert e.selection.driver == uid and s.project.drivers == before.drivers
@@ -205,6 +196,7 @@ def test_link_step_and_deliberate_transfer(qtbot: QtBot, tmp_path: Path) -> None
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     s, e = w.session, w.enclosure
+    e.tabs.setCurrentIndex(1)
     d = Enclosures().add_variant().set_cabinet(REFERENCE)
     s.edit_enclosure(d, "Box")
     assert e.inputs.expand.isChecked()
@@ -241,9 +233,11 @@ def test_p32_to_p35(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     s, e = w.session, w.enclosure
+    active = s.add_driver()
     s.edit_enclosure(
         Enclosures()
         .add_variant()
+        .assign(active, Role.DRIVER)
         .set_cabinet(BOX)
         .set_volume(DIRECT)
         .configure(Principle.PASSIVE),
@@ -260,14 +254,14 @@ def test_p32_to_p35(qtbot: QtBot, tmp_path: Path) -> None:
     QTimer.singleShot(0, add)
     e.radiators.tools["quick"].click()
     assert e.designs.chamber and len(e.browser.rows) == 1
-    assert e.rows[0].driver is None and not s.project.electrical_drivers
-    first = e.designs.chamber.instances[0]
+    assert e.rows[0].driver == active and len(s.project.electrical_drivers) == 1
+    first = e.designs.chamber.radiators[0]
     enter(e.tuning.inputs["added_kg"], "20")
     assert radiator_result(e.designs.chamber, s.project).fb_hz == pytest.approx(
         28.408640920285347, rel=TOL
     )
     e.radiator_quantity.stepUp()
-    second = e.designs.chamber.instances[1]
+    second = e.designs.chamber.radiators[1]
     assert second.id != first.id and second.added_kg == 0.02
     assert radiator_result(e.designs.chamber, s.project).fb_hz == pytest.approx(
         34.52434154861872, rel=TOL
@@ -285,6 +279,7 @@ def test_p32_to_p35(qtbot: QtBot, tmp_path: Path) -> None:
     enter(e.tuning.inputs["added_kg"], "10")
     assert e.tuning.mode.isEnabled()
     assert [x.added_kg for x in e.designs.chamber.radiators] == [0.01, 0.01]
+    e.tabs.setCurrentIndex(1)
     e.inputs.volume_mode.setCurrentIndex(0)
     e.inputs.expand.setChecked(True)
     e.inputs.displacement.setChecked(True)
@@ -315,7 +310,9 @@ def test_independent_pages(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     e = w.enclosure
-    e.create_button.click()
+    start(w)
+    e.create_cabinet()
+    e.tabs.setCurrentIndex(0)
     settings = (Arrangement.ONE_TWO, Arrangement.THREE, Arrangement.ONE_FOUR)
     widths = []
     for i, arrangement in enumerate(settings):
@@ -334,7 +331,9 @@ def test_independent_pages(qtbot: QtBot, tmp_path: Path) -> None:
     w.files.settings.sync()
     again = window(qtbot, tmp_path)
     again.enclosure_button.click()
-    again.enclosure.create_button.click()
+    start(again)
+    again.enclosure.create_cabinet()
+    again.enclosure.tabs.setCurrentIndex(0)
     for i, arrangement in enumerate(settings):
         again.enclosure.tabs.setCurrentIndex(i)
         QApplication.processEvents()
@@ -351,7 +350,9 @@ def test_shared_fields_and_explicit_library_export(
     uid = s.add_driver()
     w.enclosure_button.click()
     e._command("new")
-    editor = e.properties
+    w.drivers_button.click()
+    w.drivers.refresh(uid)
+    editor = w.drivers.editor
     for key, text in (
         ("model", "Model 8"),
         ("re_ohm", "6,2"),
@@ -366,6 +367,7 @@ def test_shared_fields_and_explicit_library_export(
         QApplication.processEvents()
     assert not editor.fields["qts"].text()
     assert not editor.horizontalScrollBar().maximum()
+    w.enclosure_button.click()
     assert e.nominal.text() == "—"
     before = s.project
     definition = before.get_driver(uid).definition
@@ -377,7 +379,8 @@ def test_shared_fields_and_explicit_library_export(
         e.browser.buttons["delete"].click()
         dialog.assert_called_once()
     assert s.project is before
-    e.browser.to_library.click()
+    w.drivers_button.click()
+    w.drivers.browser.to_library.click()
     store = Library(tmp_path / "test.db")
     (entry,) = store.entries()
     saved = store.load(entry)
@@ -385,20 +388,16 @@ def test_shared_fields_and_explicit_library_export(
     assert replace(saved, definition_id=definition.definition_id) == definition
     assert s.project is before
     w.enclosure_button.click()
-    with patch.object(
-        QInputDialog, "getItem", return_value=("New project driver…", True)
-    ):
-        e.browser.buttons["new"].click()
-    assert e.edits.transient and e.details.isVisible()
+    assert e.details.isVisible() and e.designs.variant
     previous = s.project
     for index in (1, 2, 0, 2, 1, 0):
         e.tabs.setCurrentIndex(index)
         QApplication.processEvents()
         assert (
-            not e.create_button.isVisible()
-            and (e.resonances if index == 2 else e.details).isVisible()
-        )
-        assert not e.browser.buttons["duplicate"].isEnabled()
+            e.resonances if index == 2 else e.details if index == 0 else e.empty
+        ).isVisible()
+        if index == 0:
+            assert e.browser.buttons["duplicate"].isEnabled()
     assert s.project is previous
 
 
@@ -410,15 +409,17 @@ def test_unassigned_and_legacy_copy(qtbot: QtBot, tmp_path: Path) -> None:
     d = d.add_chamber().assign(two, Role.DRIVER).set_cabinet(BOX)
     s.edit_enclosure(d, "Legacy")
     w.enclosure_button.click()
-    assert e.browser.tree.topLevelItemCount() == 2 and not e.legacy.isVisible()
+    assert e.browser.tree.topLevelItemCount() == 0 and not e.legacy.isVisible()
+    e.tabs.setCurrentIndex(1)
+    assert e.design_box.count() == 2
     e._select_design(next(i for i, row in enumerate(e.rows) if row.driver is None))
     assert e.designs.variant == d.variants[0] and e.selection.driver is None
     e.select_driver(one)
     assert e.designs == d
-    e.browser.buttons["duplicate"].click()
+    e._command("duplicate")
     clone = e.selection.driver
     v = e.designs.variant
-    assert v and clone == one and v.id != d.selected
+    assert v and clone == two and v.id != d.selected
     assert (
         v.driver_ids == {one, two} and s.project.electrical_drivers == s.project.drivers
     )

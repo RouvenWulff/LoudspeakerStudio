@@ -12,7 +12,7 @@ from pytestqt.qtbot import QtBot
 from test_closed_box import T
 from test_component_properties import wheel
 from test_enclosure_tuning import DIRECT, ROUND
-from test_enclosure_ui import window
+from test_enclosure_ui import choose, window
 from test_enclosure_v64 import type_value
 from test_live_spatial import BOTH, FRONT, fixture
 
@@ -114,12 +114,12 @@ def test_voltage_limits_and_persistence(qtbot: QtBot, tmp_path: Path) -> None:
         )
     )
     w.enclosure_button.click()
-    assert e.edits.transient
+    choose(w)
     original = s.project
     voltage = e.signal.field
     assert voltage.text() == "2.83"
     type_value(voltage, "5,66")
-    assert e.designs.variant and e.designs.variant.voltage_rms_v == 5.66
+    assert e.designs.variant and e.designs.drive == 5.66
     s.undo()
     assert s.project == original and voltage.text() == "2.83"
     s.redo()
@@ -140,10 +140,9 @@ def test_voltage_limits_and_persistence(qtbot: QtBot, tmp_path: Path) -> None:
     path = tmp_path / "active.lss"
     s.save(path)
     e.browser.buttons["duplicate"].click()
-    assert e.designs.variant.voltage_rms_v == 5.77
+    assert e.designs.drive == 5.77
     type_value(voltage, "18")
-    assert e.designs.variants[0].voltage_rms_v == 5.77
-    assert e.designs.variants[1].voltage_rms_v == 18
+    assert e.designs.drive == 18 and len(e.designs.variants) == 2
     e.tabs.setCurrentIndex(0)
     assert e.browser.selected
     e.browser.solo(e.browser.rows[e.browser.selected])
@@ -154,7 +153,7 @@ def test_voltage_limits_and_persistence(qtbot: QtBot, tmp_path: Path) -> None:
     )
     assert "Xmech" in cone.inspection.overlay.accessibleDescription()
     s.open_project(path)
-    assert e.designs.variant.voltage_rms_v == 5.77
+    assert e.designs.drive == 5.77
     saved = s.project.get_driver(uid).definition.thiele_small
     assert saved and saved.z1k_ohm == 8.65 and saved.z10k_ohm == 21.32
     for role in Role:
@@ -172,13 +171,15 @@ def test_shared_response(qtbot: QtBot, tmp_path: Path, width: int, height: int) 
     s, e = w.session, w.enclosure
     uid = s.add_from_library(DriverDefinition(thiele_small=replace(T, xmax_m=0.004)))
     w.enclosure_button.click()
+    choose(w)
     s.edit_enclosure(e.designs.set_volume(DIRECT), "Target")
     expected = e.graphs.result.prediction
     assert expected and expected.spectrum
+    e.create_cabinet()
     for page in [1, 2, 0]:
         e.tabs.setCurrentIndex(page)
         QApplication.processEvents()
-        assert e.graphs.result.prediction is expected
+        assert e.graphs.result.prediction == expected
         if page == 2:
             assert not e.graphs.plots[Position.TOP_LEFT].curves
             assert e.graphs.plots[Position.TOP_RIGHT].curves

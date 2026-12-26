@@ -266,6 +266,8 @@ def test_mixed_chambers(
     designs = designs.add_chamber().configure(Principle.PASSIVE).add_chamber()
     s.edit_enclosure(designs, "Mixed chambers")
     w.enclosure_button.click()
+    e.tabs.setCurrentIndex(1)
+    assert e.legacy.isVisible()
     assert designs.variant
     first, middle, last = designs.variant.chambers
     electrical = ids[::2]
@@ -387,6 +389,8 @@ def test_empty_assignment_section(
     w.session.add_from_library(definition)
     w.enclosure_button.click()
     e = w.enclosure
+    if radiators_only:
+        e.tabs.setCurrentIndex(1)  # Legacy empty volumes live in Cabinet Designer.
     e._command("new")
     e.principle.setCurrentIndex(2)
     empty = e.drivers if radiators_only else e.radiators
@@ -419,6 +423,8 @@ def test_library_target_guard_and_filter_restore(qtbot: QtBot, tmp_path: Path) -
     lib.search.setText("Low")
     w.enclosure_button.click()
     e = w.enclosure
+    e.tabs.setCurrentIndex(1)
+    assert e.legacy.isVisible()
     e.legacy.setCurrentIndex(0)
     e.radiators.library.click()
     assert lib.entry and lib.entry.model == "PR" and lib.add.isEnabled()

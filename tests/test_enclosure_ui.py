@@ -13,6 +13,27 @@ from loudspeakerstudio.models.enclosure import Principle, Role
 from loudspeakerstudio.persistence.library import Library
 from loudspeakerstudio.ui.appearance import DARK, LIGHT
 from loudspeakerstudio.ui.main_window import MainWindow
+from loudspeakerstudio.ui.simulation_picker import SimulationPicker
+
+
+def choose(
+    w: MainWindow, tab: int = 0, row: int = 0, *, change: bool = False
+) -> SimulationPicker:
+    e = w.enclosure
+    picker = SimulationPicker(e, w.session, e.theme, w.library_path, change=change)
+    picker.tabs.setCurrentIndex(tab)
+    if tab == 0:
+        picker.list.setCurrentRow(row)
+    picker.submit()
+    assert picker.result() == 1
+    picker.deleteLater()
+    return picker
+
+
+def start(w: MainWindow) -> None:
+    if not w.session.project.electrical_drivers:
+        w.session.add_driver()
+    choose(w)
 
 
 def window(qtbot: QtBot, tmp_path: Path) -> MainWindow:
@@ -56,11 +77,13 @@ def test_empty_and_switching(
     assert widths[2] == 0 and all(widths[i] > 0 for i in (0, 1, 3))
     if size[0] >= 1440:
         assert widths == pytest.approx(
-            [sum(widths) * x for x in (0.23, 0.24, 0, 0.53)], abs=2
+            [sum(widths) * x for x in (0.20, 0.25, 0, 0.55)], abs=2
         )
     assert not e.design_box.isVisible() and not hasattr(e, "variant")
     assert not e.legacy.isVisible()
     assert w.library is None and not (tmp_path / "test.db").exists()
+    w.session.add_driver()
+    w.session.save(tmp_path / "driver.lss")
     initial = w.session.project
     w.workspace.click()
     QApplication.processEvents()
@@ -78,7 +101,7 @@ def test_empty_and_switching(
         assert len(w.findChildren(QWidget)) == count
         assert w.session.project is initial and not w.session.modified
         w.enclosure_button.click()
-        e.create_button.click()
+        choose(w)
         w.workspace.click()
         refresh.assert_not_called()
     assert w.session.modified and w.session.project.enclosures.chamber
@@ -150,30 +173,27 @@ def test_library_copy_and_layout(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     w.enclosure_button.click()
     e = w.enclosure
-    e.create_button.click()
+    choose(w, 1)
     QApplication.processEvents()
     initial = e.panes.sizes()
     e.panes.moveSplitter(510, 1)
     sizes = e.panes.sizes()
     assert sizes != initial
-    e.drivers.library.click()
-    assert w.library and w.library.isVisible()
-    assert w.library.add.text() == "Add to Enclosure"
-    w.library.add.click()
+    assert w.library is None
     assert e.isVisible() and e.designs.chamber
     uid = e.designs.chamber.instances[0].driver_id
     assert (
         w.session.project.get_driver(uid).definition.definition_id
         != definition.definition_id
     )
-    assert w.library.add.text() == "Add to Project"
+    assert w.session.project.get_driver(uid).library_id == definition.definition_id
     w.session.undo()
-    assert not w.session.project.drivers and not e.designs.chamber.instances
+    assert not w.session.project.drivers and e.designs.chamber is None
     w.session.redo()
     for theme in (LIGHT, DARK):
         w.apply_theme(theme)
         w.drivers_button.click()
-        assert w.library.isVisible()
+        assert w.drivers.isVisible()
         w.enclosure_button.click()
         assert e.panes.sizes() == sizes
     w.files.settings.sync()
@@ -191,10 +211,10 @@ def test_schema_upgrade_warning(qtbot: QtBot, tmp_path: Path) -> None:
     w.session.save(path)
     original = path.read_bytes()
     w.enclosure_button.click()
-    w.enclosure.create_button.click()
+    start(w)
 
     def cancel(dialog: QMessageBox) -> int:
-        assert "Alpha 6" in dialog.informativeText()
+        assert "schema 16" in dialog.informativeText()
         default = dialog.defaultButton()
         assert default and default.text() == "Save As…"
         return int(QMessageBox.StandardButton.Cancel)
@@ -227,8 +247,7 @@ def test_measured_crossover_and_reference_survive(qtbot: QtBot, tmp_path: Path) 
     result = s.simulation.current
     with patch.object(s.simulation, "refresh", wraps=s.simulation.refresh) as refresh:
         w.enclosure_button.click()
-        w.enclosure.create_button.click()
-        w.enclosure.assign_existing(drivers[0].driver_id, Role.DRIVER)
+        choose(w)
         w.workspace.click()
         QApplication.processEvents()
         refresh.assert_not_called()

@@ -586,6 +586,11 @@ class ProjectSession:
         )
         self._apply(updated, label, key)
 
+    def adopt_study(self, base: Project, updated: Project, label: str) -> None:
+        if base is not self.project:
+            raise ValueError("The project changed. Select the driver again.")
+        self._apply(updated.checked_against(base), label)
+
     def place_component(
         self, base: Project, proposed: Project, source: tuple[UUID, UUID] | None = None
     ) -> None:
@@ -650,6 +655,7 @@ class ProjectSession:
         self,
         definition: DriverDefinition,
         *,
+        source_key: tuple[str, int, bytes] | None = None,
         to_chamber: bool = False,
         independent: bool = False,
         keep_dimensions: bool = False,
@@ -660,6 +666,7 @@ class ProjectSession:
         driver_id = self.create_driver_copy(
             definition,
             "Add from Library",
+            source_key=source_key,
             source=definition.definition_id,
             role=role,
             to_chamber=to_chamber,
@@ -676,6 +683,7 @@ class ProjectSession:
         *,
         role: Role | None,
         source: UUID | None = None,
+        source_key: tuple[str, int, bytes] | None = None,
         to_chamber: bool = True,
         independent: bool = False,
         keep_dimensions: bool = False,
@@ -695,6 +703,12 @@ class ProjectSession:
         driver = ProjectDriver(
             name=name, definition=replace(definition, definition_id=uuid4())
         )
+        if source_key is not None:
+            from .studies import linked
+
+            if str(definition.definition_id) != source_key[0]:
+                raise ValueError("The library driver changed.")
+            driver = linked(driver, source_key)
         project = self.project.add_driver(driver)
         if independent:
             project = replace(

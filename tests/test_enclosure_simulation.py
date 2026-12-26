@@ -13,7 +13,7 @@ from pytestqt.qtbot import QtBot
 from test_closed_box import T
 from test_component_properties import wheel
 from test_enclosure_tuning import DIRECT, ROUND
-from test_enclosure_ui import window
+from test_enclosure_ui import choose, window
 from test_enclosure_v64 import type_value
 
 from loudspeakerstudio.application.box_alignment import required_volume
@@ -61,8 +61,8 @@ def test_alignment_workflow(qtbot: QtBot, tmp_path: Path) -> None:
     e, s = w.enclosure, w.session
     w.enclosure_button.click()
     uid = s.add_from_library(DriverDefinition(thiele_small=T))
-    e.select_driver(uid)
-    assert e.edits.transient
+    choose(w)
+    assert e.selection.driver == uid
     c = e.designs.chamber
     assert c and c.targeting and c.volume_mode == VolumeMode.NET
     assert e.closed.mode.currentText() == "Target Qtc"
@@ -87,11 +87,13 @@ def test_alignment_workflow(qtbot: QtBot, tmp_path: Path) -> None:
     assert edited and not edited.targeting and e.closed.mode.currentIndex() == 0
     assert e.graphs.result.prediction and e.graphs.result.prediction.qtc != p.qtc
     s.undo()
-    assert s.project == before and e.edits.transient
+    assert s.project == before and len(e.designs.variants) == 1
     s.redo()
     assert e.designs.chamber == edited
     e.closed.alignment.activated.emit(2)
     assert field.text() == f"{expected * 1000:.1f}"
+    assert e.inputs.definition.isHidden()
+    e.create_cabinet()
     e.inputs.volume_mode.setCurrentIndex(0)
     assert e.inputs.expand.isChecked() and e.inputs.sizes.isVisible()
     e.inputs.expand.click()
@@ -132,6 +134,7 @@ def test_alignment_workflow(qtbot: QtBot, tmp_path: Path) -> None:
     e.closed.mode.setCurrentIndex(1)
     e.inputs.volume_mode.setCurrentIndex(1)
     assert not e.inputs.sizes.isVisible()
+    e.tabs.setCurrentIndex(0)
     e.closed.alignment.setCurrentIndex(3)
     assert not e.closed.field.isReadOnly()
     type_value(e.closed.field, "0,82")
@@ -156,13 +159,14 @@ def test_alignment_workflow(qtbot: QtBot, tmp_path: Path) -> None:
     assert s.open_project(path)
     w.enclosure_button.click()
     assert e.designs.chamber == result and not s.modified
-    e.tabs.setCurrentIndex(1)
+    e.create_cabinet()
+    captured = e.designs.chamber
     assert e.manual_view.isVisible() and e.manual_view.buttons[0].isEnabled()
     e.manual_view.buttons[0].click()
     assert e.designs.chamber.volume_mode == VolumeMode.DIMENSIONS
     assert not e.designs.chamber.targeting
     s.undo()
-    assert e.designs.chamber == result
+    assert e.designs.chamber == captured and captured.volume == result.volume
 
 
 @pytest.mark.parametrize("library", [True, False])
@@ -170,14 +174,19 @@ def test_pending(qtbot: QtBot, tmp_path: Path, library: bool) -> None:
     w = window(qtbot, tmp_path)
     e, s = w.enclosure, w.session
     w.enclosure_button.click()
-    e.create_button.click()
+    d = DriverDefinition(thiele_small=replace(T, vas_m3=None))
+    if library:
+        s.add_from_library(d)
+    else:
+        new = s.add_driver()
+        s.edit_driver_field(new, "fs_hz", "30")
+        s.edit_driver_field(new, "qes", str(4 / 9))
+        s.edit_driver_field(new, "qms", "4")
+        s.edit_driver_field(new, "sd_m2", "220")
+        s.edit_driver_field(new, "re_ohm", "6")
+        s.edit_driver_field(new, "le_h", "0")
+    choose(w)
     assert e.designs.chamber and e.designs.chamber.targeting
-    assert e.create_copy(
-        DriverDefinition(thiele_small=replace(T, vas_m3=None)),
-        Role.DRIVER,
-        "Add",
-        from_library=library,
-    )
     assert not e.graphs.result.prediction and "Vas" in e.graphs.result.message
     uid = e.designs.chamber.drivers[0].driver_id
     s.edit_driver_field(uid, "vas_m3", "50")
@@ -204,6 +213,7 @@ def test_reflex_views_and_loss_history(qtbot: QtBot, tmp_path: Path) -> None:
     e, s = w.enclosure, w.session
     s.add_from_library(DriverDefinition(thiele_small=T))
     w.enclosure_button.click()
+    choose(w)
     e.principle.setCurrentIndex(1)
     assert e.designs.chamber and e.designs.chamber.automatic
     assert e.graphs.result.prediction
@@ -212,9 +222,10 @@ def test_reflex_views_and_loss_history(qtbot: QtBot, tmp_path: Path) -> None:
     s.edit_enclosure(d.set_tuning(replace(d.chamber, port=ROUND)), "Duct")
     data = e.graphs.result.prediction
     assert data and data.spectrum and data.spectrum.reflex
+    e.create_cabinet()
     for page in (1, 2, 0):
         e.tabs.setCurrentIndex(page)
-        assert e.graphs.result.prediction is data
+        assert e.graphs.result.prediction == data
         panel = e.graphs.plots[Position.TOP_RIGHT if page == 2 else Position.TOP_LEFT]
         assert [c.name for c in panel.curves] == ["Driver", "Port", "Total"]
         assert panel.picker and panel.plot_legend
@@ -230,7 +241,7 @@ def test_reflex_views_and_loss_history(qtbot: QtBot, tmp_path: Path) -> None:
         next(a for a in menu.actions() if a.text() == "Driver").trigger()
         assert [c.name for c in panel.curves] == ["Port", "Total"]
         np.testing.assert_array_equal(panel.curves[-1].magnitude, data.spectrum.spl)
-        assert e.graphs.result.prediction is data
+        assert e.graphs.result.prediction == data
     from loudspeakerstudio.ui.arrangements import Arrangement
 
     assert e.graphs.arrangement == Arrangement.ONE_TWO
