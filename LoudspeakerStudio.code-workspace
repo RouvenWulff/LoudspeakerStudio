@@ -1,0 +1,84 @@
+{
+  "folders": [
+    {
+      "path": "."
+    }
+  ],
+  "settings": {
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv/bin/python"
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "LoudspeakerStudio – macOS Development",
+        "type": "process",
+        "command": "${workspaceFolder}/.venv/bin/python",
+        "args": [
+          "-m",
+          "loudspeakerstudio"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}",
+          "env": {
+            "PYTHONPATH": "${workspaceFolder}/src",
+            "PYTHONNOUSERSITE": "1"
+          }
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "LoudspeakerStudio – Example 27",
+        "type": "process",
+        "command": "${workspaceFolder}/.venv/bin/python",
+        "args": [
+          "tools/simulation_examples.py",
+          "--open",
+          "27"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}",
+          "env": {
+            "PYTHONPATH": "${workspaceFolder}/src",
+            "PYTHONNOUSERSITE": "1"
+          }
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "LoudspeakerStudio – macOS Setup",
+        "type": "process",
+        "command": "/bin/sh",
+        "args": [
+          "tools/setup_macos.sh"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}",
+          "env": {
+            "PYTHONPATH": "${workspaceFolder}/src",
+            "PYTHONNOUSERSITE": "1"
+          }
+        },
+        "problemMatcher": []
+      }
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "LoudspeakerStudio – macOS Development",
+        "type": "debugpy",
+        "request": "launch",
+        "module": "loudspeakerstudio",
+        "python": "${workspaceFolder}/.venv/bin/python",
+        "cwd": "${workspaceFolder}",
+        "env": {
+          "PYTHONPATH": "${workspaceFolder}/src",
+          "PYTHONNOUSERSITE": "1"
+        },
+        "console": "integratedTerminal"
+      }
+    ]
+  }
+}
