@@ -44,7 +44,9 @@ def test_port_edits(qtbot: QtBot, tmp_path: Path) -> None:
     assert t.alignment.currentText() == "Maximally Flat"
     t.alignment.setCurrentIndex(1)
     assert t.alignment.currentText() == "Manual"
-    e.tabs.setCurrentIndex(2)
+    e.tabs.setCurrentIndex(0)
+    assert e.tuning.isVisible()
+    e.tabs.setCurrentIndex(0)
     assert t.isVisible()
     with patch.object(
         w.session.simulation, "refresh", wraps=w.session.simulation.refresh
@@ -126,7 +128,7 @@ def test_instance_edits(qtbot: QtBot, tmp_path: Path) -> None:
     net.setFocus()
     QTest.keyClicks(net, "35")
     QTest.keyClick(net, Qt.Key.Key_Return)
-    e.tabs.setCurrentIndex(2)
+    # Assignment and persistent edits belong to Simulation.
     e.assign_existing(uid, Role.RADIATOR)
     e.assign_existing(uid, Role.RADIATOR)
     t = e.tuning

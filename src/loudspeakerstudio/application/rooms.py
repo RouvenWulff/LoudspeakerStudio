@@ -16,10 +16,18 @@ from loudspeakerstudio.models.enclosure import (
     VolumeMode,
     physical_ids,
 )
-from loudspeakerstudio.models.mounting import Check, Part, check_room, surface, xyz
+from loudspeakerstudio.models.mounting import (
+    Check,
+    Part,
+    brace_check,
+    check_room,
+    surface,
+    xyz,
+)
 from loudspeakerstudio.models.partitions import Layout, subdivide
 from loudspeakerstudio.models.ports import Port, Shape
 from loudspeakerstudio.models.project import Project
+from loudspeakerstudio.models.volume import bracing
 
 from . import component_fields
 from .construction import components
@@ -128,6 +136,9 @@ def resolve(
     new = replace(
         v,
         chambers=tuple(result),
+        braces=tuple(
+            b if b.room in ids else replace(b, room=fallback) for b in v.braces
+        ),
         selected=selected,
         shell=box if layout.cells else None,
         mounts=tuple(m for m in mounts.values() if m.id in valid),
@@ -169,6 +180,23 @@ def protect_links(before: Project, after: Project) -> Project:
 def geometry_error(project: Project, c: Chamber) -> str:
     """An ambiguous penetration cannot be treated as an acoustic connection."""
     for v in project.enclosures.variants:
+        if (
+            v.braces
+            and (v.shell or c.volume_mode == VolumeMode.DIMENSIONS)
+            and any(r.id == c.id for r in v.chambers)
+        ):
+            box = v.shell or c.cabinet
+            assembly = bracing(v, box)
+            for brace in v.braces:
+                if brace.room == c.id and brace.id in assembly.errors:
+                    return assembly.errors[brace.id]
+            for part in components(project, v, box):
+                if part.chamber in (None, c.id):
+                    collisions = brace_check(
+                        box, part, assembly, Check((), ())
+                    ).collisions
+                    if collisions:
+                        return part.name + " · " + collisions[0]
         if (
             not v.shell
             or not v.constructed

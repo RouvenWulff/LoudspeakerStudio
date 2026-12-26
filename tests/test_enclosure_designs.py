@@ -25,9 +25,7 @@ def test_design_list_commands(qtbot: QtBot, tmp_path: Path) -> None:
     original = s.project
     w.enclosure_button.click()
     assert (
-        e.edits.transient
-        and e.browser.list.count() == 1
-        and not e.design_box.isVisible()
+        e.edits.transient and len(e.browser.rows) == 1 and not e.design_box.isVisible()
     )
     e.principle.setCurrentIndex(1)
     first = e.designs.variant
@@ -45,22 +43,35 @@ def test_design_list_commands(qtbot: QtBot, tmp_path: Path) -> None:
     assert len(set(r.short for r in e.rows)) == 3
     assert not any("Variant 1" in r.text for r in e.rows)
     assert s.project.drivers == original.drivers
-    e.browser.list.setCurrentRow(0)
+    e._select_design(0)
     assert e.designs.variant == first and not e.drivers.isVisible()
     for page, index in ((1, 1), (2, 0), (1, 2)):
         e.tabs.setCurrentIndex(page)
+        if page == 2:
+            assert (
+                e.resonances.browser.tree.isVisible() and not e.design_box.isVisible()
+            )
+            assert first.chamber
+            e.resonances.browser.activate(e.resonances.browser.rows[first.chamber.id])
+            assert (
+                e.resonances.browser.selected == first.chamber.id
+                and e.designs.variant == second
+            )
+            continue
         assert e.design_box.isVisible() and not e.drivers.isVisible()
-        assert e.design_box.currentIndex() == e.browser.list.currentRow()
+        assert e.design_box.currentIndex() == e.browser.tree.currentIndex().row()
         e.design_box.setCurrentIndex(index)
         assert e.design_box.toolTip() and e.designs.selected == e.rows[index].variant
-        assert e.browser.list.currentRow() == index
+        assert e.browser.tree.currentIndex().row() == index
     w.resize(820, 600)
     QApplication.processEvents()
     e.tabs.setCurrentIndex(0)
     QApplication.processEvents()
-    designs = e.browser.list
-    assert designs.currentRow() == 2
-    assert designs.viewport().rect().intersects(designs.visualItemRect(designs.item(2)))
+    designs = e.browser.tree
+    assert designs.currentIndex().row() == 2
+    item = designs.topLevelItem(2)
+    assert item
+    assert designs.viewport().rect().intersects(designs.visualItemRect(item))
     type_value(e.properties.fields["fs_hz"], "41,5")
     with patch.object(QMessageBox, "exec", return_value=QMessageBox.StandardButton.Yes):
         e.browser.buttons["delete"].click()

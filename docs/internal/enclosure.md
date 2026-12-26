@@ -7,7 +7,7 @@ and shared chart controls. Phase 8.2.5 introduced the V4 workspace, [Quick Entry
 and shared access to [port and radiator tuning](../science/enclosure-tuning.md).
 [Closed Box](../science/closed-box.md) provides the initial response model.
 [Bass Reflex](../science/bass-reflex.md) shares this motor. [Passive Radiator](../science/passive-radiator.md)
-adds a pressure-coupled mechanical load. Internal mode analysis remains future work under
+adds a pressure-coupled mechanical load. Rigid chamber modes are available. Coupled responses remain future work under
 the [agreed sequence](roadmap.md#enclosure-after-publication).
 The current application supports [manual driver parameters](../development/architecture.md#manual-thiele-small-data)
 and measurement-based crossover design. No cabinet model is required for
@@ -22,7 +22,7 @@ duplicating and deleting variants such as Compact Closed Box, Monitor Bass
 Reflex, Deep Bass Reflex and Floorstanding. Make driver associations
 explicit and resolve affected references on deletion. Preserve the inputs
 and choices required to reproduce each design. Compare variants through
-a future extension of [version comparison and temporary references](product-requirements.md#version-comparison-and-temporary-reference).
+Simulation and [version comparison and temporary references](product-requirements.md#version-comparison-and-temporary-reference).
 
 | Internal view | Primary purpose |
 | --- | --- |
@@ -35,13 +35,15 @@ These four views describe the [V3 study](../design-studies/enclosure/README.md).
 Resonances covers the full earlier **Modes & IHA** scope. Phase 8.1.1 supersedes
 the fourth row for implementation. Open the [Driver Library](product-requirements.md#user-driver-library)
 through its own tab under Drivers, even without loading a project. Keep the three project
-workspaces in the order above.
+workspaces in the order above. The native secondary navigation now uses
+Simulation, Cabinet Designer and Resonances. The V3 absorber
+workflow remains research only.
 
 Keep the V6.4 Simulation split with Enclosure Designs above Driver Parameters.
 Expose one row per stored variant and a transient Closed Box preview for
 each unused active driver. Only the first enclosure change creates project
-data. Keep design commands on the list toolbar. Cabinet Designer and
-Analysis use the same complete design selector. Retain all legacy volumes,
+data. Keep design commands on the list toolbar. Cabinet Designer selects a complete
+design. Simulation and Resonances reuse the same chamber tree. Retain all legacy volumes,
 unassigned designs and repair actions. Keep passive assignments in tuning.
 Follow the [native layout](ui-design-guidelines.md#enclosure-workspace).
 
@@ -241,8 +243,7 @@ and their impact while allowing calculations where justified. Propagate
 every relevant edit to dependent geometry, volumes, tuning and results.
 
 Place dimensionally accurate front, rear, side, sectional and top drawings beside
-the inputs. Include a lid view, bottom detail and rotatable 3D view with
-optional transparency. Show panel thickness, partitions, bracing, chambers
+the inputs. Include a lid view and bottom detail. Show panel thickness, partitions, bracing, chambers
 and internal components. Support direct manipulation of drivers, ports,
 partitions, the floor and absorber lid where applicable, alongside exact
 millimetre entry with NumericEdit. Check installation depth, collisions,
@@ -274,8 +275,9 @@ Synchronize driver, passive radiator and front or rear port placement
 across orthographic views. Use **Smart-Guides** for centerline alignment,
 symmetry and live dimension feedback. Evaluate boundaries, mounting
 depth and collisions in physical space. Projected overlap alone cannot
-establish contact. An optional horizontal top section, braces and absorber
-structures need real geometry and clearance rules. The current checks cover mounting footprints, openings,
+establish contact. [Construction braces](../development/architecture.md#cabinet-braces)
+use the shared geometry and volume ledger. An optional horizontal top section
+and absorber structures still need geometry and clearance rules. The current checks cover mounting footprints, openings,
 panels and straight depths. Detailed manufacturing checks remain open.
 
 ### Construction plans
@@ -415,6 +417,11 @@ preferences separately from saved scientific settings.
 
 ## Internal modes
 
+Phase 8.5 implements the [rigid rectangular reference](../science/internal-modes.md)
+with validated internal projections. R2 retains temporary placement
+and shows normalized chamber and isolated duct frequencies. Free rotation in 3D is out of scope.
+Absorbers and coupled predictions below remain research directions.
+
 For an ideal rectangular cavity use the specified eigenfrequency relation
 
 ```text
@@ -428,10 +435,10 @@ nonzero indices identify axial, tangential or oblique modes respectively.
 Include higher orders. Label these as ideal eigenfrequencies. Measured
 resonances and coupled systems require separate evidence.
 
-Select a mode by frequency and show its pressure distribution, positive
-and negative regions, nodes and antinodes in front, section and 3D views.
-Allow optional animation. Include driver and port positions, partitions
-and absorbers. Transfer the selected frequency to the IHA calculator.
+Compare resonance groups with a logarithmic frequency cursor. Retain
+aperture averages and full degenerate subspaces internally. Keep the
+construction projections available for temporary driver and port moves.
+Adopt positions explicitly and retain the original lumped spectrum.
 
 Investigate material absorption, distribution and quantity,
 frequency-dependent losses, excitation and observation positions, obstructions,

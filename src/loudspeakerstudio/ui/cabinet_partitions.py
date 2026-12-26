@@ -101,7 +101,8 @@ class Structures(QWidget):
         self.owners = []
         for i, key in enumerate(EXTRAS):
             choice = Choice(key.title() + " allocation")
-            rows.addLayout(choice_row(key.title() + " in", choice))
+            label = "Manual bracing" if key == "bracing" else key.title()
+            rows.addLayout(choice_row(label + " in", choice))
             choice.currentIndexChanged.connect(partial(self.assign, i))
             self.owners.append(choice)
         self.breakdown = hint_label("")
@@ -297,7 +298,8 @@ class Structures(QWidget):
                         ("Drivers", account.drivers),
                         ("Radiators", account.radiators),
                         ("Ports", account.ducts),
-                        ("Extras", account.extras),
+                        ("Braces", self.scene.assembly.material(uid)),
+                        ("Extras", account.extras - self.scene.assembly.material(uid)),
                     )
                     if amount
                 ]
@@ -310,6 +312,7 @@ class Structures(QWidget):
             )
             if c and c.id in accounts:
                 self.e.inputs.show_port_volume(accounts[c.id].ducts)
+            self.owners[0].setEnabled(not v.braces or v.include_manual)
             for choice, owner in zip(self.owners, v.owners, strict=True):
                 with QSignalBlocker(choice):
                     choice.clear()

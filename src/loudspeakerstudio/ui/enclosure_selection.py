@@ -224,6 +224,10 @@ class DriverSelection:
                         compact,
                     )
                 )
+        # Reordering saved designs leaves unused driver previews in their slots.
+        saved = {r.variant: r for r in rows if r.variant}
+        ordered = iter(saved[v.id] for v in project.enclosures.variants)
+        rows = [next(ordered) if r.variant else r for r in rows]
         # Also distinguish identical copies before a user gives them names.
         seen: dict[str, int] = {}
         for i, row in enumerate(rows):

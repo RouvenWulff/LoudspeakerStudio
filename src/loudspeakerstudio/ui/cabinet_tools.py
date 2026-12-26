@@ -31,6 +31,7 @@ from loudspeakerstudio.application.cabinet_edit import (
 from loudspeakerstudio.application.chambers import detach, remove_wall
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import DriverDefinition, Project
+from loudspeakerstudio.models.braces import KINDS, Brace
 from loudspeakerstudio.models.enclosure import (
     Principle,
     Role,
@@ -40,6 +41,7 @@ from loudspeakerstudio.models.enclosure import (
 from loudspeakerstudio.models.mounting import Part
 from loudspeakerstudio.models.partitions import VIEWS
 
+from . import brace_drawing
 from .appearance import Theme, symbol
 from .cabinet_canvas import Interactive
 from .cabinet_placement import Proposal
@@ -68,6 +70,7 @@ class CabinetTools(QWidget):
             "radiator": "cabinet-radiator",
             "partition": "horizontal-partition",
             "inner": "cabinet-inner",
+            "brace": "window-brace",
         }
         self.setObjectName("cabinetBar")
         row = QHBoxLayout(self)
@@ -91,6 +94,7 @@ class CabinetTools(QWidget):
                 "Add passive radiator",
                 "Add partition",
                 "Add internal chamber",
+                "Add brace",
             ),
             strict=True,
         ):
@@ -137,7 +141,7 @@ class CabinetTools(QWidget):
         return self.draft is not None
 
     def hideEvent(self, event: QHideEvent) -> None:
-        if self.active:
+        if self.active or self.panel.brace_form.drag:
             self.cancel()
         super().hideEvent(event)
 
@@ -176,7 +180,9 @@ class CabinetTools(QWidget):
         if not c:
             return
         wall = panel.structures.wall
-        shell = not (p or wall or self.scene.room)
+        panel.brace_form.bind(v)
+        brace = panel.brace_form.item
+        shell = not (p or wall or self.scene.room or brace)
         net = (
             not v.shell
             and c.volume_mode == VolumeMode.NET
@@ -187,20 +193,24 @@ class CabinetTools(QWidget):
         panel.add.setVisible(net)
         for name, button in self.buttons.items():
             supported = bool(
-                v.shell or len(v.chambers) == 1 or name not in ("inner", "partition")
+                v.shell
+                or len(v.chambers) == 1
+                or name not in ("inner", "partition", "brace")
             )
             button.setEnabled(
                 editable and supported and bool(panel.box.geometry().clear)
             )
-        acoustic = not p and not wall and (not shell or primary(v) is not None)
+        acoustic = (
+            not brace and not p and not wall and (not shell or primary(v) is not None)
+        )
         hardware = bool(p and (not p.driver or p.radiator))
         self.trash.setEnabled(
-            not self.active and editable and bool(p or wall or self.scene.room)
+            not self.active and editable and bool(p or wall or self.scene.room or brace)
         )
         e.cabinet_section.setVisible(
-            not wall and (not p or bool(p.driver and p.chamber))
+            not brace and not wall and (not p or bool(p.driver and p.chamber))
         )
-        e.caption.setVisible(not p and not wall)
+        e.caption.setVisible(not p and not wall and not brace)
         e.caption.setText("Cabinet" if shell else "Acoustic chamber")
         e.kind_row.setVisible(acoustic)
         e.principle.setEnabled(net)
@@ -234,6 +244,7 @@ class CabinetTools(QWidget):
         )
 
     def cancel(self) -> None:
+        self.panel.brace_form.cancel()
         self.draft = None
         self.base = None
         self.source = None
@@ -270,7 +281,10 @@ class CabinetTools(QWidget):
 
         color = (
             self.e.theme.accent
-            if self.draft and self.draft.error
+            if self.draft
+            and self.draft.error
+            or self.panel.brace_form.preview
+            and self.panel.brace_form.preview.error
             else self.e.theme.symbol_accent
         )
         label = self.view.legend
@@ -294,7 +308,12 @@ class CabinetTools(QWidget):
         button = self.buttons[key]
         menu = self.menu
         menu.clear()
-        if key in ("driver", "radiator"):
+        if key == "brace":
+            for kind in KINDS:
+                menu.addAction(kind + " brace").triggered.connect(
+                    partial(self.brace, kind, None)
+                )
+        elif key in ("driver", "radiator"):
             role = Role.DRIVER if key == "driver" else Role.RADIATOR
             group = c.drivers if role == Role.DRIVER else c.radiators
             if group:
@@ -333,6 +352,13 @@ class CabinetTools(QWidget):
                 self.start(key, p)
                 return
         menu.popup(button.mapToGlobal(QPoint(0, button.height())))
+
+    def brace(self, kind: str, template: Brace | None = None) -> None:
+        self.start("brace", self.e.session.project)
+        assert self.draft
+        self.draft.style = kind
+        self.draft.template = template
+        self.draft.axis = template.axis if template else 1
 
     def pick(self, action: str, role: Role, back: bool) -> None:
         self.choosing = True
@@ -387,6 +413,9 @@ class CabinetTools(QWidget):
         part = self.scene.part(self.scene.uid)
         wall = self.panel.structures.wall
         parent = None
+        if self.panel.brace_form.item:
+            self.panel.brace_form.delete()
+            return
         if part:
             parent = part.chamber
             self.panel.discard()
@@ -435,6 +464,10 @@ class CabinetTools(QWidget):
             self.panel.select(parent)
 
     def rotate(self) -> None:
+        form = self.panel.brace_form
+        if form.item:
+            form.orient((form.item.axis + 1) % 3)
+            return
         part = self.scene.part(self.scene.uid)
         if part and (not part.round or part.rectangular_cut):
             self.panel.move_part(replace(part.mount, rotated=not part.mount.rotated))
@@ -451,7 +484,13 @@ class CabinetTools(QWidget):
         menu = self.menu
         menu.clear()
         part = self.scene.part(self.scene.uid)
-        if part and self.panel.box.geometry().outer:
+        if self.panel.brace_form.item:
+            menu.addAction("Duplicate").triggered.connect(
+                self.panel.brace_form.duplicate
+            )
+            menu.addAction("Rotate").triggered.connect(self.rotate)
+            menu.addAction("Rename").triggered.connect(self.rename)
+        elif part and self.panel.box.geometry().outer:
             menu.addAction("Center horizontally").triggered.connect(
                 partial(self.panel.center, 0)
             )
@@ -474,7 +513,11 @@ class CabinetTools(QWidget):
             menu.popup(pos)
 
     def rename(self) -> None:
-        field = self.panel.structures.name
+        field = (
+            self.panel.brace_form.name
+            if self.panel.brace_form.item
+            else self.panel.structures.name
+        )
         self.e.viewport_scroll.ensureWidgetVisible(field)
         field.setFocus()
         field.selectAll()
@@ -482,6 +525,9 @@ class CabinetTools(QWidget):
     def nudge(self, dx: int, dy: int, d: Interactive) -> None:
         part = self.scene.part(self.scene.uid)
         wall = self.panel.structures.wall
+        if self.panel.brace_form.item:
+            self.panel.brace_form.nudge(d, dx, dy)
+            return
         inner = self.panel.structures.inner.inner if self.scene.room else None
         if part:
             m = part.mount
@@ -520,7 +566,7 @@ class CabinetTools(QWidget):
         if d.drag or d.board or d.inner or d.panning:
             return False
         if k == Qt.Key.Key_Escape:
-            if self.active:
+            if self.active or self.panel.brace_form.drag:
                 self.cancel()
             else:
                 self.panel.select(None)
@@ -575,11 +621,21 @@ class CabinetTools(QWidget):
             return False
         pos = event.position()
         if (
+            not tree
+            and not self.draft
+            and not d.panning
+            and not self.e.edits.transient
+            and self.panel.brace_form.gesture(d, event)
+        ):
+            return True
+        if (
             kind == QEvent.Type.MouseButtonPress
             and event.button() == Qt.MouseButton.RightButton
         ):
             if self.draft:
-                if self.draft.rotatable:
+                if self.draft.kind == "brace":
+                    self.draft.axis = (self.draft.axis + 1) % 3
+                elif self.draft.rotatable:
                     self.draft.rotated = not self.draft.rotated
                 if not tree:
                     self.update_at(d, pos)
@@ -592,8 +648,11 @@ class CabinetTools(QWidget):
                     part = d.hit(pos)
                     wall = d.wall_at(pos)
                     inside = d.internal_at(pos)
+                    brace = brace_drawing.hit(d, pos)
                     self.panel.select(
-                        part.id
+                        brace[0].brace.id
+                        if brace and (not part or brace[0].brace.id == self.scene.uid)
+                        else part.id
                         if part
                         else wall.id
                         if wall
@@ -664,5 +723,6 @@ class CabinetTools(QWidget):
                 draft.cursor.setFocus()
 
     def paint(self, d: Interactive, p: QPainter) -> None:
+        self.panel.brace_form.paint(d, p)
         if self.draft:
             self.draft.paint(d, p)

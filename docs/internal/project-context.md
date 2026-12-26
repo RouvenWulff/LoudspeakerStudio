@@ -1,5 +1,17 @@
 # LoudspeakerStudio project context
 
+## Enclosure comparison ownership
+
+[Simulation and Resonances](../development/architecture.md#enclosure-studies-and-cavity-analysis)
+share design selection controls and the existing response calculation.
+Simulation owns direct edits. The drive override, visibility and
+references stay local. Keep driver links when duplicating, with fresh
+placement IDs and unchanged crossover targets. Only explicit adoption
+writes a temporary mount trial. A geometric volume retains its constraints.
+Require real dimensions for cavity frequencies and explicit consent to
+ignore braces or irregular space. Display Q has no physical effect.
+Follow the [workspace rules](ui-design-guidelines.md#native-workspace-review).
+
 ## Cabinet ownership
 
 In Dimensions only connected physical air defines an active chamber.
@@ -18,6 +30,11 @@ Sealed-back assignment is explicit per installation. A chamber owns its
 array and tuning. The variant owns positions and any shared shell. Keep
 project driver and extension identities stable. See the [construction
 contract](../development/architecture.md#interactive-construction).
+
+[Brace stock](../development/architecture.md#cabinet-braces) belongs to one
+physical room. Preserve the user's manual estimate separately. Count it
+alongside automatic stock only by explicit opt-in. Open braces maintain
+one pressure variable. Reject unverified air paths. No modal inference.
 
 ## On-axis bass extension
 
@@ -104,8 +121,7 @@ are independent of measured crossover data.
 use explicit fields, optional
 [impedance anchors](../science/impedance-models.md) and per-design voltage.
 The development workspace also supports optional enclosure variants,
-[Quick Entry](../science/quick-entry.md), shared Simulation, Cabinet Designer and Analysis
-inputs, balanced nominal wiring, dimensional volume with optional
+[Quick Entry](../science/quick-entry.md), shared input components for Simulation and Cabinet Designer, balanced nominal wiring, dimensional volume with optional
 displacements, direct net volume, shared port geometry, three cabinet
 views and [tuning](../science/enclosure-tuning.md). [Alpha 7](roadmap.md#enclosure-after-publication)
 includes standalone simulation through Bass Reflex and the

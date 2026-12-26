@@ -1,8 +1,17 @@
 # Product decisions
 
+- **8.5-R2.** Merge comparison and live enclosure editing in Simulation.
+  Retire detached acoustic parameter studies. Use Undo, Duplicate and
+  Set Reference. Preserve direct net volume and physical constraints.
+  Keep Resonances for frequency locations and temporary mounting trials.
+  Replace single-order controls with a normalized family overview and
+  show the full existing response below it. Gate position-dependent
+  radiation, internal absorbers and distributed damping on independent
+  validation. [Limits](../science/internal-modes.md#position-and-port-output).
+
 - **8.3.2-A.** Mark suggestions inside the existing type popup.
   Choose Bass Reflex only when it is the sole recommendation at first
-  setup. Keep manual decisions. Start Analysis at 1 + 2. Allow one
+  setup. Keep manual decisions. Start the comparison page at 1 + 2. Allow one
   optional capacitor under Signal, with no change to the base alignment.
 
 - **8.3.2.** Start new designs in Net Volume with Butterworth Target Qtc.

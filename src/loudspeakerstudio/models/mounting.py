@@ -1,12 +1,14 @@
 """Panel coordinates and conservative mechanical checks. Lengths in mm."""
 
 from dataclasses import dataclass, replace
+from decimal import Decimal
 from math import hypot, pi, sqrt
 from uuid import UUID
 
+from .braces import Assembly
 from .cabinet import Cabinet
 from .enclosure import Mount
-from .partitions import Layout
+from .partitions import VIEWS, Layout
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,6 +136,29 @@ class Check:
     @property
     def text(self) -> str:
         return "\n".join((*self.collisions, *("Check · " + s for s in self.uncertain)))
+
+
+def brace_check(box: Cabinet, part: Part, assembly: Assembly, base: Check) -> Check:
+    if not assembly.stock:
+        return base
+    bounds = part.bounds(box)
+    if not bounds:
+        return Check(base.collisions, (*base.uncertain, "Brace clearance unknown"))
+    block = tuple(
+        (Decimal(str(round(a, 9))), Decimal(str(round(b, 9)))) for a, b in bounds
+    )
+    axis = (
+        abs(VIEWS[part.mount.face][2]) - 1
+        if not part.rectangular_cut
+        and (part.round or part.driver)
+        and part.cut == part.cut_height
+        else None
+    )
+    issues = list(base.collisions)
+    for s in assembly.stock.values():
+        if s.collides(block, axis):
+            issues.append("Intersects " + s.brace.title)
+    return Check(tuple(issues), base.uncertain)
 
 
 def check_part(box: Cabinet, a: Part, others: list[Part]) -> Check:

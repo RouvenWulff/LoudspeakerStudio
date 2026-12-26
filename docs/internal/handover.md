@@ -1,5 +1,33 @@
 # Start a development session
 
+## Enclosure 8.5-R2 · pending manual acceptance
+
+Continue on `feature/interactive-cabinet-841` at `4a86be4` with the
+uncommitted 8.4.6 through R2 work. Preserve the verified external
+Phase-8.5-R2 archive and private examples. Keep 0.1.0a9. No publication.
+
+Start with 24 in **Enclosure → Resonances**, Combined, with the
+frequency overview above Driver, Port and Total. The first height and
+mixed-end duct references are 188.16 and 846.24 Hz. Try rear port
+Y = 785 and 475 mm, Discard, Apply positions and Undo. Only geometry
+changes. Read [model limits](../science/internal-modes.md#position-and-port-output).
+Try comparison and a frozen reference on 21, chamber selection on 22,
+clear dimensions on 23 and explicit idealization on 19 and 25.
+The external R2 Examples folder adds 26 for cabinet height, 27 for port
+position and 28 for tuning. Tick comparison rows independently of editing.
+Await product review. Windows and physical measurements remain open.
+Preserve the [brace backlog](backlog.md#current-verification-and-triage).
+
+## Cabinet Designer · 8.4.6 · pending manual acceptance
+
+Continue on `feature/interactive-cabinet-841`. The accepted base is
+`4a86be4` including `f742f2f`. Preserve the uncommitted brace work.
+Use local copies 16–20. Start with 19, Combined, Fit and the first Window
+brace. Check **View plate face**, the section, duplicate placement, manual
+extras and Undo. Example 20 deliberately has two overlapping bars and a
+clear port. Keep private projects external. Review [schema 15](../development/project-format.md#schema-15)
+on copies. Windows remains unverified. Keep 0.1.0a9 and await approval.
+
 ## Cabinet Designer · 8.4.5 · accepted
 
 The maintainer accepted the development state through 8.4.5.

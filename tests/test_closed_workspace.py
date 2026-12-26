@@ -144,7 +144,9 @@ def test_voltage_limits_and_persistence(qtbot: QtBot, tmp_path: Path) -> None:
     type_value(voltage, "18")
     assert e.designs.variants[0].voltage_rms_v == 5.77
     assert e.designs.variants[1].voltage_rms_v == 18
-    e.tabs.setCurrentIndex(2)
+    e.tabs.setCurrentIndex(0)
+    assert e.browser.selected
+    e.browser.solo(e.browser.rows[e.browser.selected])
     cone = e.graphs.plots[Position.MIDDLE_LEFT]
     assert (
         len(cone.curves) == 3
@@ -177,7 +179,11 @@ def test_shared_response(qtbot: QtBot, tmp_path: Path, width: int, height: int) 
         e.tabs.setCurrentIndex(page)
         QApplication.processEvents()
         assert e.graphs.result.prediction is expected
-        assert all(panel.curves for panel in e.graphs.plots.values())
+        if page == 2:
+            assert not e.graphs.plots[Position.TOP_LEFT].curves
+            assert e.graphs.plots[Position.TOP_RIGHT].curves
+        else:
+            assert all(panel.curves for panel in e.graphs.plots.values())
         assert e.charts.height() <= w.height()
     e.tabs.setCurrentIndex(1)
     panel = e.graphs.plots[Position.TOP_LEFT]
@@ -189,21 +195,30 @@ def test_shared_response(qtbot: QtBot, tmp_path: Path, width: int, height: int) 
     assert panel.layers[0][0] is layer
     s.undo()
     assert e.graphs.result.prediction == expected
-    e.tabs.setCurrentIndex(2)
+    # Change physical assignments in Simulation.
+    e.tabs.setCurrentIndex(0)
     e.quantity.setValue(2)
+    e.tabs.setCurrentIndex(0)
     assert "connection" in e.graphs.result.message
+    e.tabs.setCurrentIndex(0)
     e.connection.setCurrentIndex(0)
+    e.tabs.setCurrentIndex(0)
     assert e.graphs.result.prediction
     e.graphs.toggle_maximum(Position.TOP_LEFT)
     e.graphs.select(Position.TOP_LEFT, DiagramType.DELAY)
     assert e.graphs.plots[Position.TOP_LEFT].curves
     for index in (1, 2):
+        e.tabs.setCurrentIndex(0)
         e.principle.setCurrentIndex(index)
+        assert e.signal.isVisible()
+        e.tabs.setCurrentIndex(0)
         assert e.signal.isVisible()
         if index == 2:
             assert "Assign a passive radiator" in e.graphs.result.message
         assert all(bool(p.curves) == (index == 1) for p in e.graphs.plots.values())
+    e.tabs.setCurrentIndex(0)
     e.principle.setCurrentIndex(0)
+    e.tabs.setCurrentIndex(0)
     s.edit_driver_field(uid, "qts", "0.8")
     assert "Inconsistent" in e.graphs.result.message
     assert all(not p.curves for p in e.graphs.plots.values())

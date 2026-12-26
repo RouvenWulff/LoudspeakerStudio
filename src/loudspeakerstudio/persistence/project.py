@@ -36,7 +36,11 @@ from ._archive import (
 )
 from ._project import Measurement, lookup, project_data, read_project
 
-SCHEMA = 14
+SCHEMA = 15
+
+
+def requires_schema_15(project: Project) -> bool:
+    return any(v.braces for v in project.enclosures.variants)
 
 
 def requires_schema_14(project: Project) -> bool:
@@ -105,6 +109,8 @@ def needs_upgrade(path: Path, project: Project) -> bool:
     """Ask before introducing incompatible driver, enclosure or coil data."""
     required = (
         SCHEMA
+        if requires_schema_15(project)
+        else 14
         if requires_schema_14(project)
         else 13
         if any(m.rotated for v in project.enclosures.variants for m in v.mounts)
@@ -131,7 +137,7 @@ def needs_upgrade(path: Path, project: Project) -> bool:
     check(
         manifest.get("format") == "LoudspeakerStudio"
         and type(schema) is int
-        and schema in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, SCHEMA),
+        and schema in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, SCHEMA),
         "Unsupported destination project.",
         "schema",
     )
@@ -186,6 +192,8 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
             {
                 "format": "LoudspeakerStudio",
                 "schema": SCHEMA
+                if requires_schema_15(snapshot.project)
+                else 14
                 if requires_schema_14(snapshot.project)
                 else 13
                 if any(
@@ -292,9 +300,9 @@ def load(path: Path) -> Snapshot:
         version = manifest.get("schema")
         check(
             type(version) is int
-            and version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, SCHEMA),
+            and version in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, SCHEMA),
             f"Unsupported project schema {version!r} (expected 1, 2, "
-            f"3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13 or {SCHEMA})",
+            f"3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14 or {SCHEMA})",
             "schema",
         )
         assert isinstance(version, int)

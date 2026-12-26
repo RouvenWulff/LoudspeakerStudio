@@ -6,6 +6,17 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
+- Keep 8.4.6 follow-up separate. Review cross-brace section accuracy,
+  physical driver-to-brace collisions, bar width from panel thickness,
+  50 mm thickness default, one, two or four windows with both two-window
+  orientations, an isolated dimensioned brace view and a half-cross T-brace.
+- Review 8.5-R2 unified Simulation, placement and [frequency references](../science/internal-modes.md).
+  Preserve geometric baffle diffraction and Low Frequency Extension
+  method E for later. Require matched measurements for port radiation,
+  damping and internal absorbers.
+  Validate measured cabinets and complex air domains separately, including
+  convergence, thin openings and connected components.
+
 - Review [linked coils](../user-guide/schematic-editor.md#coil-settings)
   manually and evaluate [DCR-2](../science/coil-resistance.md), especially
   the limited core evidence. Repeat the rights review for new sources.
@@ -61,11 +72,10 @@ Recheck [V6.5](../user-guide/enclosure.md) on all three pages. Check design
 selection, draft Undo, design-only duplication, independent Drivers copies,
 three cabinet proposals, clearance warnings, rounding, adoption Undo,
 explicit dimension transfer, P-32 through P-35, shared port geometry, bidirectional length and frequency, automatic displacement, full
-precision in storage, rear orientation and all dimension links. Review
-the [interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
-and its graphical tools, object properties, partitions and internal chambers
-with the maintainer. Review the Cabinet totals, split and merge, Side
-Section picking, Shift sizing and unequal port repair in example copies.
+precision in storage, rear orientation and all dimension links. The maintainer accepted the
+[interactive cabinet editor](enclosure.md#interactive-construction-after-alpha-7)
+through 8.4.5. Review [bracing](../user-guide/enclosure.md#add-braces),
+manual displacement migration and stock conflicts on example copies 16–20.
 Check placement and removal on Windows separately.
 Check shared faces, real magnet clearances and remaining air paths. Keep irregular shapes,
 acoustic centres and physical diffraction validation open. Also check

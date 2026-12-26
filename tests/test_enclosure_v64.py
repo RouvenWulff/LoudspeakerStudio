@@ -113,7 +113,7 @@ def test_three_designs_one_driver(qtbot: QtBot, tmp_path: Path) -> None:
     type_value(e.tuning.inputs["added_kg"], "20")
     variants = e.designs.variants
     assert all(v.driver_ids == {uid} for v in variants)
-    assert len(s.project.electrical_drivers) == 1 and e.browser.list.count() == 3
+    assert len(s.project.electrical_drivers) == 1 and len(e.browser.rows) == 3
     assert all(row.driver == uid for row in e.rows)
     assert variants[1].chamber and variants[1].chamber.port == ROUND
     passive = variants[2].chamber
@@ -249,7 +249,7 @@ def test_independent_splits_and_active_edits(qtbot: QtBot, tmp_path: Path) -> No
     split.moveSplitter(219, 1)
     moved = split.sizes()
     assert moved != initial
-    top = e.browser.list.verticalScrollBar()
+    top = e.browser.tree.verticalScrollBar()
     bottom = e.properties.verticalScrollBar()
     centre = e.viewport_scroll.verticalScrollBar()
     assert top.maximum() > 0 and bottom.maximum() > 0
@@ -270,7 +270,13 @@ def test_independent_splits_and_active_edits(qtbot: QtBot, tmp_path: Path) -> No
             assert e.cabinet_section.y() < e.components.y()
         else:
             assert e.components.isHidden()
-            assert (e.cabinet_section.y() < e.batch.y()) == (page == 0)
+            if page == 2:
+                assert (
+                    e.resonances.browser.isVisible()
+                    and not e.cabinet_section.isVisible()
+                )
+            else:
+                assert e.cabinet_section.y() < e.batch.y()
     assert s.project.get_driver(ids[0]).definition.model == "Edited"
     assert not s.project.enclosures.variants and split.sizes() == moved
     w.files.settings.sync()

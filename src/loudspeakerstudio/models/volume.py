@@ -3,8 +3,10 @@
 from dataclasses import dataclass, replace
 from decimal import Decimal, localcontext
 from enum import StrEnum
+from functools import lru_cache
 from uuid import UUID
 
+from .braces import Assembly, Brace, assemble
 from .cabinet import AXES, EXTRAS, Cabinet, Geometry, exact
 from .enclosure import (
     MAX_OPENINGS,
@@ -16,6 +18,7 @@ from .enclosure import (
     VolumeDefinition,
     VolumeMode,
 )
+from .partitions import Internal, Layout, Partition, interior, subdivide
 from .ports import PortResult, TuningMode, port_result
 from .project import Project
 
@@ -156,12 +159,60 @@ def unequal_displacement(
     return PortResult(displacement_m3=total, error=c.issue)
 
 
+def bracing(v: Variant, box: Cabinet) -> Assembly:
+    if not v.braces:
+        return Assembly()
+    if not box.geometry().clear:
+        return Assembly(
+            errors={b.id: "Define valid cabinet dimensions." for b in v.braces}
+        )
+    cached = _stock(box, v.partitions, v.internals, v.braces)
+    # Hardware errors are transient and may differ between equal boxes.
+    return Assembly(cached.stock.copy(), cached.errors.copy())
+
+
+@lru_cache(maxsize=32)
+def _stock(
+    box: Cabinet,
+    cuts: tuple[Partition, ...],
+    boxes: tuple[Internal, ...],
+    braces: tuple[Brace, ...],
+) -> Assembly:
+    """Share one connectivity traversal across ledger, drawing and acoustic reads."""
+    layout = (
+        subdivide(box, cuts, boxes)
+        if cuts or boxes
+        else Layout(dict.fromkeys((b.room for b in braces), interior(box)), {})
+    )
+    return assemble(braces, layout)
+
+
+def single_bracing(chamber: Chamber, project: Project) -> Variant | None:
+    return next(
+        (
+            v
+            for v in project.enclosures.variants
+            if not v.shell and any(b.room == chamber.id for b in v.braces)
+        ),
+        None,
+    )
+
+
 def balance(chamber: Chamber, project: Project) -> Balance:
     """Subtract each installed instance once, giving its local override priority."""
     cabinet = chamber.cabinet
     geometry = cabinet.geometry()
     groups: list[list[float | None]] = [[], [], [getattr(cabinet, k) for k in EXTRAS]]
     issues: list[VolumeIssue] = []
+    variant = single_bracing(chamber, project)
+    wood = Decimal()
+    if variant:
+        material = bracing(variant, cabinet)
+        if material.error:
+            issues.append(VolumeIssue.INVALID_GEOMETRY)
+        wood = material.material(chamber.id)
+        if not variant.include_manual:
+            groups[2][0] = 0
     if geometry.gross is None:
         issues.append(
             VolumeIssue.MISSING_GEOMETRY
@@ -200,6 +251,9 @@ def balance(chamber: Chamber, project: Project) -> Balance:
         known = sum((exact(v) for v in group if v is not None), Decimal(0))
         occupied += known
         totals.append(None if group and all(v is None for v in group) else known)
+    if wood:
+        occupied += wood
+        totals[2] = (totals[2] or Decimal()) + wood
     remaining = None
     if geometry.gross is not None:
         if occupied >= geometry.gross:
@@ -363,6 +417,26 @@ def fit_dimension(c: Chamber, project: Project, target: Decimal, axis: str) -> C
         gross = required_gross(c, project, target)
         extra = cabinet.allowance(axis)
         assert extra is not None
+        if variant := single_bracing(c, project):
+            # In a single rectangular room every spanning solid grows linearly.
+            # Remove its varying part from both required volume and free area.
+            clear = cabinet.dimension(axis, True)
+            assembly = bracing(variant, cabinet)
+            if clear is None or assembly.error:
+                raise ValueError(assembly.error or "Check brace dimensions.")
+            direction = ("width", "height", "depth").index(axis)
+            occupied_area = sum(
+                (
+                    s.growth(direction) * 1000
+                    for s in assembly.stock.values()
+                    if s.brace.room == c.id
+                ),
+                Decimal(),
+            )
+            area -= occupied_area
+            gross -= occupied_area * exact(clear)
+            if area <= 0 or gross <= 0:
+                raise ValueError("Check available space around braces.")
         fitted = replace(c, cabinet=cabinet.change(axis, float(gross / area + extra)))
         check = balance(fitted, project)
         if check.port and (check.port.error or not check.port.fits):

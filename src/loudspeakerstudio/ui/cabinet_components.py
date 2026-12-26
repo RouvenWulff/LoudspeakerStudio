@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from loudspeakerstudio.application.bracing import inspect
 from loudspeakerstudio.application.cabinet_edit import (
     drop_room,
     linked,
@@ -44,6 +45,7 @@ from loudspeakerstudio.models.mounting import Check, check_room, surface
 from loudspeakerstudio.models.volume import effective_volume
 
 from .appearance import title_font
+from .brace_editor import BraceForm
 from .cabinet_partitions import Structures
 from .cabinet_tools import CabinetTools
 from .cabinet_tree import ComponentRow, ComponentTree
@@ -94,6 +96,7 @@ class Components(QWidget):
         self.details = QWidget()
         self.structures = Structures(self)
         self.structures.hide()
+        self.brace_form = BraceForm(self)
         self.tree_key: object = None
         form = QVBoxLayout(self.details)
         form.setContentsMargins(0, 2, 0, 0)
@@ -301,10 +304,21 @@ class Components(QWidget):
             self.positions[old] = scroll.value()
         p = self.scene.part(uid)
         wall = any(w.id == uid for w in self.scene.walls)
-        self.scene.uid = uid if p or wall else None
+        brace = next((x for x in v.braces if x.id == uid), None)
+        self.scene.uid = uid if p or wall or brace else None
         cabinet = uid in (None, v.id, primary(v))
-        target = p.chamber if p else None if wall else primary(v) if cabinet else uid
-        self.scene.room = None if cabinet or p or wall else target
+        target = (
+            brace.room
+            if brace
+            else p.chamber
+            if p
+            else None
+            if wall
+            else primary(v)
+            if cabinet
+            else uid
+        )
+        self.scene.room = None if cabinet or p or wall or brace else target
         if target and v.selected != target and not e.edits.transient:
             e.session.select_enclosure(target, chamber=True)
         self.highlight()
@@ -343,6 +357,14 @@ class Components(QWidget):
         if self.tools.active and self.tools.base is not self.owner.session.project:
             self.tools.cancel()
         self.box = box
+        if (
+            v.braces
+            and not v.shell
+            and v.chamber
+            and v.chamber.volume_mode == VolumeMode.NET
+        ):
+            # Keep construction dormant in direct net plans.
+            v = replace(v, braces=(), include_manual=False)
         parts = components(project, v, box)
         selected = next(
             (
@@ -352,13 +374,16 @@ class Components(QWidget):
             ),
             None,
         )
-        if any(w.id == self.scene.uid for w in v.partitions):
+        if any(w.id == self.scene.uid for w in v.partitions) or any(
+            b.id == self.scene.uid for b in v.braces
+        ):
             selected = self.scene.uid
         main = primary(v)
         if not selected and v.selected != main and (main or self.scene.room):
             self.scene.room = v.selected
         elif v.selected == main or selected:
             self.scene.room = None
+        self.scene.assembly = inspect(v, box, parts)
         self.scene.bind(box, parts, selected, v.partitions, v.internals)
         key = (
             v.id,
@@ -367,6 +392,8 @@ class Components(QWidget):
                 (c.id, c.name, c.principle, c.port.count, c.issue) for c in v.chambers
             ),
             v.partitions,
+            v.braces,
+            self.scene.assembly.errors,
             tuple((i.source, i.other) for i in v.internals),
             tuple(
                 (p.id, p.driver, p.chamber, p.name, p.mount.face, p.round)
@@ -460,6 +487,20 @@ class Components(QWidget):
                     icon="" if p.driver else "round-port" if p.round else "slot-port",
                     conflict=bool(problem or status and status.collisions),
                     tip="\n".join(tip),
+                )
+            totals = Counter(b.title for b in v.braces)
+            seen.clear()
+            for b in v.braces:
+                seen[b.title] += 1
+                issue = self.scene.assembly.errors.get(b.id, "")
+                self.items[b.id] = ComponentRow(
+                    self.roots.get(b.room, cabinet),
+                    b.id,
+                    b.title,
+                    str(seen[b.title]) if totals[b.title] > 1 else "",
+                    icon=b.kind.lower() + "-brace",
+                    conflict=bool(issue),
+                    tip=issue,
                 )
             # Keep principal hardware above nested boxes and sealed units below.
             for parent_row in (cabinet, *self.roots.values()):

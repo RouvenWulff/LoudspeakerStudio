@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
     QLabel,
-    QListWidgetItem,
     QMessageBox,
     QPushButton,
     QScrollArea,
@@ -28,6 +27,7 @@ from PySide6.QtWidgets import (
 )
 
 from loudspeakerstudio.application.box_alignment import advice, aligned
+from loudspeakerstudio.application.bracing import inspect as inspect_braces
 from loudspeakerstudio.application.cabinet_edit import primary
 from loudspeakerstudio.application.chambers import (
     Account,
@@ -59,6 +59,7 @@ from loudspeakerstudio.models.tuning import radiator_result
 from loudspeakerstudio.models.volume import balance, effective_volume, resolve_port
 from loudspeakerstudio.simulation.driver_parameters import NAMES
 
+from .analysis import DesignBrowser
 from .appearance import (
     DARK,
     ICON_SIZE,
@@ -76,7 +77,8 @@ from .driver_assignment import Choice, driver_names
 from .driver_images import picture
 from .driver_measurements import tab_style
 from .driver_properties import DriverProperties
-from .drivers import ProjectDrivers, driver_style
+from .driver_toolbar import column_heading
+from .drivers import driver_style
 from .enclosure_form import ParameterForm, choice_row, litres, number
 from .enclosure_layout import Cutoffs, DriverColumn, EnclosureLayout, SimulationPlots
 from .enclosure_selection import (
@@ -90,6 +92,7 @@ from .enclosure_selection import (
 from .enclosure_signal import SignalInput
 from .quick_entry import ProjectPicker, QuickEntry
 from .recommendation import Recommendation
+from .resonances import Resonances
 from .sealed_tuning import ClosedTuning
 from .tuning import TuningInputs
 
@@ -214,7 +217,7 @@ class EnclosureWorkspace(QWidget):
         self.tabs.setDocumentMode(True)
         self.tabs.setDrawBase(False)
         self.tabs.setExpanding(False)
-        for name in ("Simulation", "Cabinet Designer", "Analysis"):
+        for name in ("Simulation", "Cabinet Designer", "Resonances"):
             self.tabs.addTab(name)
         nav = QHBoxLayout()
         nav.setContentsMargins(4, 2, 4, 2)
@@ -224,12 +227,13 @@ class EnclosureWorkspace(QWidget):
         self.theme = DARK
         self.selection = DriverSelection()
         self.edits = EnclosureEdits(session)
-        self.browser = ProjectDrivers(designs=True)
+        self.browser = DesignBrowser()
         self.rows: list[DesignRow] = []
-        self.browser.list.setUniformItemSizes(False)
-        self.browser.list.setResizeMode(self.browser.list.ResizeMode.Adjust)
-        self.browser.list.currentRowChanged.connect(self._select_design)
-        self.browser.list.itemDoubleClicked.connect(self._focus_name)
+        self.browser.reorder.connect(self._move_design)
+        self.browser.chosen.connect(self._choose_system)
+        self.browser.visibility.connect(self._compare)
+        self.browser.requested.connect(self._capture)
+        self.live = Response("")
         self.browser.buttons["new"].clicked.connect(self._add_design)
         for key in ("duplicate", "rename", "delete"):
             self.browser.buttons[key].clicked.connect(partial(self._command, key))
@@ -243,13 +247,19 @@ class EnclosureWorkspace(QWidget):
         cutoffs = Cutoffs(settings)
         self.pages = [
             SimulationPlots(settings, name, cutoffs)
-            for name in ("simulation", "cabinet", "analysis")
+            for name in ("simulation", "cabinet", "resonances")
         ]
+        self.resonances = Resonances(session, self.pages[2])
+        self.resonances.cabinet.clicked.connect(self.open_cabinet)
+        self.resonances.changed.connect(self.selection_changed.emit)
+        self.pinned.addWidget(self.resonances, 1)
+        self.resonances.hide()
         self.centre = self._canvas()
         self.components = Components(self)
         self.pinned.insertWidget(2, self.components)
         self.form.insertWidget(1, self.components.structures)
         self.form.insertWidget(2, self.components.details)
+        self.form.insertWidget(3, self.components.brace_form)
         self.last_cabinet: Project | None = None
         self.designer_id: UUID | None = None
         self.designer_history = self.session.history
@@ -268,7 +278,17 @@ class EnclosureWorkspace(QWidget):
     def graphs(self) -> SimulationPlots:
         return self.pages[self.tabs.currentIndex()]
 
+    def open_cabinet(self) -> None:
+        d = self.resonances.draft.enclosures
+        if d.selected and d.chamber:
+            self.session.select_enclosure(d.selected)
+            self.designer_id = d.selected
+            self.session.select_enclosure(d.chamber.id, chamber=True)
+        self.tabs.setCurrentIndex(1)
+
     def finish(self) -> None:
+        if not self.resonances.isHidden():
+            return
         self.signal.finish()
         self.inputs.finish()
         self.tuning.finish()
@@ -278,14 +298,11 @@ class EnclosureWorkspace(QWidget):
     def _switch(self, index: int) -> None:
         self.components.tools.cancel()
         self.finish()
+        self.resonances.drawing.setVisible(index == 2)
         self.panes.activate(index)
-        # Construction comes first in the designer. Analysis stays driver-first.
-        self.form.removeWidget(self.cabinet_section)
-        position = 0 if index in (0, 1) else self.form.indexOf(self.tuning)
-        self.form.insertWidget(position, self.cabinet_section)
         self.refresh()
-        if index == 0 and self.browser.list.currentItem() is not None:
-            self.browser.list.scrollToItem(self.browser.list.currentItem())
+        if index == 0 and (item := self.browser.tree.currentItem()):
+            self.browser.tree.scrollToItem(item)
         self.viewport_scroll.verticalScrollBar().setValue(0)
         self.panes.viewport_scroll.verticalScrollBar().setValue(0)
 
@@ -317,6 +334,8 @@ class EnclosureWorkspace(QWidget):
         )
         self.legacy.currentIndexChanged.connect(self._select_volume)
         pinned.addWidget(self.legacy)
+        self.parameter_title = column_heading("Simulation Parameters")
+        pinned.addWidget(self.parameter_title)
         self.viewport_scroll = QScrollArea()
         self.viewport_scroll.setWidgetResizable(True)
         self.viewport_scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -463,6 +482,8 @@ class EnclosureWorkspace(QWidget):
         self.manual_view.requested.connect(self._use_proposal)
         layout.addWidget(self.manual_view, 1)
         self.manual_view.hide()
+        layout.addWidget(self.resonances.drawing, 1)
+        self.resonances.drawing.hide()
         return canvas
 
     def apply_theme(self, theme: Theme) -> None:
@@ -476,6 +497,7 @@ class EnclosureWorkspace(QWidget):
             f"QLabel#engineeringWarning {{color:{theme.open_pin};}}"
             f"QLabel#cabinetError {{color:{theme.accent};}}"
         )
+        self.resonances.apply_theme(theme)
         self.components.tree.apply_theme(theme)
         self.components.tools.apply_theme(theme)
         self.components.add.setIcon(symbol("new", theme))
@@ -551,66 +573,87 @@ class EnclosureWorkspace(QWidget):
             self.selection.last[row.driver] = row.variant
         self.select_driver(row.driver)
 
+    def _move_design(self, uid: UUID, offset: int) -> None:
+        self.finish()
+        designs = self.session.project.enclosures
+        items = list(designs.variants)
+        for i, v in enumerate(items):
+            if uid == v.id or any(uid == c.id for c in v.chambers):
+                j = i + offset
+                if 0 <= j < len(items):
+                    items[i], items[j] = items[j], items[i]
+                    self.session.edit_enclosure(
+                        replace(designs, variants=tuple(items)), "Move Enclosure Design"
+                    )
+                return
+
+    def _choose_system(self, uid: UUID) -> None:
+        if uid in self.browser.systems:
+            v, c = self.browser.systems[uid]
+            self.finish()
+            self.selection.driver = next(
+                row.driver for row in self.rows if row.variant == v.id
+            )
+            self.selection.last[self.selection.driver] = v.id
+            if v.id != self.session.project.enclosures.selected:
+                self.session.select_enclosure(v.id)
+            self.session.select_enclosure(uid, chamber=True)
+            self.refresh()
+        else:
+            for i, row in enumerate(self.rows):
+                if uid == (row.variant or row.driver):
+                    self._select_design(i)
+                    break
+
+    def _capture(self) -> None:
+        self.finish()
+        self.browser.capture()
+
+    def _compare(self) -> None:
+        if self.tabs.currentIndex() != 0:
+            return
+        traces = self.browser.traces(
+            self.session.project,
+            self.live,
+            self.signal.voltage,
+            self.signal.shared.isChecked(),
+        )
+        self.graphs.compare(traces)
+        self.graphs.result = self.live
+
     def _populate_designs(self, selected: UUID | None) -> None:
         project = self.session.project
         self.rows = self.selection.rows(project, self.edits.starts)
         browser = self.browser
-        self.design_box.setVisible(self.tabs.currentIndex() != 0)
-        current = -1
-        with QSignalBlocker(browser.list), QSignalBlocker(self.design_box):
-            self.design_box.clear()
-            while browser.list.count() > len(self.rows):
-                browser.list.takeItem(browser.list.count() - 1)
-            for i, row in enumerate(self.rows):
-                item = (
-                    browser.list.item(i)
-                    if i < browser.list.count()
-                    else QListWidgetItem(browser.list)
-                )
-                item.setData(Qt.ItemDataRole.UserRole, row.variant or row.driver)
-                item.setText(row.text)
-                tip = "<p>" + escape(row.text).replace("\n", "<br>") + "</p>"
-                item.setToolTip(tip)
-                if row.driver:
-                    d = project.get_driver(row.driver).definition
-                    item.setIcon(
-                        QIcon(
-                            picture(
-                                d.classification,
-                                d.specifications.photo,
-                                36,
-                                browser.devicePixelRatioF(),
-                            )
-                        )
-                    )
-                else:
-                    item.setIcon(QIcon())
-                self.design_box.addItem(row.short, row.variant or row.driver)
-                self.design_box.setItemData(i, tip, Qt.ItemDataRole.ToolTipRole)
-                if row.variant == selected and (
-                    selected or row.driver == self.selection.driver
-                ):
-                    current = i
-            if browser.list.currentRow() != current:
-                browser.list.setCurrentRow(current)
-            if self.tabs.currentIndex() == 1:
-                self.design_box.clear()
-                for variant in project.enclosures.variants:
-                    self.design_box.addItem(variant.name, variant.id)
-                    self.design_box.setItemData(
-                        self.design_box.count() - 1,
-                        variant.name,
-                        Qt.ItemDataRole.ToolTipRole,
-                    )
-                current = self.design_box.findData(selected) if selected else -1
-            self.design_box.setCurrentIndex(current)
-            self.design_box.setToolTip(
-                self.design_box.currentData(Qt.ItemDataRole.ToolTipRole) or ""
-            )
-        browser.hint.setVisible(not self.rows)
-        browser.list.setVisible(bool(self.rows))
+        c = project.enclosures.chamber if selected else None
+        uid = c.id if c else selected or self.selection.driver
+        browser.bind(project, self.rows, uid)
+        browser.tree.setVisible(bool(self.rows))
         browser.enable_actions(selected is not None)
         browser.to_library.setEnabled(self.selection.driver is not None)
+        cabinet = self.tabs.currentIndex() == 1
+        self.design_box.setVisible(cabinet)
+        with QSignalBlocker(self.design_box):
+            self.design_box.clear()
+            items = (
+                [(v.id, v.name) for v in project.enclosures.variants]
+                if cabinet
+                else [(r.variant or r.driver, r.short) for r in self.rows]
+            )
+            for i, (key, name) in enumerate(items):
+                self.design_box.addItem(name, key)
+                self.design_box.setItemData(i, name, Qt.ItemDataRole.ToolTipRole)
+            self.design_box.setCurrentIndex(
+                next(
+                    (
+                        i
+                        for i, (key, _) in enumerate(items)
+                        if key == (selected or self.selection.driver)
+                    ),
+                    -1,
+                )
+            )
+            self.design_box.setToolTip(self.design_box.currentText())
 
     def select_driver(self, uid: UUID | None) -> None:
         """A driver without variants changes only the view."""
@@ -965,6 +1008,10 @@ class EnclosureWorkspace(QWidget):
                     scene.preview_geometry(v.shell, components(project, v, v.shell))
             layout = structure(v)
             assert v.shell
+            if v.braces:
+                scene.assembly = inspect_braces(
+                    v, v.shell, scene.preview_parts or scene.parts
+                )
             interior = v.shell.geometry().gross
             wood = sum((b.gross for b in layout.boards.values()), Decimal())
             wood += sum((layout.material(uid) for uid in layout.envelopes), Decimal())
@@ -996,7 +1043,11 @@ class EnclosureWorkspace(QWidget):
         part = next(
             (p for p in scene.preview_parts or scene.parts if p.id == scene.uid), None
         )
-        uid = part.chamber if part else scene.room
+        uid = (
+            part.chamber
+            if part
+            else next((b.room for b in v.braces if b.id == scene.uid), scene.room)
+        )
         account = accounts.get(uid) if uid else None
         missing = any(a.missing for a in accounts.values())
         gross = sum((a.gross for a in accounts.values()), Decimal())
@@ -1037,6 +1088,7 @@ class EnclosureWorkspace(QWidget):
                 ("Tuning", f"{fb:.2f} Hz" if fb else "—"),
                 ("Chamber net", litres(account.net)),
             )
+        warning = scene.assembly.error or warning
         if not warning:
             checks = scene.preview_checks or scene.checks
             for item in scene.preview_parts or scene.parts:
@@ -1120,7 +1172,11 @@ class EnclosureWorkspace(QWidget):
                 self.signal.ohms,
             )
         )
-        self.graphs.publish(result_view)
+        if self.tabs.currentIndex() == 0:
+            self.live = result_view
+            self._compare()
+        elif self.tabs.currentIndex() == 1:
+            self.graphs.publish(result_view)
         if chamber and chamber.principle == Principle.PASSIVE:
             self.tuning.offer(chamber, result_view)
         if source:
@@ -1551,6 +1607,9 @@ class EnclosureWorkspace(QWidget):
         current = project.enclosures.variant
         if self.designer_history is not self.session.history:
             self.designer_history = self.session.history
+            self.browser.clear()
+            self.signal.reset_shared()
+            self.resonances.clear()
             self.designer_id = self.components.design_id = None
             self.components.collapsed.clear()
             self.components.tree_key = None
@@ -1608,6 +1667,23 @@ class EnclosureWorkspace(QWidget):
             error = str(exc)
         if self.edits.transient:
             c = self.designs.chamber
+        self.resonances.setVisible(index == 2)
+        self.design_box.setVisible(index == 1)
+        self.viewport_scroll.setVisible(index != 2)
+        self.parameter_title.setVisible(index == 0)
+        if index == 2:
+            for widget in (
+                self.empty,
+                self.components,
+                self.legacy,
+                self.view,
+                self.manual_view,
+            ):
+                widget.hide()
+            for page in self.pages:
+                page.setVisible(page is self.graphs)
+            self.resonances.refresh(project)
+            return
         self._populate_designs(v.id if v else None)
         legacy = bool(v and len(v.chambers) > 1)
         shared = bool(v and v.shell)
@@ -1619,7 +1695,7 @@ class EnclosureWorkspace(QWidget):
             if shared
             else "Earlier project · select the volume to edit."
         )
-        self.legacy.setVisible(legacy and (index != 1 or not shared))
+        self.legacy.setVisible(legacy and index == 1 and not shared)
         with QSignalBlocker(self.legacy):
             self.legacy.clear()
             if legacy and v:
@@ -1694,7 +1770,7 @@ class EnclosureWorkspace(QWidget):
         self.tuning.setVisible(bool(c and c.principle != Principle.CLOSED))
         self.inputs.presentation(index != 1)
         self.signal.setVisible(bool(c))
-        self.signal.bind(self.designs.variant)
+        self.signal.bind(self.designs.variant, simulation=index == 0)
         self.components.setVisible(index == 1 and bool(c))
         if index != 1:
             self.tuning.inspector(False, True, True)
@@ -1703,6 +1779,7 @@ class EnclosureWorkspace(QWidget):
             self.components.structures.room.hide()
             self.components.structures.inner.hide()
             self.components.details.hide()
+            self.components.brace_form.hide()
         self.inputs.expand.setText(
             "Construction" if index == 1 else "Cabinet dimensions"
         )

@@ -1,12 +1,14 @@
 """One immutable project proposal per cursor position, outside project history."""
 
 from dataclasses import replace
+from decimal import Decimal
 from typing import TYPE_CHECKING
 from uuid import UUID
 
 from PySide6.QtCore import QPointF, QRectF, Qt
 from PySide6.QtGui import QColor, QPainter, QPen
 
+from loudspeakerstudio.application.bracing import default_brace, propose
 from loudspeakerstudio.application.cabinet_edit import (
     conflict,
     install,
@@ -16,11 +18,14 @@ from loudspeakerstudio.application.cabinet_edit import (
 from loudspeakerstudio.application.chambers import ledger, split, structure, sync
 from loudspeakerstudio.application.construction import components
 from loudspeakerstudio.models import Project
+from loudspeakerstudio.models.braces import Brace, Stock
 from loudspeakerstudio.models.enclosure import Mount, Role
 from loudspeakerstudio.models.mounting import Part, surface
 from loudspeakerstudio.models.partitions import Cell, interior
+from loudspeakerstudio.models.partitions import project as project_bounds
 from loudspeakerstudio.models.ports import Port
 
+from . import brace_drawing
 from .cabinet_canvas import Interactive
 from .enclosure_form import litres
 
@@ -46,6 +51,10 @@ class Proposal:
         self.anchor = anchor
         self.rotatable = True
         self.rotated = False
+        self.style = "Window"
+        self.template: Brace | None = None
+        self.stock: Stock | None = None
+        self.axis = 1
         self.driver: UUID | None = None
         self.role = Role.DRIVER
         self.back = False
@@ -78,6 +87,7 @@ class Proposal:
         self.result = None
         self.preview = None
         self.geometry = None
+        self.stock = None
         self.rect = QRectF(point.x() - 6, point.y() - 6, 12, 12)
         self.host = QRectF()
         try:
@@ -96,6 +106,47 @@ class Proposal:
         pos = (point - d.frame.topLeft()) / d.scale
         x, y = round(pos.x()), round(pos.y())
         tol = max(1, round(5 / d.scale)) if snap else 0
+        if self.kind == "brace":
+            bays = scene.layout.cells or {v.chamber.id: interior(box)}
+            candidates = [
+                uid for uid, cell in bays.items() if d.rect_for(cell).contains(point)
+            ]
+            if not candidates:
+                raise ValueError("Point inside the intended clear space.")
+            room = min(candidates, key=lambda uid: bays[uid].gross)
+            cell = bays[room]
+            self.host = d.rect_for(cell)
+            bounds = project_bounds(box, cell.bounds, d.face)
+            depth = sum(bounds[2], Decimal()) / 2
+            world = project_bounds(
+                box,
+                tuple((a, a) for a in (Decimal(x), Decimal(y), depth)),
+                d.face,
+                inverse=True,
+            )
+            coords = tuple(round(a) for a, _ in world)
+            if self.template:
+                b = replace(self.template, room=room, axis=self.axis, point=coords)
+                if b.kind == "Bar":
+                    u, w = b.plane
+                    b = b.at(u, coords[u] - b.width // 2).at(
+                        w, coords[w] - b.thickness // 2
+                    )
+            else:
+                b = default_brace(room, cell, box, self.style, self.axis, coords)
+            self.target = b.id
+            proposal = propose(self.project, b)
+            self.stock = proposal.assembly.stock.get(b.id)
+            if proposal.error:
+                raise ValueError(proposal.error)
+            assert self.stock
+            name = next(c.name for c in v.chambers if c.id == b.room)
+            self.label = f"{name} · {self.stock.volume * 1000:.2f} L"
+            self.label += f" · Net {litres(proposal.net)}"
+            if box.bracing and not v.braces:
+                self.label += " · Manual bracing retained but excluded"
+            self.result = proposal.project
+            return
         if self.kind in ("partition", "inner"):
             rooms = scene.layout.cells
             possible = [
@@ -265,6 +316,9 @@ class Proposal:
 
     def paint(self, d: Interactive, p: QPainter) -> None:
         if not self.cursor or not d.scale:
+            return
+        if self.stock:
+            brace_drawing.paint(d, p, self.stock, True, bool(self.error), True)
             return
         if self.cursor != d and not self.geometry:
             return

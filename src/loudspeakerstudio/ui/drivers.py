@@ -55,7 +55,7 @@ def _panel(title: str, content: QWidget) -> QWidget:
     return panel
 
 
-class _DriverDelegate(QStyledItemDelegate):
+class DriverDelegate(QStyledItemDelegate):
     """Paint the same project fields with an optional wrapping enclosure summary."""
 
     @staticmethod
@@ -90,7 +90,12 @@ class _DriverDelegate(QStyledItemDelegate):
         )
         painter.save()
         painter.setClipRect(opt.rect)
-        rect = opt.rect.adjusted(48, 8, -6, 0)
+        offset = (
+            56
+            if opt.features & QStyleOptionViewItem.ViewItemFeature.HasCheckIndicator
+            else 48
+        )
+        rect = opt.rect.adjusted(offset, 8, -6, 0)
         rect.setHeight(opt.fontMetrics.height())
         for i, line in enumerate(self._lines(index.data(), widget.width())):
             font = QFont(opt.font)
@@ -137,7 +142,7 @@ def _describe(item: QListWidgetItem, driver: ProjectDriver) -> None:
     item.setToolTip("<p>" + escape(text).replace("\n", "<br>") + "</p>")
 
 
-class ProjectDrivers(QWidget):
+class ProjectColumn(QWidget):
     """Native list, with context-specific commands in Enclosure."""
 
     def __init__(self, *, designs: bool = False) -> None:
@@ -173,10 +178,29 @@ class ProjectDrivers(QWidget):
         if designs:
             self.to_library.setToolTip("Save driver data to Library")
             self.to_library.setAccessibleName(self.to_library.toolTip())
+        self.toolbar = bar
         layout.addWidget(bar)
+
+    def enable_actions(self, enabled: bool) -> None:
+        for icon, button in self.buttons.items():
+            button.setEnabled(icon == "new" or enabled)
+        self.to_library.setEnabled(enabled)
+
+    def apply_theme(self, theme: Theme) -> None:
+        self.from_library.setIcon(symbol("library", theme))
+        self.to_library.setIcon(symbol("store", theme))
+        for icon, button in self.buttons.items():
+            button.setIcon(symbol(icon, theme))
+
+
+class ProjectDrivers(ProjectColumn):
+    def __init__(self) -> None:
+        super().__init__()
+        layout = self.layout_column
+        title = "Project Drivers"
         self.list = QListWidget()
         self.list.setIconSize(QSize(36, 36))
-        self.delegate = _DriverDelegate(self.list)
+        self.delegate = DriverDelegate(self.list)
         self.list.setItemDelegate(self.delegate)
         self.list.setUniformItemSizes(True)
         self.list.setAccessibleName(title)
@@ -185,9 +209,7 @@ class ProjectDrivers(QWidget):
         self.list.setSizePolicy(
             QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Expanding
         )
-        self.hint = QLabel(
-            "Use + to add a design." if designs else "Use + to add a driver."
-        )
+        self.hint = QLabel("Use + to add a driver.")
         self.hint.setObjectName("driverHint")
         self.hint.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.hint.setWordWrap(True)
@@ -222,11 +244,6 @@ class ProjectDrivers(QWidget):
         self.list.setVisible(bool(drivers))
 
         self.enable_actions(bool(self.list.selectedItems()))
-
-    def enable_actions(self, enabled: bool) -> None:
-        for icon, button in self.buttons.items():
-            button.setEnabled(icon == "new" or enabled)
-        self.to_library.setEnabled(enabled)
 
     def confirm_removal(self, session: ProjectSession, driver_id: UUID) -> bool:
         project = session.project
@@ -265,11 +282,8 @@ class ProjectDrivers(QWidget):
         return confirmed and project is session.project
 
     def apply_theme(self, theme: Theme) -> None:
-        self.from_library.setIcon(symbol("library", theme))
-        self.to_library.setIcon(symbol("store", theme))
+        super().apply_theme(theme)
         self.delegate.theme = theme
-        for icon, button in self.buttons.items():
-            button.setIcon(symbol(icon, theme))
 
 
 class DriversWorkspace(QSplitter):

@@ -4,6 +4,30 @@ The [product requirements](product-requirements.md) define the intended
 workflow. These guidelines distinguish those requirements from the current
 visual defaults, which can change after native desktop review.
 
+## Native workspace review
+
+These rules apply to new workspaces and major revisions.
+
+1. Inspect Drivers and Driver Library for selection, hierarchy, toolbar
+   spacing and hover. Use Simulation for aligned form fields, units and
+   disclosure controls. Use Cabinet Designer for projected construction,
+   placement and selection. Use Crossover for diagram headers, axes,
+   legends, comparison actions, cursors, context menus and layout gestures.
+2. Start from the production PySide6 components, application fonts, shared
+   styles and theme and curve tokens. Preserve keyboard focus, active-row
+   stripe, independent visibility, stable colour identity, scroll position
+   and resizable panes. Give elided names a usable route to the full text.
+   Avoid nested frames, decorative cards, oversized headings and custom
+   colour schemes. Keep diagnostics concise with detail on demand.
+3. Render the native widgets at 1366 × 768 and larger sizes through
+   2560 × 1440, including HiDPI and both themes. Exercise empty and dense
+   states, long names, narrow splits and switched diagrams. Verify updated
+   results, accessible controls, readable units and absence of overlap.
+   Prefer automated offscreen tests. Use targeted native checks where
+   platform appearance or interaction matters. Compare with the production
+   references and address differences before handover. Record the platform,
+   evidence and remaining limits separately from owner acceptance.
+
 ## Approved product and interaction requirements
 
 - Keep engineering work in one resizable window. Use compact navigation at
@@ -190,16 +214,31 @@ displays **No component selected**.
 ### Enclosure workspace
 
 Place [Enclosure](enclosure.md#one-project-and-four-conceptual-views)
-between Drivers and Crossover. Keep only Simulation, Cabinet Designer and
-Analysis in secondary navigation. Use Enclosure Designs for management
-and a shared design dropdown on the other pages. Reserve additional
-volume selection for legacy designs. Preserve the global Layout picker.
+between Drivers and Crossover. Use **Simulation | Cabinet Designer |
+Resonances** in secondary navigation. Use the same checkable Enclosure
+Designs tree, project typography, product imagery, reference actions and
+selection stripe on both comparison pages. Keep editing independent of
+visibility and flag a hidden edit selection. Avoid a technical summary
+when the fields and row already give the same facts.
 
-Simulation starts at 25/25/50. Split the left column 42/58 between the
+Give Resonances a 23/37/40 split between selection and controls, cabinet
+projections and the two charts. Use axial families by default and optional
+tangential and oblique groups. Label display Q and normalized frequency
+locations separately from the position-independent response. Keep source
+placement temporary until applied. Omit unused research controls.
+
+Use the original quantity pens for a single live system, including the
+Crossover impedance ink and its markers. Use the primary solid total,
+short orange driver and long blue secondary source dashes. Preserve
+limit and warning colours. For comparisons use stable system numbers,
+physical roles and reference patterns in chart and legend. Recheck
+theme inheritance after recreating a panel or changing principle.
+
+Simulation starts at 23/24/53. Split the left column 42/58 between the
 native design list and Driver Parameters. Scroll each independently.
 Remember the divider and reset it on double-click. Keep Advanced Parameters
 and Mechanical open. Reserve the middle column for enclosure configuration
-and the right half for two stacked diagrams. Prefer aligned labels and numeric fields, with accessible
+and the right half for configurable diagrams. Prefer aligned labels and numeric fields, with accessible
 minus and plus controls around editable quantities. Show the resulting
 nominal impedance separately. Place radiator assignment within its tuning
 section. Display gross and net litres to one decimal, displacements,
@@ -212,9 +251,9 @@ diagrams visible and show achieved volume and deviation before adoption.
 Combined shows Front, Side Section and Rear at common scale. Retain the
 individual views and double-click dimension editing. In direct mode,
 show manual volume and require explicit transfer to fit a dimension.
-Keep two stacked plots in Cabinet Designer and start Analysis at 1 + 2.
+Keep two stacked plots in Cabinet Designer and start Simulation at 1 + 2.
 Use a wide response above impedance and cone excursion. Reset Diagram
-Layout restores that starting point in Analysis. Mark recommended choices
+Layout restores that starting point in Simulation. Mark recommended choices
 only inside the Enclosure type popup.
 Share the graphical picker and maximize gestures with Crossover. Keep
 each page's ranges and split preferences independent.

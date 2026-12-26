@@ -873,7 +873,9 @@ class MainWindow(QMainWindow):
         if page is self.enclosure:
             self.enclosure.refresh()
             self.enclosure.panes.restore()
-            if self.enclosure.create_button.isVisible():
+            if self.enclosure.tabs.currentIndex() == 2:
+                self.enclosure.resonances.browser.tree.setFocus()
+            elif self.enclosure.create_button.isVisible():
                 self.enclosure.create_button.setFocus()
             elif self.enclosure.edits.transient:
                 self.enclosure.principle.setFocus()
@@ -881,7 +883,7 @@ class MainWindow(QMainWindow):
                 (
                     self.enclosure.design_box
                     if self.enclosure.tabs.currentIndex()
-                    else self.enclosure.browser.list
+                    else self.enclosure.browser.tree
                 ).setFocus()
         self._workspace_status()
         self._edit_actions()
@@ -1079,10 +1081,15 @@ class MainWindow(QMainWindow):
                 else None
             )
             title = self.enclosure.design_box.currentText() if variant else ""
+            if self.enclosure.tabs.currentIndex() == 2:
+                variant = self.enclosure.resonances.draft.enclosures.variant
+                title = variant.name if variant else ""
             title = self.active.fontMetrics().elidedText(
                 title, Qt.TextElideMode.ElideRight, 260
             )
-            if self.enclosure.edits.transient:
+            if self.enclosure.edits.transient and not (
+                self.enclosure.tabs.currentIndex() >= 2 and designs.variants
+            ):
                 title = "Default preview"
             self.active.setText(f"  ·  {title}" if title else "")
             self.counts.setText(

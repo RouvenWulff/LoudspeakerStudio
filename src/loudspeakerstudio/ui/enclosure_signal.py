@@ -33,16 +33,24 @@ class SignalInput(QWidget):
         title.setObjectName("driverSection")
         title.setFont(title_font())
         layout.addWidget(title, 0, 0, 1, 3)
+        self.shared = QCheckBox("Common RMS voltage")
+        self.shared.setToolTip(
+            "Use one comparison voltage without changing saved design values."
+        )
+        self.common: float | None = None
+        self.simulation = True
+        self.shared.toggled.connect(self.share)
+        layout.addWidget(self.shared, 1, 0, 1, 3)
         self.field = NumericEdit()
         self.field.setAccessibleName("Input voltage V RMS")
-        numeric_row(layout, 1, "Input voltage (RMS)", self.field, "V")
+        numeric_row(layout, 2, "Input voltage (RMS)", self.field, "V")
         self.resistance = NumericEdit()
         self.resistance.setAccessibleName("Series resistance")
         self.resistance.setToolTip(
             "Additional series resistance representing crossover "
             "inductor DCR, speaker cables and amplifier output resistance."
         )
-        numeric_row(layout, 2, "Series resistance", self.resistance, "Ω")
+        numeric_row(layout, 3, "Series resistance", self.resistance, "Ω")
         self.ohms = 0.0
         self.resistance.stepped.connect(self._step_rs)
         self.resistance.boundary.connect(edits.gesture_boundary)
@@ -54,10 +62,10 @@ class SignalInput(QWidget):
         self.enabled.setToolTip(
             "One capacitor ahead of the array. Alignment excludes this filter."
         )
-        layout.addWidget(self.enabled, 3, 0, 1, 3)
+        layout.addWidget(self.enabled, 4, 0, 1, 3)
         self.enabled.toggled.connect(self._toggle)
         self.panel = QWidget()
-        layout.addWidget(self.panel, 4, 0, 1, 3)
+        layout.addWidget(self.panel, 5, 0, 1, 3)
         grid = QGridLayout(self.panel)
         grid.setContentsMargins(0, 0, 0, 0)
         self.capacitance = NumericEdit()
@@ -78,7 +86,20 @@ class SignalInput(QWidget):
         self.field.textEdited.connect(self.typed)
         self.field.editingFinished.connect(self.finish)
 
-    def bind(self, v: Variant | None) -> None:
+    def share(self, on: bool) -> None:
+        self.common = self.voltage if on else None
+        self.bind(self.edits.project.enclosures.variant)
+        self.preview.emit()
+
+    def reset_shared(self) -> None:
+        with QSignalBlocker(self.shared):
+            self.shared.setChecked(False)
+        self.common = None
+
+    def bind(self, v: Variant | None, *, simulation: bool | None = None) -> None:
+        if simulation is not None:
+            self.simulation = simulation
+        self.shared.setVisible(self.simulation)
         uid = v.id if v else None
         if uid != self.uid:
             self.field.disarm()
@@ -106,7 +127,13 @@ class SignalInput(QWidget):
         self.ohms = v.resistance_ohm if v else 0
         self.resistance.setText(detail(self.ohms))
         self.resistance.end_draft()
-        self.voltage = v.voltage_rms_v if v else None
+        self.voltage = (
+            self.common
+            if self.simulation and self.common is not None
+            else v.voltage_rms_v
+            if v
+            else None
+        )
         self.field.setText(number(self.voltage, 2) if self.voltage is not None else "")
         self.field.setToolTip(
             "RMS at the input, before any series elements. "
@@ -227,9 +254,12 @@ class SignalInput(QWidget):
             return
         designs = self.edits.project.enclosures
         if designs.selected == self.uid and self.voltage is not None:
-            self.edits.edit_enclosure(
-                designs.set_voltage(self.voltage), "Edit Input Voltage"
-            )
+            if self.simulation and self.shared.isChecked():
+                self.common = self.voltage
+            else:
+                self.edits.edit_enclosure(
+                    designs.set_voltage(self.voltage), "Edit Input Voltage"
+                )
         self.bind(self.edits.project.enclosures.variant)
         self.field.confirmed()
         self.preview.emit()
@@ -241,7 +271,12 @@ class SignalInput(QWidget):
         new = float(
             Decimal(str(self.voltage)) + count * Decimal("0.1" if coarse else "0.01")
         )
-        if new > 0:
+        if new > 0 and self.simulation and self.shared.isChecked():
+            self.common = new
+            self.bind(designs.variant)
+            self.field.confirmed()
+            self.preview.emit()
+        elif new > 0:
             self.edits.edit_enclosure(
                 designs.set_voltage(new), "Edit Input Voltage", (self.uid, "voltage")
             )

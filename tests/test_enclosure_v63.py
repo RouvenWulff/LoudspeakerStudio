@@ -163,9 +163,9 @@ def test_shared_driver_variants(qtbot: QtBot, tmp_path: Path) -> None:
     other = e.selection.driver
     assert other and other != uid and e.edits.transient and e.design_box.count() == 3
     original = s.project
-    e.browser.list.setCurrentRow(1)
+    e._select_design(1)
     assert e.designs.variant == second
-    e.browser.list.setCurrentRow(2)
+    e._select_design(2)
     assert s.project == original and e.details.isVisible() and e.edits.transient
     e._command("new")
     assert e.designs.chamber and e.designs.chamber.drivers[0].driver_id == other
@@ -259,7 +259,7 @@ def test_p32_to_p35(qtbot: QtBot, tmp_path: Path) -> None:
 
     QTimer.singleShot(0, add)
     e.radiators.tools["quick"].click()
-    assert e.designs.chamber and e.browser.list.count() == 1
+    assert e.designs.chamber and len(e.browser.rows) == 1
     assert e.rows[0].driver is None and not s.project.electrical_drivers
     first = e.designs.chamber.instances[0]
     enter(e.tuning.inputs["added_kg"], "20")
@@ -322,7 +322,7 @@ def test_independent_pages(qtbot: QtBot, tmp_path: Path) -> None:
         e.tabs.setCurrentIndex(i)
         QApplication.processEvents()
         assert e.graphs.arrangement == (
-            Arrangement.ONE_TWO if i == 2 else Arrangement.TWO
+            Arrangement.ONE_TWO if i == 0 else Arrangement.TWO
         )
         e.graphs.arrange(arrangement)
         e.panes.moveSplitter(360 + i * 20, 1 if i == 0 else 2 if i == 1 else 3)
@@ -394,7 +394,10 @@ def test_shared_fields_and_explicit_library_export(
     for index in (1, 2, 0, 2, 1, 0):
         e.tabs.setCurrentIndex(index)
         QApplication.processEvents()
-        assert not e.create_button.isVisible() and e.details.isVisible()
+        assert (
+            not e.create_button.isVisible()
+            and (e.resonances if index == 2 else e.details).isVisible()
+        )
         assert not e.browser.buttons["duplicate"].isEnabled()
     assert s.project is previous
 
@@ -407,10 +410,8 @@ def test_unassigned_and_legacy_copy(qtbot: QtBot, tmp_path: Path) -> None:
     d = d.add_chamber().assign(two, Role.DRIVER).set_cabinet(BOX)
     s.edit_enclosure(d, "Legacy")
     w.enclosure_button.click()
-    assert e.legacy.isVisible()
-    e.browser.list.setCurrentRow(
-        next(i for i, row in enumerate(e.rows) if row.driver is None)
-    )
+    assert e.browser.tree.topLevelItemCount() == 2 and not e.legacy.isVisible()
+    e._select_design(next(i for i, row in enumerate(e.rows) if row.driver is None))
     assert e.designs.variant == d.variants[0] and e.selection.driver is None
     e.select_driver(one)
     assert e.designs == d

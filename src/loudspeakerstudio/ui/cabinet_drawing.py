@@ -366,14 +366,14 @@ class Drawing(Interactive):
 class CabinetDrawings(QWidget):
     """Allocate three horizontal spans at one scale, or one full-size view."""
 
-    def __init__(self) -> None:
+    def __init__(self, drawing_type: type[Drawing] = Drawing) -> None:
         super().__init__()
         self.scene = Scene(self)
         self.scene.camera.connect(self.camera)
         self.drawings = (
-            Drawing(self, self.scene),
-            Drawing(self, self.scene),
-            Drawing(self, self.scene),
+            drawing_type(self, self.scene),
+            drawing_type(self, self.scene),
+            drawing_type(self, self.scene),
         )
         self.drawings[2].view = 2
         self.setMinimumHeight(216)

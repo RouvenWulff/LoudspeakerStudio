@@ -16,6 +16,7 @@ from loudspeakerstudio.persistence.project import (
     has_extension,
     needs_upgrade,
     requires_schema_14,
+    requires_schema_15,
 )
 
 from .appearance import APP_NAME
@@ -170,7 +171,9 @@ class ProjectActions:
         box.setText(f"“{path.name}” requires a newer project format.")
         box.setInformativeText(
             (
-                "This cabinet needs schema 14. Keep a copy for older readers. "
+                "Braces require schema 15. Keep a copy for older readers. "
+                if requires_schema_15(self.session.project)
+                else "This cabinet needs schema 14. Keep a copy for older readers. "
                 if requires_schema_14(self.session.project)
                 else "Rotated openings require schema 13. "
                 if any(

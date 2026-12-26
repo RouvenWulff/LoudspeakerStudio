@@ -42,10 +42,10 @@ def test_empty_and_switching(
         and not e.details.isVisible()
     )
     assert e.tabs.currentIndex() == 0 and all(e.tabs.isTabEnabled(i) for i in range(3))
-    assert [e.tabs.tabText(i) for i in range(3)] == [
+    assert [e.tabs.tabText(i) for i in range(e.tabs.count())] == [
         "Simulation",
         "Cabinet Designer",
-        "Analysis",
+        "Resonances",
     ]
     assert w.drivers_button.x() < w.enclosure_button.x() < w.workspace.x()
     assert all(
@@ -56,7 +56,7 @@ def test_empty_and_switching(
     assert widths[2] == 0 and all(widths[i] > 0 for i in (0, 1, 3))
     if size[0] >= 1440:
         assert widths == pytest.approx(
-            [sum(widths) * x for x in (0.25, 0.25, 0, 0.50)], abs=2
+            [sum(widths) * x for x in (0.23, 0.24, 0, 0.53)], abs=2
         )
     assert not e.design_box.isVisible() and not hasattr(e, "variant")
     assert not e.legacy.isVisible()

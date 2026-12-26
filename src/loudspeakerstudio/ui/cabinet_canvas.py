@@ -19,11 +19,13 @@ from PySide6.QtGui import (
 from PySide6.QtWidgets import QApplication, QWidget
 
 from loudspeakerstudio.application.rooms import destination
+from loudspeakerstudio.models.braces import Assembly
 from loudspeakerstudio.models.cabinet import Cabinet, Geometry
 from loudspeakerstudio.models.enclosure import Mount
 from loudspeakerstudio.models.mounting import (
     Check,
     Part,
+    brace_check,
     check_part,
     check_room,
     surface,
@@ -41,6 +43,7 @@ from loudspeakerstudio.models.partitions import (
     tuple_cell,
 )
 
+from . import brace_drawing
 from .appearance import DARK
 from .cabinet_labels import place_label
 
@@ -68,6 +71,7 @@ class Scene(QObject):
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.layout = Layout({}, {})
+        self.assembly = Assembly()
         self.parts: list[Part] = []
         self.uid: UUID | None = None
         self.checks: dict[UUID, Check] = {}
@@ -80,7 +84,12 @@ class Scene(QObject):
         self.preview_parts = parts
         self.preview_checks = (
             {
-                p.id: check_room(box, p, self.layout, check_part(box, p, parts))
+                p.id: brace_check(
+                    box,
+                    p,
+                    self.assembly,
+                    check_room(box, p, self.layout, check_part(box, p, parts)),
+                )
                 for p in parts
             }
             if parts
@@ -104,7 +113,12 @@ class Scene(QObject):
         self.uid = uid
         self.checks = (
             {
-                p.id: check_room(box, p, self.layout, check_part(box, p, parts))
+                p.id: brace_check(
+                    box,
+                    p,
+                    self.assembly,
+                    check_room(box, p, self.layout, check_part(box, p, parts)),
+                )
                 for p in parts
             }
             if box.geometry().outer
@@ -631,6 +645,9 @@ class Interactive(QWidget):
                 else:
                     p.fillRect(self.rect_for(cell), tint)
         self.paint_internal(p)
+        for uid, stock in scene.assembly.stock.items():
+            if uid != scene.uid:
+                brace_drawing.paint(self, p, stock, False, uid in scene.assembly.errors)
         for i, w in enumerate(scene.walls, 1):
             if not self.shown(w):
                 continue
@@ -686,6 +703,7 @@ class Interactive(QWidget):
                     self.scene.layout,
                     check_part(self.cabinet, part, self.scene.parts),
                 )
+                check = brace_check(self.cabinet, part, self.scene.assembly, check)
             ink = QColor(
                 t.accent
                 if check.collisions

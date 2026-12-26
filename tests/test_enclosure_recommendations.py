@@ -170,15 +170,18 @@ def test_series(qtbot: QtBot, tmp_path: Path, index: int) -> None:
     assert not s.modified
 
 
-def test_analysis_default(qtbot: QtBot, tmp_path: Path) -> None:
+def test_unified_default(qtbot: QtBot, tmp_path: Path) -> None:
     w = window(qtbot, tmp_path)
     w.session.add_from_library(DriverDefinition(thiele_small=T))
     w.enclosure_button.click()
     e = w.enclosure
-    e.tabs.setCurrentIndex(2)
+    e.tabs.setCurrentIndex(0)
     g = e.graphs
     for i in [0, 1, 2, 0]:
+        e.tabs.setCurrentIndex(0)
         e.principle.setCurrentIndex(i)
+        e.tabs.setCurrentIndex(0)
+        assert e.designs.chamber and e.designs.chamber.principle == tuple(Principle)[i]
         assert g.arrangement == Arrangement.ONE_TWO
         assert list(g.arrangement.cells(None).values()) == [
             (0, 0, 2),
@@ -190,13 +193,17 @@ def test_analysis_default(qtbot: QtBot, tmp_path: Path) -> None:
             DiagramType.IMPEDANCE,
             DiagramType.CONE,
         ]
+        assert e.inputs.definition.isVisible()
+        e.tabs.setCurrentIndex(0)
         e.inputs.volume_mode.setCurrentIndex(0)
         assert e.inputs.expand.isChecked() and e.inputs.sizes.isVisible()
         e.inputs.expand.click()
         e.tabs.setCurrentIndex(0)
-        e.tabs.setCurrentIndex(2)
+        e.tabs.setCurrentIndex(0)
         assert not e.inputs.expand.isChecked()
+        e.tabs.setCurrentIndex(0)
         e.inputs.volume_mode.setCurrentIndex(1)
+        e.tabs.setCurrentIndex(0)
         assert not e.inputs.sizes.isVisible()
     g.arrange(Arrangement.FOUR)
     g.select(Position.TOP_LEFT, DiagramType.DELAY)
@@ -204,7 +211,7 @@ def test_analysis_default(qtbot: QtBot, tmp_path: Path) -> None:
     w2 = window(qtbot, tmp_path)
     w2.session.add_from_library(DriverDefinition(thiele_small=T))
     w2.enclosure_button.click()
-    w2.enclosure.tabs.setCurrentIndex(2)
+    w2.enclosure.tabs.setCurrentIndex(0)
     other = w2.enclosure.graphs
     assert (
         other.arrangement.name == Arrangement.FOUR.name
@@ -215,4 +222,4 @@ def test_analysis_default(qtbot: QtBot, tmp_path: Path) -> None:
     assert not other.maximum and other.arrangement == Arrangement.ONE_TWO
     assert other.kinds[Position.TOP_LEFT] == DiagramType.RESPONSE
     assert all(p.curves for p in other.plots.values())
-    assert all(p.arrangement == Arrangement.TWO for p in w2.enclosure.pages[:2])
+    assert all(p.arrangement == Arrangement.TWO for p in w2.enclosure.pages[1:])

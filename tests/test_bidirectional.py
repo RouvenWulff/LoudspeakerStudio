@@ -257,7 +257,7 @@ def test_limit_export(qtbot: QtBot, tmp_path: Path) -> None:
         )
     )
     w.enclosure_button.click()
-    e.tabs.setCurrentIndex(2)
+    e.tabs.setCurrentIndex(0)
     e.graphs.arrange(Arrangement.FOUR)
     for theme in (LIGHT, DARK):
         w.apply_theme(theme)

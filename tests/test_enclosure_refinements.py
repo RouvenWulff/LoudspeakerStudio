@@ -159,8 +159,10 @@ def test_total_cutoffs(qtbot: QtBot, tmp_path: Path, vented: bool) -> None:
     s, e = w.session, w.enclosure
     uid = s.add_from_library(DriverDefinition(thiele_small=T))
     w.enclosure_button.click()
+    if e.edits.transient:
+        e._command("new")
     e.principle.setCurrentIndex(int(vented))
-    e.tabs.setCurrentIndex(2)
+    e.tabs.setCurrentIndex(0)
     plots = e.graphs
     panel = plots.plots[TOP]
     check_markers(panel, 1)
@@ -198,9 +200,9 @@ def test_total_cutoffs(qtbot: QtBot, tmp_path: Path, vented: bool) -> None:
         True,
     ]
     actions[3].trigger()
-    for page in (0, 1, 2):
+    for page in (1, 2, 0):
         e.tabs.setCurrentIndex(page)
-        check_markers(e.graphs.plots[TOP])
+        check_markers(e.graphs.plots[Position.TOP_RIGHT if page == 2 else TOP])
     for cap in (220, 680, 1000):
         s.edit_enclosure(
             e.designs.set_capacitor(Capacitor(True, cap * 1e-6, 0.1)), "Filter"
@@ -231,7 +233,7 @@ def test_limits_colors_and_fixed_heights(qtbot: QtBot, tmp_path: Path) -> None:
     )
     w.enclosure_button.click()
     e.principle.setCurrentIndex(1)
-    e.tabs.setCurrentIndex(2)
+    e.tabs.setCurrentIndex(0)
     plots = e.graphs
     cone = plots.plots[CONE]
     z = plots.plots[Z]
@@ -326,7 +328,7 @@ def test_sections_retain_construction_and_share_style(
         e.tabs.setCurrentIndex(page)
         assert not form.expand.isVisible() and not form.dimensions.isVisible()
         assert not form.inputs["bracing"].isVisible()
-        assert e.tuning.advanced.isVisible()
+        assert e.tuning.advanced.isVisible() == (page != 2)
     form.volume_mode.setCurrentIndex(0)
     assert e.designs.chamber and e.designs.chamber.cabinet == c.cabinet
     assert form.expand.isChecked() and form.inputs["front"].text() == "22"

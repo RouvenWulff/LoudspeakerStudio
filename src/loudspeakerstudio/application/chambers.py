@@ -26,7 +26,7 @@ from loudspeakerstudio.models.partitions import (
 from loudspeakerstudio.models.partitions import project as project_bounds
 from loudspeakerstudio.models.ports import port_result
 from loudspeakerstudio.models.project import Project
-from loudspeakerstudio.models.volume import duct_panel, unequal_displacement
+from loudspeakerstudio.models.volume import bracing, duct_panel, unequal_displacement
 
 from .construction import add_airspace, components
 from .rooms import resolve
@@ -53,9 +53,11 @@ def ledger(project: Project, v: Variant) -> dict[UUID, Account]:
     if not box or not v.constructed:
         return {}
     layout = structure(v)
+    assembly = bracing(v, box)
     loads: dict[UUID, list[float | None]] = {k: [] for k in layout.cells}
     for owner, key in zip(v.owners, EXTRAS, strict=True):
-        loads[owner].append(getattr(box, key))
+        if key != "bracing" or not v.braces or v.include_manual:
+            loads[owner].append(getattr(box, key))
     extras = {
         uid: sum((exact(n) for n in group if n is not None), Decimal())
         for uid, group in loads.items()
@@ -95,6 +97,9 @@ def ledger(project: Project, v: Variant) -> dict[UUID, Account]:
                 radiators += exact(amount)
         gross = layout.gross(c.id)
         fixed = sum((exact(a) for a in values if a is not None), Decimal())
+        wood = assembly.material(c.id)
+        fixed += wood
+        extras[c.id] += wood
         available = gross - fixed
         net = available if available > 0 else None
         missing = unresolved or None in values
@@ -123,7 +128,9 @@ def ledger(project: Project, v: Variant) -> dict[UUID, Account]:
             fixed,
             ducts,
             missing,
-            net,
+            None
+            if any(b.room == c.id and b.id in assembly.errors for b in v.braces)
+            else net,
             fixed - extras[c.id] - radiators,
             radiators,
             extras[c.id],
@@ -140,6 +147,8 @@ def sync(project: Project, v: Variant, *, require_air: bool = False) -> Variant:
         if c.id in accounts:
             net = accounts[c.id].net
             if require_air and net is None:
+                if v.braces and v.shell and (error := bracing(v, v.shell).error):
+                    raise ValueError(f"{c.name} · {error}")
                 raise ValueError(f"{c.name} needs more space or a feasible port.")
             if c.linked or c.initial or not c.volume or c.volume.manual_m3 != net:
                 c = replace(c.manual(), volume=VolumeDefinition(VolumeMode.NET, net))
@@ -223,6 +232,12 @@ def split(
         v,
         mounts=tuple(mounts.values()),
         partitions=(*v.partitions, wall),
+        braces=tuple(
+            replace(b, room=wall.other)
+            if b.room == wall.source and b.point[int(wall.horizontal)] < wall.position
+            else b
+            for b in v.braces
+        ),
         internals=tuple(children),
         owners=v.owners or (c.id,) * 3,
     )
@@ -388,7 +403,14 @@ def air_step(v: Variant, layout: Layout, room: UUID, axis: int) -> Decimal:
         axes = tuple(abs(n) for n in VIEWS[child.face])
         if child.full[axes.index(axis)]:
             variable -= layout.envelopes[child.other].gross
-    return variable / (high - low)
+    step = variable / (high - low)
+    if v.braces and v.shell:
+        for stock in bracing(v, v.shell).stock.values():
+            if stock.brace.room == room:
+                step -= stock.growth(axis - 1)
+        if step <= 0:
+            raise ValueError("Check brace clearances before resizing.")
+    return step
 
 
 def fit_internal(

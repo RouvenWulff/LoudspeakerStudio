@@ -200,6 +200,17 @@ Do not copy the visual design, branding or proprietary assets of existing applic
 
 Major UI and workflow decisions require approval from the maintainer.
 
+Follow the [native UI consistency rules](docs/internal/ui-design-guidelines.md#native-workspace-review).
+Before adding a workspace, compare the nearest production views. Reuse
+native controls, theme tokens, typography, diagrams and interaction
+patterns. Reuse the same design and reference controls on both Enclosure
+comparison pages. Check single-system quantity colours, comparisons and
+theme inheritance when recreating charts. Keep one main window. Label model limits at the point of use.
+Check actual rendering in both themes at compact and large sizes and
+HiDPI. Compare with adjacent workspaces and correct inconsistencies before
+handover. Record automated checks separately from native visual review
+and leave final visual acceptance to the maintainer.
+
 ## 10. Documentation and Language
 
 - Source code, code comments and technical documentation must be written in English.

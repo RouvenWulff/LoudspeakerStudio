@@ -127,7 +127,7 @@ does not edit project history.
 use the same T/S resolution, blocked coil, cavity terms and geometry.
 The bounded fit cache holds intrinsic motor, coil and loss inputs. The
 session applies the first choice and linked edits together. Display
-preferences are local. Only Analysis defaults to a full-width response
+preferences are local. Simulation defaults to a full-width response
 above impedance and cone excursion. The optional series element enters
 the drive once at the array terminals, outside the alignment search.
 
@@ -591,7 +591,7 @@ the entire outer volume. Reject overlaps and out-of-bounds inputs.
 A face-connected traversal must reach every remaining slab. Edges and
 points do not connect volumes. Reject an empty parent and limit each
 decomposition to 1,024 pieces. Air connectivity concerns the constructed
-walls. Scalar driver, duct and bracing displacements cannot describe
+walls and geometrically modelled stock. Scalar displacements cannot describe
 a blocked passage. Sibling boxes own separate panels. Shared faces use
 the parent's existing boundaries.
 
@@ -630,6 +630,48 @@ acoustic offsets in SI units. Apply diffraction to the model before residual
 gain and delay alignment. Avoid applying baffle or delay effects twice to
 a measured path. A mechanical centre alone cannot supply an acoustic offset.
 No diffraction, room, cavity mode or spatial summation model is active here.
+
+#### Cabinet braces
+
+[Brace geometry](../../src/loudspeakerstudio/models/braces.py) resolves
+immutable [construction inputs](project-format.md#schema-15) against
+the same world-space mm cells as internal boxes. A plate occupies the clear
+rectangle normal to its axis. Bars and cross arms stop at child envelopes
+on either side of the reference or joint. Retain the joint in both arm
+bounds for interference checks. Subtract it once for volume. Cache up to
+32 geometric results keyed by shell, cuts, boxes and braces. Copy the
+result maps before checking installed hardware. Placement and drag use
+temporary projects and publish one accepted command.
+
+For plate width W, height H and stock thickness t, occupied mm³ equal
+t times (WH minus summed opening area). A rounded rectangle of sides
+a,b and radius r removes ab − (4 − π)r². A circle of diameter d removes
+πd²/4. The union of cross arms of lengths L and M with common width w
+uses (L + M − w)wt. A single bar uses Lwt. Divide by 10⁹ for m³.
+A 252 × 297 × 19 plate with 30 mm rails gives two 297 × 30 rails
+and two 192 × 30 rails, hence 557460 mm³ or 0.55746 L.
+Only the UI rounds litres. Each room deducts these solids as displacement
+after gross volume. In an undivided room the volume of each spanning
+solid is affine in a single adjustable span. Deduct its material growth
+per metre from the gross cross-section and its variable share from the
+required volume before dividing. The forward ledger checks proposed size fits and feeds
+fixed-length tuning, target-length resolution and linked bass responses.
+
+A rounded opening is the sum of an inner rectangle and a radius.
+Use the distance between inner rectangles to detect overlapping holes.
+Test projected rectangular envelopes and axial round penetrations against
+the actual opening including its corners. Mechanical data describe an
+envelope only. Missing cutout or depth leaves clearance uncertain.
+The section uses the circular chord at the actual cutting coordinate.
+For combined barriers subtract stock from connected air slabs. Use
+inscribed rectangles for rounded openings in this topology check only.
+This can conservatively reject narrow, offset paths. Reject disconnected
+air or more than 1024 residual pieces. A geometric passage does not prove
+negligible acoustic loading. Retain the lumped chamber model without
+adding empirical losses, vibration, diffraction or modal results.
+
+See [solid and ledger references](../../tests/test_braces.py) and
+[selection and section tests](../../tests/test_brace_ui.py).
 
 ### Future Enclosure integration
 
@@ -2207,6 +2249,54 @@ Target macOS on Intel and Apple Silicon, Windows and Linux. Use `pathlib` for
 paths and isolate platform-specific directory selection from the models and
 calculations. Keep display scaling and theme handling in `ui`. Verify each
 target separately before claiming support.
+
+## Enclosure studies and cavity analysis
+
+[DesignBrowser](../../src/loudspeakerstudio/ui/analysis.py) shares the
+project column and driver delegate between Simulation and Resonances.
+Variant order, active chamber and visible UUIDs have different lifetimes.
+The saved variant order is an undoable edit. Selecting a row does not
+write a history entry. Checkboxes and frozen results stay local to each
+page and are cleared at project boundaries.
+
+Simulation uses the existing volume, signal, tuning and geometry editors
+directly. A common drive overrides only the voltage passed into preview
+and comparison. [Comparison](../../src/loudspeakerstudio/application/study.py)
+reuses the response path for additional visible chambers. Its result key
+includes effective volume, resolved port, electrical conditions, driver
+definitions and geometry validity. Selected results come from the live
+editor. Each reference keeps its response and drive description. The
+window never adds unrelated systems acoustically. Duplicate uses the
+existing variant copy with remapped placement IDs. No extension changes
+target as a side effect.
+
+[SimulationPlots](../../src/loudspeakerstudio/ui/enclosure_layout.py)
+imports missing local chart preferences once, retaining explicit Simulation
+settings. Analysis split weights map to the visible columns only. A
+retired MODES, COUPLING or SHAPE assignment falls back to a supported
+slot on first use of that principle. The original Analysis keys remain.
+A single result retains the same physical pens as Cabinet Designer.
+Comparison pens use system identity, source pattern and reference state.
+The shared grid remembers its theme when recreating panels.
+
+[Resonances](../../src/loudspeakerstudio/ui/resonances.py) keeps a local
+physical selection, candidate project and mounting references.
+[Placement](../../src/loudspeakerstudio/application/position_study.py)
+validates cutouts, neighbours, stock and chamber ownership and prevents
+a duct changing panel thickness. [Drawing](../../src/loudspeakerstudio/ui/modal_field.py)
+reuses the cabinet camera and projections. A drag updates position controls
+and construction without solving unchanged acoustics. Adoption checks
+the original project identity and records a single enclosure command.
+
+[Physical geometry](../../src/loudspeakerstudio/application/cavity.py)
+supplies clear extents. The Qt-free [rectangular solver](../../src/loudspeakerstudio/simulation/modes.py)
+retains full degenerate subspaces and aperture projections for scientific
+checks. [Frequency bands](../../src/loudspeakerstudio/simulation/resonances.py)
+cache bounded sets of cavity and duct frequencies. [ModePlot](../../src/loudspeakerstudio/ui/mode_plot.py)
+adds the display envelope to standard result layers and exposes exact
+roots to the tooltip. The lower plots ignore band-only changes. No
+display quantity is sent back to the acoustic model. See [model limits](../science/internal-modes.md)
+and [native design rules](../internal/ui-design-guidelines.md#native-workspace-review).
 
 ## Session state and comparisons
 

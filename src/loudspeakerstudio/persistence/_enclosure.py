@@ -5,6 +5,7 @@ from dataclasses import fields as attributes
 from decimal import Decimal, InvalidOperation
 from uuid import UUID
 
+from loudspeakerstudio.models.braces import Brace, Cutout
 from loudspeakerstudio.models.cabinet import Cabinet
 from loudspeakerstudio.models.enclosure import (
     Alignment,
@@ -58,6 +59,24 @@ def encode_enclosures(designs: Enclosures) -> Object:
         "variants": [
             {
                 "id": str(v.id),
+                **(
+                    {
+                        "braces": [
+                            {
+                                **asdict(b),
+                                "id": str(b.id),
+                                "room": str(b.room),
+                                "point": list(b.point),
+                                "edges": list(b.edges),
+                                "holes": [asdict(h) for h in b.holes],
+                            }
+                            for b in v.braces
+                        ],
+                        "include_manual": v.include_manual,
+                    }
+                    if v.braces
+                    else {}
+                ),
                 **(
                     {
                         "physical": {
@@ -390,7 +409,32 @@ def _physical(
     )
 
 
-def decode_enclosures(value: object, schema: int = 14) -> Enclosures:
+def _brace(raw: object) -> Brace:
+    data = fields(raw, " ".join(f.name for f in attributes(Brace)))
+    holes = []
+    for item in sequence(data["holes"], 64):
+        h = fields(item, "x y width height radius circular")
+        holes.append(
+            Cutout(h["x"], h["y"], h["width"], h["height"], h["radius"], h["circular"])
+        )
+    return Brace(
+        _id(data["room"]),
+        data["kind"],
+        data["axis"],
+        tuple(sequence(data["point"], 3)),
+        data["thickness"],
+        data["width"],
+        data["radius"],
+        tuple(sequence(data["edges"], 4)),
+        data["dx"],
+        data["dy"],
+        tuple(holes),
+        data["name"],
+        _id(data["id"]),
+    )
+
+
+def decode_enclosures(value: object, schema: int = 15) -> Enclosures:
     data = fields(value, "selected variants")
     variants = []
     for row in sequence(data["variants"], 256):
@@ -398,6 +442,11 @@ def decode_enclosures(value: object, schema: int = 14) -> Enclosures:
         v = fields(
             row,
             "id name selected chambers"
+            + (
+                " braces include_manual"
+                if schema >= 15 and isinstance(row, dict) and "braces" in row
+                else ""
+            )
             + (
                 " physical"
                 if schema >= 10 and isinstance(row, dict) and "physical" in row
@@ -510,8 +559,10 @@ def decode_enclosures(value: object, schema: int = 14) -> Enclosures:
                 *(
                     _physical(v["physical"], schema)
                     if "physical" in v
-                    else (None, (), ())
+                    else (None, (), (), (), (), ())
                 ),
+                tuple(_brace(item) for item in sequence(v.get("braces", []), 128)),
+                v.get("include_manual", False),
             )
         )
     check(bool(variants), "Schema 7 requires an enclosure variant")

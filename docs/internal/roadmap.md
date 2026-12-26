@@ -145,11 +145,18 @@ Review the [interactive cabinet editor](enclosure.md#interactive-construction-af
 with Phase 8.4.2 subdivisions and [8.4.3 internal chambers](../user-guide/enclosure.md#add-an-internal-chamber) and
 [8.4.4 graphical placement](../user-guide/enclosure.md#position-components) plus
 [8.4.5 physical room ownership](../user-guide/enclosure.md#build-a-shared-cabinet).
+These stages are accepted. Review [8.4.6 construction braces](../user-guide/enclosure.md#add-braces)
+and [8.5-R2 Simulation](../user-guide/enclosure.md#compare-designs-in-simulation)
+plus [Resonances](../user-guide/enclosure.md#explore-resonances).
+Review the rigid cavity and isolated longitudinal duct references.
+Keep geometric baffle diffraction and Low Frequency Extension method E
+as later work. Retain the [source and timing constraints](../development/architecture.md).
+Validate complex domains in a separate [numerical study](../science/internal-modes.md#follow-up-for-nonrectangular-domains).
 The released Alpha 9 baseline remains unchanged.
 
 Defer full basket clearances, joints and
 non-rectangular partitions, detailed baffle diffraction, position-dependent port
-behavior, [standing waves](enclosure.md#internal-modes), port leakage and
+behavior, coupled [standing waves](enclosure.md#internal-modes), port leakage and
 [internal Helmholtz absorbers](enclosure.md#internal-helmholtz-absorber).
 Validate absorber sizing and coupled effectiveness separately. Retain
 construction drawings, cutting lists and later principles including TML and TQWT.

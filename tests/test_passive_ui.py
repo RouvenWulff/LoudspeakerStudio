@@ -55,9 +55,10 @@ def test_live_radiators(qtbot: QtBot, tmp_path: Path) -> None:
     )
     s.edit_enclosure(design, "Start")
     w.enclosure_button.click()
-    e.tabs.setCurrentIndex(2)
+    e.tabs.setCurrentIndex(0)
     QApplication.processEvents()
     assert e.signal.isVisible() and e.graphs.arrangement == Arrangement.ONE_TWO
+    e.tabs.setCurrentIndex(0)
     t = e.tuning
     assert t.mode.itemText(2).startswith("Balanced")
     assert s.project.enclosures == design

@@ -111,7 +111,7 @@ class ParameterForm(QWidget):
         return super().event(event)
 
 
-def choice_row(caption: str, editor: Choice) -> QHBoxLayout:
+def choice_row(caption: str, editor: Choice | QSpinBox) -> QHBoxLayout:
     row = QHBoxLayout()
     row.setContentsMargins(0, 0, 0, 0)
     row.setSpacing(10)

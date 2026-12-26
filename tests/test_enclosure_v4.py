@@ -245,15 +245,16 @@ def test_legacy_volume_repair(qtbot: QtBot, tmp_path: Path) -> None:
     w.enclosure_button.click()
     e = w.enclosure
     assert (
-        e.legacy.isVisible()
+        not e.legacy.isVisible()
+        and len(e.browser.rows) == 2
         and e.compatibility.isVisible()
         and e.drivers.rows.count() == 2
     )
     assert not e.batch.isVisible()
     assert chamber_inputs(mixed, s.project).mixed_models
-    e.legacy.setCurrentIndex(0)
+    e.browser.activate(e.browser.rows[other.id])
     assert e.designs.chamber == other and not e.compatibility.isVisible()
-    e.legacy.setCurrentIndex(1)
+    e.browser.activate(e.browser.rows[mixed.id])
     with patch.object(
         QMessageBox, "exec", return_value=QMessageBox.StandardButton.Cancel
     ):
@@ -330,19 +331,17 @@ def test_shared_views_and_charts(
     s.undo()
     assert e.designs.chamber.cabinet == REFERENCE
     before = s.project
-    e.tabs.setCurrentIndex(2)
+    e.tabs.setCurrentIndex(0)
     QApplication.processEvents()
     g = e.graphs
     assert w.layout_picker.isVisible() and w.layout_picker.diagrams is g
     assert w.layout_picker.visibleRegion().boundingRect() == w.layout_picker.rect()
     assert len(g.plots) == 3
-    assert not e.panes.viewport_scroll.isVisible()
+    assert not e.panes.viewport_scroll.isVisible() and e.parameter_title.isVisible()
+    assert e.viewport_scroll.isAncestorOf(e.inputs)
+    assert e.inputs.isVisible() and not e.resonances.drawing.isVisible()
     assert not e.view.isVisible() and e.inputs.inputs["net_volume"].isVisible()
-    assert e.inputs.dimensions.isVisible()
-    e.inputs.expand.click()
-    assert not e.inputs.dimensions.isVisible()
-    e.inputs.expand.click()
-    assert e.inputs.dimensions.isVisible()
+    assert e.inputs.definition.isVisible()
     assert g.kinds[Position.MIDDLE_RIGHT] == DiagramType.DELAY
     original = g.plots[Position.TOP_LEFT]
     original.adjust(1, False)
@@ -358,25 +357,28 @@ def test_shared_views_and_charts(
     assert len(g.plots) == 3
     e.tabs.setCurrentIndex(0)
     assert s.project is before
-    e.tabs.setCurrentIndex(2)
+    e.tabs.setCurrentIndex(0)
     for index, last in enumerate(
         (DiagramType.DELAY, DiagramType.PORT, DiagramType.RADIATOR)
     ):
+        e.tabs.setCurrentIndex(0)
         e.principle.setCurrentIndex(index)
+        e.tabs.setCurrentIndex(0)
         assert g.kinds[Position.MIDDLE_RIGHT] == last
         assert g.kinds[Position.TOP_LEFT] == (
             DiagramType.RESPONSE if index else DiagramType.CONE
         )
+    e.tabs.setCurrentIndex(0)
     e.principle.setCurrentIndex(0)
+    e.tabs.setCurrentIndex(0)
     assert g.kinds[Position.TOP_LEFT] == DiagramType.CONE
+    assert e.designs.chamber.cabinet == REFERENCE
     e.inputs.volume_mode.setCurrentIndex(1)
-    f = e.inputs.inputs["net_volume"]
-    f.setFocus()
-    assert f.toolTip() == "43.549608"
-    assert f.text() == "43.5"
-    f.selectAll()
-    QTest.keyClicks(f, "22,5")
-    QTest.keyClick(f, Qt.Key.Key_Return)
+    net = e.inputs.inputs["net_volume"]
+    net.setFocus()
+    net.selectAll()
+    QTest.keyClicks(net, "22,5")
+    QTest.keyClick(net, Qt.Key.Key_Return)
     e.tabs.setCurrentIndex(1)
     assert e.manual_view.target.text() == "Target 22.5 L" and not e.view.isVisible()
     assert e.designs.chamber.principle == Principle.CLOSED

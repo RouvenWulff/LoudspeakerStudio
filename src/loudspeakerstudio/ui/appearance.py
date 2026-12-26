@@ -175,6 +175,10 @@ _SYMBOLS = {
     "cabinet-driver": "M2 3v18 M3 5l11 4v6L3 19 M14 8h6v8h-6 M8 4h3 M9.5 2.5v3",
     "cabinet-radiator": "M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0 "
     "M18 12a6 6 0 1 1-12 0a6 6 0 1 1 12 0 M9 12h6",
+    "window-brace": "M2 3h20v18H2z M6 7h12v10H6z",
+    "shelf-brace": "M2 3h20v18H2z M5 7h5v10H5z M14 7h5v10h-5z",
+    "cross-brace": "M10 2h4v8h8v4h-8v8h-4v-8H2v-4h8z",
+    "bar-brace": "M2 5v14 M22 5v14 M2 10h20v4H2z",
     "cabinet-inner": "M3 2h18v20H3z M3 6h11v9H3 M7 10.5h4 M9 8.5v4",
     "cabinet-fit": "M3 9V3h6 M15 3h6v6 M21 15v6h-6 M9 21H3v-6 M8 8h8v8H8z",
     "linked": "M9 15l6-6 M10 7l2-2a5 5 0 0 1 7 7l-2 2 M14 17l-2 2a5 5 0 0 1 -7 -7l2-2",

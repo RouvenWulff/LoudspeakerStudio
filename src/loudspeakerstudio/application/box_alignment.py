@@ -289,14 +289,26 @@ def tune_project(project: Project, previous: Project | None = None) -> Project:
     unchanged = set()
     if previous and project.drivers is previous.drivers:
         unchanged = {
-            (id(v.chambers), v.resistance_ohm, v.independent)
+            (
+                id(v.chambers),
+                v.resistance_ohm,
+                v.independent,
+                v.braces,
+                v.include_manual,
+            )
             for v in previous.enclosures.variants
         }
     for v in designs.variants:
         if v.constructed:
             variants.append(sync(project, v))
             continue
-        if (id(v.chambers), v.resistance_ohm, v.independent) in unchanged:
+        if (
+            id(v.chambers),
+            v.resistance_ohm,
+            v.independent,
+            v.braces,
+            v.include_manual,
+        ) in unchanged:
             variants.append(v)
             continue
         chambers = tuple(_tune(c, project) for c in v.chambers)

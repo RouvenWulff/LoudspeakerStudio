@@ -8,6 +8,7 @@ from uuid import UUID, uuid4, uuid5
 
 from ._identity import validate_id
 from ._numeric import finite_scalar
+from .braces import Brace
 from .cabinet import AXES, PANELS, Cabinet, check_quantity
 from .drivers import is_radiator
 from .partitions import Internal, Partition, subdivide
@@ -635,6 +636,8 @@ class Variant:
     partitions: tuple[Partition, ...] = ()
     owners: tuple[UUID, ...] = ()
     internals: tuple[Internal, ...] = ()
+    braces: tuple[Brace, ...] = ()
+    include_manual: bool = False
 
     @property
     def constructed(self) -> bool:
@@ -690,6 +693,13 @@ class Variant:
             raise ValueError("A sealed-back driver requires an active project model.")
         if self.independent and not self.shell and len(self.chambers) != 1:
             raise ValueError("Select one cabinet for sealed-back drivers.")
+        _validate(self.braces, Brace, 128)
+        if (
+            type(self.include_manual) is not bool
+            or (self.include_manual and not self.braces)
+            or not {b.room for b in self.braces} <= {c.id for c in self.chambers}
+        ):
+            raise ValueError("Check brace assignment and additional displacement.")
         _validate(self.partitions, Partition, 255)
         _validate(self.internals, Internal, 255)
         if self.constructed:
@@ -733,6 +743,7 @@ class Enclosures:
         ids = [v.id for v in self.variants]
         for v in self.variants:
             ids.extend(w.id for w in v.partitions)
+            ids.extend(b.id for b in v.braces)
             ids.extend(i.id for i in v.independent)
             for c in v.chambers:
                 ids.append(c.id)
@@ -819,6 +830,10 @@ class Enclosures:
                 capacitor=source.capacitor,
                 resistance_ohm=source.resistance_ohm,
                 shell=source.shell,
+                braces=tuple(
+                    replace(b, room=rooms[b.room], id=uuid4()) for b in source.braces
+                ),
+                include_manual=source.include_manual,
                 partitions=tuple(
                     replace(w, id=uuid4(), source=rooms[w.source], other=rooms[w.other])
                     for w in source.partitions

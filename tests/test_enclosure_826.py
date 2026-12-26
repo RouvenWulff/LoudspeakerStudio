@@ -300,6 +300,10 @@ def test_shared_columns(qtbot: QtBot, tmp_path: Path, size: tuple[int, int]) -> 
         QApplication.processEvents()
         e.inputs.expand.setChecked(True)
         QApplication.processEvents()
+        if tab == 2:
+            assert e.resonances.isVisible() and not e.details.isVisible()
+            e.tabs.setCurrentIndex(0)
+            continue
         origin = e.principle.mapTo(e, QPoint()).x()
         for show in (False, True, False):
             e.inputs.displacement.setChecked(show)
@@ -361,8 +365,8 @@ def test_independent_toolbar_and_axes(qtbot: QtBot, tmp_path: Path) -> None:
     e.create_button.click()
     QApplication.processEvents()
     assert w.layout_picker.isVisible()
-    assert e.graphs.arrangement == Arrangement.TWO
-    e.tabs.setCurrentIndex(2)
+    assert e.graphs.arrangement == Arrangement.ONE_TWO
+    e.tabs.setCurrentIndex(0)
     g = e.graphs
     pos = Position.TOP_LEFT
     assert g.arrangement.name == Arrangement.ONE_TWO.name
@@ -407,7 +411,7 @@ def test_independent_toolbar_and_axes(qtbot: QtBot, tmp_path: Path) -> None:
     other = window(qtbot, tmp_path)
     other.enclosure_button.click()
     other.enclosure.create_button.click()
-    other.enclosure.tabs.setCurrentIndex(2)
+    other.enclosure.tabs.setCurrentIndex(0)
     saved = other.enclosure.graphs
     assert (
         other.diagrams.arrangement == Arrangement.GRID

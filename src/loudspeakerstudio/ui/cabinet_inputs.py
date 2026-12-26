@@ -8,6 +8,7 @@ from uuid import UUID
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
+    QCheckBox,
     QGridLayout,
     QLabel,
     QVBoxLayout,
@@ -26,6 +27,7 @@ from loudspeakerstudio.models.enclosure import (
     VolumeMode,
 )
 from loudspeakerstudio.models.volume import (
+    bracing,
     effective_volume,
     fit_net_volume,
     switch_volume,
@@ -175,6 +177,12 @@ class CabinetInputs(QWidget):
         more = QGridLayout(self.common)
         more.setContentsMargins(0, 0, 0, 0)
         extra.addWidget(self.common)
+        self.wood = QLabel()
+        numeric_row(more, 3, "Bracing · modelled", self.wood, "L")
+        self.include = QCheckBox("Include additional manual bracing")
+        self.include.clicked.connect(self.include_manual)
+        more.addWidget(self.include, 4, 0, 1, 3)
+        self.more = more
         for i, k in enumerate(EXTRAS):
             self._field(more, i, k, k.title())
         self.allocation = QVBoxLayout()
@@ -184,6 +192,15 @@ class CabinetInputs(QWidget):
         self.error.setWordWrap(True)
         self.error.hide()
         outer.addWidget(self.error)
+
+    def include_manual(self, checked: bool) -> None:
+        designs = self.session.project.enclosures
+        v = designs.variant
+        if v and v.braces:
+            self.session.edit_enclosure(
+                designs._update(replace(v, include_manual=checked)),
+                "Include Unmodelled Bracing",
+            )
 
     def show_port_volume(self, value: Decimal | None) -> None:
         self.port_volume.setText(
@@ -600,6 +617,34 @@ class CabinetInputs(QWidget):
             return
         variant = self.session.project.enclosures.variant
         box = variant.shell if variant and variant.shell else c.cabinet
+        active = bool(
+            variant
+            and variant.braces
+            and (variant.shell or c.volume_mode == VolumeMode.DIMENSIONS)
+        )
+        self.include.setVisible(active)
+        self.include.setChecked(bool(variant and variant.include_manual))
+        self.inputs["bracing"].setEnabled(not active or self.include.isChecked())
+        for col in range(3):
+            item = self.more.itemAtPosition(3, col)
+            widget = item.widget() if item else None
+            if widget:
+                widget.setVisible(active)
+        entry = self.more.itemAtPosition(0, 0)
+        label = entry.widget() if entry else None
+        if isinstance(label, QLabel):
+            label.setText(
+                "Manual · additional"
+                if active and self.include.isChecked()
+                else "Manual · excluded"
+                if active
+                else "Bracing"
+            )
+        if active and variant:
+            assembly = bracing(variant, box)
+            self.wood.setText(
+                "—" if assembly.error else volume_number(assembly.material(), places=2)
+            )
         for key, field in self.inputs.items():
             if key == NET:
                 continue

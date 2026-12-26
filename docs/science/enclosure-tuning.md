@@ -18,6 +18,10 @@ Do not adjust these values to match a rounded datasheet.
 
 ## Straight ports
 
+The following low-frequency length and correction apply to Helmholtz
+tuning only. The [longitudinal duct reference](internal-modes.md#longitudinal-duct-frequencies)
+uses the physical length and a separate termination model.
+
 The acoustic compliance of the net cavity is C = V/(ρc²). One port of
 open area S and effective length x has inertance ρx/S. N identical,
 independent necks in parallel give M = ρx/(NS). Setting the reactive

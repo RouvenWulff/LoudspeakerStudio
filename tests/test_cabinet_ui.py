@@ -179,7 +179,7 @@ def test_pane_preferences_and_resize_cycles(qtbot: QtBot, tmp_path: Path) -> Non
         QApplication.processEvents()
         assert panes.sizes()[1] >= 300
         assert e.browser.buttons["new"].isVisible()
-        e.tabs.setCurrentIndex(2)
+        e.tabs.setCurrentIndex(0)
         QApplication.processEvents()
         assert len(e.graphs.plots) == 3
         for plot in e.graphs.plots.values():

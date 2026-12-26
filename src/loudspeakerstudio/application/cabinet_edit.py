@@ -15,10 +15,18 @@ from loudspeakerstudio.models.enclosure import (
     Role,
     Variant,
 )
-from loudspeakerstudio.models.mounting import Part, check_part, check_room, surface, xyz
+from loudspeakerstudio.models.mounting import (
+    Part,
+    brace_check,
+    check_part,
+    check_room,
+    surface,
+    xyz,
+)
 from loudspeakerstudio.models.partitions import Cell, Internal, interior
 from loudspeakerstudio.models.partitions import project as local
 from loudspeakerstudio.models.ports import Port, TuningMode
+from loudspeakerstudio.models.volume import bracing
 
 from .chambers import fit_internal, structure, sync
 from .construction import add_airspace, components, remove_airspace
@@ -294,8 +302,12 @@ def conflict(
 ) -> str:
     """Block new collisions. Existing unrelated problems remain visible."""
     layout = structure(v)
+    assembly = bracing(v, box)
+    if assembly.error:
+        return assembly.error
     for part in parts:
         check = check_room(box, part, layout, check_part(box, part, parts))
+        check = brace_check(box, part, assembly, check)
         for issue in check.collisions:
             if issue not in prior.get(part.id, ()):
                 return part.name + " · " + issue

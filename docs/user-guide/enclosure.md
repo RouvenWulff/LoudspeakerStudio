@@ -10,8 +10,7 @@ in Crossover. Keep the cabinet settings here.
 ## Explore the workspace
 
 **Simulation** opens first. Select a row in **Enclosure Designs**.
-Each saved design shows its driver, enclosure type, net volume and
-available tuning. Designs for the same project driver share its parameters.
+Each saved design shows its driver, enclosure type, and net volume. Designs for the same project driver share its parameters.
 The list and **Driver Parameters** scroll independently. Drag their divider
 to resize them. Double-click it to restore the initial split.
 
@@ -21,10 +20,11 @@ in Drivers, Crossover and all referencing variants. Empty parameters stay
 empty. **Save to Library** explicitly creates a separate library entry.
 
 **Cabinet Designer** puts the drawing and volume balance beside the
-controls. **Analysis** gives more space to the diagrams. On either page
-choose the complete design above the configuration. CB means Closed Box,
-BR means Bass Reflex and PR means Passive Radiator. Hover to see the full
-description. All three pages follow the same selection and edit the same data.
+controls. Use the complete design selector above its configuration.
+CB means Closed Box, BR means Bass Reflex and PR means Passive Radiator.
+**Simulation Parameters** edits the selected design directly.
+**Resonances** puts cabinet projections between the same design list
+and two charts for frequency locations and low-frequency response.
 Drag dividers to resize each page independently. **View → Reset Workspace
 Layout** restores the current split.
 
@@ -33,12 +33,12 @@ Layout**. Drag chart boundaries to resize the plots. Select a quantity
 from its title. Double-click empty header space or the plot area with
 the inspection cursor off, or choose **Maximize Diagram** from the
 context menu. Press Escape to return. **Reset Diagram Layout** restores
-the Analysis default described below. On other pages it resets the
+the Simulation or Resonances default. In Cabinet Designer it resets the
 current arrangement's proportions. Crossover keeps its own layout.
 
-The logarithmic frequency axis starts at 10 Hz and ends at 1 kHz by
-default. Customize it from the chart controls. Simulation and Cabinet
-Designer stack Frequency Response and Impedance. Analysis starts in
+Except in Resonances, the logarithmic frequency axis starts at 10 Hz and ends at 1 kHz by
+default. Customize it from the chart controls. Cabinet Designer stacks
+Frequency Response and Impedance. Simulation starts in
 **1 + 2** for every principle. Frequency Response spans the top row.
 Impedance is below it on the left and Cone Excursion on the right.
 Choose Group Delay from a title, or Port Velocity for Bass Reflex.
@@ -48,7 +48,94 @@ Passive Radiator adds **Passive Radiator Excursion** as the fourth
 default view in 2 × 2. Select it from a chart title in any arrangement.
 The passive response is available in Alpha 8. Its mathematical validation
 is complete. Physical validation against measured enclosures is pending.
-Internal resonance analysis remains pending.
+
+### Compare designs in Simulation
+
+Tick a design or chamber to draw its curves. Tick a parent to change
+all its chambers. Click a name to edit just that system, even when it is
+hidden. Use the arrow keys to navigate, Space to toggle visibility and
+Enter to edit. Right-click a chamber for **Show only this system**.
+A stripe marks the edit selection. The coloured swatch identifies each
+system in a comparison. Use **Move design up** or **Move design down**
+on the context menu to reorder saved designs.
+Designs with one chamber use one row. Set up assignments and wiring in
+Simulation and physical positions in Cabinet Designer.
+
+Check the RMS voltage, series resistance, capacitor, ESR and driver
+wiring before comparing curves. **Common RMS voltage** starts with the
+selected value and temporarily overrides the voltage for the comparison.
+Clear the checkbox to recover individual voltages. Equal voltage does
+not imply equal power. Only the sources within each system sum coherently.
+Use **Curves** for individual contributions when comparing multiple totals.
+Coincident limits may share a label listing their system numbers.
+
+1. Select a saved design. For a second editable version, use **Duplicate**
+   before changing it. The copy keeps the construction and shares the
+   project drivers. A crossover bass extension stays linked to its original
+   design and chamber.
+2. Click **Set Reference** to freeze the current result, including the
+   comparison drive. Change **Target Fb**, a length or a series element.
+   Compare the live total with the dash-dot reference. **Compare** lets
+   you hide, rename and remove references.
+3. Edits go straight into the project. Use **Undo** and **Redo**.
+   A geometric volume remains subject to the cabinet's adjustment and
+   chamber constraints. To work with litres alone choose **Net Volume**
+   where available. Use **Cabinet Designer** to change physical boundaries.
+
+The **Signal** checkbox changes the comparison drive only. Saving or
+duplicating keeps each design's own voltage. Visibility, frozen references
+and common drive end when you close the project. References are separate
+on the two comparison pages. A single live system uses the usual colours
+for physical quantities. In comparisons read both the system and quantity
+in the legend. The checked rows determine the curves, including when you
+edit a hidden system.
+
+Use the six-panel grid for more quantities, including phase. Deliberately
+repeated choices are allowed. On first use, existing Simulation settings
+take precedence and previous Analysis preferences fill missing choices.
+
+### Explore resonances
+
+Select a design or expand it to choose a chamber. In **Resonances**,
+check **Height**, **Width** and **Depth** for standing waves along each
+axis. Enable **Tangential** or **Oblique** for combinations. **Upper
+frequency** limits the root search. Select **Port resonances** for
+longitudinal duct frequencies in vented designs. Hover near a peak for
+its frequency. Use the chart controls for a custom range or **Link
+frequency axes** to align both views. The legend can be moved or hidden.
+
+The top chart shows frequency locations. Every peak is one. The common
+display Q of 20 controls width only. A taller-looking cluster tells
+you nothing about audibility or absorption. Cabinet dimensions determine
+the rigid, sealed reference. A net volume alone cannot supply them.
+For complex air spaces and braces, enable **Use idealized envelope**
+only to inspect an enclosing rectangle which ignores obstacles.
+
+Duct peaks differ from the box tuning **Fb**. Circular ducts with known
+ends use an isolated outlet model. Rectangular ducts and manual corrections
+use an ideal open tube of physical length. Curves omit roots from the
+first transverse cut-on upwards. Nearby walls and mutual loads between
+ports are outside this model.
+
+**Frequency Response** below shows the same 10 Hz to 1 kHz calculation as
+Simulation. Vented and passive systems show individual contributions and
+the total from complex pressure addition. Changing the chart range does
+not extend the calculation. Right-click a chart on either comparison page
+for **Export diagram as PNG**.
+
+Select a component and mounting face. Drag on the face or edit X and Y.
+**Set Reference** also records the mounting centres. A dashed marker
+shows a displaced reference centre on its face. **Discard** restores
+the saved positions. **Apply positions** adopts the changes in one
+undoable step. Finish a trial before selecting another system. Use
+**Cabinet Designer** for construction changes.
+
+For example, move a rear port towards half the clear height. The first
+vertical standing wave has a node there, but the next has an antinode.
+The [model limits](../science/internal-modes.md#position-and-port-output)
+explain why the displayed frequencies and bass response stay unchanged
+when only the position changes. The application does not predict
+position-dependent radiated SPL, absorber effects or spatial damping.
 
 ### Read the curves
 
@@ -138,8 +225,8 @@ model. An imported impedance or frequency response never supplies these
 values. See the [comparison](../science/impedance-models.md).
 
 Read RMS SPL at 1 m into ideal half space, input impedance, peak travel
-per driver and system delay without flight time. In Analysis the dashed
-and dotted lines mark supplied Xmax and Xmech respectively. The linear
+per driver and system delay without flight time. In Simulation the labelled
+guides mark supplied Xmax and Xmech. The linear
 model continues past these limits to identify overshoot. Its results
 there do not predict safe operation. Rated power is descriptive.
 
@@ -564,6 +651,57 @@ Use **Save As** to keep an older file when rotating rectangular parts
 ([schema 13](../development/project-format.md#schema-13)) or for [schema 12](../development/project-format.md#schema-12)
 if older readers must still open the original.
 
+### Add braces
+
+In **Cabinet Designer**, choose **Dimensions**, define a valid cabinet
+and click **Add brace** next to the internal chamber tool. Choose a type.
+Point at the intended chamber and check its name, displacement and net
+litres in the preview. In overlapping projections the smallest containing
+room wins. Change view to reach another space. Right-click cycles the
+three axes. Click once to place or press Escape to cancel. A red preview
+indicates a conflict. The common panel thickness and a 30 mm rail are
+starting values, reduced for small spaces.
+
+Select a brace in **Components** or on the drawing. Enter a name, type,
+orientation and whole millimetres. Plate position measures the leading
+face from the cabinet's left (X), top (Y) or front (Z). Pick a view
+showing that axis to drag. Use the wheel over a numeric control, or
+arrow keys in the drawing for 1 mm and Shift for 10 mm. Right-click
+to rotate, rename, duplicate or delete. Place a duplicate away from
+the original. Undo reverses a complete drag or placement.
+
+- **Window** follows the clear chamber span. Set the uniform frame
+  width or expand **Individual frame widths**. **Use uniform width**
+  restores the common value. Radius rounds the opening.
+- **Shelf** starts with a round through hole. Select a cutout, choose
+  round or rectangular and edit the centre, diameter or side lengths.
+  Set a positive corner radius for a rounded rectangle. **View plate
+  face** opens the existing Bottom, Right or Front view. Local X and Y
+  start at the upper left of the plate in that view. Drag inside an
+  opening on the selected shelf to move it. Keep a positive rim and at
+  least one opening. Use **Add cutout** and **Remove cutout** here.
+- **Cross** uses offsets from the centre of the clear rectangle. The
+  joint counts once. The indicated lap is schematic.
+- **Bar** spans opposing surfaces. Its two positions locate the leading
+  edges. For left–right, width runs toward the rear and thickness down.
+  For top–bottom, width runs right and thickness toward the rear.
+  For front–rear, width runs right and thickness down.
+
+The mid-width Side Section hatches only cut stock. Dashed edges can
+overlap in projection. Missing mechanical dimensions require a physical
+clearance check. The model tests air passages geometrically. A small
+opening may have an important acoustic effect even when air connects.
+No stiffness, vibration, duct coupling or standing-wave effect is predicted.
+
+In **Displacement**, **Bracing · modelled** is already deducted. Adding
+the first brace retains the previous manual amount and excludes it.
+Enable **Include additional manual bracing** only for unmodelled stock,
+then check its amount and allocation. Removing the last brace restores
+ordinary manual accounting. Direct **Net Volume** remains the specified
+air volume. Return to Dimensions to edit the retained construction.
+Use **Save As** for a [schema 15](../development/project-format.md#schema-15)
+copy if an older version must still read the original.
+
 ## Read the volume balance
 
 Gross volume uses the clear height, width and depth. For example, an
@@ -608,7 +746,7 @@ bore for the flat reference. Hover for count, estimated peak speed,
 reference voltage and limitations. Verify real clearances separately.
 The screen does not change the simulation voltage.
 
-All three pages keep **Target Fb** and **Physical length** editable.
+Simulation and Cabinet Designer keep **Target Fb** and **Physical length** editable.
 The first actual change to either selects **Manual**. Editing volume
 or the dependent dimension also takes over from the automatic fit.
 Selecting **Maximally Flat** again restores the acoustic target.
@@ -650,7 +788,7 @@ includes the array and its common series elements. Hover over **Signal** for the
 peaks and their valley when distinct, the travel dip and the separate
 port SPL and speed maxima. Geometric Fb need not coincide with any of them.
 
-In Analysis select **Port Velocity** from a diagram title to read the peak in m/s for one port, averaged
+In Simulation select **Port Velocity** from a diagram title to read the peak in m/s for one port, averaged
 across its open area. The dashed guide starts at 17 m/s. Exceeding it
 calls for review. Noise can also occur below the guide. Check the bore,
 mouth radii and intended drive. Select **Group Delay** from a diagram

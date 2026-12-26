@@ -113,6 +113,40 @@ Q disables its loss, including an explicit null Ql. Omit defaults only.
 No computed response, peak or transfer is archived. Keep schema 7 and
 retain an original for older readers with strict key validation.
 
+## Enclosure comparison session
+
+8.5-R2 adds no schema fields. Direct Simulation edits, variant order,
+duplicates and explicitly applied mounts use normal project data.
+Comparison visibility, common drive, snapshots, uncommitted position
+trials and frequency curves stay outside the file. Layout migration
+reads local settings only. Existing LFE links keep their target IDs.
+
+## Schema 15
+
+Write only for variants with explicit construction braces. Preserve the
+minimum compatible schema otherwise. A braced variant has a `braces`
+array (up to 128) and Boolean `include_manual`. Its existing cabinet
+`bracing` value remains independent and is additional only when enabled.
+The last removal clears this flag. A direct net plan may retain dormant stock.
+
+Each brace carries unique UUID `id`, chamber UUID `room`, optional
+display text `name` (empty for automatic numbering), `kind` (Window,
+Shelf, Cross or Bar), `axis` (0 X, 1 Y, 2 Z) and world mm `point` (X,Y,Z).
+The axis selects the leading plate face or bar direction. A bar uses the
+other two coordinates as its transverse origin and the axial reference
+to select a free span. Partition splits use the reference point. A merge
+retargets the retired room. A copied variant receives fresh identities.
+
+Whole-mm parameters are `thickness`, common `width`, `radius`, `edges`
+(empty or four widths in low/high U, low/high V order), `dx`, `dy`
+and up to 64 `holes`. Each hole stores centre `x`, `y`, `width`, `height`,
+`radius` and Boolean `circular`. Circles use equal diameters and zero
+rectangle radius. Local U,V map to Z,Y for X, X,Z for Y and X,Y for Z.
+Inactive parameters survive a type switch. Derived spans, volume,
+clearance results and UI state stay outside these records. Validate the
+existing shared ledger against resolved stock on load. Preserve conflicting
+designs for repair and block invalid acoustic input.
+
 ## Schema 14
 
 Use the lowest sufficient schema. Version 14 supports half-mm internal

@@ -1,5 +1,61 @@
 # Current development status
 
+## Unified Simulation and Resonances · 8.5-R2
+
+[Simulation](../user-guide/enclosure.md#compare-designs-in-simulation)
+now edits designs directly with independent comparisons. [Resonances](../user-guide/enclosure.md#explore-resonances)
+uses the same tree and plots. It supports temporary placement, a rigid
+cavity and isolated duct frequency overview, and the original complex
+response. Native Cocoa Retina and Qt offscreen covered both themes.
+75 independent duct phase matches and 140 finite-area weights agreed with
+the implementation. The [coupled replay](../science/internal-modes.md#independent-checks)
+supports no absolute prediction of position, absorber or damping effects.
+After removing an unnecessary preference write on empty profiles,
+all 3,967 tests passed in a fresh complete run. The two affected folder
+imports and the profile regression also passed at 2×. Ruff, formatting
+and strict mypy passed on 384 files. For nine external projects, 40
+system results across both pages matched the original response arrays.
+Product review, Windows and matched physical validation remain open.
+
+## Native Analysis and Resonances · 8.5-R1 · superseded
+
+The original 8.5 UI was rejected. The revised [comparison](../user-guide/enclosure.md#compare-designs-in-simulation)
+and [physical inspection](../user-guide/enclosure.md#explore-resonances)
+pages share native controls. Port and driver moves update geometric
+coupling and stay temporary until explicitly applied. The lumped port
+response remains independent of placement. Local examples 19 and 21–25
+covered complex and rectangular cabinets and volume-only designs.
+Cocoa at 2× covered keyboard navigation on 21, chamber handoff on 22
+and port comparison on 24 in both themes. Independent disk integration
+agreed with 140 driver–port weights within 1.5 × 10⁻¹⁵ absolute.
+The full development run had 3,951 passes and six failures. Restored
+limit colours and adjusted tests for the new pane and wiring workflow.
+All six passed on recheck. The affected run passed 460 cases during
+refinement. Final focused checks passed 14 cases each at 1× and 2×.
+Owner review, Windows verification and physical measurements remain open.
+
+## Enclosure Analysis · 8.5 · superseded
+
+[Comparison and temporary studies](../user-guide/enclosure.md#compare-designs-in-simulation)
+share the existing acoustic model. The [modal reference](../science/internal-modes.md)
+uses clear chamber dimensions and a rigid boundary. Eight systems across
+external examples 21–25 matched existing frequency, impedance, pressure
+and excursion arrays exactly. The complex woofer requires explicit
+idealization. No structural, radiation or coupled-cavity prediction.
+Pending native product review and physical validation.
+
+## Cabinet braces · 8.4.6
+
+[Four stock types](../user-guide/enclosure.md#add-braces) use the
+same room, volume and acoustic input paths. Through openings retain a
+single chamber. Invalid or uncertain air paths block prediction. The
+local examples 16–20 stay outside Git. Native macOS Cocoa at 2× covered
+window placement and shelf cutout dragging with Undo. Targeted coverage
+included 567 cases plus one additional thick shelf fit, 60 random
+split/merge configurations and five offscreen 2× interaction cases.
+Manual acceptance
+and native Windows verification remain open.
+
 ## Physical cabinet rooms · 8.4.5
 
 The editor now resolves geometry, hardware and per-room loading together.

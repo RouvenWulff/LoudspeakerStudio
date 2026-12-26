@@ -1509,11 +1509,16 @@ The CSV approval here covers purchasing data only.
 ## Enclosure workspace
 
 The [Enclosure requirements](enclosure.md) define the approved scope and
-[delivery sequence](roadmap.md#enclosure-after-publication). V6.5 provides
-[Simulation, Cabinet Designer and Analysis](../user-guide/enclosure.md), independent
+[delivery sequence](roadmap.md#enclosure-after-publication). 8.5-R2 provides
+[Simulation, Cabinet Designer and Resonances](../user-guide/enclosure.md), independent
 variants, [classification-based assignment](enclosure.md#assignment-rules),
 [Quick Entry](../science/quick-entry.md), nominal wiring, preserved inactive
 settings and [volume definitions](enclosure.md#volume-definition).
+Use [Simulation](../user-guide/enclosure.md#compare-designs-in-simulation)
+for direct editing and independent chamber comparison. Keep
+[Resonances](../user-guide/enclosure.md#explore-resonances) for temporary
+placement and cavity and duct frequencies. Preserve the existing complex
+response. Exclude unvalidated position, absorber and material effects.
 Manage designs in one list. Offer Compact, Floorstanding and Low Profile
 as geometric proposals with checked whole-millimetre dimensions and a
 single undoable adoption step. New variants use one volume. Keep earlier data recoverable. Preview a

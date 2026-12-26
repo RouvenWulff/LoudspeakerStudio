@@ -212,10 +212,10 @@ def test_reflex_views_and_loss_history(qtbot: QtBot, tmp_path: Path) -> None:
     s.edit_enclosure(d.set_tuning(replace(d.chamber, port=ROUND)), "Duct")
     data = e.graphs.result.prediction
     assert data and data.spectrum and data.spectrum.reflex
-    for page in (1, 0, 2):
+    for page in (1, 2, 0):
         e.tabs.setCurrentIndex(page)
         assert e.graphs.result.prediction is data
-        panel = e.graphs.plots[Position.TOP_LEFT]
+        panel = e.graphs.plots[Position.TOP_RIGHT if page == 2 else Position.TOP_LEFT]
         assert [c.name for c in panel.curves] == ["Driver", "Port", "Total"]
         assert panel.picker and panel.plot_legend
         QApplication.processEvents()
