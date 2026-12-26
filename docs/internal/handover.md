@@ -36,7 +36,7 @@ an unused local branch name and a free sibling directory, run
 git status --short --branch
 git remote get-url origin
 branch=feature/86a-driver-based-simulation
-git fetch origin "refs/heads/$branch:refs/remotes/origin/$branch" &&
+git fetch origin "refs/heads/${branch}:refs/remotes/origin/$branch" &&
 git worktree add --track -b "$branch" ../LoudspeakerStudio-86a "origin/$branch" &&
 cd ../LoudspeakerStudio-86a
 ```
@@ -53,7 +53,7 @@ git rev-parse HEAD
 git ls-remote --heads origin refs/heads/feature/86a-driver-based-simulation
 python3.13 -c 'import platform,sys; print(platform.machine(), sys.version)'
 /bin/sh tools/setup_macos.sh
-open -a "Visual Studio Code" LoudspeakerStudio.code-workspace
+env -u ELECTRON_RUN_AS_NODE open -n -a "Visual Studio Code" --args --new-window "$PWD/LoudspeakerStudio.code-workspace"
 .venv/bin/python tools/simulation_examples.py --open 27
 ```
 

@@ -35,7 +35,11 @@ No owner acceptance, cross-platform certification or release is implied.
   against an isolated database. The final complete run passed all 3,973
   tests in 24 min 34 s from an independently installed staged tree.
   The final 38 cases at 2×, Ruff including format, strict mypy and
-  dependency checks passed. Apple Silicon, Windows and
+  dependency checks passed. A first independent GitHub clone passed 31
+  tests, repeated setup and a Cocoa edit/save/reopen of 27. The transfer
+  rehearsal identified a zsh refspec parsing error. Braced expansion
+  fetched correctly. VS Code registered the workspace from a direct
+  launch argument in an isolated profile. Apple Silicon, Windows and
   Linux remain unverified for this branch. Normal feature pushes have no
   automatic main-branch CI coverage.
 
