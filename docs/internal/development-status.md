@@ -1,5 +1,22 @@
 # Current development status
 
+## Alpha 10 candidate
+
+Windows x64 prerelease `0.1.0a10`. [Procedure](../development/alpha-release.md#alpha-10)
+and [review](acceptance-86a.md). Earlier status entries are historical.
+The spectral comparison again matched all 197,891 values exactly.
+
+An external SIGINT during a Qt axis refresh coincided with SIGSEGV in
+`Sbk_QLocaleFunc_system` on Intel macOS with Python 3.13.3 and PySide6.
+Two of three isolated processes reproduced SIGSEGV using only a loop
+calling `QLocale.system()` and a parent sending SIGINT. This establishes
+an independent trigger. The exact native defect remains undiagnosed.
+Four normally exiting processes exercised 16 windows, 48 project opens,
+96 page switches, pending edits and close during live computation or
+raster preparation. Each in-flight task completed after window disposal.
+No ordinary shutdown crash was observed. No signal handling or scientific
+code was changed to conceal the issue.
+
 ## Acceptance corrections · 8.6-A1
 
 Local development on top of `e7b2428`. [Manual review](acceptance-86a.md#a1-acceptance-checklist)

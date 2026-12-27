@@ -1,5 +1,14 @@
 # Start a development session
 
+## Alpha 10 release handover
+
+Use the [Alpha 10 procedure](../development/alpha-release.md#alpha-10)
+and [current evidence](development-status.md). Verify the tag
+`v0.1.0-alpha.10` and its commit against the published assets before
+using them. Manual [product review](acceptance-86a.md) follows publication.
+Preserve older project files. Do not start [8.6-B](roadmap.md#phase-86-b)
+without a separate assignment. Earlier checkout notes are historical.
+
 ## Phase 8.6-A1 · manual review
 
 Preserve local corrections on `feature/86a-driver-based-simulation` over

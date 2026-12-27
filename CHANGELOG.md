@@ -3,6 +3,20 @@
 These Windows x64 pre-releases are listed in publication order, newest first.
 Each linked release includes its downloads and corresponding sources.
 
+## [0.1.0 Alpha 10](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.10)
+
+- Start a simulation with a project or library driver. Compare named,
+  colour-coded designs and toggle their individual contributions.
+- Edit linked Thiele-Small data with protection against competing changes.
+- Place drivers and ports graphically. Divide cabinets into chambers,
+  inspect net volumes, interference and dimensioned bracing, including
+  T braces and multi-window plates.
+- Follow the same cabinet in Resonances. Select cavity and duct modes.
+- Use common SPL defaults, ordered cutoff labels and PNG/PDF export.
+- Recognize two-digit alpha versions and beta releases in the update check.
+- Save separate copies. New cabinet and simulation features can require
+  formats 10–17. Alpha 9 cannot read these formats.
+
 ## [0.1.0 Alpha 9](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.9)
 
 - Import unambiguous measurements directly with per-file decimal detection.

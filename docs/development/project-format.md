@@ -123,7 +123,7 @@ reads local settings only. Existing LFE links keep their target IDs.
 
 ## Schema 17
 
-Use this development schema only when a brace has kind `T`, a nonzero
+Use this Alpha 10 schema only when a brace has kind `T`, a nonzero
 `turn`, a `pattern` other than `1` or an explicit `web`. Keep ordinary
 schema 15 brace records unchanged, including in mixed arrays. An extended
 record adds all three keys. Quarter turns 0 through 3 indicate up, right,

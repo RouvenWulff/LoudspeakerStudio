@@ -1,5 +1,10 @@
 # Product direction and roadmap
 
+Alpha 10 packages the driver-based Simulation workflow and independent
+Cabinet Designer and Resonances pages. Perform the [product review](acceptance-86a.md)
+after publication. Simulation remains an independent acoustic design tool.
+The frozen target and combined physical workspace below are future work.
+
 Alpha 9 integrates direct measurement import, DCR-2 and on-axis
 Low Frequency Extension with temporary system comparisons. Physical
 validation of the extension remains limited. Phase numbers below

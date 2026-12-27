@@ -32,7 +32,7 @@ development tools.
 
 ## Windows x64 pre-release
 
-Choose the installer or portable ZIP on the [Alpha 9 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.9).
+Choose the installer or portable ZIP on the [Alpha 10 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.10).
 Both are unsigned. Read the [setup guide](docs/windows-alpha-de.md)
 and [project compatibility notes](docs/user-guide/driver-library.md).
 Use **Help → Check for Updates…** to check GitHub manually.
@@ -44,8 +44,9 @@ Use **Help → Check for Updates…** to check GitHub manually.
 
 - Import acoustic response and impedance measurements with phase.
   Keep drivers, measurements and crossover versions in a single `.lss` project.
-- Create [enclosure designs](docs/user-guide/enclosure.md), estimate cabinet
-  dimensions and simulate Closed Box and Bass Reflex with optional series
+- Compare named [enclosure simulations](docs/user-guide/enclosure.md),
+  construct chambers, place drivers and ports, check bracing and inspect
+  cavity and duct resonances. Simulate Closed Box and Bass Reflex with optional series
   resistance and capacitance. Simulate
   [Passive Radiator](docs/user-guide/enclosure.md#tune-passive-radiators)
   systems with a shared trim mass per unit. The model has been validated
@@ -77,5 +78,5 @@ This is a personal project with no guaranteed update or support schedule.
 ## License
 
 LoudspeakerStudio is distributed under the [GNU General Public License v3.0](LICENSE).
-The **LoudspeakerStudio-Sources** ZIP on the [Alpha 9 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.9)
+The **LoudspeakerStudio-Sources** ZIP on the [Alpha 10 release page](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.10)
 includes dependency sources, build instructions and license notices.

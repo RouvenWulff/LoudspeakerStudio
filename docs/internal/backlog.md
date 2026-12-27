@@ -6,7 +6,7 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
-- First perform [8.6-A1 owner acceptance](acceptance-86a.md#a1-acceptance-checklist).
+- After Alpha 10 publication perform [manual product review](acceptance-86a.md#a1-acceptance-checklist).
   Review the reported Light Mode mismatch on the original profile if possible.
   Retain legacy project copies and compare actual driver and library edits.
   Check selection latency with mixed systems. [8.6-B](roadmap.md#phase-86-b)

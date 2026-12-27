@@ -97,6 +97,17 @@ on Windows before promotion. Preserve the six required push checks,
 the matching Windows validation and the corresponding source archive.
 The owner authorized publication of this version after verification.
 
+### Alpha 10
+
+The maintainer explicitly authorized publication of `0.1.0a10` after
+technical validation, with manual product review afterwards. Use one
+rehearsal and promote its verified artifact on the same main revision.
+Preserve all six push checks, Windows validation, source and license
+verification. Exercise a real upgrade from the two digest-pinned public
+Alpha 9 downloads on the disposable hosted builder. Keep the old portable
+tree intact. Verify the public tag, downloads and update discovery.
+This change in manual review order applies only to Alpha 10.
+
 ### Promoting an existing rehearsal
 
 To promote, keep `main` at the accepted revision. Check the release name,

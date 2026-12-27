@@ -7,16 +7,20 @@
 
 Both downloads are unsigned. Windows may show a SmartScreen warning. Compare your download with its matching SHA-256 file and keep Windows protection enabled. See the [German setup guide](https://github.com/{repo}/releases/download/{tag}/README-DE.md).
 
-## What's new since Alpha 8
+## What's new since Alpha 9
 
-- **Faster measurement import**. Files with clear decimal separators and angles import directly. You can still resolve ambiguous data and confirm replacements before overwriting measurements.
-- **Inductor settings**. Choose Air, I or H core and 0.7, 1.0 or 1.4 mm wire. Resistance follows inductance continuously with DCR-2. You can edit resistance and tolerance independently. Read DCR on the schematic and check coil details in the bill of materials.
-- **Extend bass response**. Link a crossover driver to a Closed Box, Bass Reflex or Passive Radiator design. The software matches level and timing to your measurement. Drag the markers to tune the blend, initially 200–250 Hz where available. Changes to the linked design update the response.
-- **Check the blend**. Select the driver in Crossover. The blue segment marks the transition. Orange dashes show the system sum with the original measurement and green dashes show it with the aligned enclosure response. Deselect to hide these editing aids.
+- **Start with a driver.** In Enclosure → Simulation, choose a project driver, select one from the library or create a new record. Compare recommended alignments before drawing a cabinet. Each enclosure principle remembers its own volume and tuning.
+- **Compare designs.** Name and colour your simulations, choose which ones to show and switch driver and port contributions independently. Compare at a common input voltage while keeping separate electrical settings. Closely spaced cutoff labels now follow frequency order.
+- **Edit linked driver data.** The Thiele-Small pencil saves to the library and updates linked drivers in the open project. Review any conflicting edit before saving. For project-only edits, use Drivers. Project Undo cannot reverse a library save.
+- **Build a cabinet.** Start from a simulation, adjust dimensions, place drivers and ports in the drawing and divide the cabinet into chambers. Review net volume, displacement and reported conflicts. Inspect individual braces in a dimensioned view. Choose Shelf, Bar, Cross, T or Window braces, including split windows.
+- **Inspect resonances.** Cabinet Designer and Resonances now follow the same physical design. Select axial, tangential and oblique cavity modes or duct resonances in Curves. Set the upper frequency in Axis Settings.
+- **Read and export plots.** Absolute SPL plots start at 60–110 dB. Customize the range or use Reset View. Export PNG or PDF graphics from the diagram menu.
 
-## Compatibility and limits
+## Projects and limits
 
-Alpha 9 opens Alpha 8 projects. Use **Save As…** to keep an older copy. Coil settings and bass links can require project formats 8 and 9 that older versions cannot open. To upgrade, close the application and run the new installer.
+Alpha 10 opens earlier projects. Keep the original with **Save As…** before editing. New cabinet and simulation data can require formats 10–17, which Alpha 9 cannot open. T braces and extended window layouts can require format 17. To upgrade, close LoudspeakerStudio and run the new installer.
+
+Check clearances against your actual hardware. A simplified mounting envelope cannot describe every basket or magnet. Resonance peaks indicate frequencies in idealized geometries. Their heights do not predict absolute sound levels. Position-dependent absolute port output, damping and coupled internal absorbers are outside this model.
 
 Automatic coil resistance is an empirical estimate. Enter measured DCR manually when available.
 
