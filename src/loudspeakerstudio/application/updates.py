@@ -7,16 +7,19 @@ from dataclasses import dataclass
 REPOSITORY = "RouvenWulff/LoudspeakerStudio"
 API = f"https://api.github.com/repos/{REPOSITORY}/releases?per_page=100"
 TAGS = f"https://github.com/{REPOSITORY}/releases/tag/"
-_VERSION = re.compile(r"v?(\d+)\.(\d+)\.(\d+)(?:(?:-alpha\.|a)(\d+))?", re.ASCII)
+_VERSION = re.compile(
+    r"v?(\d+)\.(\d+)\.(\d+)(?:(-alpha\.|a|-beta\.|b)(\d+))?", re.ASCII
+)
 
 
-def version_key(text: str) -> tuple[int, int, int, bool, int]:
-    """Compare release numbers first, then alpha ordinal, with final sorts last."""
+def version_key(text: str) -> tuple[int, int, int, int, int]:
+    """Order by release, stage and numeric ordinal. Final releases sort last."""
     match = _VERSION.fullmatch(text)
     if not match or len(text) > 64:
         raise ValueError("Unsupported release version")
-    major, minor, patch, alpha = match.groups()
-    return int(major), int(minor), int(patch), alpha is None, int(alpha or 0)
+    major, minor, patch, stage, ordinal = match.groups()
+    rank = 2 if stage is None else int(stage in ("b", "-beta."))
+    return int(major), int(minor), int(patch), rank, int(ordinal or 0)
 
 
 @dataclass(frozen=True)

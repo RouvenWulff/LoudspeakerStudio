@@ -154,3 +154,27 @@ def test_check_feedback(
         reply.finished.connect.call_args.args[0]()
         assert message in dialog.status.text()
         assert dialog.browse.isHidden() and dialog.notes.isHidden()
+
+
+@pytest.mark.parametrize(
+    ("installed", "tag", "newer"),
+    [
+        ("0.1.0a8", "v0.1.0-alpha.9", True),
+        ("0.1.0a9", "v0.1.0-alpha.10", True),
+        ("0.1.0a10", "v0.1.0-alpha.11", True),
+        ("0.1.0a10", "v0.1.0-alpha.9", False),
+        ("0.1.0a10", "v0.1.0-alpha.10", False),
+        ("0.1.0a10", "v0.1.0-beta.1", True),
+        ("0.1.0b1", "v0.1.0-alpha.11", False),
+        ("0.1.0b1", "v0.1.0-beta.1", False),
+        ("0.1.0b1", "v0.1.0", True),
+        ("0.1.0a10", "v0.1.0", True),
+    ],
+)
+def test_release_transitions(installed: str, tag: str, newer: bool) -> None:
+    data = json.dumps([dict(entry(tag), prerelease="-" in tag)]).encode()
+    result = available_release(data, installed)
+    if newer:
+        assert result is not None and result.tag == tag
+    else:
+        assert result is None
