@@ -2,10 +2,12 @@
 
 ## Alpha 10 release handover
 
-Use the [Alpha 10 procedure](../development/alpha-release.md#alpha-10)
-and [current evidence](development-status.md). Verify the tag
-`v0.1.0-alpha.10` and its commit against the published assets before
-using them. Manual [product review](acceptance-86a.md) follows publication.
+[Alpha 10](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.10)
+is public. Tag `v0.1.0-alpha.10` points to
+`44149661725c468575bd48f78e15de8c590543a9`. See the
+[verification record](development-status.md#alpha-10-published).
+The distribution archive and Latest Build reference are verified.
+Next is [manual review](acceptance-86a.md#a1-acceptance-checklist).
 Preserve older project files. Do not start [8.6-B](roadmap.md#phase-86-b)
 without a separate assignment. Earlier checkout notes are historical.
 

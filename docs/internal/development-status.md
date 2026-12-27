@@ -1,9 +1,29 @@
 # Current development status
 
-## Alpha 10 candidate
+## Alpha 10 published
 
-Windows x64 prerelease `0.1.0a10`. [Procedure](../development/alpha-release.md#alpha-10)
-and [review](acceptance-86a.md). Earlier status entries are historical.
+[Windows x64 prerelease](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.10)
+`0.1.0a10` was published on 27 December 2026 at 20:55 UTC from
+`44149661725c468575bd48f78e15de8c590543a9`. Manual
+[product review](acceptance-86a.md) remains pending. Earlier entries
+are historical.
+
+- All 4,009 local tests passed in one uninterrupted run. All six
+  [CI partitions](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52163492955)
+  passed. The first Apple Silicon partition needed a retry after a confirmed
+  capacity cancellation with no assigned runner and no executed steps.
+- [Windows assembly](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52163494297)
+  verified the actual Alpha 9 upgrade and coexistence with its portable copy.
+  Release validation resumed after the queue timeout.
+  [Publication](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52169855922)
+  reused the original artifacts. No additional build was needed.
+- The seven public asset sizes and digests matched the archive.
+  Both Windows downloads matched byte for byte. The complete reconstructed
+  source archive matched the published SHA-256 and three public byte ranges.
+  The original Alpha 9 Help dialog discovered Alpha 10 live. Alpha 10
+  reported no update. Windows 11 portable checks and 65 project round trips
+  passed. Native Windows 10 review remains outstanding.
+
 The spectral comparison again matched all 197,891 values exactly.
 
 An external SIGINT during a Qt axis refresh coincided with SIGSEGV in
