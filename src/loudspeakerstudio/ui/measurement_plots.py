@@ -1,12 +1,12 @@
 """Original driver measurements on the interactive engineering viewports."""
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from html import escape
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QColor, QIcon, QPixmap, QResizeEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy
 
@@ -16,7 +16,8 @@ from loudspeakerstudio.models import AcousticMeasurement
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
 from .curve_styles import IMPEDANCE_RANK, angular, driver, themed
-from .diagram_view import Samples
+from .diagram_layout import read_range, save_range
+from .diagram_view import DiagramView, Samples
 from .inspection_overlay import number
 from .interactive_diagram import InteractiveDiagram
 
@@ -117,6 +118,9 @@ class MeasurementDiagram(InteractiveDiagram):
         self._theme = DARK
         self._group = Group.HORIZONTAL
         self._total = 0
+        from .modal_views import exports
+
+        exports(self, self.controls.menu)
         self.caption = _Caption()
         self.caption.describe(Group.HORIZONTAL, "")
         self.caption.setSizePolicy(
@@ -128,6 +132,25 @@ class MeasurementDiagram(InteractiveDiagram):
         header.setStretch(1, 0)
         header.insertWidget(1, self.caption, 1)
         self.setToolTip("")
+
+    _level_store: tuple[QSettings, str] | None = None
+
+    def remember_spl(self, store: QSettings, key: str) -> None:
+        """Keep project, library and comparison level preferences independent."""
+        magnitude = read_range(store, key)
+        if magnitude:
+            super().apply_view(replace(self.state, magnitude=magnitude))
+        self._level_store = store, key
+
+    def apply_view(self, state: DiagramView) -> None:
+        before = self.state.magnitude
+        super().apply_view(state)
+        if self._level_store and before != self.state.magnitude:
+            store, key = self._level_store
+            if self.state.magnitude == self.defaults.magnitude:
+                store.remove(key)
+            else:
+                save_range(store, key, self.state.magnitude)
 
     def _add(self, record: Measurement, rank: int) -> _Trace:
         name = record.metadata.original_filename if record.metadata else None
@@ -169,16 +192,19 @@ class MeasurementDiagram(InteractiveDiagram):
         )
         return f"{self._group.value} · {sign}{name}".replace("-", "−")
 
-    def inspection_keys(self) -> Iterator[tuple[str, QColor, bool]]:
+    def inspection_keys(
+        self, theme: Theme | None = None
+    ) -> Iterator[tuple[str, QColor, bool]]:
+        theme = theme or self._theme
         for slot, trace in self._traces.items():
             record = trace.record
             if self.comparison:
-                yield self.comparison[slot], driver(slot, self._theme), False
+                yield self.comparison[slot], driver(slot, theme), False
                 continue
             label = "Unknown angle"
             if isinstance(record, AcousticMeasurement) and record.angle_deg is not None:
                 label = f"{number(record.angle_deg, significant=6)}°"
-            yield label, _color(record, trace.rank, self._theme), _on_axis(record)
+            yield label, _color(record, trace.rank, theme), _on_axis(record)
 
     def samples(self) -> Iterator[tuple[Samples, Samples, Samples | None]]:
         for trace in self._traces.values():

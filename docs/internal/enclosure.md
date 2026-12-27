@@ -420,8 +420,8 @@ preferences separately from saved scientific settings.
 ## Internal modes
 
 Phase 8.5 implements the [rigid rectangular reference](../science/internal-modes.md)
-with validated internal projections. R2 retains temporary placement
-and shows normalized chamber and isolated duct frequencies. Free rotation in 3D is out of scope.
+with validated internal projections. A1 shares direct cabinet placement
+and shows normalized chamber and isolated duct frequencies for one system. Free rotation in 3D is out of scope.
 Absorbers and coupled predictions below remain research directions.
 
 For an ideal rectangular cavity use the specified eigenfrequency relation

@@ -23,6 +23,13 @@ Driver-based net-volume simulation and independent comparisons precede
 construction. [Manual review](acceptance-86a.md) and any corrections come
 first. Keep Alpha 9 unchanged.
 
+## Phase 8.6-A1
+
+Review the [acceptance corrections](acceptance-86a.md#a1-acceptance-checklist).
+They include live named comparisons, direct cabinet positioning, T and
+divided Window stock, clearance checks and the isolated brace detail.
+The two physical pages share selection and remain separate.
+
 ## Phase 8.6-B
 
 **Cabinet Designer & Acoustic Optimization** is planned only. Wait for a
@@ -39,10 +46,6 @@ separate request.
   output, enclosure and duct resonances, damping and internal Helmholtz
   absorbers including their coupled air volume. Require evidence for each
   physical effect before exposing predictions.
-- Finish cross-brace section views, driver/brace collisions, bar width
-  from stock thickness and default thickness of 50 mm. Support window
-  braces with one, two or four windows, horizontal and vertical division,
-  an isolated dimensioned brace view and a T-brace.
 - Empty cabinet entry comes later. Multiple constructions per source are
   optional. Retain geometric baffle diffraction and bass extension method E.
   Exclude freely rotating 3D views and mechanical structural simulation.

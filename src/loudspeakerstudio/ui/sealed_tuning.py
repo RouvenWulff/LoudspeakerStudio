@@ -46,7 +46,7 @@ class ClosedTuning(QWidget):
             [
                 "Critically Damped",
                 "Bessel",
-                "Butterworth (Maximally Flat)",
+                "Butterworth",
                 "User Defined",
             ]
         )
@@ -96,7 +96,11 @@ class ClosedTuning(QWidget):
                     else item.text()
                 )
             self.alignment.setCurrentIndex(tuple(Alignment).index(c.sealed.alignment))
-            self.alignment.setToolTip(self.alignment.currentText())
+            self.alignment.setToolTip(
+                "Butterworth (Maximally Flat) · Qtc ≈ 0.707"
+                if c.sealed.alignment == Alignment.BUTTERWORTH
+                else self.alignment.currentText()
+            )
         self.field.setReadOnly(c.sealed.alignment != Alignment.USER)
         self.field.bind(
             "Classical resistive alignment. Select User Defined to edit.",

@@ -640,12 +640,16 @@ class ProjectSession:
             )
         self._apply(project, "Clear Unused Polarity")
 
-    def select_enclosure(self, uid: UUID, *, chamber: bool = False) -> None:
+    def select_enclosure(
+        self, uid: UUID, *, chamber: bool = False, room: UUID | None = None
+    ) -> None:
         """Remember the selection on save without recording an edit."""
         designs = self.project.enclosures
         selected = (
             designs.select_chamber(uid) if chamber else replace(designs, selected=uid)
         )
+        if room is not None:
+            selected = selected.select_chamber(room)
         if selected != designs:
             self.end_gesture()
             self._project = replace(self.project, enclosures=selected)

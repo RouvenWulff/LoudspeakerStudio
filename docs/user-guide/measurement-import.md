@@ -158,8 +158,8 @@ measurement selection and leaves the view limits intact. Selection,
 driver changes, imports, replacements, removals, themes, window resizing and
 workspace changes preserve manually chosen limits. View changes do not mark
 the project as modified. The Drivers impedance extrema preference and
-workspace splitter sizes survive a restart. Drivers manual limits are
-session-local. Crossover plots save their own limits and extrema choices
+workspace splitter sizes survive a restart. Manual SPL limits persist independently for Project Drivers, Driver Library
+and library comparisons. Other measurement limits remain session-local. Crossover plots save their own limits and extrema choices
 per [position and type](simulation-workspace.md#workspace-layout). Both primary and optional phase axes reserve label space
 based on the display font. Panning through a change in digit count leaves
 the plotting area in place. The Crossover workspace uses the same controls
@@ -168,7 +168,7 @@ with [quantity-specific increments](simulation-workspace.md#inspecting-a-curve).
 - Scroll vertically over the plot to move both magnitude limits by 5 dB or
   5 Ω per step. Up increases and down decreases the displayed values.
   Hold Cmd on macOS or Ctrl on Windows/Linux to move only the upper
-  limit. Shift no longer changes the range. The − and + header buttons
+  limit. Shift + wheel also changes the upper SPL limit by 5 dB. The − and + header buttons
   make the same upper-limit change. Neither gesture moves frequency or
   phase. Limits cannot cross. The primary level axis stays within
   −150 to +150 dB and impedance magnitude within 0 to 150 Ω.

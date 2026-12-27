@@ -1,5 +1,36 @@
 # Current development status
 
+## Acceptance corrections · 8.6-A1
+
+Local development on top of `e7b2428`. [Manual review](acceptance-86a.md#a1-acceptance-checklist)
+is pending. Compare named live simulations, use the common export dialogs
+and edit one physical system across Cabinet Designer and Resonances.
+New brace geometry uses [schema 17](../development/project-format.md#schema-17)
+only where required. Independent volume and mode checks use synthetic data.
+The comparison of 197,891 numerical spectrum values against the earlier
+13 cases matched exactly. No new acoustic model or release. Earlier entries
+below record previous checkpoints and their original validation scope.
+
+The complete Qt offscreen run exercised 3,999 cases on the final
+application code. 3,997 passed initially. The two remaining expectations
+in `test_volume_mode.py` still assumed the old proposal heading and an
+empty resonance plot for a dimensioned chamber. Only that test module
+changed after collection. All 36 tests in the four affected and adjacent
+modules then passed, including both cases at 2×. The complete case list
+was identical on recollection. Ruff, formatting, strict mypy and dependency
+checks passed. An interrupted earlier run exited with a segmentation
+fault while opening a Qt window. All nine sonogram tests passed in isolation
+and the complete uninterrupted run. The cause during interruption is
+unconfirmed.
+
+Cocoa on Intel macOS at 2× showed correctly ordered labels for 50.72 and
+49.50 Hz against 54.09 Hz. PNG and PDF placement agreed. The shared
+absolute scale, diagram-owned mode controls, light and dark rendering
+and comparison workflow were checked locally. A separate analytical
+check covered 1,200 window plates and 3,600 one-millimetre changes.
+28 older project copies round-tripped without changing the source files.
+Manual acceptance and native checks on other platforms remain outstanding.
+
 ## Driver-based simulation · 8.6-A
 
 On `feature/86a-driver-based-simulation`, start with the

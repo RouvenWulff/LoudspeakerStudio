@@ -229,7 +229,15 @@ def test_menu_and_properties_share_polarity(qtbot: QtBot, tmp_path: Path) -> Non
     v._menu(uid, QPoint(40, 40))
     fit, separator, *actions = v.menu.actions()
     assert fit.text() == "Zoom to Fit" and separator.isSeparator()
-    assert [a.text() for a in actions] == ["Rotate", "Invert", "", "Delete"]
+    assert [a.text() for a in actions] == [
+        "Rotate",
+        "Invert",
+        "",
+        "Delete",
+        "",
+        "Export Graphics…",
+        "Export Bill of Materials…",
+    ]
     assert not actions[1].isChecked() and actions[2].isSeparator()
     v.menu.close()
     actions[1].trigger()

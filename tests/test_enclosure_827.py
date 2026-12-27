@@ -177,7 +177,7 @@ def test_design_target_length(qtbot: QtBot, tmp_path: Path) -> None:
         e.designs.chamber
         and resolve_port(e.designs.chamber, s.project).net_m3 == manual
     )
-    assert e.manual_view.target.text() == "Target 35.1 L"
+    assert e.manual_view.target.text() == "Target 35.1 L · H × W × D (mm)"
     assert e.designs.chamber.port.target_hz == 38
 
 
@@ -206,7 +206,7 @@ def test_radiator_controls(qtbot: QtBot, tmp_path: Path) -> None:
     assert d.chamber
     first, second = d.chamber.instances
     s.edit_enclosure(d.override(second.id, 0.00014), "Radiators")
-    assert "(2)" in e.radiators.title.text() and e.view.values[2].text() == "0.1 L *"
+    assert "(2)" in e.radiators.title.text() and e.view.values[2].text() == "0.1 L"
     assert not e.radiators.isVisible() and not e.tuning.hardware.isVisible()
     e.components.select(second.id)
     assert e.tuning.isVisible() and e.tuning.hardware.isVisible()
@@ -269,7 +269,7 @@ def test_precision_survives_focus_history_and_reload(
     s.edit_enclosure(d, "Precise")
     f = e.inputs.inputs["net_volume"]
     assert (
-        e.manual_view.target.text() == "Target 43.5 L"
+        e.manual_view.target.text() == "Target 43.5 L · H × W × D (mm)"
         and e.manual_view.target.toolTip() == "43.5496081235 L"
     )
     for _ in range(5):

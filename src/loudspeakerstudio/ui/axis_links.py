@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QMenu
 
 from .diagram_axes import frequency_labels
 from .diagram_layout import Presentation, read_range, save_range
-from .diagram_view import DiagramView, Limits
+from .diagram_view import SPL_BOUNDS, DiagramView, Limits
 from .result_plots import Curve, SolvedDiagram, TraceDiagram, fitted_levels
 
 if TYPE_CHECKING:
@@ -133,7 +133,7 @@ class AxisLinks(QObject):
             key = _PREFIX + "level/" + group
             saved = read_range(self.store, key)
             self.levels[group] = (
-                saved or self.legacy or self.defaults.get(group, (60, 110))
+                saved or self.legacy or self.defaults.get(group, SPL_BOUNDS)
             )
             if group != "empty" and self.legacy:
                 if not saved:
@@ -166,10 +166,11 @@ class AxisLinks(QObject):
         if di_only or not group:
             return
         if group != "empty" and group not in self.defaults:
-            bounds: Limits = (60, 110)
-            fit = fitted_levels(curves, panel.defaults.vertical_limits)
-            if fit and (fit[1] <= 60 or fit[0] >= 110):
-                bounds = fit
+            bounds: Limits = SPL_BOUNDS
+            if not group.startswith("absolute/"):
+                fit = fitted_levels(curves, panel.defaults.vertical_limits)
+                if fit and (fit[1] <= bounds[0] or fit[0] >= bounds[1]):
+                    bounds = fit
             self.defaults[group] = bounds
 
         if self.level_enabled.isChecked() and action.isChecked():
@@ -180,7 +181,7 @@ class AxisLinks(QObject):
     def reset_level(self, panel: SolvedDiagram) -> Limits:
         group = self._group(panel)
         if group:
-            return self.defaults.get(group, (60, 110))
+            return self.defaults.get(group, SPL_BOUNDS)
         return panel.defaults.magnitude
 
     def _save(self, panel: SolvedDiagram) -> None:

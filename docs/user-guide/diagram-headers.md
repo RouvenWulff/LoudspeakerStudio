@@ -1,5 +1,14 @@
 # Diagram headers and frequency axes
 
+An absolute **dB SPL** axis starts at 60–110 dB with 5 dB major divisions.
+**Reset View** restores this 50 dB span. This applies to project and library
+measurements, Enclosure pages and Crossover including comparisons. The
+wheel shifts both limits in 5 dB steps. Shift + wheel changes just the
+upper limit. You can also use −/+, or set both limits in **Axis Settings**.
+Level changes, new curves, recalculations and maximization leave the
+chosen scale intact. Values beyond it remain in the data. Relative and
+normalized results, DI and sonogram colour scales use their own rules.
+
 The application uses the [header design](../internal/ui-design-guidelines.md#diagram-headers-in-phase-74)
 for all six Crossover positions and shares range controls with Drivers. See [workspace controls](simulation-workspace.md#workspace-layout)
 for keyboard access and local preferences.

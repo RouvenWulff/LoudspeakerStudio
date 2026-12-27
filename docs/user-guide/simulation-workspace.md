@@ -557,10 +557,11 @@ pauses that link across Crossover and keeps individual checkmarks.
   The first can retain 20 Hz–20 kHz while both still share level changes.
 - **Reset View** resets each linked interval for its group and each
   detached interval locally. The frequency default is 20 Hz–20 kHz.
-  Linked levels normally start at 60–110 dB. If the first available
-  fitted range lies entirely outside that window, it becomes the shared
-  default for this project and version. Detached directional views can
-  return to local automatic fitting. Keep curve choices and link settings.
+  Absolute levels start and reset at 60–110 dB SPL, even when all
+  samples lie outside the visible range. For relative levels the first
+  fitted interval entirely outside the initial window can become the
+  shared default. Detached relative directional views can return to
+  local automatic fitting. Keep curve choices and link settings.
   **Reset Diagram Layout** restores only the current layout's proportions.
 - Presentation settings stay local across restarts. On upgrade the first
   valid non-default linked interval on each axis in reading order seeds

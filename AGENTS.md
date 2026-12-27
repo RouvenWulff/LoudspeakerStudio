@@ -203,8 +203,16 @@ Major UI and workflow decisions require approval from the maintainer.
 Follow the [native UI consistency rules](docs/internal/ui-design-guidelines.md#native-workspace-review).
 Before adding a workspace, compare the nearest production views. Reuse
 native controls, theme tokens, typography, diagrams and interaction
-patterns. Reuse the same design and reference controls on both Enclosure
-comparison pages. Check single-system quantity colours, comparisons and
+patterns. Use live variants for Simulation comparisons. Cabinet Designer
+and Resonances share a single active cabinet and chamber. Keep Crossover
+references independent of any future acoustic construction target.
+Use the shared absolute SPL scale (60–110 dB, 5 dB step) for defaults and
+reset. Keep manual scales stable, normalized plots separate and cutoff
+labels in frequency order. Keep resonance display controls in the plot.
+Avoid permanent technical footers under charts. Keep units, legends and
+meaningful markers on the chart. Route model context to headers, tooltips
+or documentation and show actionable warnings when limits apply.
+Check single-system quantity colours, comparisons and
 theme inheritance when recreating charts. Keep one main window. Label model limits at the point of use.
 Check actual rendering in both themes at compact and large sizes and
 HiDPI. Compare with adjacent workspaces and correct inconsistencies before

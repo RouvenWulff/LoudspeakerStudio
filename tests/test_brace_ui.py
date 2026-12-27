@@ -19,7 +19,7 @@ from loudspeakerstudio.ui.appearance import DARK, LIGHT
 from loudspeakerstudio.ui.brace_drawing import paths
 
 
-@pytest.mark.parametrize("kind", ["Window", "Cross", "Shelf", "Bar"])
+@pytest.mark.parametrize("kind", ["Window", "Cross", "T", "Shelf", "Bar"])
 def test_brace_gestures(qtbot: QtBot, tmp_path: Path, kind: str) -> None:
     p = empty()
     p = replace(p, enclosures=p.enclosures.set_cabinet(replace(BOX, bracing=0.001)))
@@ -31,7 +31,11 @@ def test_brace_gestures(qtbot: QtBot, tmp_path: Path, kind: str) -> None:
     original = s.project
     count = len(s.history.past)
     tools.buttons["brace"].click()
-    choice = next(a for a in tools.menu.actions() if a.text() == kind + " brace")
+    choice = next(
+        a
+        for a in tools.menu.actions()
+        if a.text() == ("T-Brace" if kind == "T" else kind + " brace")
+    )
     tools.menu.close()
     choice.trigger()
     pos = point(d, 120, 165)
@@ -47,7 +51,11 @@ def test_brace_gestures(qtbot: QtBot, tmp_path: Path, kind: str) -> None:
     QTest.mouseClick(d, LEFT, pos=pos)
     QApplication.processEvents()
     (b,) = variant(s).braces
-    assert b.kind == kind and not tools.active and b.thickness == 20
+    assert b.kind == kind and not tools.active
+    if kind in ("Cross", "T", "Bar"):
+        assert (b.thickness, b.width) == (50, 20)
+    else:
+        assert b.thickness == 20
     f = panel.brace_form
     assert f.item == b and f.isVisible() and not e.cabinet_section.isVisible()
     assert len(s.history.past) == count + 1
@@ -66,6 +74,30 @@ def test_brace_gestures(qtbot: QtBot, tmp_path: Path, kind: str) -> None:
             assert not d.grab().isNull()
     e.view.views.setCurrentIndex(0)
     QApplication.processEvents()
+    sizes = e.panes.sizes()
+    tools.maximum.click()
+    QApplication.processEvents()
+    assert e.panes.charts.isHidden() and e.panes.sizes()[1] == sizes[1]
+    tools.maximum.click()
+    QApplication.processEvents()
+    assert e.panes.sizes() == sizes
+    tools.maximum.click()
+    tools.brace(kind)
+    QTest.keyClick(d, Qt.Key.Key_Escape)
+    assert tools.maximum.isChecked() and not tools.active
+    QTest.keyClick(d, Qt.Key.Key_Escape)
+    QApplication.processEvents()
+    assert not tools.maximum.isChecked() and e.panes.sizes() == sizes
+    assert panel.scene.uid == b.id
+    f.detail.click()
+    QApplication.processEvents()
+    assert e.view.detail.isVisible() and not e.view.detail.grab().isNull()
+    tools.zoom(1.2)
+    assert e.view.detail.zoom == 1.2
+    tools.fit.click()
+    assert e.view.detail.zoom == 1.0
+    f.detail.click()
+    assert e.view.views.currentIndex() == 0 and panel.scene.uid == b.id
     if kind == "Bar":
         QTest.keyClick(d, Qt.Key.Key_Right)
         assert variant(s).braces[0].point[0] == b.point[0] + 1
@@ -116,7 +148,7 @@ def test_brace_gestures(qtbot: QtBot, tmp_path: Path, kind: str) -> None:
         assert variant(s).braces[0].holes[1].radius == 4
         f.drop.click()
         assert variant(s).braces == (b,)
-        f.detail.click()
+        e.view.views.setCurrentIndex(7)
         QApplication.processEvents()
         assert d.face == "bottom"
         QTest.mousePress(d, LEFT, pos=point(d, 120, 160))

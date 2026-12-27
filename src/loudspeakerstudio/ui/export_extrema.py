@@ -85,7 +85,13 @@ class Annotation:
         p.setBrush(QColor(theme.canvas))
         p.drawRoundedRect(self.rect, 3, 3)
         p.setPen(QColor(theme.text))
-        p.drawText(self.rect, Qt.AlignmentFlag.AlignCenter, self.peak.text)
+        p.fillRect(
+            QRectF(self.rect.x() + 3, self.rect.y() + 3, 3, self.rect.height() - 6),
+            self.ink,
+        )
+        p.drawText(
+            self.rect.adjusted(6, 0, 0, 0), Qt.AlignmentFlag.AlignCenter, self.peak.text
+        )
         p.restore()
 
 

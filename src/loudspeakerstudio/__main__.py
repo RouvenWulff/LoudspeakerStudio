@@ -24,7 +24,9 @@ def application() -> QApplication:
     app.setApplicationDisplayName(APP_NAME)
     app.setApplicationVersion(diagnostics.VERSION)
     app.setOrganizationName(APP_NAME)
-    app.setStyle("Fusion")
+    from .ui.check_style import CheckStyle
+
+    app.setStyle(CheckStyle())
     app.setWindowIcon(application_icon())
     return app
 

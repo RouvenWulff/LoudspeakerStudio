@@ -121,9 +121,27 @@ Comparison visibility, common drive, snapshots, uncommitted position
 trials and frequency curves stay outside the file. Layout migration
 reads local settings only. Existing LFE links keep their target IDs.
 
+## Schema 17
+
+Use this development schema only when a brace has kind `T`, a nonzero
+`turn`, a `pattern` other than `1` or an explicit `web`. Keep ordinary
+schema 15 brace records unchanged, including in mixed arrays. An extended
+record adds all three keys. Quarter turns 0 through 3 indicate up, right,
+down and left in the local U,V plane. Patterns `1`, `2H`, `2V` and `4`
+mean single, horizontal divider, vertical divider and both. A null web
+inherits width. An explicit web is a positive integer in mm. Preserve
+inactive settings on type changes. Missing extension fields in ordinary
+records mean zero turns, a single window and inherited web. Older schemas
+cannot describe T stock. No migration of old dimensions or axes occurs.
+
+Simulation names and direct mount edits use existing fields. Plot-local
+contribution choices and last workspace selections use QSettings.
+[Regression cases](../../tests/test_acceptance_corrections.py) exercise
+the conditional format and remapped identities.
+
 ## Schema 16
 
-Select 16 when any project version uses the new fields. Other files retain
+Unless 17 is required, select 16 for the following fields. Other files retain
 the lowest sufficient schema. The 8.5-R2 comparison rules above describe
 the previous session-only implementation.
 
@@ -149,7 +167,7 @@ the previous session-only implementation.
   Persist no database paths. Absent or stale identities cannot authorize
   overwriting a different record.
 
-Frozen comparison curves, temporary mount trials, caches and workspace
+Crossover references, caches and workspace
 layout stay outside the file. Use Save As for interoperability with older
 readers. Version 16 is a development format.
 

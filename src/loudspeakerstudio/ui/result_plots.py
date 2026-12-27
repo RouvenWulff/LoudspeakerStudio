@@ -17,7 +17,7 @@ from .appearance import DARK, Theme
 from .curve_highlight import Layer
 from .curve_styles import REFERENCE, SPATIAL, angular, driver, themed
 from .diagram_legend import PlotLegend, entry
-from .diagram_view import DiagramView, Limits, Samples
+from .diagram_view import SPL_BOUNDS, DiagramView, Limits, Samples
 from .interactive_diagram import InteractiveDiagram
 from .spatial_details import AAEA
 from .update_indicator import UpdateIndicator
@@ -593,11 +593,15 @@ class TraceDiagram(SolvedDiagram):
         if was_manual and previous == self.state and self.axes:
             self.preferences.save_view(self.state, True)
 
-    def fit_levels(self, curves: list[Curve]) -> None:
+    def fit_levels(self, curves: list[Curve], *, absolute: bool = False) -> None:
         """Fit available directions together, independent of individual visibility."""
         if self.primary_phase:
             return
-        fit = fitted_levels(curves, self.defaults.vertical_limits)
+        fit = (
+            SPL_BOUNDS
+            if absolute
+            else fitted_levels(curves, self.defaults.vertical_limits)
+        )
         if not fit:
             return
         low, high = fit

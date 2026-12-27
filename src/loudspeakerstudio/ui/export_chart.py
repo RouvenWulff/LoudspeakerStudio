@@ -25,6 +25,7 @@ from .diagram_legend import Entry, entry
 from .diagram_view import DiagramView, Limits, Samples
 from .export_extrema import Annotation, Peak, annotate, extrema
 from .export_legend import AUTO, Legend, Stroke, placement
+from .measurement_plots import MeasurementDiagram
 from .result_plots import SolvedDiagram, SpinoramaDiagram, _samples
 from .sonogram import SonogramDiagram, palette
 from .sonogram_raster import Key, Options, Raster, resolution
@@ -53,13 +54,65 @@ class Chart:
     message: str = ""
 
 
-def capture(panel: SolvedDiagram, title: str, theme: Theme, slots: set[int]) -> Chart:
+def capture(
+    panel: SolvedDiagram | MeasurementDiagram, title: str, theme: Theme, slots: set[int]
+) -> Chart:
     if panel.inspection.paused:
         raise ValueError(f"{title} is updating or unavailable")
     simple = title in ("Impedance", "SPL")
     title += "  ·  " + panel.unit.text()
     rect = QRectF(panel.geometry())
     state = panel.state
+    if isinstance(panel, MeasurementDiagram):
+        measured: list[Trace] = []
+        for index, (
+            (name, ink, primary),
+            (hz, level, phase),
+            (left, right),
+        ) in enumerate(
+            zip(
+                panel.inspection_keys(theme),
+                panel.samples(),
+                panel.inspection_layers(),
+                strict=True,
+            )
+        ):
+            title_key = panel.identification(index, name)
+            if left.isVisible():
+                measured.append(
+                    Trace(
+                        Entry(
+                            title_key,
+                            ink,
+                            Qt.PenStyle.SolidLine,
+                            1.8 if primary else 1.2,
+                        ),
+                        hz,
+                        level,
+                        False,
+                        False,
+                        primary_impedance=state.impedance and index == 0,
+                    )
+                )
+            if phase is not None and state.show_phase and right and right.isVisible():
+                measured.append(
+                    Trace(
+                        Entry(
+                            title_key + " · Phase",
+                            ink,
+                            Qt.PenStyle.DashLine,
+                            1.3,
+                            phase_overlay=True,
+                        ),
+                        hz,
+                        phase,
+                        True,
+                        True,
+                    )
+                )
+        return Chart(
+            title, rect, state, tuple(measured), message="No visible measurements"
+        )
     if isinstance(panel, SonogramDiagram):
         if panel.mode != "Current" and 3 not in slots:
             raise ValueError(f"{panel.mode} requires Include Reference")
@@ -203,6 +256,40 @@ def plan_chart(
 
     def marks(obstacle: QRectF | None = None) -> tuple[Annotation, ...]:
         if primary is None:
+            from .marker_rows import rows
+
+            group = [
+                (m, s)
+                for line, s in zip(chart.traces, strokes, strict=True)
+                for m in line.markers
+            ]
+            if group and all(
+                len(m.text.splitlines()) == 2 and "Hz" in m.text for m, _ in group
+            ):
+                points = [QPointF(s.x[m.index], s.y[m.index]) for m, s in group]
+                w = (
+                    max(
+                        fm.horizontalAdvance(t)
+                        for m, _ in group
+                        for t in m.text.splitlines()
+                    )
+                    + 16
+                )
+
+                def blocked(r: QRectF) -> bool:
+                    return bool(obstacle and r.intersects(obstacle)) or any(
+                        s.crosses(r, box) for s in strokes
+                    )
+
+                boxes = rows(
+                    box.adjusted(3, 3, -3, -3), points, w, 2 * fm.height() + 8, blocked
+                )
+                if any(not r.isEmpty() for r in boxes):
+                    return tuple(
+                        Annotation(m, p, r, s.key.color)
+                        for (m, s), p, r in zip(group, points, boxes, strict=True)
+                        if not r.isEmpty()
+                    )
             labels: tuple[Annotation, ...] = ()
             for line, stroke in zip(chart.traces, strokes, strict=True):
                 if line.markers:

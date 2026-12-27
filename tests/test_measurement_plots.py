@@ -413,6 +413,7 @@ def test_secondary_click_and_keyboard_menu(window: MainWindow) -> None:
         "Show Phase",
         "Measurement Cursor",
         "Show Min/Max",
+        "Export Graphics…",
     ]
 
 

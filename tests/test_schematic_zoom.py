@@ -173,7 +173,12 @@ def test_small_fit_no_edit(window: MainWindow, method: str) -> None:
         corner = v.mapToScene(QPoint())
         if method == "menu":
             QTest.mouseClick(v.viewport(), RIGHT, pos=QPoint(190, 100))
-            assert [a.text() for a in v.menu.actions()] == ["Zoom to Fit"]
+            assert [a.text() for a in v.menu.actions()] == [
+                "Zoom to Fit",
+                "",
+                "Export Graphics…",
+                "Export Bill of Materials…",
+            ]
             action = v.menu.actions()[0]
             QTest.mouseClick(v.menu, LEFT, pos=v.menu.actionGeometry(action).center())
         elif method == "key":

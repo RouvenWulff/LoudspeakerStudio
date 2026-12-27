@@ -191,6 +191,9 @@ class MainWindow(QMainWindow):
         self.drivers.from_library.clicked.connect(self._library)
         self.drivers.to_library.clicked.connect(self._save_to_library)
         settings = self.files.settings
+        self.drivers.measurements.response.remember_spl(
+            settings, "measurements/project/spl"
+        )
         self.crossover_width = SplitPreference(
             self.splitter, settings, "crossover", (40, 60)
         )
@@ -228,16 +231,6 @@ class MainWindow(QMainWindow):
             plots.layout_changed.connect(self.layout_picker.sync)
         self.enclosure.library_path = self.library_path
         self.enclosure.library_saved.connect(self._refresh_library)
-        self.study_controls = {
-            0: self.enclosure.browser,
-            2: self.enclosure.resonances.browser,
-        }
-        self.study_actions = {
-            i: self.toolbar.insertWidget(self.compare_entry, browser.tools)
-            for i, browser in self.study_controls.items()
-        }
-        for action in self.study_actions.values():
-            action.setVisible(False)
         self.enclosure.selection_changed.connect(self._workspace_status)
         self._project_target: UUID | None = None
         self.enclosure.tabs.currentChanged.connect(
@@ -535,17 +528,7 @@ class MainWindow(QMainWindow):
         if hasattr(self, "_theme"):
             self._navigation_style()
         style = Qt.ToolButtonStyle
-        active = next(
-            (
-                self.study_controls[i]
-                for i, a in getattr(self, "study_actions", {}).items()
-                if a.isVisible()
-            ),
-            None,
-        )
-        controls = (
-            [active.compare, active.freeze] if active else self.compare_controls.buttons
-        )
+        controls = self.compare_controls.buttons
         buttons = [self.new_button, self.layout_picker, *controls]
         fixed = 0
         for action in self.toolbar.actions():
@@ -555,7 +538,7 @@ class MainWindow(QMainWindow):
                 and w
                 and w
                 not in [
-                    active.tools if active else self.compare_controls,
+                    self.compare_controls,
                     self.project_name,
                     *buttons,
                 ]
@@ -628,6 +611,12 @@ class MainWindow(QMainWindow):
                     self.driver_tabs.setCurrentIndex(0)
                 QMessageBox.warning(self, "Driver Library", str(exc))
                 return
+            self.library.measurements.response.remember_spl(
+                self.files.settings, "measurements/library/spl"
+            )
+            self.library.compare.response.remember_spl(
+                self.files.settings, "measurements/comparison/spl"
+            )
             self.measurement_rows.share(self.library.measurements.splitter)
             self.library.requested.connect(self._from_library)
             self.pages.addWidget(self.library)
@@ -830,10 +819,6 @@ class MainWindow(QMainWindow):
         self.group_separator.setVisible(charts)
         self.layout_entry.setVisible(charts)
         self.compare_entry.setVisible(page is self.splitter)
-        for index, action in self.study_actions.items():
-            action.setVisible(
-                page is self.enclosure and self.enclosure.tabs.currentIndex() == index
-            )
         self.layout_action.setEnabled(charts)
         self.reset_diagrams.setEnabled(True)
         self.axis_menu.setEnabled(page is not self.enclosure)
@@ -1109,7 +1094,7 @@ class MainWindow(QMainWindow):
             )
             title = self.enclosure.design_box.currentText() if variant else ""
             if self.enclosure.tabs.currentIndex() == 2:
-                variant = self.enclosure.resonances.draft.enclosures.variant
+                variant = self.session.project.enclosures.variant
                 title = variant.name if variant else ""
             title = self.active.fontMetrics().elidedText(
                 title, Qt.TextElideMode.ElideRight, 260

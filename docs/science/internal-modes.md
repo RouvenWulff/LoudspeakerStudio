@@ -1,5 +1,13 @@
 # Internal acoustic modes
 
+The 8.6-A1 check uses clear H × W × D of 492 × 197 × 302 mm.
+At 343.2 m/s, applying integer multiples of c/(2L) up to 1500 Hz gives
+four height modes (348.7805, 697.5610, 1046.3415, 1395.1220 Hz), one
+width mode (871.0660 Hz) and two depth modes (568.2119, 1136.4238 Hz).
+[Example 33](../../tools/acceptance_examples.py) adds a separate 158 mm
+duct with 68 mm bore. Its isolated root is about 846.24 Hz. These are
+frequency checks only. Source movement does not predict level changes.
+
 ## Quantity and boundary conditions
 
 Phase 8.5 solves the source-free acoustic pressure eigenproblem in one
@@ -101,8 +109,8 @@ orders at index norm five in a cube, and resolve near coincidences.
 
 Use equivalent circular area Sd at the internal panel plane for drivers
 and passive radiators. For a straight port use the clear bore at its
-physical inner end, without acoustic end correction. Identify proposed
-positions separately from saved mounts. Omit openings outside the
+physical inner end, without acoustic end correction. A drag previews coordinates until release. A valid move updates
+the construction immediately. Omit openings outside the
 reference cell with a diagnostic. The orthographic cabinet drawings
 show construction and placement. Individual pressure maps, signed means
 and coupling percentages are absent from the workspace. The numerical

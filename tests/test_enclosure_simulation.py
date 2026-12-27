@@ -66,7 +66,8 @@ def test_alignment_workflow(qtbot: QtBot, tmp_path: Path) -> None:
     c = e.designs.chamber
     assert c and c.targeting and c.volume_mode == VolumeMode.NET
     assert e.closed.mode.currentText() == "Target Qtc"
-    assert e.closed.alignment.currentText() == "Butterworth (Maximally Flat)"
+    assert e.closed.alignment.currentText() == "Butterworth"
+    assert "Butterworth (Maximally Flat)" in e.closed.alignment.toolTip()
     assert e.closed.field.isReadOnly() and e.closed.field.text() == "0.707"
     p = e.graphs.result.prediction
     q = 1 / (1 / 4 + 6 / (6.5 * (4 / 9)))

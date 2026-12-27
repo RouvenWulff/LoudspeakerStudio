@@ -203,8 +203,7 @@ def test_native_picker_and_conflict(qtbot: QtBot, tmp_path: Path) -> None:
     browse.reject()
     choose(w, 1)
     assert len(s.project.drivers) == 1 and len(e.designs.variants) == 2
-    e.browser.capture()
-    frozen = e.browser.references[1][0].result
+    frozen = e.live
     original = s.project
     s.save(tmp_path / "original.lss")
     editor = SimulationPicker(e, s, e.theme, w.library_path, edit=driver)
@@ -212,9 +211,9 @@ def test_native_picker_and_conflict(qtbot: QtBot, tmp_path: Path) -> None:
     editor.submit()
     assert editor.saved and s.project != original
     assert all(v.driver_ids == {driver.driver_id} for v in e.designs.variants)
-    assert e.browser.references[1][0].result is frozen
-    assert len(e.graphs.traces or ()) == 3
-    assert all(t.result != frozen for t in (e.graphs.traces or ()) if not t.frozen)
+    assert not hasattr(e.browser, "references")
+    assert len(e.graphs.traces or ()) == 2
+    assert all(t.result != frozen for t in (e.graphs.traces or ()))
     (entry,) = db.entries()
     new = db.load(entry)
     assert new.thiele_small and new.thiele_small.fs_hz == 32

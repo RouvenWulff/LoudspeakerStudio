@@ -82,21 +82,16 @@ def test_acoustic_studies(qtbot: QtBot, tmp_path: Path) -> None:
     QTest.keyClick(a.tree, Qt.Key.Key_Enter)
     assert a.selected == port and a.visible == {sealed, port}
     p = g.plots[TOP]
-    a.freeze.click()
-    a.manage()
-    ref = a.references[1][0].result
+    assert not hasattr(a, "freeze")
+    ref = e.live
     assert ref.prediction and ref.prediction.spectrum
     frozen = ref.prediction.spectrum.spl.copy()
     type_value(e.tuning.inputs["target_hz"], "35")
     updated = target(s.project, link)
     assert updated and updated.port.target_hz == 35 and updated.id == port
     assert s.modified and s.history.revision > revision
-    assert len(p.curves) == 3 and p.curves[-1].dashed
-    np.testing.assert_array_equal(p.curves[-1].magnitude, frozen)
-    assert not np.array_equal(p.curves[0].magnitude, frozen)
-    a.toggle(1, False)
     assert len(p.curves) == 2
-    a.toggle(1, True)
+    assert all(not np.array_equal(curve.magnitude, frozen) for curve in p.curves)
     a.activate(a.rows[sealed])
     type_value(e.inputs.inputs["net_volume"], "55")
     chamber = e.designs.chamber
@@ -106,11 +101,10 @@ def test_acoustic_studies(qtbot: QtBot, tmp_path: Path) -> None:
     type_value(e.signal.field, "4.5")
     assert e.designs.drive == 4.5 and s.project is not saved
     assert e.designs.variant and e.designs.variant.voltage_rms_v == 3
-    np.testing.assert_array_equal(p.curves[-1].magnitude, frozen)
+    assert all(not np.array_equal(curve.magnitude, frozen) for curve in p.curves)
     a.activate(a.rows[port])
     assert e.designs.chamber == updated
-    a.remove(1)
-    assert not a.references
+    assert not hasattr(a, "references")
     e.browser.buttons["duplicate"].click()
     added = s.project.enclosures.chamber
     assert added and added.id not in (port, sealed)
@@ -120,7 +114,6 @@ def test_acoustic_studies(qtbot: QtBot, tmp_path: Path) -> None:
     assert s.project.enclosures.chamber == updated
     s.redo()
     assert s.project.enclosures.chamber == added
-    a.capture()
     order = e.designs.variants
     a.reorder.emit(added.id, -1)
     assert e.designs.variants == (order[0], order[2], order[1])
@@ -130,7 +123,7 @@ def test_acoustic_studies(qtbot: QtBot, tmp_path: Path) -> None:
     s.save(path)
     assert s.open_project(path)
     w.enclosure_button.click()
-    assert not a.references and target(s.project, link) == updated
+    assert target(s.project, link) == updated
     assert s.project.enclosures.chamber == added
 
 
@@ -182,15 +175,16 @@ def test_chamber_and_slice(qtbot: QtBot, tmp_path: Path) -> None:
     e.tabs.setCurrentIndex(2)
     a, g = e.resonances.browser, e.graphs
     root = a.rows[source.id].parent()
-    assert root and root.checkState(0) == Qt.CheckState.PartiallyChecked
-    root.setCheckState(0, Qt.CheckState.Checked)
-    assert a.visible == {source.id, mid.id}
+    assert root and root.data(0, Qt.ItemDataRole.CheckStateRole) is None
+    assert all(
+        row.data(0, Qt.ItemDataRole.CheckStateRole) is None for row in a.rows.values()
+    )
     a.activate(a.rows[mid.id])
     assert (
         a.selected == mid.id
         and e.resonances.base.enclosures.chamber
         and e.resonances.base.enclosures.chamber.id == mid.id
-        and s.project is before
+        and s.project.enclosures.chamber == e.resonances.base.enclosures.chamber
     )
     assert (
         before.enclosures.variant
@@ -198,7 +192,10 @@ def test_chamber_and_slice(qtbot: QtBot, tmp_path: Path) -> None:
         and e.designs.variant.shell == before.enclosures.variant.shell
     )
     assert e.designs.variant.chambers == before.enclosures.variant.chambers
-    assert len(g.traces or ()) == 2
+    assert len(g.traces or ()) == 1 and a.visible == {mid.id}
+    e.tabs.setCurrentIndex(1)
+    assert e.designs.chamber and e.designs.chamber.id == mid.id
+    e.tabs.setCurrentIndex(2)
     assert not e.inputs.volume_mode.isEnabled() or not e.inputs.volume_mode.isVisible()
 
 
@@ -219,7 +216,7 @@ def test_physical_duplicate(qtbot: QtBot, tmp_path: Path) -> None:
     e.tabs.setCurrentIndex(2)
     a = e.resonances.browser
     original = w.session.project
-    a.capture()
+    original_result = e.graphs.result
     e.tabs.setCurrentIndex(1)
     e._command("duplicate")
     new = w.session.project.enclosures.variant
@@ -228,11 +225,11 @@ def test_physical_duplicate(qtbot: QtBot, tmp_path: Path) -> None:
     assert new.chamber.drivers[0].driver_id == c.drivers[0].driver_id
     assert target(w.session.project, link) == c
     w.session.undo()
-    assert w.session.project == original and a.references
+    assert w.session.project == original
     w.session.edit_enclosure(original.enclosures.set_voltage(5.0), "Change source")
-    assert a.references[1][0].result != e.graphs.result
+    assert original_result != e.graphs.result
     w.session.new_project()
-    assert not a.references and not a.rows
+    assert not hasattr(a, "references") and not a.rows
 
 
 def test_layout_migration(qtbot: QtBot, tmp_path: Path) -> None:

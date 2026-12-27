@@ -122,6 +122,10 @@ class CabinetTools(QWidget):
         self.fit.setIconSize(QSize(16, 16))
         row.addWidget(self.fit)
         self.fit.show()
+        self.maximum = control("Maximize Drawing")
+        self.maximum.setCheckable(True)
+        self.maximum.toggled.connect(self.maximize)
+        self.view.detail.scaled.connect(self.scale)
         layout = self.view.layout()
         assert isinstance(layout, QVBoxLayout)
         layout.insertWidget(1, self)
@@ -132,7 +136,7 @@ class CabinetTools(QWidget):
             obj.installEventFilter(self)
         self.escape = QShortcut(Qt.Key.Key_Escape, self.e)
         self.escape.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
-        self.escape.activated.connect(self.cancel)
+        self.escape.activated.connect(self.escape_action)
         self.escape.setEnabled(False)
         self.apply_theme(self.e.theme)
 
@@ -160,6 +164,29 @@ class CabinetTools(QWidget):
             btn.setIcon(symbol(self.icons[key], theme))
         self.trash.setIcon(symbol("delete", theme))
         self.fit.setIcon(symbol("cabinet-fit", theme))
+        self.maximum.setIcon(
+            symbol("restore-drawing" if self.maximum.isChecked() else "maximize", theme)
+        )
+
+    def escape_action(self) -> None:
+        for d in self.view.strip.drawings:
+            if d.drag or d.board or d.inner or d.panning:
+                d.end_drag(False)
+                return
+        if self.active or self.panel.brace_form.drag:
+            self.cancel()
+        else:
+            self.maximum.setChecked(False)
+
+    def maximize(self, on: bool) -> None:
+        self.e.panes.maximize(on)
+        name = "Restore Drawing" if on else "Maximize Drawing"
+        self.maximum.setToolTip(name)
+        self.maximum.setAccessibleName(name)
+        self.maximum.setIcon(
+            symbol("restore-drawing" if on else "maximize", self.e.theme)
+        )
+        self.escape.setEnabled(on or self.active)
 
     def scale(self, value: float) -> None:
         self.percent.setText(f"{round(value * 100)}%")
@@ -169,6 +196,9 @@ class CabinetTools(QWidget):
             QTimer.singleShot(0, self, self.reproject)
 
     def zoom(self, factor: float) -> None:
+        if not self.view.detail.isHidden():
+            self.view.detail.camera(self.view.detail.zoom * factor)
+            return
         d = self.view.drawing
         scale = min(16.0, max(1.0, d.zoom * factor))
         self.view.strip.camera(scale, d.pan * (scale / d.zoom))
@@ -258,11 +288,11 @@ class CabinetTools(QWidget):
         self.base = None
         self.source = None
         self.choosing = False
-        self.escape.setEnabled(False)
+        self.escape.setEnabled(self.maximum.isChecked())
         for button in self.buttons.values():
             button.setChecked(False)
         self.view.legend.setToolTip("")
-        self.view._legend()
+        self.view.legend.hide()
         self.scene.changed.emit()
         self.trash.setEnabled(bool(self.scene.uid or self.scene.room))
 
@@ -276,6 +306,8 @@ class CabinetTools(QWidget):
         anchor: Part | None = None,
     ) -> None:
         self.base = self.e.session.project
+        self.panel.brace_form.detail.setChecked(False)
+        self.panel.brace_form.show_plate()
         self.draft = Proposal(self.panel, kind, project, uid, other, anchor)
         self.choosing = False
         self.trash.setEnabled(False)
@@ -319,9 +351,9 @@ class CabinetTools(QWidget):
         menu.clear()
         if key == "brace":
             for kind in KINDS:
-                menu.addAction(kind + " brace").triggered.connect(
-                    partial(self.brace, kind, None)
-                )
+                menu.addAction(
+                    "T-Brace" if kind == "T" else kind + " brace"
+                ).triggered.connect(partial(self.brace, kind, None))
         elif key in ("driver", "radiator"):
             role = Role.DRIVER if key == "driver" else Role.RADIATOR
             group = c.drivers if role == Role.DRIVER else c.radiators
@@ -475,7 +507,10 @@ class CabinetTools(QWidget):
     def rotate(self) -> None:
         form = self.panel.brace_form
         if form.item:
-            form.orient((form.item.axis + 1) % 3)
+            if form.item.kind == "T":
+                form.layout_choice((form.item.turn + 1) % 4)
+            else:
+                form.orient((form.item.axis + 1) % 3)
             return
         part = self.scene.part(self.scene.uid)
         if part and (not part.round or part.rectangular_cut):
@@ -575,8 +610,8 @@ class CabinetTools(QWidget):
         if d.drag or d.board or d.inner or d.panning:
             return False
         if k == Qt.Key.Key_Escape:
-            if self.active or self.panel.brace_form.drag:
-                self.cancel()
+            if self.active or self.panel.brace_form.drag or self.maximum.isChecked():
+                self.escape_action()
             else:
                 self.panel.select(None)
             return True

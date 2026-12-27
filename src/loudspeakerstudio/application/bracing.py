@@ -33,11 +33,11 @@ def default_brace(
     b = Brace(room, kind, axis, point, t)
     u, v = b.plane
     width = max(1, min(30, min(sizes[u], sizes[v]) // 3))
+    if kind in ("Cross", "T", "Bar"):
+        width, t = t, 50
     if kind == "Bar":
-        width = max(1, min(30, sizes[u] // 2))
-        t = min(t, max(1, sizes[v] // 2))
         b = b.at(u, point[u] - width // 2).at(v, point[v] - t // 2)
-    else:
+    elif kind not in ("T", "Cross"):
         t = min(t, max(1, sizes[axis] // 2))
     b = replace(b, width=width, thickness=t)
     if kind == "Shelf":

@@ -110,6 +110,10 @@ def test_blocked_air_and_invalid_parts() -> None:
     cell = interior(tiny)
     for kind in ("Window", "Shelf", "Cross", "Bar"):
         small = default_brace(ROOM, cell, tiny, kind, 1, (27, 25, 30))
+        if kind in ("Cross", "Bar"):
+            assert (small.thickness, small.width) == (50, 19)
+            assert assemble((small,), Layout({ROOM: cell}, {})).error
+            small = replace(small, width=5, thickness=5, point=(25, 25, 27))
         assert not assemble((small,), Layout({ROOM: cell}, {})).error
 
 

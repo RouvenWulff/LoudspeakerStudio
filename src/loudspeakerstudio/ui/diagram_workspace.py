@@ -17,19 +17,19 @@ from .diagram_area import DiagramArea
 from .diagram_grid import PROPORTIONS
 from .diagram_layout import Kind, Position, Presentation, assignment
 from .diagram_legend import PlotLegend
+from .diagram_view import SPL_SCALE
 from .result_plots import ResultDiagram, SolvedDiagram, SpinoramaDiagram, TraceDiagram
 from .sonogram import SonogramDiagram
 
 # Menu order and labels can change without changing saved assignments.
-_LEVEL = (60, 110, 5)
 PLOTS: dict[Kind, tuple[str, str, tuple[int, int, int], type[SolvedDiagram]]] = {
-    Kind.SPL: ("SPL", "dB", _LEVEL, ResultDiagram),
+    Kind.SPL: ("SPL", "dB", SPL_SCALE, ResultDiagram),
     Kind.PHASE: ("Acoustic Phase", "°", (-180, 180, 45), TraceDiagram),
     Kind.DELAY: ("Group Delay", "ms", (-2, 8, 1), DelayDiagram),
     Kind.IMPEDANCE: ("Impedance", "Ω", (0, 40, 5), ResultDiagram),
-    Kind.SPINORAMA: ("Spinorama", "dB", _LEVEL, SpinoramaDiagram),
-    Kind.HORIZONTAL: ("Horizontal Directivity", "dB", _LEVEL, TraceDiagram),
-    Kind.VERTICAL: ("Vertical Directivity", "dB", _LEVEL, TraceDiagram),
+    Kind.SPINORAMA: ("Spinorama", "dB", SPL_SCALE, SpinoramaDiagram),
+    Kind.HORIZONTAL: ("Horizontal Directivity", "dB", SPL_SCALE, TraceDiagram),
+    Kind.VERTICAL: ("Vertical Directivity", "dB", SPL_SCALE, TraceDiagram),
     Kind.HORIZONTAL_SONOGRAM: (
         "Horizontal Sonogram",
         "dB",
@@ -141,6 +141,9 @@ class DiagramWorkspace(DiagramArea[SolvedDiagram]):
         )
         if not isinstance(panel, SonogramDiagram):
             panel.plot_legend = PlotLegend(panel, prefs)
+        from .modal_views import exports
+
+        exports(panel, panel.controls.menu)
         panel.controls.menu.addSeparator()
         action = panel.controls.menu.addAction("Maximize Diagram")
         self._actions[panel] = action

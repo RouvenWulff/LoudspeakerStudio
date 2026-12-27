@@ -341,7 +341,26 @@ continue to read and write their established settings. This preserves
 deliberate choices without seeding additional copies. The legacy extrema
 value supplies the initial measured and original simulated choices.
 Save manual ranges together and validate through DiagramView on restore.
-Discard malformed ranges as a unit. Refit automatic ranges from live data.
+Discard malformed ranges as a unit. Fit eligible relative views from live
+data. For absolute pressure use `SPL_SCALE` in `ui.diagram_view` for the
+initial interval, major step and reset. Do not fit calibrated data to the
+plot. Missing or automatic (null) limits take the default. Retain valid
+explicit intervals including historical pairs with no origin flag. Do not
+infer intent from numeric equality. Drivers stores only manual level pairs
+under `measurements/{project,library,comparison}/spl`.
+
+`ModeSettings` owns the group actions, calculation ceiling and link flag
+under `enclosure/resonances/`. A replacement ModePlot reuses those choices.
+The Axis Settings draft commits the search ceiling separately from a manual
+view change. Rendering uses the shared curves button and a trailing colour
+sample so native menu icon policies cannot obscure selection.
+
+The native overlay and vector export use the same cutoff label placement.
+Monotone horizontal coordinates order the solved frequencies. Subtract the
+minimum pitch, pool overlapping neighbours by their mean, and restore the
+pitch. Prefer one clear row, then multiple rows above the group before a
+lower placement. At extreme sizes keep the largest clear subset of labels
+found and preserve marker samples.
 Store hidden driver UUIDs, sum, angles and result names independently.
 No QSettings value changes project serialization.
 
@@ -646,7 +665,14 @@ For plate width W, height H and stock thickness t, occupied mm³ equal
 t times (WH minus summed opening area). A rounded rectangle of sides
 a,b and radius r removes ab − (4 − π)r². A circle of diameter d removes
 πd²/4. The union of cross arms of lengths L and M with common width w
-uses (L + M − w)wt. A single bar uses Lwt. Divide by 10⁹ for m³.
+uses (L + M − w)wt. Use the same union for a T after clipping one
+strip to the full joint and its single support. A free half arm changes
+by half the span change for a fixed offset. For divided windows split
+the clear opening around the centred web, then remove each rounded
+aperture separately. The [detail view](../../src/loudspeakerstudio/ui/brace_detail.py)
+and vector exporter use the same material blocks and openings. Use
+[extended stock](project-format.md#schema-17) only as needed.
+A single bar uses Lwt. Divide by 10⁹ for m³.
 A 252 × 297 × 19 plate with 30 mm rails gives two 297 × 30 rails
 and two 192 × 30 rails, hence 557460 mm³ or 0.55746 L.
 Only the UI rounds litres. Each room deducts these solids as displacement
@@ -983,7 +1009,7 @@ grid, clipping, navigation, cursor and overlays. Mixed curves use a
 translation with unit slope. The Data Tip reads the original DI samples
 at the inspected frequency, including interpolation along the log-frequency
 segment. There is no right axis, tick layer or reserved label width for DI.
-Only acoustic levels contribute to automatic fitting. Compatible component
+Only eligible relative levels contribute to automatic fitting. Compatible component
 updates retain the chosen Spinorama bounds. Axis Settings edits the active
 range. The existing per-position view stores both preferences independently.
 Acoustic-axis synchronization excludes DI-only views.
@@ -1120,7 +1146,7 @@ value with frequency bounds in linear Hz, magnitude and phase bounds,
 impedance constraints, phase visibility and automatic phase scaling.
 It contains no widgets or measurement references. Each interactive diagram
 owns one instance. A validated replacement updates the whole view.
-No project session command or persistence mechanism participates.
+No project session command or project-file write participates.
 
 For Drivers and simulated impedance, `ui.interactive_diagram` applies the
 same log10 frequency bounds to two coincident ViewBoxes. SPL uses a single
@@ -2267,7 +2293,7 @@ copy, with no Update Target command or independent construction optimizer.
 reuses the response path for additional visible chambers. Its result key
 includes effective volume, resolved port, electrical conditions, driver
 definitions and geometry validity. Selected results come from the live
-editor. Each reference keeps its response and drive description. The
+editor. Simulation uses only live variants. The
 window never adds unrelated systems acoustically. Duplicate uses the
 existing variant copy with remapped placement IDs. No extension changes
 target as a side effect.
@@ -2278,17 +2304,25 @@ settings. Analysis split weights map to the visible columns only. A
 retired MODES, COUPLING or SHAPE assignment falls back to a supported
 slot on first use of that principle. The original Analysis keys remain.
 A single result retains the same physical pens as Cabinet Designer.
-Comparison pens use system identity, source pattern and reference state.
+Comparison pens use stable rank, colour and source pattern. Labels use
+the current variant name. Plot position and chamber UUID key the local
+source toggles. The [row allocator](../../src/loudspeakerstudio/ui/marker_rows.py)
+orders nearby roots by frequency and tries whole groups above then below.
+The live plot reserves trace pixels and the legend. Vector export tests its
+own transformed strokes. On tight plots keep the largest clear subset.
+The standard export dialog captures current samples and axes, or paints
+resolved stock. PDF retains vector primitives.
 The shared grid remembers its theme when recreating panels.
 
-[Resonances](../../src/loudspeakerstudio/ui/resonances.py) keeps a local
-physical selection, candidate project and mounting references.
+[Resonances](../../src/loudspeakerstudio/ui/resonances.py) uses the same
+session selection as Cabinet Designer. Variant and chamber UUIDs change
+together. Only the selected physical chamber supplies bands and response.
 [Placement](../../src/loudspeakerstudio/application/position_study.py)
 validates cutouts, neighbours, stock and chamber ownership and prevents
 a duct changing panel thickness. [Drawing](../../src/loudspeakerstudio/ui/modal_field.py)
 reuses the cabinet camera and projections. A drag updates position controls
-and construction without solving unchanged acoustics. Adoption checks
-the original project identity and records a single enclosure command.
+without publishing intermediate projects. A valid release records one
+enclosure command. Undo and save use ordinary project state.
 
 [Physical geometry](../../src/loudspeakerstudio/application/cavity.py)
 supplies clear extents. The Qt-free [rectangular solver](../../src/loudspeakerstudio/simulation/modes.py)

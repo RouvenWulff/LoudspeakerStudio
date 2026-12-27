@@ -46,13 +46,9 @@ def test_design_list_commands(qtbot: QtBot, tmp_path: Path) -> None:
     e.tabs.setCurrentIndex(1)
     assert e.design_box.count() == 0 and not e.drivers.isVisible()
     e.tabs.setCurrentIndex(2)
-    assert e.resonances.browser.tree.isVisible() and not e.design_box.isVisible()
-    assert second.chamber
-    e.resonances.browser.activate(e.resonances.browser.rows[second.chamber.id])
-    assert (
-        e.resonances.browser.selected == second.chamber.id
-        and e.designs.variant == first
-    )
+    assert not e.resonances.browser.rows and not e.design_box.isVisible()
+    assert not e.resonances.browser.selected and e.designs.variant == first
+    assert e.resonances.cabinet.isVisible() and not e.resonances.room
     e.tabs.setCurrentIndex(0)
     e._select_design(2)
     w.resize(820, 600)
@@ -110,7 +106,7 @@ def test_choose_and_undo(qtbot: QtBot, tmp_path: Path, index: int) -> None:
     assert balance(fitted, s.project) == preview.result
     for page in (0, 2, 1):
         e.tabs.setCurrentIndex(page)
-        assert (e.designs.chamber == fitted) == (page == 1)
+        assert (e.designs.chamber == fitted) == (page in (1, 2))
     s.undo()
     assert s.project == before and pv.isVisible()
     s.redo()
@@ -132,20 +128,20 @@ def test_rounded_editors_and_live_preview(qtbot: QtBot, tmp_path: Path) -> None:
     field = e.inputs.inputs["net_volume"]
     type_value(field, "43,09999999999999")
     c = e.designs.chamber
-    assert c and c.cabinet.height
-    height = e.inputs.inputs["height"]
+    assert c and c.cabinet.depth
+    depth = e.inputs.inputs["depth"]
     old = s.project
     for _ in range(5):
         for f, value in (
             (field, "43.1"),
-            (height, str(round(c.cabinet.height * 1000))),
+            (depth, str(round(c.cabinet.depth * 1000))),
         ):
             f.setFocus()
             f.selectAll()
             assert f.text() == value
             QTest.keyClick(f, Qt.Key.Key_Tab)
             assert f.text() == value
-    assert height.toolTip() != height.text()
+    assert depth.toolTip() != depth.text()
     assert s.project is old and not e.inputs.summary.isVisible()
     assert "zero" in e.inputs.info.toolTip()
     e.inputs.volume_mode.setCurrentIndex(1)

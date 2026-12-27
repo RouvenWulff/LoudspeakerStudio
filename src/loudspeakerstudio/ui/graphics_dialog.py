@@ -5,12 +5,14 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QSignalBlocker
 from PySide6.QtGui import QImage
-from PySide6.QtWidgets import QLabel
+from PySide6.QtWidgets import QLabel, QWidget
 
 from .appearance import DARK, LIGHT
+from .brace_detail import BraceDetail
 from .comparison import version_label
 from .diagram_layout import Kind
 from .diagram_workspace import PLOTS
+from .export_chart import capture
 from .export_dialog import ExportDialog, SizeError, Waiting
 from .export_legend import POSITIONS
 from .export_results import ExportResults, Selection, choices
@@ -24,6 +26,8 @@ from .export_width import (
     parse_width,
 )
 from .graphics_export import Composition, Graphic
+from .measurement_plots import MeasurementDiagram
+from .result_plots import SolvedDiagram
 from .schematic import SchematicCanvas
 from .sonogram import SonogramDiagram
 
@@ -35,7 +39,7 @@ CONTENT_IDS = ("drawing", "single", "layout")
 
 
 class GraphicsDialog(ExportDialog):
-    def __init__(self, shell: "MainWindow") -> None:
+    def __init__(self, shell: "MainWindow", source: QWidget | None = None) -> None:
         super().__init__(shell, "Export Graphics", "graphics")
         self.pool = ThreadPoolExecutor(
             max_workers=1, thread_name_prefix="graphic-preview"
@@ -66,6 +70,40 @@ class GraphicsDialog(ExportDialog):
             key="diagramKind",
             ids=[x.kind.value for x in self.selections],
         )
+        self.stock = source.stock if isinstance(source, BraceDetail) else None
+        self.external: MeasurementDiagram | SolvedDiagram | None = None
+        if source is not None:
+            with QSignalBlocker(self.content), QSignalBlocker(self.diagram):
+                if self.stock:
+                    self.content.setCurrentIndex(1)
+                    self.content.setEnabled(False)
+                    self.content.setItemText(1, "Brace Detail")
+                    self.defaults[self.content] = 1
+                elif isinstance(source, (SolvedDiagram, MeasurementDiagram)):
+                    self.content.setCurrentIndex(1)
+                    match = next(
+                        (
+                            i
+                            for i, choice in enumerate(self.selections)
+                            if choice.visible and d.plots[choice.pos] is source
+                        ),
+                        None,
+                    )
+                    if match is not None:
+                        self.diagram.setCurrentIndex(match)
+                    else:
+                        self.external = source
+                        self.content.setEnabled(False)
+                        self.diagram.clear()
+                        self.diagram.addItem(
+                            source.title.text()
+                            if isinstance(source, MeasurementDiagram)
+                            else source.selector.title.full_title
+                        )
+                        self.diagram.setEnabled(False)
+                        self.defaults[self.content] = 1
+                else:
+                    self.content.setCurrentIndex(0)
         self.results = ExportResults(self, shell, self.pool)
         self.note = QLabel(
             "Temporary reference belongs to the active version. "
@@ -281,7 +319,16 @@ class GraphicsDialog(ExportDialog):
         session = self.shell.session
         d = self.shell.diagrams
         selection = self.selections[self.diagram.currentIndex()]
-        plots = (selection,) if mode == 1 else self.visible_plots if mode else ()
+        local = self.external
+        plots = (
+            ()
+            if local or self.stock
+            else (selection,)
+            if mode == 1
+            else self.visible_plots
+            if mode and not self.stock
+            else ()
+        )
         if (
             self.owners[0] != session.comparisons
             or self.owners[1] is not session.reference
@@ -303,12 +350,16 @@ class GraphicsDialog(ExportDialog):
             with QSignalBlocker(self.reference):
                 self.reference.setChecked(maps and not other)
                 self.reference.setEnabled(False)
-        curves = any(
+        curves = local is not None or any(
             c.kind not in (Kind.HORIZONTAL_SONOGRAM, Kind.VERTICAL_SONOGRAM)
             for c in plots
         )
-        impedance = any(c.kind == Kind.IMPEDANCE for c in plots)
-        comparison = any(
+        impedance = (
+            local.state.impedance
+            if local
+            else any(c.kind == Kind.IMPEDANCE for c in plots)
+        )
+        comparison = local is None and any(
             uid != project.active_version.version_id for uid in session.comparisons
         )
         self.position.setEnabled(curves and self.legend.isChecked())
@@ -316,7 +367,9 @@ class GraphicsDialog(ExportDialog):
             self.position.isEnabled() and self.position.currentIndex() == 0
         )
         for widget, visible in (
-            (self.diagram, mode == 1),
+            (self.version, local is None and not self.stock),
+            (self.version_id, local is None and not self.stock),
+            (self.diagram, mode == 1 and not self.stock),
             (self.note, bool(mode and other and session.reference)),
             (self.minimum, impedance),
             (self.maximum, impedance),
@@ -332,19 +385,26 @@ class GraphicsDialog(ExportDialog):
             (self.position, curves),
             (self.always, curves),
             (self.comparisons, curves and comparison),
-            (self.reference, bool(mode and session.reference and (curves or maps))),
+            (
+                self.reference,
+                bool(not local and mode and session.reference and (curves or maps)),
+            ),
         ):
             self.form.setRowVisible(widget, visible)
         title = []
         if self.identify.isChecked():
             title.append(project.name)
-        if self.version_id.isChecked():
+        if not self.stock and not local and self.version_id.isChecked():
             title.append(version_label(project))
         self.suggest(
             project,
             (
                 "Crossover Schematic",
-                PLOTS[selection.kind][0],
+                "Brace Detail"
+                if self.stock
+                else self.diagram.currentText()
+                if local
+                else PLOTS[selection.kind][0],
                 "Diagram Layout",
             )[mode],
         )
@@ -352,7 +412,9 @@ class GraphicsDialog(ExportDialog):
         width = DEFAULT_WIDTH if pdf else parse_width(self.pixels.currentText())
         shape = self.shape(pdf, width)
         charts = (
-            self.results.charts(
+            (capture(local, self.diagram.currentText(), theme, set(range(4))),)
+            if local
+            else self.results.charts(
                 project,
                 plots,
                 theme,
@@ -363,12 +425,12 @@ class GraphicsDialog(ExportDialog):
                     and (maps or self.reference.isChecked())
                 ),
             )
-            if mode
+            if mode and not self.stock
             else ()
         )
         if not mode:
             self.results.release()
-        if not charts and self.canvas is None:
+        if not self.stock and not charts and self.canvas is None:
             self.canvas = SchematicCanvas()
             self.canvas.setParent(self)
             self.canvas.hide()
@@ -390,6 +452,7 @@ class GraphicsDialog(ExportDialog):
                 minimum=self.minimum.isChecked(),
                 maximum=self.maximum.isChecked(),
                 proportion=shape,
+                stock=self.stock,
             ),
             project,
             self.canvas if not charts else None,

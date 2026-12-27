@@ -16,7 +16,7 @@ The common project voltage acts before each variant's series network.
 Equal applied RMS voltage can yield different currents and input powers.
 Solve each array and its coupled air load separately. Preserve the complex
 sum of sources within one system. An overlay compares independent systems.
-A reference retains its original excitation. Crossover and LFE retain
+Each visible simulation uses the current input. Crossover and LFE retain
 their own signal and normalization rules.
 
 The 8.6-A regression compared 13 identical legacy inputs at 2.83 V across

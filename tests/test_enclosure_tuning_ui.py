@@ -71,7 +71,7 @@ def test_port_edits(qtbot: QtBot, tmp_path: Path) -> None:
         w.session.edit_enclosure(e.designs.set_cabinet(BOX), "Dimensions")
         e.inputs.volume_mode.setCurrentIndex(0)
         assert (
-            e.view.values[2].text() == "0.5 L *"
+            e.view.values[2].text() == "0.5 L"
             and "driver" in e.view.values[2].toolTip()
         )
         assert t.inputs["count"].isReadOnly()
@@ -91,6 +91,10 @@ def test_port_edits(qtbot: QtBot, tmp_path: Path) -> None:
         assert f.text() == "1" and t.message.isVisible()
         QTest.keyClick(f, Qt.Key.Key_Up)
         assert f.text() == "2" and t.inputs["count"] is f
+        QApplication.processEvents()
+        e.viewport_scroll.ensureWidgetVisible(f)
+        QApplication.processEvents()
+        assert f.visibleRegion().contains(f.rect().center())
         QTest.mouseClick(f, Qt.MouseButton.LeftButton)
         wheel(f, 120, Qt.KeyboardModifier.ShiftModifier)
         assert f.text() == "12"

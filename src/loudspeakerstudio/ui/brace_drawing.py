@@ -97,7 +97,7 @@ def paint(
         if selected and 0 <= hole < len(holes):
             p.setPen(QPen(ink, 2))
             p.drawPath(holes[hole])
-        if s.brace.kind == "Cross":
+        if s.brace.kind in ("Cross", "T"):
             # Seam lines at the shared lap, never two opaque bars.
             joint = s.blocks[0]
             p.setPen(QPen(ink, 1, Qt.PenStyle.DashLine))

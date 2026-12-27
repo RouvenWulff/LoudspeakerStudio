@@ -1,5 +1,6 @@
 """Acoustic studies and explicit, isolated cabinet handoff. No live library reads."""
 
+import re
 from dataclasses import fields, replace
 from uuid import UUID, uuid4
 
@@ -17,12 +18,17 @@ from loudspeakerstudio.models.project import Project
 Source = tuple[str, int, bytes]
 
 
+def custom_name(name: str) -> str:
+    """Recognize only generated names and their automatic copies."""
+    return "" if re.fullmatch(r"Variant [0-9]+(?: copy(?: [0-9]+)?)*", name) else name
+
+
 def start(designs: Enclosures, driver: UUID) -> Enclosures:
     """Apply the established first-use recommendation in tune_project on adoption."""
     result = (
         designs.add_variant()
         .set_volume(VolumeDefinition(VolumeMode.NET, None))
-        .set_sealed(SealedTuning(target=True))
+        .set_sealed(SealedTuning(target=True, axis="depth"))
         .start_design()
         .assign(driver, Role.DRIVER)
     )
@@ -179,9 +185,21 @@ def cabinet(project: Project) -> Project:
             replace(i, driver_id=ids[i.driver_id]) for i in v.chamber.instances
         ),
     )
+    base = source.name
+    if not custom_name(base) and room.drivers:
+        base = project.get_driver(room.drivers[0].driver_id).name[:160]
+    used = {
+        item.name.casefold() for item in designs.variants if item.simulation is None
+    }
+    name = base
+    number = 1
+    while name.casefold() in used:
+        number += 1
+        tail = f" ({number})"
+        name = base[: 160 - len(tail)] + tail
     target = replace(
         v,
-        name=("Cabinet · " + v.name)[:160],
+        name=name,
         chambers=(room,),
         simulation=None,
         cabinet_copy=True,

@@ -1,60 +1,140 @@
 """A normalized frequency overview with exact root tooltips."""
 
-from functools import lru_cache
+from functools import lru_cache, partial
 from math import log10
 from typing import TYPE_CHECKING
 
 import numpy as np
-from PySide6.QtCore import QEvent, QObject, Qt
-from PySide6.QtGui import QHelpEvent
-from PySide6.QtWidgets import QToolTip
+from PySide6.QtCore import QEvent, QObject, QSettings, Signal
+from PySide6.QtGui import QAction, QHelpEvent, QIcon, QPainter, QPaintEvent, QPixmap
+from PySide6.QtWidgets import QMenu, QToolTip
 
 from loudspeakerstudio.simulation.resonances import GROUPS, Band, envelope
 
 from .appearance import Theme
+from .curve_styles import driver
+from .diagram_controls import AxisDialog
+from .diagram_view import DiagramView
 from .result_plots import Curve
+from .results import curves_button
 
 if TYPE_CHECKING:
     from .enclosure_layout import EnclosureDiagram, Trace
 
 
 class ModeCurve(Curve):
-    @property
-    def pen_style(self) -> Qt.PenStyle:
-        if self.dashed:
-            return Qt.PenStyle.DashDotLine
-        return Qt.PenStyle.DashLine if self.index else Qt.PenStyle.SolidLine
-
-    @property
-    def long_dash(self) -> bool:
-        return self.index and not self.dashed
-
     def width(self, theme: Theme) -> float:
         return 1.8
 
 
 @lru_cache(maxsize=48)
-def peak_curve(
-    band: Band, low: float, high: float, name: str, frozen: bool, alternate: bool
-) -> ModeCurve:
+def peak_curve(band: Band, low: float, high: float) -> ModeCurve:
     f, values = envelope(band.hz, low, high)
     return ModeCurve(
-        name,
+        band.group,
         f,
         values,
         np.zeros_like(f),
         rank=GROUPS.index(band.group),
-        dashed=frozen,
-        index=alternate,
     )
 
 
+class ModeSettings(QObject):
+    """Persist diagram choices across panel recreation, independent of the project."""
+
+    changed = Signal()
+    prefix = "enclosure/resonances/"
+
+    def __init__(self, store: QSettings, parent: QObject) -> None:
+        super().__init__(parent)
+        self.store = store
+        raw = str(store.value(self.prefix + "upperHz", 1500))
+        self.limit = (
+            int(raw)
+            if raw.isdecimal() and len(raw) <= 5 and 1 <= int(raw) <= 20000
+            else 1500
+        )
+        self.groups: dict[str, QAction] = {}
+        for name in GROUPS:
+            action = self.action(
+                name if name != "Port" else "Port resonances",
+                "groups/" + name,
+                name not in ("Tangential", "Oblique"),
+            )
+            action.toggled.connect(lambda _: self.changed.emit())
+            self.groups[name] = action
+        self.link = self.action("Link frequency axes", "linked", False)
+
+    def action(self, label: str, key: str, default: bool) -> QAction:
+        action = QAction(label, self)
+        action.setCheckable(True)
+        action.setChecked(bool(self.store.value(self.prefix + key, default, type=bool)))
+        action.toggled.connect(partial(self.store.setValue, self.prefix + key))
+        return action
+
+    def set_limit(self, value: int) -> None:
+        if value != self.limit:
+            self.limit = value
+            self.store.setValue(self.prefix + "upperHz", value)
+            self.changed.emit()
+
+    def apply_theme(self, theme: Theme) -> None:
+        for i, action in enumerate(self.groups.values()):
+            pix = QPixmap(16, 3)
+            pix.fill(driver(i, theme))
+            action.setIconVisibleInMenu(False)
+            action.setIcon(QIcon(pix))
+
+
+class GroupMenu(QMenu):
+    """Keep the native check column even on systems that hide menu icons."""
+
+    def reserve_samples(self) -> None:
+        self.setMinimumWidth(0)
+        self.setMinimumWidth(self.sizeHint().width() + 24)
+
+    def paintEvent(self, event: QPaintEvent) -> None:
+        super().paintEvent(event)
+        with QPainter(self) as painter:
+            for action in self.actions():
+                rect = self.actionGeometry(action)
+                if action.isVisible() and not rect.isEmpty():
+                    action.icon().paint(
+                        painter, rect.right() - 24, rect.center().y() - 1, 16, 3
+                    )
+
+
 class ModePlot(QObject):
-    def __init__(self, panel: "EnclosureDiagram") -> None:
+    def __init__(self, panel: "EnclosureDiagram", options: ModeSettings) -> None:
         super().__init__(panel)
         self.panel = panel
+        self.options = options
+        self.button = curves_button("Choose visible resonance groups", GroupMenu)
+        menu = self.button.menu()
+        assert isinstance(menu, GroupMenu)
+        menu.aboutToShow.connect(menu.reserve_samples)
+        menu.addActions(list(options.groups.values()))
+        menu.setToolTipsVisible(True)
+        menu.aboutToShow.connect(panel.inspection.clear)
+        panel.selector.install(self.button)
+        panel.controls.menu.addAction(options.link)
         self.roots: list[tuple[float, str]] = []
         panel.plot.viewport().installEventFilter(self)
+
+    def settings(self) -> None:
+        state = self.panel.state
+
+        def apply(draft: DiagramView) -> None:
+            assert dialog.upper is not None
+            self.options.set_limit(dialog.upper.value())
+            # A limit edit alone leaves automatic horizontal scaling active.
+            if draft != state:
+                self.panel.apply_view(draft)
+
+        dialog = AxisDialog(
+            self.panel, state, apply, self.panel.unit.text(), upper=self.options.limit
+        )
+        dialog.open()
 
     def render(self, traces: tuple["Trace", ...], limit: int) -> None:
         self.roots = []
@@ -68,23 +148,9 @@ class ModePlot(QObject):
         low = float(f"{low:.2g}")
         high = float(np.ceil(high))
         curves: list[Curve] = []
-        for line, b in bands:
-            name = (
-                f"{line.name} · {b.group}"
-                if len(traces) > 1 or line.frozen
-                else b.group
-            )
-            curves.append(
-                peak_curve(
-                    b,
-                    low,
-                    high,
-                    name,
-                    line.frozen,
-                    len(traces) > 1 and bool(line.rank % 2),
-                )
-            )
-            self.roots.extend((f, name) for f in b.hz)
+        for _, b in bands:
+            curves.append(peak_curve(b, low, high))
+            self.roots.extend((f, b.group) for f in b.hz)
         self.panel.auto_span((low, high))
         self.panel.display(
             curves,

@@ -34,7 +34,7 @@ from loudspeakerstudio.models import ProjectDriver
 from .appearance import DARK, Theme, symbol
 from .driver_images import picture
 
-EDGE = 20
+EDGE = 18
 
 
 class ComponentRow(QTreeWidgetItem):

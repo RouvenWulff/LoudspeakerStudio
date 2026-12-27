@@ -27,6 +27,7 @@ from loudspeakerstudio.persistence.library import Entry, Library, LibraryConflic
 
 from .appearance import HANDLE_WIDTH, Theme, symbol
 from .curve_styles import driver
+from .diagram_view import SPL_SCALE
 from .library_form import combo, label
 from .library_search import DriverSearch
 from .measurement_info import Provenance, provenance
@@ -59,7 +60,7 @@ class Comparison(QWidget):
         controls.addWidget(self.parameters)
         self.info = Provenance()
         body.addWidget(self.info)
-        self.response = MeasurementDiagram("Frequency Response", "dB SPL", (60, 110, 5))
+        self.response = MeasurementDiagram("Frequency Response", "dB SPL", SPL_SCALE)
         self.impedance = MeasurementDiagram("Impedance", "Ω", (0, 40, 5))
         self.response.inspection.link(self.impedance.inspection)
         self.splitter = QSplitter(Qt.Orientation.Vertical)

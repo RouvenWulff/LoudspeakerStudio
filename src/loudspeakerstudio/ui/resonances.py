@@ -1,4 +1,4 @@
-"""Native source placement and rigid mode inspection with explicit commit boundaries."""
+"""Native source placement and rigid mode inspection for the active cabinet chamber."""
 
 from dataclasses import replace
 from uuid import UUID
@@ -18,7 +18,6 @@ from PySide6.QtWidgets import (
 )
 
 from loudspeakerstudio.application.cavity import Cavity, cavity
-from loudspeakerstudio.application.construction import components
 from loudspeakerstudio.application.enclosure_response import Response
 from loudspeakerstudio.application.position_study import reposition
 from loudspeakerstudio.application.session import ProjectSession
@@ -62,11 +61,8 @@ class Resonances(QWidget):
         self.drawing = Shape()
         self.browser = DesignBrowser(physical=True)
         self.browser.chosen.connect(self.choose)
-        self.browser.requested.connect(self.capture)
-        self.browser.visibility.connect(self.update_graphs)
         self.selection = DriverSelection()
-        self.snapshots: dict[int, tuple[Mount, ...]] = {}
-        self.base = self.draft = self.original = session.project
+        self.base = session.project
         self.live = Response("")
         self.valid = False
         scene = self.drawing.scene
@@ -92,34 +88,15 @@ class Resonances(QWidget):
             layout.addWidget(label)
             return label
 
-        heading("Resonances")
-        self.limit = QSpinBox()
-        self.limit.setRange(1, 20000)
-        self.limit.setSuffix(" Hz")
-        self.limit.setKeyboardTracking(False)
-        self.limit.setValue(1500)
-        self.limit.valueChanged.connect(self.update_graphs)
-        layout.addLayout(choice_row("Upper frequency", self.limit))
-        self.groups = {}
-        for names in (GROUPS[:3], GROUPS[3:5], GROUPS[5:]):
-            row = QHBoxLayout()
-            for name in names:
-                check = QCheckBox(name if name != "Port" else "Port resonances")
-                check.setChecked(name not in ("Tangential", "Oblique"))
-                check.toggled.connect(self.update_graphs)
-                row.addWidget(check)
-                self.groups[name] = check
-            layout.addLayout(row)
-        self.link = QCheckBox("Link frequency axes")
-        self.link.toggled.connect(self.link_axes)
-        layout.addWidget(self.link)
+        assert plots.mode_settings
+        self.options = plots.mode_settings
+        self.options.changed.connect(self.update_graphs)
+        self.options.link.toggled.connect(self.link_axes)
         self.ideal = QCheckBox("Use idealized envelope")
         self.ideal.toggled.connect(self.update_graphs)
         layout.addWidget(self.ideal)
-        self.scope = hint_label("")
-        layout.addWidget(self.scope)
-        self.port_note = hint_label("")
-        layout.addWidget(self.port_note)
+        self.warning = hint_label("")
+        layout.addWidget(self.warning)
         outer = layout
         self.position_controls = QWidget()
         outer.addWidget(self.position_controls)
@@ -152,14 +129,6 @@ class Resonances(QWidget):
         self.error = detail()
         self.error.setObjectName("cabinetError")
         layout.addWidget(self.error)
-        buttons = QHBoxLayout()
-        self.reset = QPushButton("Discard")
-        self.reset.clicked.connect(self.discard)
-        self.apply = QPushButton("Apply positions")
-        self.apply.clicked.connect(self.commit)
-        buttons.addWidget(self.reset)
-        buttons.addWidget(self.apply)
-        layout.addLayout(buttons)
         self.cabinet = QPushButton("Cabinet Designer")
         outer.addWidget(self.cabinet)
         outer.addStretch()
@@ -171,50 +140,43 @@ class Resonances(QWidget):
     def clear(self) -> None:
         self.valid = False
         self.room: Cavity | None = None
-        self.original = self.base = self.draft = self.session.project
-        self.snapshots.clear()
+        self.base = self.session.project
         self.browser.clear()
         self.plots.compare(())
         self.drawing.construct(None, "Select a chamber.")
         self.part.clear()
 
+    def choose(self, uid: UUID) -> None:
+        if uid in self.browser.systems:
+            v, c = self.browser.systems[uid]
+            self.session.select_enclosure(v.id, room=c.id)
+
     def refresh(self, p: Project) -> None:
-        if self.valid and p is self.original:
+        if self.valid and p is self.base:
             return
-        self.original = p
+        self.base = p
         self.valid = True
         self.selection.refresh(p)
-        c = p.enclosures.chamber
-        self.browser.bind(p, self.selection.rows(p), c.id if c else None)
-        self.choose(c.id if c else None)
-
-    def choose(self, uid: UUID | None) -> None:
+        d = p.enclosures
+        cabinets = {v.id for v in d.variants if v.simulation is None}
+        rows = [r for r in self.selection.rows(p) if r.variant in cabinets]
+        v = d.variant if d.selected in cabinets else None
+        c = v.chamber if v else None
         b = self.browser
-        self.base = self.original
-        if uid and uid in b.systems:
-            v, c = b.systems[uid]
-            d = replace(self.original.enclosures, selected=v.id).select_chamber(uid)
-            self.base = replace(self.original, enclosures=d)
-            b.selected = uid
-            b.paint_rows()
-            self.live = b.cache.solve(
-                self.base, v, c, d.drive if v.acoustic else v.voltage_rms_v
-            )
-        else:
-            self.live = Response("Create a design in Simulation.")
-        with QSignalBlocker(self.ideal):
-            self.ideal.setChecked(False)
-        self.discard()
-        current = self.base.enclosures.chamber
-        self.plots.set_principle(current.principle if current else Principle.CLOSED)
-        self.update_graphs()
-        self.changed.emit()
-
-    def discard(self) -> None:
-        self.draft = self.base
-        v, c = self.base.enclosures.variant, self.base.enclosures.chamber
+        same = bool(c and c.id == b.selected)
+        previous = self.part.currentData() if same else None
+        b.bind(p, rows, c.id if c else None)
+        self.live = (
+            b.cache.solve(p, v, c, d.drive if v.acoustic else v.voltage_rms_v)
+            if v and c
+            else Response("Create a cabinet in Cabinet Designer.")
+        )
+        if not same:
+            with QSignalBlocker(self.ideal):
+                self.ideal.setChecked(False)
+        self.plots.set_principle(c.principle if c else Principle.CLOSED)
         self.room = None
-        issue = "Select a design in Simulation."
+        issue = "Create or select a cabinet in Cabinet Designer."
         if v and c:
             try:
                 self.room = cavity(self.base, v, c)
@@ -224,9 +186,9 @@ class Resonances(QWidget):
         self.ideal.setVisible(bool(self.room and self.room.approximate))
         self.part.clear()
         if c and self.room:
-            for p in self.drawing.scene.parts:
-                if p.chamber == c.id:
-                    self.part.addItem(f"{self.part.count() + 1} · {p.name}", p.id)
+            for part in self.drawing.scene.parts:
+                if part.chamber == c.id:
+                    self.part.addItem(f"{self.part.count() + 1} · {part.name}", part.id)
             port = next(
                 (
                     p.id
@@ -235,17 +197,14 @@ class Resonances(QWidget):
                 ),
                 None,
             )
-            self.part.setCurrentIndex(max(0, index_of(self.part, port)))
+            chosen = index_of(self.part, previous)
+            self.part.setCurrentIndex(
+                chosen if chosen >= 0 else max(0, index_of(self.part, port))
+            )
         self.position_controls.setVisible(bool(self.part.count()))
         self.choose_part()
-        self.cabinet.setVisible(bool(c))
-
-    def capture(self) -> None:
-        b = self.browser
-        self.snapshots[b.serial + 1] = tuple(
-            p.mount for p in self.drawing.scene.parts if p.chamber == b.selected
-        )
-        b.capture()
+        self.update_graphs()
+        self.changed.emit()
 
     def link_axes(self, on: bool) -> None:
         self.plots.linked = on
@@ -254,7 +213,7 @@ class Resonances(QWidget):
         else:
             for panel in self.plots.plots.values():
                 if panel.mode_plot:
-                    panel.mode_plot.render(panel.group, self.limit.value())
+                    panel.mode_plot.render(panel.group, self.options.limit)
                 else:
                     panel.auto_span((10.0, 1000.0))
 
@@ -262,35 +221,36 @@ class Resonances(QWidget):
         b = self.browser
         if not self.valid:
             return
-        limit = self.limit.value()
+        limit = self.options.limit
         self.plots.ceiling = limit
-        self.scope.clear()
-        self.port_note.clear()
+        b.bands.clear()
+        notes: list[str] = []
+        warnings: list[str] = []
         has_port = False
-        for uid, (v, c) in b.systems.items():
-            selected = uid == b.selected
-            if not selected and uid not in b.visible:
+        cavity_available = bool(
+            self.room and (not self.room.approximate or self.ideal.isChecked())
+        )
+        for name in GROUPS[:-1]:
+            self.options.groups[name].setEnabled(cavity_available)
+        for uid, (_, c) in b.systems.items():
+            if uid != b.selected:
                 continue
             bands: list[Band] = []
-            try:
-                room = self.room if selected else cavity(self.original, v, c)
-                if room:
-                    if not room.approximate or selected and self.ideal.isChecked():
-                        bands.extend(cabinet_bands(room.lengths, limit))
-                    if selected:
-                        self.scope.setText(
-                            "Rigid cavity · openings sealed"
-                            if not room.approximate
-                            else "Envelope · obstacles ignored"
-                            if self.ideal.isChecked()
-                            else "Complex cavity · idealization required"
-                        )
-            except ValueError as exc:
-                if selected:
-                    self.scope.setText(str(exc))
+            room = self.room
+            if room:
+                if not room.approximate or self.ideal.isChecked():
+                    bands.extend(cabinet_bands(room.lengths, limit))
+                elif any(self.options.groups[k].isChecked() for k in GROUPS[:-1]):
+                    warnings.append(
+                        "Complex cavity · enable idealization for cabinet modes."
+                    )
+            for key in GROUPS[:-1]:
+                self.options.groups[key].setToolTip(
+                    "Rigid cavity · openings sealed. Idealization ignores obstacles."
+                )
             if c.principle == Principle.REFLEX:
                 has_port = True
-                result = resolve_port(c, self.original)
+                result = resolve_port(c, self.base)
                 ports = (
                     [(c.port, result.physical_m)]
                     if not c.individual
@@ -300,7 +260,6 @@ class Resonances(QWidget):
                         if p.mode == TuningMode.FIXED
                     ]
                 )
-                notes = []
                 roots: set[float] = set()
                 for port, length in ports:
                     if not length or result.impossible:
@@ -309,50 +268,37 @@ class Resonances(QWidget):
                         branch = duct_band(port, float(length), limit)
                         roots.update(branch.hz)
                         notes.append(branch.note)
+                        if (
+                            self.options.groups["Port"].isChecked()
+                            and limit >= branch.cutoff_hz
+                        ):
+                            warnings.append("Port modes stop at transverse cut-on.")
                     except ValueError as exc:
-                        notes.append(str(exc))
+                        warnings.append(str(exc))
                 if roots:
                     bands.append(Band("Port", tuple(sorted(roots))))
-                if selected:
-                    self.port_note.setText(
-                        "Port · "
-                        + (
-                            notes[0]
-                            .replace("Isolated circular ends · ", "")
-                            .replace(" · no radiation correction", "")
-                            if notes
-                            else "Check physical length"
-                        )
-                    )
-                    self.port_note.setToolTip(
-                        "\n".join(dict.fromkeys(notes))
-                        + "\nIsolated duct · no nearby walls or mutual loading."
-                    )
+                if not notes and self.options.groups["Port"].isChecked():
+                    warnings.append("Check physical port length.")
             b.bands[uid] = tuple(
-                item for item in bands if self.groups[item.group].isChecked()
+                item for item in bands if self.options.groups[item.group].isChecked()
             )
-        self.scope.setVisible(bool(self.scope.text()))
-        self.port_note.setVisible(
-            bool(self.port_note.text()) and self.groups["Port"].isChecked()
+        self.options.groups["Port"].setToolTip(
+            "\n".join(dict.fromkeys(notes))
+            + "\nIsolated duct · no nearby walls or mutual loading."
         )
-        self.groups["Port"].setVisible(has_port)
+        self.warning.setText("\n".join(dict.fromkeys(warnings)))
+        self.warning.setVisible(bool(warnings))
+        self.options.groups["Port"].setVisible(has_port)
         source = self.base.enclosures.variant
         lines = b.traces(
-            self.original,
+            self.base,
             self.live,
-            self.original.enclosures.drive
+            self.base.enclosures.drive
             if source and source.acoustic
             else source.voltage_rms_v
             if source
             else None,
         )
-        self.snapshots = {
-            i: value for i, value in self.snapshots.items() if i in b.references
-        }
-        self.drawing.references = tuple(
-            m for i, items in self.snapshots.items() if i not in b.hidden for m in items
-        )
-        self.drawing.scene.changed.emit()
         self.plots.compare(lines)
         if self.plots.linked:
             self.plots.span()
@@ -380,11 +326,6 @@ class Resonances(QWidget):
             scene.checks[p.id].text if p and p.id in scene.checks else ""
         )
         self.error.setVisible(bool(self.error.text()))
-        changed = self.draft.enclosures != self.base.enclosures
-        self.apply.setEnabled(changed)
-        self.reset.setEnabled(changed)
-        if changed:
-            self.position.setText(self.position.text() + " · Temporary")
         self.part.setToolTip(self.part.currentText())
 
     def coordinate(self) -> None:
@@ -402,29 +343,22 @@ class Resonances(QWidget):
 
     def propose(self, m: Mount, accept: bool) -> None:
         scene = self.drawing.scene
-        v, c = self.draft.enclosures.variant, self.draft.enclosures.chamber
-        if not v or not c or self.drawing.scene.uid != m.id:
+        part = scene.part(scene.uid)
+        if not part or part.id != m.id:
             return
-        box = v.shell or c.cabinet
-        error = ""
         try:
-            d = reposition(self.draft, m)
+            designs = reposition(self.base, m)
+            if accept:
+                if designs != self.base.enclosures:
+                    self.session.edit_enclosure(designs, "Move cabinet component")
+                else:
+                    self.display(part)
+            else:
+                self.display(replace(part, mount=m))
         except ValueError as exc:
-            error = str(exc)
-            d = self.draft.enclosures
-        candidate = replace(self.draft, enclosures=d)
-        new = d.variant
-        assert new
-        parts = components(candidate, new, box)
-        if accept:
-            self.draft = candidate
-            scene.bind(box, parts, m.id, v.partitions, v.internals)
-        self.display(next(p for p in parts if p.id == m.id))
-        if error:
-            self.error.setText(error)
+            self.display(part)
+            self.error.setText(str(exc))
             self.error.show()
-        if accept and not error:
-            self.changed.emit()
 
     def change_face(self, index: int) -> None:
         p = self.drawing.scene.part(self.drawing.scene.uid)
@@ -443,15 +377,3 @@ class Resonances(QWidget):
                         "bottom",
                     ].index(PANELS[index])
                 )
-
-    def commit(self) -> None:
-        if self.session.project is not self.original:
-            self.refresh(self.session.project)
-            return
-        try:
-            self.session.edit_enclosure(
-                self.draft.enclosures, "Apply resonance positions"
-            )
-        except ValueError as exc:
-            self.error.setText(str(exc))
-            self.error.show()

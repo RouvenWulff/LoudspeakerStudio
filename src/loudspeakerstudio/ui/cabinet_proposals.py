@@ -1,6 +1,5 @@
 """Native cabinet previews. Only the explicit adoption command writes geometry."""
 
-from decimal import Decimal
 from functools import partial
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
@@ -217,7 +216,7 @@ class CabinetProposals(QWidget):
             label.setFont(title_font())
             grid.addWidget(label, 0, i, Qt.AlignmentFlag.AlignCenter)
             lines = []
-            for row in range(2, 7):
+            for row in range(2, 6):
                 line = QLabel()
                 line.setFont(secondary_font() if row != 3 else title_font())
                 line.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -232,15 +231,16 @@ class CabinetProposals(QWidget):
             button.setAccessibleName("Use " + name + " design")
             button.clicked.connect(partial(self.requested.emit, i))
             self.buttons.append(button)
-            grid.addWidget(button, 7, i)
-        self.note = QLabel(
-            "Shared scale · Outside H × W × D in mm. "
-            "Illustrative only. Check cutouts and clearances."
+            grid.addWidget(button, 6, i)
+        self.art.setToolTip(
+            "Shared scale · Schematic only. Check cutouts and clearances."
         )
+        self.note = QLabel()
         self.note.setFont(secondary_font())
         self.note.setWordWrap(True)
         self.note.setObjectName("driverHint")
         layout.addWidget(self.note)
+        self.note.hide()
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
@@ -278,6 +278,7 @@ class CabinetProposals(QWidget):
         self.art.sizes = []
         self.art.update()
         if not c or not c.volume or not c.volume.manual_m3:
+            self.note.hide()
             self.target.setText("Enter net volume")
             self.target.setToolTip("")
             for button, lines in zip(self.buttons, self.labels, strict=True):
@@ -287,7 +288,7 @@ class CabinetProposals(QWidget):
                     line.setToolTip("")
             return
         target = c.volume.manual_m3
-        self.target.setText("Target " + litres(target))
+        self.target.setText("Target " + litres(target) + " · H × W × D (mm)")
         self.target.setToolTip(litres(target, full=True))
         for instance in c.drivers:
             diameter = project.get_driver(
@@ -296,16 +297,28 @@ class CabinetProposals(QWidget):
             if diameter:
                 self.art.sizes.append(diameter)
         fb = frequency(c, project)
+        general = (
+            "Check missing diameter or depth.",
+            "Unknown displacements count as zero.",
+        )
+        self.note.setText(
+            " ".join(
+                n
+                for n in general
+                if any(n in option.notes for option in self.art.options)
+            )
+        )
+        self.note.setVisible(bool(self.note.text()))
         for i, p in enumerate(self.art.options):
-            dims, net, delta, tuning, status = self.labels[i]
+            dims, net, tuning, status = self.labels[i]
             self.buttons[i].setEnabled(not p.error)
             status.setObjectName("cabinetError" if p.error else "driverHint")
             status.setStyleSheet(
                 "color:" + (self.art.theme.accent if p.error else self.art.theme.muted)
             )
-            status.setText(p.error or " ".join(p.notes) or "Basic checks passed")
+            status.setText(p.error or " ".join(n for n in p.notes if n not in general))
             status.setToolTip(status.text())
-            for line in (dims, net, delta, tuning):
+            for line in (dims, net, tuning):
                 line.clear()
                 line.setToolTip("")
             if not p.result or not p.result.geometry.outer or not p.resolved:
@@ -319,19 +332,6 @@ class CabinetProposals(QWidget):
             )
             net.setText(litres(p.result.net) + " net")
             net.setToolTip(litres(p.result.net, full=True))
-            if p.result.net is not None:
-                difference = (p.result.net - target) * 1000
-                delta.setText(
-                    "Δ "
-                    + (
-                        f"{difference:+.3f}"
-                        if abs(difference) >= Decimal(".0005")
-                        else "<0.001"
-                        if difference
-                        else "0"
-                    )
-                    + " L"
-                )
             if p.frequency is not None:
                 tuning.setText("Fb " + number(p.frequency, 2) + " Hz")
                 if fb and number(fb, 2) != number(p.frequency, 2):

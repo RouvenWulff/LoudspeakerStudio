@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QMenu,
+    QSpinBox,
     QToolButton,
     QWidget,
 )
@@ -87,6 +88,8 @@ class AxisDialog(QDialog):
         state: DiagramView,
         apply: Callable[[DiagramView], None],
         unit: str = "dB SPL",
+        *,
+        upper: int | None = None,
     ) -> None:
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -122,16 +125,29 @@ class AxisDialog(QDialog):
                 line.setAccessibleName(("Minimum " if col == 1 else "Maximum ") + label)
                 self.fields.append(line)
                 layout.addWidget(line, row, col)
+        self.upper: QSpinBox | None = None
+        if upper is not None:
+            self.upper = QSpinBox()
+            self.upper.setAccessibleName("Upper frequency")
+            self.upper.setRange(1, 20000)
+            self.upper.setValue(upper)
+            self.upper.setSuffix(" Hz")
+            self.upper.setToolTip(
+                "Calculation ceiling for resonance groups, independent of "
+                "the visible frequency range."
+            )
+            layout.addWidget(QLabel("Upper frequency (calculation)"), 4, 0)
+            layout.addWidget(self.upper, 4, 1, 1, 2)
         self.error = QLabel()
         self.error.setWordWrap(True)
         self.error.setAccessibleName("Axis validation")
-        layout.addWidget(self.error, 4, 0, 1, 3)
+        layout.addWidget(self.error, 5, 0, 1, 3)
         buttons = QDialogButtonBox(
             QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel
         )
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        layout.addWidget(buttons, 5, 0, 1, 3)
+        layout.addWidget(buttons, 6, 0, 1, 3)
 
     def accept(self) -> None:
         values = []

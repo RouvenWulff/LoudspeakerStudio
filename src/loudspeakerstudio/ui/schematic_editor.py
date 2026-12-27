@@ -808,6 +808,9 @@ class EditorView(SchematicView):
                 if len(selected) == 1:
                     self.menu.addSeparator()
                 self.menu.addAction("Delete", self._delete)
+        from .modal_views import exports
+
+        exports(self, self.menu, drawing=True)
         self.menu.popup(self.viewport().mapToGlobal(pos))
 
     def _keyboard_menu(self) -> None:

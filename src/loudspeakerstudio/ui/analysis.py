@@ -1,4 +1,4 @@
-"""Shared design and chamber selection, live comparisons and frozen references."""
+"""Shared design and chamber selection, and live simulation comparisons."""
 
 from dataclasses import replace
 from functools import partial
@@ -18,32 +18,29 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QColorDialog,
     QFrame,
-    QHBoxLayout,
-    QInputDialog,
     QLabel,
     QMenu,
     QStyleOptionViewItem,
     QToolButton,
     QTreeWidget,
     QTreeWidgetItem,
-    QWidget,
 )
 
 from loudspeakerstudio.application.enclosure_response import Response
+from loudspeakerstudio.application.studies import custom_name
 from loudspeakerstudio.application.study import Comparison
 from loudspeakerstudio.models.enclosure import Chamber, Variant
 from loudspeakerstudio.models.project import Project
 from loudspeakerstudio.models.volume import effective_volume
 from loudspeakerstudio.simulation.resonances import Band
 
-from .appearance import DARK, ICON_SIZE, Theme, secondary_font, symbol
+from .appearance import DARK, Theme, secondary_font
 from .curve_styles import driver
-from .diagram_selector import DropdownButton
 from .driver_images import picture
 from .drivers import DriverDelegate, ProjectColumn
 from .enclosure_form import litres
 from .enclosure_layout import Trace
-from .enclosure_selection import PRINCIPLES, DesignRow, custom_name
+from .enclosure_selection import PRINCIPLES, DesignRow
 
 
 def detail() -> QLabel:
@@ -52,18 +49,6 @@ def detail() -> QLabel:
     label.setWordWrap(True)
     label.setFont(secondary_font())
     return label
-
-
-def tool(title: str, dropdown: bool = False) -> QToolButton:
-    b = DropdownButton() if dropdown else QToolButton()
-    b.setText(title)
-    b.setAccessibleName(title)
-    b.setToolTip(title)
-    b.setIconSize(QSize(ICON_SIZE, ICON_SIZE))
-    b.setAutoRaise(True)
-    b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
-    b.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
-    return b
 
 
 def conditions(v: Variant, c: Chamber) -> str:
@@ -134,10 +119,9 @@ class DesignBrowser(ProjectColumn):
     color_changed = Signal(object, str)
     reorder = Signal(object, int)
     visibility = Signal()
-    requested = Signal()
 
     def __init__(self, *, physical: bool = False) -> None:
-        super().__init__(designs=True)
+        super().__init__(designs=True, physical=physical)
         self.physical = physical
         self.toolbar.setVisible(not physical)
         self.theme = DARK
@@ -148,14 +132,9 @@ class DesignBrowser(ProjectColumn):
         self.rows: dict[UUID, QTreeWidgetItem] = {}
         self.systems: dict[UUID, tuple[Variant, Chamber]] = {}
         self.labels: dict[UUID, str] = {}
-        self.references: dict[int, tuple[Trace, str]] = {}
-        self.hidden: set[int] = set()
-        self.serial = 0
         self.check_click = False
         self.cache = Comparison()
         self.bands: dict[UUID, tuple[Band, ...]] = {}
-        self.current: Trace | None = None
-        self.condition = ""
         layout = self.layout_column
         self.tree = DesignTree()
         self.delegate = DriverDelegate(self.tree)
@@ -180,26 +159,9 @@ class DesignBrowser(ProjectColumn):
         self.tree.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self.context_menu)
         layout.addWidget(self.tree, 1)
-        self.tools = QWidget()
-        tools = QHBoxLayout(self.tools)
-        tools.setContentsMargins(0, 0, 0, 0)
-        tools.setSpacing(1)
-        self.freeze = tool("Set Reference")
-        self.freeze.clicked.connect(self.requested.emit)
-        tools.addWidget(self.freeze)
-        self.compare = tool("Compare", True)
-        self.menu = QMenu(self.compare)
-        self.compare.setMenu(self.menu)
-        self.compare.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.menu.aboutToShow.connect(self.manage)
-        tools.addWidget(self.compare)
-        self.tools.setParent(self)
-        self.tools.hide()
         self.hint = detail()
         self.hint.setContentsMargins(8, 3, 8, 4)
         layout.addWidget(self.hint)
-        self.compare.setEnabled(False)
-        self.freeze.setEnabled(False)
         self.tree.setMinimumHeight(72)
 
     def clear(self) -> None:
@@ -210,22 +172,14 @@ class DesignBrowser(ProjectColumn):
         self.ranks.clear()
         self.rows.clear()
         self.systems.clear()
-        self.references.clear()
         self.labels.clear()
-        self.hidden.clear()
         self.cache = Comparison()
-        self.serial = 0
-        self.current = None
         self.tree.clear()
         self.images.clear()
-        self.freeze.setEnabled(False)
-        self.compare.setEnabled(False)
 
     def apply_theme(self, t: Theme) -> None:
         super().apply_theme(t)
         self.theme = t
-        self.freeze.setIcon(symbol("reference", t))
-        self.compare.setIcon(symbol("compare", t))
         self.delegate.theme = self.tree.theme = t
         self.tree.setStyleSheet(
             f"QTreeWidget{{background:{t.canvas};}}"
@@ -264,8 +218,11 @@ class DesignBrowser(ProjectColumn):
                 ink = self.ink(uid)
                 if uid in self.images:
                     pix = self.images[uid][1].copy()
-                    with QPainter(pix) as painter:
-                        painter.fillRect(18, 18, 8, 8, ink)
+                    if not self.physical:
+                        with QPainter(pix) as painter:
+                            painter.fillRect(18, 18, 8, 8, ink)
+                elif self.physical:
+                    continue
                 else:
                     pix = QPixmap(10, 10)
                     pix.fill(ink)
@@ -377,7 +334,8 @@ class DesignBrowser(ProjectColumn):
             (uid, parent.id if parent else None) for uid, parent, _, _ in leaves
         )
         rebuild = self.key != structure
-        previous = set(self.rows)
+        if self.physical:
+            self.visible = {selected} if selected else set()
         self.key = structure
         changed_selection = selected != self.selected
         self.selected = selected
@@ -399,23 +357,11 @@ class DesignBrowser(ProjectColumn):
                     ):
                         parent_item = QTreeWidgetItem(self.tree)
                         parent_item.setData(0, 256, parent.id)
-                        parent_item.setFlags(
-                            parent_item.flags() | Qt.ItemFlag.ItemIsAutoTristate
-                        )
                         parent_item.setExpanded(parent.id not in folded)
                     self.rows[uid] = row = QTreeWidgetItem(
                         parent_item if parent and parent_item else self.tree
                     )
                     row.setData(0, 256, uid)
-                    if self.physical and uid == selected and uid not in previous:
-                        self.visible.add(uid)
-                    if uid in self.systems:
-                        row.setCheckState(
-                            0,
-                            Qt.CheckState.Checked
-                            if uid in self.visible
-                            else Qt.CheckState.Unchecked,
-                        )
                 row = self.rows[uid]
                 if not self.physical and uid in self.systems:
                     row.setCheckState(
@@ -444,7 +390,7 @@ class DesignBrowser(ProjectColumn):
         self.hint.setText(
             ""
             if leaves
-            else "Create a design in Simulation."
+            else "Create a cabinet in Cabinet Designer."
             if self.physical
             else "Use + to add a design."
         )
@@ -463,7 +409,7 @@ class DesignBrowser(ProjectColumn):
         menu = QMenu(self.tree)
         if uid in self.rows:
             menu.addAction("Select", partial(self.activate, item))
-        if uid in self.systems:
+        if not self.physical and uid in self.systems:
             checked = item.checkState(0) == Qt.CheckState.Checked
             menu.addAction(
                 "Hide curve" if checked else "Show curve",
@@ -513,6 +459,8 @@ class DesignBrowser(ProjectColumn):
         self.check_click = False
 
     def checked(self, item: QTreeWidgetItem) -> None:
+        if self.physical:
+            return
         self.check_click = True
         self.visible = {
             uid
@@ -532,33 +480,14 @@ class DesignBrowser(ProjectColumn):
             return
         self.chosen.emit(uid)
 
-    def draw(self) -> None:
-        self.visibility.emit()
-
-    def capture(self) -> None:
-        if self.current and (self.current.result.prediction or self.current.bands):
-            self.serial += 1
-            self.references[self.serial] = (
-                replace(
-                    self.current,
-                    name=f"R{self.serial}",
-                    frozen=True,
-                ),
-                self.condition,
-            )
-            self.draw()
-
     def traces(
         self, p: Project, result: Response, voltage: float | None, common: bool = False
     ) -> tuple[Trace, ...]:
         lines = []
-        self.current = None
-        self.condition = ""
         conditions_seen = set()
         problems = []
         if self.selected and self.selected not in self.systems:
-            self.current = Trace("Preview", self.ranks.get(self.selected, 0), result)
-            lines.append(self.current)
+            lines.append(Trace("Preview", self.ranks.get(self.selected, 0), result))
         for uid, (v, c) in self.systems.items():
             selected = uid == self.selected
             if not selected and uid not in self.visible:
@@ -588,75 +517,25 @@ class DesignBrowser(ProjectColumn):
                 str(rank + 1),
                 rank,
                 live,
+                uid=str(uid),
+                label=self.labels[uid],
                 bands=self.bands.get(uid, ()),
                 ink=v.simulation.color if v.simulation and not self.physical else "",
             )
             drive = voltage if common or selected else project_drive
             condition = conditions(replace(v, voltage_rms_v=drive) if drive else v, c)
-            if selected:
-                self.current = trace
-                self.condition = condition
             if uid in self.visible:
                 lines.append(trace)
                 if live.message:
                     problems.append(trace.name + " · " + live.message)
                 conditions_seen.add(condition)
-        for i, (snapshot, condition) in self.references.items():
-            if i not in self.hidden:
-                lines.append(snapshot)
-                conditions_seen.add(condition)
-        self.freeze.setEnabled(
-            bool(
-                self.current and (self.current.result.prediction or self.current.bands)
-            )
-        )
-        self.compare.setEnabled(bool(self.references))
-        self.compare.setText(
-            f"Compare ({len(self.references)})" if self.references else "Compare"
-        )
         if self.rows:
             notes = problems if len(lines) > 1 else []
             if self.selected in self.systems and self.selected not in self.visible:
-                notes.insert(0, "Selected system hidden")
+                notes.insert(0, "Selected simulation hidden")
             if len(conditions_seen) > 1:
                 notes.append("Different electrical conditions")
             self.hint.setText("\n".join(notes))
             self.hint.setToolTip("\n".join(sorted(conditions_seen)))
             self.hint.setVisible(bool(notes))
         return tuple(lines)
-
-    def manage(self) -> None:
-        self.menu.clear()
-        for index, (line, condition) in self.references.items():
-            item = self.menu.addAction(line.name.replace("&", "&&"))
-            item.setCheckable(True)
-            item.setChecked(index not in self.hidden)
-            item.toggled.connect(partial(self.toggle, index))
-            self.menu.addSection(condition)
-            self.menu.addAction("Rename…", partial(self.rename, index))
-            self.menu.addAction("Remove", partial(self.remove, index))
-            self.menu.addSeparator()
-
-    def toggle(self, index: int, on: bool) -> None:
-        if on:
-            self.hidden.discard(index)
-        else:
-            self.hidden.add(index)
-        self.draw()
-
-    def remove(self, index: int) -> None:
-        del self.references[index]
-        self.hidden.discard(index)
-        self.draw()
-
-    def rename(self, index: int) -> None:
-        line, condition = self.references[index]
-        name, ok = QInputDialog.getText(
-            self, "Compare", "Reference name", text=line.name.split(" · ", 1)[-1]
-        )
-        if ok and name.strip() and index in self.references:
-            self.references[index] = (
-                replace(line, name=f"R{index} · {name.strip()}"),
-                condition,
-            )
-            self.draw()

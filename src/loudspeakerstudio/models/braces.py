@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 from .partitions import Bounds, Cell, Layout, Span, connected, subtract, tuple_cell
 
 PI = D("3.141592653589793238462643383279502884197")
-KINDS = ("Window", "Shelf", "Cross", "Bar")
+KINDS = ("Window", "Shelf", "Cross", "T", "Bar")
 PLANES = ((2, 1), (0, 2), (0, 1))
 
 
@@ -54,12 +54,27 @@ class Brace:
     holes: tuple[Cutout, ...] = ()
     name: str = ""
     id: UUID = field(default_factory=uuid4)
+    turn: int = 0
+    pattern: str = "1"
+    web: int | None = None
+
+    @property
+    def extended(self) -> bool:
+        return (
+            self.kind == "T"
+            or bool(self.turn)
+            or self.pattern != "1"
+            or self.web is not None
+        )
 
     def __post_init__(self) -> None:
         if (
             not isinstance(self.room, UUID)
             or not isinstance(self.id, UUID)
             or self.kind not in KINDS
+            or type(self.turn) is not int
+            or self.turn not in range(4)
+            or self.pattern not in ("1", "2H", "2V", "4")
             or type(self.axis) is not int
             or self.axis not in range(3)
             or not isinstance(self.name, str)
@@ -79,10 +94,12 @@ class Brace:
         for n in (*self.point, self.dx, self.dy):
             integer(n, -(10**9))
         integer(self.radius, 0)
+        if self.web is not None:
+            integer(self.web)
 
     @property
     def title(self) -> str:
-        return self.name or self.kind + " brace"
+        return self.name or ("T-Brace" if self.kind == "T" else self.kind + " brace")
 
     @property
     def plane(self) -> tuple[int, int]:
@@ -160,9 +177,16 @@ class Stock:
     blocks: tuple[Bounds, ...]
     openings: tuple[Opening, ...]
 
+    def span(self, axis: int) -> Span:
+        """Actual stock extents after clipping, independent of the cell outline."""
+        return (
+            min(block[axis][0] for block in self.blocks),
+            max(block[axis][1] for block in self.blocks),
+        )
+
     @property
     def volume(self) -> D:
-        if self.brace.kind == "Cross":
+        if self.brace.kind in ("Cross", "T"):
             return (
                 sum((tuple_cell(b).gross for b in self.blocks), D())
                 - D(self.brace.width) ** 2 * self.brace.thickness / 10**9
@@ -183,6 +207,11 @@ class Stock:
         if b.kind == "Window":
             left, right, top, bottom = b.edges or (b.width,) * 4
             strip = D(top + bottom if axis == u else left + right)
+            if b.pattern in ("4", "2H" if axis == u else "2V"):
+                strip += b.web or b.width
+        elif b.kind == "T":
+            half_axis = u if b.turn % 2 else v
+            strip = D(b.width) / (2 if axis == half_axis else 1)
         elif b.kind == "Shelf":
             strip = extent(self.bounds[v if axis == u else u])
         else:
@@ -191,7 +220,20 @@ class Stock:
 
     def clears(self, block: Bounds, round_axis: int | None = None) -> bool:
         u, v = self.brace.plane
-        radius = extent(block[u]) / 2 if self.brace.axis == round_axis else D()
+        n = self.brace.axis
+        radius = extent(block[u]) / 2 if n == round_axis else D()
+        if round_axis is not None and n != round_axis:
+            # Cylinder across a plate. Its widest chord inside the material,
+            # projected along the normal, bounds the actual overlap exactly.
+            r = extent(block[n]) / 2
+            mid = block[n][0] + r
+            a, z = self.bounds[n]
+            gap = max(D(), a - mid, mid - z)
+            if gap >= r:
+                return True
+            along = v if u == round_axis else u
+            centre = sum(block[along], D()) / 2
+            block = patch(block, along, centred(centre, 2 * (r * r - gap * gap).sqrt()))
         return any(
             h.contains(Opening(block[u], block[v], radius)) for h in self.openings
         )
@@ -252,7 +294,16 @@ def apertures(b: Brace, bounds: Bounds) -> tuple[Opening, ...]:
     x, y = bounds[u], bounds[v]
     if b.kind == "Window":
         left, r, t, d = b.edges or (b.width,) * 4
-        holes = [Opening((x[0] + left, x[1] - r), (y[0] + t, y[1] - d), D(b.radius))]
+
+        def divide(low: D, high: D, split: bool) -> tuple[Span, ...]:
+            if not split:
+                return ((low, high),)
+            a, z = centred((low + high) / 2, D(b.web or b.width))
+            return ((low, a), (z, high))
+
+        xs = divide(x[0] + left, x[1] - r, b.pattern in ("2V", "4"))
+        ys = divide(y[0] + t, y[1] - d, b.pattern in ("2H", "4"))
+        holes = [Opening(a, z, D(b.radius)) for z in ys for a in xs]
     else:
         holes = [
             Opening(
@@ -329,7 +380,7 @@ def resolve(b: Brace, layout: Layout) -> Stock:
         ):
             raise ValueError("Brace crosses a panel or partition.")
         bounds = patch(space, n, (pos, pos + b.thickness))
-        if b.kind == "Cross":
+        if b.kind in ("Cross", "T"):
             strips = []
             for i, offset in ((u, b.dx), (v, b.dy)):
                 a, d = space[i]
@@ -337,6 +388,15 @@ def resolve(b: Brace, layout: Layout) -> Stock:
                 if band[0] <= a or band[1] >= d:
                     raise ValueError("Leave clear space around the cross.")
                 strips.append(patch(bounds, i, band))
+            if b.kind == "T":
+                # Keep the full lap. Clip the arm on the unused side before
+                # resolving its support so obstacles there have no effect.
+                arm = b.turn % 2
+                along = u if arm else v
+                joint = strips[1 - arm][along]
+                lo, hi = space[along]
+                span = (lo, joint[1]) if b.turn in (0, 3) else (joint[0], hi)
+                strips[arm] = patch(strips[arm], along, span)
             blocks = (
                 supported(layout, b.room, strips[0], v, strips[1][v]),
                 supported(layout, b.room, strips[1], u, strips[0][u]),

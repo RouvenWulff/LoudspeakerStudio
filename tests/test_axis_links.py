@@ -376,6 +376,31 @@ def test_partial_band_and_narrow_views_keep_only_available_samples(
     assert not d.phase.traces[0].isVisible()
 
 
+def test_absolute_levels_outside_view(qtbot: QtBot) -> None:
+    record = sample(AX, 8, distance=1)
+    w = show(qtbot, ProjectSession(system([record])))
+    ready(qtbot, w)
+    w.results.model.declare(
+        [record], AcousticReference(calibration="absolute", voltage_rms_v=2.83)
+    )
+    ready(qtbot, w)
+    d = w.diagrams
+    assert d.response.unit.text() == "dB SPL"
+    assert d.response.curves and max(d.response.curves[0].magnitude) < 60
+    assert d.response.state.magnitude == (60, 110)
+    assert d.horizontal.state.magnitude == (60, 110)
+    assert d.horizontal.link_level
+    d.horizontal.link_level.trigger()
+    d.horizontal.reset()
+    assert d.horizontal.state.magnitude == (60, 110)
+    d.response.adjust(-1, False)
+    for t in (DARK, LIGHT):
+        w.apply_theme(t)
+        assert d.response.state.magnitude == (55, 105)
+    d.response.reset()
+    assert d.response.state.magnitude == (60, 110)
+
+
 def test_reference_and_calibration_boundaries(qtbot: QtBot) -> None:
     first = sample(AX, 80, distance=1)
     other = sample(AX, 81, distance=2)

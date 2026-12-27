@@ -3,17 +3,15 @@
 from uuid import UUID
 
 from PySide6.QtCore import QPointF, Qt
-from PySide6.QtGui import QMouseEvent, QPainter, QPen
+from PySide6.QtGui import QMouseEvent
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 from loudspeakerstudio.application.construction import components
-from loudspeakerstudio.models.enclosure import Mount
 from loudspeakerstudio.models.project import Project
 from loudspeakerstudio.models.volume import bracing
 
 from .appearance import Theme, symbol, title_font
 from .cabinet_drawing import CabinetDrawings, Drawing
-from .curve_styles import driver
 from .driver_assignment import Choice
 
 
@@ -55,28 +53,10 @@ class SectionDrawing(Drawing):
                 tip += "\nDrag on the mounting face · Alt disables snapping"
         self.setToolTip(tip + "\nDashed construction envelopes are schematic.")
 
-    def paint_rooms(self, p: QPainter) -> None:
-        super().paint_rooms(p)
-        if not self.view:
-            return
-        p.save()
-        for mount in self.owner.references:
-            part = self.scene.part(mount.id)
-            if not part or part.mount == mount or mount.face != self.face:
-                continue
-            center = self.centre(mount)
-            p.setPen(QPen(driver(1, self.theme), 1.5, Qt.PenStyle.DashLine))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(center, 7, 7)
-            p.drawLine(center - QPointF(10, 0), center + QPointF(10, 0))
-            p.drawLine(center - QPointF(0, 10), center + QPointF(0, 10))
-        p.restore()
-
 
 class Shape(QWidget):
     def __init__(self) -> None:
         super().__init__()
-        self.references: tuple[Mount, ...] = ()
         self.chamber: UUID | None = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)

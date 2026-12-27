@@ -1,6 +1,18 @@
 # Start a development session
 
-## Phase 8.6-A · manual product review next
+## Phase 8.6-A1 · manual review
+
+Preserve local corrections on `feature/86a-driver-based-simulation` over
+`e7b242871f512158d49436390f4912911a4288f6`. A fresh clone of the previous
+checkpoint lacks the corrections. No commit, release or version change.
+Start with [the A1 checklist](acceptance-86a.md#a1-acceptance-checklist).
+Open example 27 under Simulation. Examples 30–33 add bracing, interference
+and a dimensional resonance reference. Keep original projects untouched.
+Use the current worktree and its isolated environment. The clone instructions
+below describe the previous checkpoint. Wait for a separate instruction
+before [8.6-B](roadmap.md#phase-86-b).
+
+## Phase 8.6-A · previous checkpoint
 
 Use `feature/86a-driver-based-simulation`. Verify HEAD against GitHub
 and the handoff receipt. The previous checkpoint is `8ca36d0` (8.4.6

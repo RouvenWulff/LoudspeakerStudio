@@ -272,7 +272,10 @@ def test_native_net_edits(qtbot: QtBot, tmp_path: Path) -> None:
     controls = e.inputs
     controls.volume_mode.setCurrentIndex(1)
     f = controls.inputs["net_volume"]
-    assert f.text() == "43.5" and e.manual_view.target.text() == "Target 43.5 L"
+    assert (
+        f.text() == "43.5"
+        and e.manual_view.target.text() == "Target 43.5 L · H × W × D (mm)"
+    )
     assert e.manual_view.target.toolTip() == "43.549608 L"
     assert not hasattr(controls, "adopt")
     f.setFocus()
@@ -291,7 +294,7 @@ def test_native_net_edits(qtbot: QtBot, tmp_path: Path) -> None:
         assert f.text() == "12.3" and controls.error.isVisible()
     f.selectAll()
     QTest.keyClicks(f, "7.25")
-    assert e.manual_view.target.text() == "Target 7.2 L"
+    assert e.manual_view.target.text() == "Target 7.2 L · H × W × D (mm)"
     QTest.keyClick(f, Qt.Key.Key_Return)
     QTest.keyClick(f, Qt.Key.Key_Up)
     assert f.text() == "7.4"
@@ -372,5 +375,25 @@ def test_mixed_volume_layout(qtbot: QtBot, tmp_path: Path) -> None:
                     )
                 )
             e.tabs.setCurrentIndex(2)
-            assert all(not tuple(p.samples()) for p in e.graphs.plots.values())
+            assert e.resonances.browser.selected == original.id
+            assert e.designs.chamber and e.designs.chamber.id == original.id
+            for plot in e.graphs.plots.values():
+                if manual or not plot.mode_plot:
+                    assert not tuple(plot.samples())
+                else:
+                    # Clear height, width and depth of the dimensional reference.
+                    roots = plot.mode_plot.roots
+                    assert len(roots) == 9
+                    assert len(tuple(plot.samples())) == 3
+                    for group, length, count in (
+                        ("Height", 0.732, 6),
+                        ("Width", 0.197, 1),
+                        ("Depth", 0.302, 2),
+                    ):
+                        assert [f for f, k in roots if k == group] == pytest.approx(
+                            [n * 343.2 / (2 * length) for n in range(1, count + 1)],
+                            abs=1e-8,
+                            rel=0,
+                        )
+            assert bool(e.resonances.room) == (not manual)
             e.tabs.setCurrentIndex(1)

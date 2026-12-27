@@ -7,7 +7,7 @@ from uuid import UUID
 
 from PySide6.QtCore import QSettings
 
-from .diagram_view import DiagramView, Limits
+from .diagram_view import SPL_BOUNDS, DiagramView, Limits
 from .preferences import Side
 
 
@@ -163,7 +163,7 @@ def read_range(store: QSettings, key: str, *, frequency: bool = False) -> Limits
     try:
         pair = _pair(json.loads(raw))
         if frequency:
-            return DiagramView((60, 110), frequency=pair).frequency
+            return DiagramView(SPL_BOUNDS, frequency=pair).frequency
         return DiagramView(pair).magnitude
     except (ValueError, OverflowError, RecursionError):
         return None

@@ -319,6 +319,9 @@ def test_direct_state_group(qtbot: QtBot) -> None:
             "Open Circuit",
             "",
             "Delete",
+            "",
+            "Export Graphics…",
+            "Export Bill of Materials…",
         ]
         group = actions[4:7]
         assert group == v.state_group.actions() and v.state_group.isExclusive()
@@ -344,7 +347,14 @@ def test_direct_state_group(qtbot: QtBot) -> None:
     assert w.crossover.properties.state.currentText() == "Bypassed"
     canvas.symbols[r].setSelected(True)
     v._menu(c, QPoint())
-    assert [a.text() for a in v.menu.actions()] == ["Zoom to Fit", "", "Delete"]
+    assert [a.text() for a in v.menu.actions()] == [
+        "Zoom to Fit",
+        "",
+        "Delete",
+        "",
+        "Export Graphics…",
+        "Export Bill of Materials…",
+    ]
     v.menu.close()
     v.clear_selection()
     layout = s.project.active_version.layout

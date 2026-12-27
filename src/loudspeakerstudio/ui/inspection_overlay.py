@@ -288,6 +288,58 @@ class Overlay(QWidget):
         mask = np.frombuffer(image.bits(), dtype=np.uint8).reshape(
             image.height(), image.bytesPerLine()
         )
+        grouped: dict[int, QRectF] = {}
+        if (
+            self.annotations
+            and all(m.hz is not None for m in marks)
+            and any(p is not None for p in positions)
+        ):
+            from .marker_rows import rows
+
+            def blocked_area(r: QRectF) -> bool:
+                q = r.toAlignedRect().intersected(image.rect())
+                return bool(
+                    mask[q.top() : q.bottom() + 1, q.left() : q.right() + 1].any()
+                )
+
+            width = (
+                max(
+                    metrics.horizontalAdvance(line)
+                    for m in marks
+                    for line in m.text.splitlines()
+                )
+                + 16
+            )
+            height = max(len(m.text.splitlines()) for m in marks) * metrics.height() + 6
+            boxes = rows(
+                bounds.adjusted(3, 3, -3, -3),
+                [p for p in positions if p is not None],
+                width,
+                height,
+                blocked_area,
+            )
+            # Reserve the visible group first. On a partial zoom the
+            # out-of-view notices may only use the remaining clear space.
+            grouped = dict(
+                zip(
+                    (i for i, p in enumerate(positions) if p is not None),
+                    boxes,
+                    strict=True,
+                )
+            )
+            if len(grouped) == len(marks):
+                self.labels = [
+                    (m.text, grouped[i], positions[i]) for i, m in enumerate(marks)
+                ]
+                return
+            for r in boxes:
+                if not r.isEmpty():
+                    q = (
+                        r.adjusted(-3, -3, 3, 3)
+                        .toAlignedRect()
+                        .intersected(image.rect())
+                    )
+                    mask[q.top() : q.bottom() + 1, q.left() : q.right() + 1] = 255
         # If one label consumes the only space for its neighbor, retry
         # with the other one first, then try opposite corners on narrow plots.
         orderings = [(tuple(range(len(marks))), False)]
@@ -300,12 +352,13 @@ class Overlay(QWidget):
                 mark = marks[index]
                 pos = positions[index]
                 text = mark.text
+                if index in grouped:
+                    placed.append((text, grouped[index], pos))
+                    continue
                 if pos is None:
                     text += "\nOutside view"
                 lines = text.splitlines()
-                width = max(map(metrics.horizontalAdvance, lines)) + (
-                    16 if mark.hz is None else 10
-                )
+                width = max(map(metrics.horizontalAdvance, lines)) + (16)
                 height = metrics.height() * len(lines) + 6
                 right = index == 1
                 if corners and pos is not None:
@@ -439,7 +492,7 @@ class Overlay(QWidget):
             ]
             legend = QRectF()
             key = getattr(self.diagram, "plot_legend", None)
-            if self.annotations and key is not None and key.isVisible():
+            if marks and key is not None and key.isVisible():
                 legend = QRectF(key.geometry().translated(-self.pos()))
                 occupied.append(legend)
             if self.annotations and self.highlight.layers:
@@ -491,9 +544,7 @@ class Overlay(QWidget):
                 occupied.append(rect.adjusted(-3, -3, 3, 3))
             for (text, rect, _), mark in zip(self.labels, marks, strict=True):
                 if not rect.isEmpty():
-                    self._draw(
-                        painter, text, rect, mark.color if mark.hz is None else None
-                    )
+                    self._draw(painter, text, rect, mark.color)
             if cursor_dot is not None and self.dot:
                 dot(cursor_dot, self.dot[1])
             if self.text:
@@ -536,7 +587,7 @@ class Overlay(QWidget):
         step = (rect.height() - 4) / len(lines)
         if color is not None:
             # Keep text contrast independent of the selected curve hue.
-            skip = step if len(lines) > 1 else 0.0
+            skip = step if len(lines) > 1 and text == self.text else 0.0
             painter.fillRect(
                 QRectF(
                     rect.left() + 4, rect.top() + 3 + skip, 3, rect.height() - 6 - skip
@@ -545,7 +596,11 @@ class Overlay(QWidget):
             )
         metrics = painter.fontMetrics()
         for i, line in enumerate(lines):
-            inset = 5 if color is not None and (i or len(lines) == 1) else 0
+            inset = (
+                5
+                if color is not None and (i or len(lines) == 1 or text != self.text)
+                else 0
+            )
             row = QRectF(
                 rect.left() + 4 + inset,
                 rect.top() + 2 + step * i,

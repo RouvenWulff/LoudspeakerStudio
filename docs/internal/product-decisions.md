@@ -1,15 +1,28 @@
 # Product decisions
 
+- **8.6-A1 diagram controls.** Move the resonance groups, calculation limit
+  and axis link into the diagram. Sort cutoff labels by measured screen
+  position on the increasing frequency axis, including export. Use 60–110
+  dB SPL with a 5 dB major interval for every absolute level view. Preserve
+  manual navigation. Never derive calibrated level limits from curve data.
+
+- **8.6-A1.** Compare live Simulation variants only. Cabinet Designer and
+  Resonances share the active cabinet and chamber, with immediate validated
+  moves and one history step per drag. Keep Resonances single-system.
+  Retain Crossover Set Reference and Compare. The planned cabinet target
+  comparison is separate. Start new volume fits on Depth. Add T stock and
+  divided Window stock with [conditional storage](../development/project-format.md#schema-17).
+  See the [acceptance checklist](acceptance-86a.md#a1-acceptance-checklist).
+  These choices supersede previous enclosure comparison and placement rules.
 - **8.6-A.** Driver selection starts a saved acoustic study. Keep geometry
   in Cabinet Designer. Share project voltage and driver data. Duplicate
   an alignment without linking variant parameters. The T/S pencil writes
-  to a verified library record with explicit scope. References are frozen.
+  to a verified library record with explicit scope.
   Keep Resonances separate until [8.6-B](roadmap.md#phase-86-b).
   Await [owner acceptance](acceptance-86a.md) before further work.
 - **8.5-R2.** Merge comparison and live enclosure editing in Simulation.
-  Retire detached acoustic parameter studies. Use Undo, Duplicate and
-  Set Reference. Preserve direct net volume and physical constraints.
-  Keep Resonances for frequency locations and temporary mounting trials.
+  Retire detached acoustic parameter studies. Use Undo and Duplicate. Preserve direct net volume and physical constraints.
+  Keep Resonances for frequency locations.
   Replace single-order controls with a normalized family overview and
   show the full existing response below it. Gate position-dependent
   radiation, internal absorbers and distributed damping on independent

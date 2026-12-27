@@ -85,7 +85,11 @@ def encode_enclosures(designs: Enclosures) -> Object:
                     {
                         "braces": [
                             {
-                                **asdict(b),
+                                **{
+                                    k: value
+                                    for k, value in asdict(b).items()
+                                    if b.extended or k not in ("pattern", "turn", "web")
+                                },
                                 "id": str(b.id),
                                 "room": str(b.room),
                                 "point": list(b.point),
@@ -431,8 +435,18 @@ def _physical(
     )
 
 
-def _brace(raw: object) -> Brace:
-    data = fields(raw, " ".join(f.name for f in attributes(Brace)))
+def _brace(raw: object, schema: int) -> Brace:
+    extended = schema >= 17 and isinstance(raw, dict) and "pattern" in raw
+    data = fields(
+        raw,
+        " ".join(
+            f.name
+            for f in attributes(Brace)
+            if extended or f.name not in ("pattern", "turn", "web")
+        ),
+    )
+    if not extended and data["kind"] == "T":
+        raise ValueError("T-Brace needs schema 17.")
     holes = []
     for item in sequence(data["holes"], 64):
         h = fields(item, "x y width height radius circular")
@@ -453,6 +467,9 @@ def _brace(raw: object) -> Brace:
         tuple(holes),
         data["name"],
         _id(data["id"]),
+        data.get("turn", 0),
+        data.get("pattern", "1"),
+        data.get("web"),
     )
 
 
@@ -465,7 +482,7 @@ def _simulation(raw: object) -> SimulationState:
     return SimulationState(row["rank"], row["visible"], row["color"], tuple(volumes))
 
 
-def decode_enclosures(value: object, schema: int = 16) -> Enclosures:
+def decode_enclosures(value: object, schema: int = 17) -> Enclosures:
     shared = schema >= 16 and isinstance(value, dict) and "simulation_voltage" in value
     data = fields(
         value, "selected variants" + (" simulation_voltage" if shared else "")
@@ -605,7 +622,9 @@ def decode_enclosures(value: object, schema: int = 16) -> Enclosures:
                     if "physical" in v
                     else (None, (), (), (), (), ())
                 ),
-                tuple(_brace(item) for item in sequence(v.get("braces", []), 128)),
+                tuple(
+                    _brace(item, schema) for item in sequence(v.get("braces", []), 128)
+                ),
                 v.get("include_manual", False),
                 _simulation(v["simulation"]) if "simulation" in v else None,
                 v.get("cabinet_copy", False),

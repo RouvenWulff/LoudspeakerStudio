@@ -148,12 +148,14 @@ def _describe(item: QListWidgetItem, driver: ProjectDriver) -> None:
 class ProjectColumn(QWidget):
     """Native list, with context-specific commands in Enclosure."""
 
-    def __init__(self, *, designs: bool = False) -> None:
+    def __init__(self, *, designs: bool = False, physical: bool = False) -> None:
         super().__init__()
         self.layout_column = layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
-        title = "Simulations" if designs else "Project Drivers"
+        title = (
+            "Cabinets" if physical else "Simulations" if designs else "Project Drivers"
+        )
         if designs:
             layout.addWidget(column_heading(title))
         bar = DriverToolbar(title + " toolbar")

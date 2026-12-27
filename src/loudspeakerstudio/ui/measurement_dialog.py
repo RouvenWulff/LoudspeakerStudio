@@ -279,8 +279,6 @@ class MeasurementDialog(QDialog):
             f"border: 1px solid {theme.border}; color:{theme.text};}}"
             f"QTableWidget {{alternate-background-color:{theme.background};"
             f"gridline-color:{theme.border};}}"
-            f"QTableWidget::indicator:unchecked {{border:1px solid {theme.muted};"
-            f"background:{theme.canvas};}}"
             f"QHeaderView::section {{background:{theme.header};"
             "border:none;padding:6px;}"
             f"QPushButton {{padding:3px 10px; background:{theme.header};"

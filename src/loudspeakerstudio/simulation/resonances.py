@@ -22,6 +22,7 @@ class Band:
     group: str
     hz: tuple[float, ...]
     note: str = ""
+    cutoff_hz: float = float("inf")
 
 
 @lru_cache(maxsize=32)
@@ -104,6 +105,7 @@ def duct_band(port: Port, length: float, limit: int) -> Band:
         "Port",
         tuple(map(float, frequencies[valid])),
         f"{label} · cut-on {cutoff:.0f} Hz",
+        cutoff,
     )
 
 

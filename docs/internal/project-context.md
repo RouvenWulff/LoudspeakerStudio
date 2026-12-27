@@ -5,9 +5,10 @@
 [Simulation and Resonances](../development/architecture.md#enclosure-studies-and-cavity-analysis)
 share design selection controls and the existing response calculation.
 The project owns the common RMS input, variant visibility and colour.
-Frozen comparisons stay local. Keep driver links when duplicating, with fresh
-placement IDs and unchanged crossover targets. Only explicit adoption
-writes a temporary mount trial. A geometric volume retains its constraints.
+Simulation compares live variants. Keep driver links when duplicating,
+with fresh placement IDs and unchanged crossover targets. Resonances
+follows one Cabinet Designer chamber and edits mounts directly. Preserve
+Crossover references and the separate planned cabinet target. A geometric volume retains its constraints.
 Require real dimensions for cavity frequencies and explicit consent to
 ignore braces or irregular space. Display Q has no physical effect.
 Follow the [workspace rules](ui-design-guidelines.md#native-workspace-review).

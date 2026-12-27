@@ -27,10 +27,10 @@ from .curve_styles import IMPEDANCE_RANK, driver
 from .diagram_area import DiagramArea
 from .diagram_layout import Kind, Position, Presentation, read_range, save_range
 from .diagram_legend import PlotLegend
-from .diagram_view import DiagramView
+from .diagram_view import SPL_SCALE, DiagramView
 from .inspection_overlay import Annotation, number
-from .modal_views import export_panel
-from .mode_plot import ModeCurve, ModePlot
+from .modal_views import exports
+from .mode_plot import ModeCurve, ModePlot, ModeSettings
 from .result_plots import Curve, ResultDiagram
 from .results import TraceMenu
 from .workspace_sizes import SplitPreference
@@ -51,7 +51,7 @@ class DiagramType(StrEnum):
 
 
 AXES = {
-    DiagramType.RESPONSE: ("dB SPL", (60, 110, 5)),
+    DiagramType.RESPONSE: ("dB SPL", SPL_SCALE),
     DiagramType.IMPEDANCE: ("Ω", (0, 40, 5)),
     DiagramType.CONE: ("mm", (0, 10, 1)),
     DiagramType.DELAY: ("ms", (-2, 8, 1)),
@@ -95,8 +95,64 @@ class ResponseMenu(TraceMenu[str, ResultDiagram]):
         super().__init__(panel)
         self.cutoffs = cutoffs
 
+        self.groups: dict[str, tuple[str, str, str]] = {}
+        self.settings: QSettings | None = None
+        self.prefix = ""
+        self.single_hidden: set[str] = set()
+
+    def prepare(self, group: tuple["Trace", ...], curves: list[Curve]) -> None:
+        if self.settings is None:
+            return
+        if not self.groups:
+            self.single_hidden = self.hidden.copy()
+        self.groups.clear()
+        self._menu_key = None
+        self.hidden = self.single_hidden
+        if len(group) < 2:
+            return
+        self.hidden = set()
+        for c in curves:
+            rank, _, role = c.name.partition(" · ")
+            trace = next(t for t in group if t.name == rank)
+            role = {"PR": "Passive Radiator"}.get(role, role)
+            key = f"{self.prefix}{trace.uid}/{role}"
+            self.groups[c.name] = (trace.title(group), role, key)
+            if not self.settings.value(key, c.total, type=bool):
+                self.hidden.add(c.name)
+
+    def _selection_changed(self) -> None:
+        if self.groups and self.settings is not None:
+            for name, (_, _, key) in self.groups.items():
+                self.settings.setValue(key, name not in self.hidden)
+            self.flush()
+            self._menu_key = None
+            self._display()
+        else:
+            super()._selection_changed()
+
     def _entries(self, menu: QMenu) -> None:
-        if len(self.available) > 1:
+        if self.groups:
+            for rank in dict.fromkeys(name.partition(" · ")[0] for name in self.groups):
+                title = next(
+                    t
+                    for name, (t, _, _) in self.groups.items()
+                    if name.partition(" · ")[0] == rank
+                )
+                caption = (
+                    title if len(title) <= 44 else title[:39].rstrip() + f"… · {rank}"
+                )
+                sub = menu.addMenu(caption.replace("&", "&&"))
+                sub.menuAction().setToolTip(title)
+                for name, (_, role, _) in sorted(
+                    self.groups.items(), key=lambda item: self.available[item[0]].slot
+                ):
+                    if name.partition(" · ")[0] == rank:
+                        action = sub.addAction(role)
+                        action.setCheckable(True)
+                        action.setChecked(name not in self.hidden)
+                        action.toggled.connect(partial(self._toggle, name))
+            menu.addSeparator()
+        elif len(self.available) > 1:
             super()._entries(menu)
             menu.addSeparator()
         menu.addSection("Lower cutoffs")
@@ -151,9 +207,16 @@ class Trace:
     name: str
     rank: int
     result: Response
-    frozen: bool = False
+    uid: str = ""
+    label: str = ""
     bands: tuple[Band, ...] = ()
     ink: str = ""
+
+    def title(self, group: tuple["Trace", ...]) -> str:
+        title = self.label or self.name
+        if sum(t.label == self.label for t in group) > 1 and self.label:
+            title += f" · {self.name}"
+        return title
 
 
 class StudyLegend(PlotLegend):
@@ -181,8 +244,6 @@ class StudyCurve(Curve):
 
     @property
     def pen_style(self) -> Qt.PenStyle:
-        if self.dashed:
-            return Qt.PenStyle.DashDotLine
         return Qt.PenStyle.DashLine if self.slot else Qt.PenStyle.SolidLine
 
     @property
@@ -201,14 +262,34 @@ class EnclosureDiagram(ResultDiagram):
     ceiling: int = 1500
     frequency_manual = False
 
+    def settings(self) -> None:
+        if self.mode_plot:
+            self.mode_plot.settings()
+        else:
+            super().settings()
+
     def auto_span(self, span: tuple[float, float]) -> None:
         if not self.frequency_manual and self.state.frequency != span:
             ResultDiagram.apply_view(self, replace(self.state, frequency=span))
 
     group: tuple[Trace, ...] = ()
     roots: dict[str, Response]
-    show_sources: bool = False
-    seen: set[str]
+
+    def legend_name(self, index: int) -> str:
+        curve = self.curves[index]
+        if len(self.group) < 2 or isinstance(curve, Limit):
+            return super().legend_name(index)
+        rank, _, role = curve.name.partition(" · ")
+        trace = next((t for t in self.group if t.name == rank), None)
+        if trace is None:
+            return super().legend_name(index)
+        title = trace.title(self.group)
+        if len(title) > 24:
+            title = title[:19].rstrip() + f"… · {rank}"
+        if role == "Total" and not any(c.slot for c in self.curves):
+            role = ""
+        return title + (" · " + role if role else "")
+
     available: tuple[DiagramType, ...]
     max_action: QAction
 
@@ -290,7 +371,7 @@ class EnclosureDiagram(ResultDiagram):
                 message = reason or "No matching system"
             for c in lines:
                 name = c.name
-                if multiple or trace.frozen:
+                if multiple:
                     if kind == DiagramType.RESPONSE:
                         role = (
                             "Total"
@@ -309,7 +390,7 @@ class EnclosureDiagram(ResultDiagram):
                         replace(c, name=name)
                     )
                 else:
-                    if not multiple and not trace.frozen:
+                    if not multiple:
                         curves.append(c)
                         if c.total:
                             self.roots[name] = trace.result
@@ -323,21 +404,11 @@ class EnclosureDiagram(ResultDiagram):
                             rank=trace.rank,
                             owner=trace.ink,
                             total=c.total,
-                            dashed=trace.frozen,
                             slot=c.slot,
                         )
                     )
                     if c.total:
                         self.roots[name] = trace.result
-                    if (
-                        multiple
-                        and c.slot
-                        and self.picker
-                        and name not in self.seen
-                        and not self.show_sources
-                    ):
-                        self.picker.hidden.add(name)
-                        self.seen.add(name)
         for (label, _), lines_at_limit in thresholds.items():
             first = next(
                 (line for line in lines_at_limit if line.exceeded), lines_at_limit[0]
@@ -351,6 +422,10 @@ class EnclosureDiagram(ResultDiagram):
                     else f"{label} ({owners})",
                 )
             curves.append(first)
+        if self.picker:
+            self.picker.prepare(traces, curves)
+        if hasattr(self, "plot_legend"):
+            self.plot_legend.setToolTip("\n".join(t.title(traces) for t in traces))
         self.draw_series(curves, "" if curves else message)
 
     @staticmethod
@@ -509,7 +584,7 @@ class EnclosureDiagram(ResultDiagram):
         return curves, message
 
     def draw_series(self, curves: list[Curve], message: str) -> None:
-        if self.automatic and curves:
+        if self.automatic and curves and self.unit.text() != "dB SPL":
             lo, hi = self.defaults.magnitude
             step = self.defaults.step
             low, high = self.state.vertical_limits
@@ -617,7 +692,10 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
         self.comparison = page != "cabinet"
         self.ceiling = 1500
         self.syncing = False
-        self.linked = False
+        self.mode_settings = ModeSettings(settings, self) if self.resonances else None
+        self.linked = bool(self.mode_settings and self.mode_settings.link.isChecked())
+        if self.mode_settings:
+            self.ceiling = self.mode_settings.limit
         if page == "simulation" and not settings.contains(self.prefix + "unified"):
             legacy = [
                 k for k in settings.allKeys() if k.startswith("enclosure/analysis/")
@@ -770,7 +848,7 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
         if discrete:
             unit, scale = "Normalized", (0, 1, 1)
         elif kind in (DiagramType.OUTPUT, DiagramType.DRIVER):
-            unit, scale = "dB SPL", (40, 110, 10)
+            unit, scale = "dB SPL", SPL_SCALE
         elif kind in (DiagramType.ACOUSTIC, DiagramType.ELECTRICAL):
             unit, scale = "°", (-180, 180, 45)
         else:
@@ -778,9 +856,7 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
         panel = EnclosureDiagram(kind.value, unit, scale)
         panel.available = tuple(self.options)
         panel.restore_ranges(self.store, self.prefix + f"axes/{pos}/{kind.name}")
-        panel.seen = set()
         panel.ceiling = self.ceiling
-        panel.show_sources = self.resonances
         if self.comparison:
             prefs = Presentation(self.store, pos, Kind.SPL)
             prefs.prefix = self.prefix + f"comparison/{pos}/{kind.name}/"
@@ -797,6 +873,9 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
                 )
             if kind == DiagramType.RESPONSE:
                 panel.picker = ResponseMenu(panel, self.cutoffs)
+                if not self.resonances:
+                    panel.picker.settings = self.store
+                    panel.picker.prefix = self.prefix + f"sources/{pos}/"
                 if not self.resonances and self.principle in (
                     Principle.REFLEX,
                     Principle.PASSIVE,
@@ -835,26 +914,16 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
         if self.resonances:
             panel.view_changed.connect(self.sync_axes)
             if discrete:
-                panel.mode_plot = ModePlot(panel)
+                assert self.mode_settings
+                panel.mode_plot = ModePlot(panel, self.mode_settings)
+                self.mode_settings.apply_theme(self.theme)
                 panel.header.setToolTip(
                     "Unit peaks · display Q = 20 only. No loss or level prediction."
                 )
-            if discrete or kind in (
-                DiagramType.RESPONSE,
-                DiagramType.OUTPUT,
-                DiagramType.DRIVER,
-            ):
-                from .enclosure_form import hint_label
-
-                foot = hint_label(
-                    "Frequency overview · display Q = 20 · no level prediction"
-                    if discrete
-                    else "Lumped response · 1 m · 2π · position independent"
+            elif kind in (DiagramType.RESPONSE, DiagramType.OUTPUT, DiagramType.DRIVER):
+                panel.header.setToolTip(
+                    "Lumped response · 1 m · 2π · position independent"
                 )
-                foot.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                footer = panel.layout()
-                assert footer
-                footer.addWidget(foot)
         if self.traces is None:
             panel.publish(kind, self.result)
         else:
@@ -869,10 +938,7 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
             action.triggered.connect(partial(self.select, pos, option))
         panel.header.installEventFilter(self)
         panel.plot.viewport().installEventFilter(self)
-        if self.comparison:
-            panel.controls.menu.addAction(
-                "Export diagram as PNG…", partial(export_panel, panel)
-            )
+        exports(panel, panel.controls.menu)
         panel.controls.menu.addSeparator()
         panel.max_action = panel.controls.menu.addAction("Maximize Diagram")
         panel.max_action.triggered.connect(lambda: self.toggle_maximum(pos))
@@ -944,6 +1010,8 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
         self.style_grid(theme)
+        if self.mode_settings:
+            self.mode_settings.apply_theme(theme)
         for panel in self.plots.values():
             panel.apply_theme(theme)
 
@@ -953,6 +1021,8 @@ class _Widths(SplitPreference):
 
     def _remember(self) -> None:
         sizes = self.splitter.sizes()
+        if not sizes[-1]:
+            return
         self.remember(tuple(s or 1 for s in sizes))
 
     def restore(self) -> None:
@@ -995,7 +1065,8 @@ class EnclosureLayout(QSplitter):
         self.addWidget(browser)
         self.addWidget(editor)
         self.viewport_scroll = self._scroll(canvas, 245)
-        self._scroll(charts, 256)
+        self.charts = self._scroll(charts, 256)
+        self.saved_sizes: list[int] = []
         self.viewport_scroll.hide()
         self.widths = _Widths(self, settings, self.KEYS[0], self.DEFAULTS[0])
 
@@ -1008,6 +1079,18 @@ class EnclosureLayout(QSplitter):
         self.addWidget(area)
         return area
 
+    def maximize(self, on: bool) -> None:
+        if on:
+            self.saved_sizes = self.sizes()
+            self.charts.hide()
+            left = self.saved_sizes[1]
+            self.setSizes([0, left, self.width() - left - self.handleWidth(), 0])
+        else:
+            self.charts.show()
+            if self.saved_sizes:
+                self.setSizes(self.saved_sizes)
+            self.saved_sizes = []
+
     def activate(self, index: int) -> None:
         self.browser.setVisible(index == 0)
         self.viewport_scroll.setVisible(index != 0)
@@ -1017,7 +1100,7 @@ class EnclosureLayout(QSplitter):
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
-        if hasattr(self, "widths"):
+        if hasattr(self, "widths") and not self.saved_sizes:
             self.restore()
 
     def restore(self) -> None:

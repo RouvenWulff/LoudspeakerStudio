@@ -134,7 +134,7 @@ def test_override_and_driver_navigation(qtbot: QtBot, tmp_path: Path) -> None:
     e.inputs.displacement.click()
     field = e.inputs.inputs[key]
     assert field.placeholderText() == "Unknown"
-    assert e.view.values[-1].text() == "43.5 L *"
+    assert e.view.values[-1].text() == "43.5 L"
     assert (
         "driver" in e.view.values[-1].toolTip() and e.view.values[1].text() == "0.0 L"
     )

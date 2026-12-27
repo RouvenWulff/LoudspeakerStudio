@@ -215,30 +215,46 @@ displays **No component selected**.
 
 Place [Enclosure](enclosure.md#one-project-and-four-conceptual-views)
 between Drivers and Crossover. Use **Simulation | Cabinet Designer |
-Resonances** in secondary navigation. Use the common checkable tree, project typography,
-product imagery and selection stripe. Show only acoustic simulations on
-the first page. Keep physical hierarchy in Resonances. Editing and curve
-visibility are independent. Place Set Reference and Compare immediately
-before Layout in the main toolbar as in Crossover.
+Resonances** in secondary navigation. Share typography, imagery, toolbars
+and selection stripe. Only Simulation has variant visibility checkboxes.
+Place Simulation name above Driver. Keep physical hierarchy in Resonances
+and show one active cabinet chamber. Retain the Crossover reference
+toolbar there alone. The planned cabinet target has a different purpose.
+
+Across all workspaces avoid permanent technical captions below charts.
+Keep units, labels, legends and markers. Use headers, tooltips, contextual
+warnings and documentation for model scope. Keep actionable errors visible.
+Use the shared Export Graphics dialog for diagram and schematic actions.
+Use shared check indicators in forms and item views. Verify the empty
+outline, enabled, partial, hover, keyboard focus and disabled states on
+canvas, panel and selection backgrounds at 1× and 2× in both themes.
 
 Give Resonances a 23/37/40 split between selection and controls, cabinet
 projections and the two charts. Use axial families by default and optional
 tangential and oblique groups. Label display Q and normalized frequency
 locations separately from the position-independent response. Keep source
-placement temporary until applied. Omit unused research controls.
+placement linked to the active construction. A valid drag is one command.
+Keep model scope in tooltips and report actual limits in context.
 
 Use the original quantity pens for a single live system, including the
 Crossover impedance ink and its markers. Use the primary solid total,
 short orange driver and long blue secondary source dashes. Preserve
-limit and warning colours. For comparisons use stable system numbers,
-physical roles and reference patterns in chart and legend. Recheck
+limit and warning colours. Compare named simulations in stable inks.
+Use solid totals, short driver dashes and long secondary dashes. Put a
+curve-coloured stripe inside marker boxes. Group cutoffs above the knee
+where possible and prefer a common lower row over mixed placement.
+Order labels by the solved frequency, even when curves swap order. Keep
+the samples fixed. Prefer a single baseline with at least six logical
+pixels between boxes. Reserve labels and the legend before placing notices.
+Keep resonance groups in header **Curves**, the calculation ceiling in
+**Axis Settings** and **Link frequency axes** in the plot menu. Recheck
 theme inheritance after recreating a panel or changing principle.
 
 Start **Simulations | Parameters | Graphs** at 20/25/55 with aligned
 headings. Preserve saved widths. Only the middle pane scrolls through
 driver, collapsed read-only T/S, array, enclosure, tuning, losses and
 signal. Display small volumes as readable decimals. Match the row number
-to the legend. Prefer aligned labels and numeric fields, with accessible
+to compact markers and use names in legends. Prefer aligned labels and numeric fields, with accessible
 minus and plus controls around editable quantities. Show the resulting
 nominal impedance separately. Place radiator assignment within its tuning
 section. Display gross and net litres to one decimal, displacements,
@@ -606,11 +622,11 @@ more distinct than grids and leave higher contrast available for future curves.
 | Diagram | Initial vertical viewport | Major step |
 | --- | --- | --- |
 | SPL | 60 to 110 dB SPL | 5 dB |
-| Spinorama | Level 60–110 dB before fitting, DI −10 to +20 dB | 5 dB |
+| Spinorama | Absolute levels 60–110 dB, DI −10 to +20 dB | 5 dB |
 | Impedance | 0 to 40 Ω | 5 Ω |
 | Acoustic Phase | −180° to +180° | 45° |
-| Horizontal Directivity | 60 to 110 dB until levels are available | 5 dB |
-| Vertical Directivity | 60 to 110 dB until levels are available | 5 dB |
+| Horizontal Directivity | 60 to 110 dB SPL for absolute levels | 5 dB |
+| Vertical Directivity | 60 to 110 dB SPL for absolute levels | 5 dB |
 
 Keep these initial ranges and increments. Linked acoustic plots use the
 [shared default](../user-guide/simulation-workspace.md#shared-navigation).
@@ -630,7 +646,13 @@ at a boundary so the first reverse step responds immediately. Disable
 a button if its next step would exceed a limit or collapse the range.
 Reject an invalid manual range with feedback and keep the previous view.
 
-Keep detached automatic directivity views inside the permitted range. If the
+Use the shared absolute SPL default and Reset View interval on every page,
+including isolated contributions and absolute directivity levels. Never
+fit a calibrated level axis to data. Preserve manual limits on redraw.
+Use 5 dB wheel translations and Shift + wheel upper-limit steps. Leave
+relative, normalized, DI and non-level scales independent.
+
+Keep relative automatic directivity views inside the permitted range. If the
 entire sweep is outside it, retain the previous range and show **Outside
 view**. Preserve all original samples, calculations and physical values.
 Compute extrema over the complete series and label offscreen extrema

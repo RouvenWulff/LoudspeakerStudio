@@ -192,14 +192,14 @@ def _angle(value: float) -> str:
     return f"{number(value, significant=6)}°"
 
 
-def _button(label: str) -> QToolButton:
+def curves_button(label: str, menu_type: type[QMenu] = QMenu) -> QToolButton:
     button = QToolButton()
     button.setText("Curves")
     button.setAccessibleName(label)
     button.setToolTip(label)
     button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
     button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-    button.setMenu(QMenu(button))
+    button.setMenu(menu_type(button))
     return button
 
 
@@ -262,7 +262,7 @@ class TraceMenu[K, P: SolvedDiagram]:
     def __init__(self, panel: P, flush: Callable[[], None] = lambda: None) -> None:
         self.flush = flush
         self.panel = panel
-        self.button = _button(f"Choose visible {panel.accessibleName()} curves")
+        self.button = curves_button(f"Choose visible {panel.accessibleName()} curves")
         self.directions: QActionGroup | None = None
         self._menu_key: tuple[object, ...] | None = None
         self._action_count = 0
@@ -303,7 +303,7 @@ class TraceMenu[K, P: SolvedDiagram]:
                 self._clear_menu()
             self._pending.clear()
         if isinstance(self.panel, TraceDiagram) and not keep_limits:
-            self.panel.fit_levels(list(available.values()))
+            self.panel.fit_levels(list(available.values()), absolute=unit == "dB SPL")
         self.available = available
         self.unit = unit
         self.empty = empty
@@ -559,7 +559,9 @@ class ResultsController:
         self._bound[panel] = self._active[pos] = binding
         prefs = Presentation(self.preferences.store, pos, kind)
         if isinstance(panel, DelayDiagram):
-            panel.bind(_button("Choose visible delay curves"), self.delays.request)
+            panel.bind(
+                curves_button("Choose visible delay curves"), self.delays.request
+            )
             return
         if isinstance(panel, SonogramDiagram):
             panel.switch = partial(self.maps.switch, panel)

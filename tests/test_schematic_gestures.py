@@ -239,7 +239,11 @@ def test_bulk_removal(window: MainWindow, method: str) -> None:
     assert v.selected() == {a.owner, r, c, g} and len(v.wires) == 2
     if method == "menu":
         QTest.mouseClick(port, RIGHT, pos=grid(10, 3))
-        fit, nav, action = v.menu.actions()
+        fit, nav, action, divider, graphic, bill = v.menu.actions()
+        assert divider.isSeparator() and [graphic.text(), bill.text()] == [
+            "Export Graphics…",
+            "Export Bill of Materials…",
+        ]
         assert fit.text() == "Zoom to Fit" and nav.isSeparator()
         assert action.text() == "Delete"
         v.menu.close()

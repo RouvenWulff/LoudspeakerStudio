@@ -104,6 +104,9 @@ def test_wiring_feedback(window: MainWindow, theme: Theme, tmp_path: Path) -> No
         "Zoom to Fit",
         "",
         "Delete wire",
+        "",
+        "Export Graphics…",
+        "Export Bill of Materials…",
     ]
     v.menu.close()
     QTest.keyClick(v, KEY.Key_Backspace)
@@ -262,7 +265,11 @@ def test_drag_group(window: MainWindow, mode: str) -> None:
     for cancel in (True, False):
         if mode == "toolbar":
             QTest.mouseClick(port, RIGHT, pos=start)
-            fit, nav, action = v.menu.actions()
+            fit, nav, action, divider, graphic, bill = v.menu.actions()
+            assert divider.isSeparator() and [graphic.text(), bill.text()] == [
+                "Export Graphics…",
+                "Export Bill of Materials…",
+            ]
             assert fit.text() == "Zoom to Fit" and nav.isSeparator()
             assert action.text() == "Delete"
             # Offscreen window activation is queued when a popup closes.

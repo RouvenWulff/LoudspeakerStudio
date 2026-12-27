@@ -8,8 +8,10 @@ from PySide6.QtCore import QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QImage, QPainter, QPen
 
 from loudspeakerstudio.models import Project
+from loudspeakerstudio.models.braces import Stock
 
 from .appearance import Theme, title_font
+from .brace_detail import paint_stock
 from .export_chart import Chart, Plan, label, paint_chart, plan_chart
 from .export_dialog import SizeError
 from .export_legend import AUTO
@@ -43,6 +45,7 @@ class Graphic:
     minimum: bool = True
     maximum: bool = True
     proportion: tuple[int, int] | None = None
+    stock: Stock | None = None
 
 
 class Composition:
@@ -52,7 +55,9 @@ class Composition:
         self.options = options
         self.canvas: SchematicCanvas | None = None
         self.bounds = QRectF()
-        if options.charts:
+        if options.stock:
+            self.bounds = QRectF(0, 0, 900, 650)
+        elif options.charts:
             for chart in options.charts:
                 self.bounds |= chart.rect
             if not any(c.traces or c.raster for c in options.charts):
@@ -251,7 +256,9 @@ class Composition:
             wordmark(p, o.theme, QRectF(852, 10, 330, 32))
         box.adjust(16, 16 + self.header, -16, -16)
         source = self.bounds
-        if self.canvas:
+        if o.stock:
+            paint_stock(p, box, o.stock, o.theme)
+        elif self.canvas:
             scale = min(box.width() / source.width(), box.height() / source.height())
             frame = QRectF(0, 0, source.width() * scale, source.height() * scale)
             frame.moveCenter(box.center())

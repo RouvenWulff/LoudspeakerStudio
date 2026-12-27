@@ -386,5 +386,8 @@ def test_shared_views_and_charts(
     QTest.keyClicks(net, "22,5")
     QTest.keyClick(net, Qt.Key.Key_Return)
     e.create_cabinet()
-    assert e.manual_view.target.text() == "Target 22.5 L" and not e.view.isVisible()
+    assert (
+        e.manual_view.target.text() == "Target 22.5 L · H × W × D (mm)"
+        and not e.view.isVisible()
+    )
     assert e.designs.chamber.principle == Principle.CLOSED

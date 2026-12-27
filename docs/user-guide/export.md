@@ -10,6 +10,16 @@ directory. Symlinks, project paths and existing ZIP archives are refused.
 Keep exported files private when they contain confidential measurements,
 names or designs.
 
+Right-click a chart and select **Export Graphics…** to start with that
+diagram. The same dialog handles measurement plots in Drivers and Driver
+Library, Enclosure graphs, brace details and Crossover. For measurements
+and Enclosure, the selected chart or brace is the source. File still
+offers the full Crossover export choices. In the schematic context menu
+choose **Export Graphics…** for the drawing or **Export Bill of Materials…**
+for the active version. Finish placing components before using this menu.
+PNG and vector PDF share the preview settings. Graphics start with PNG
+and purchasing lists with PDF. Your last format takes precedence.
+
 ## Horizontal direction evidence
 
 Horizontal Directivity and Sonogram graphics use the same published

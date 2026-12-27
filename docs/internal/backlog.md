@@ -6,16 +6,14 @@ turning a proposal into an implementation task.
 
 ## Current verification and triage
 
-- First perform [8.6-A owner acceptance](acceptance-86a.md). Collect corrections.
+- First perform [8.6-A1 owner acceptance](acceptance-86a.md#a1-acceptance-checklist).
   Review the reported Light Mode mismatch on the original profile if possible.
   Retain legacy project copies and compare actual driver and library edits.
   Check selection latency with mixed systems. [8.6-B](roadmap.md#phase-86-b)
   requires a separate instruction.
 
-- Keep 8.4.6 follow-up separate. Review cross-brace section accuracy,
-  physical driver-to-brace collisions, bar width from panel thickness,
-  50 mm thickness default, one, two or four windows with both two-window
-  orientations, an isolated dimensioned brace view and a half-cross T-brace.
+- Verify brace clearances against real hardware where individual basket
+  or magnet profiles differ from the mounting envelope.
 - Review 8.5-R2 unified Simulation, placement and [frequency references](../science/internal-modes.md).
   Preserve geometric baffle diffraction and Low Frequency Extension
   method E for later. Require matched measurements for port radiation,

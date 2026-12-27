@@ -44,6 +44,7 @@ from .appearance import (
     secondary_font,
     symbol,
 )
+from .diagram_view import SPL_SCALE
 from .dropdown import Dropdown
 from .measurement_plots import MeasurementDiagram, swatch
 
@@ -357,7 +358,7 @@ class DriverMeasurements(QWidget):
         layout = QVBoxLayout(plots)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(1)
-        self.response = MeasurementDiagram("Frequency Response", "dB SPL", (60, 110, 5))
+        self.response = MeasurementDiagram("Frequency Response", "dB SPL", SPL_SCALE)
         self.impedance = MeasurementDiagram("Impedance", "Ω", (0, 40, 5))
         self.response.inspection.link(self.impedance.inspection)
         self.show_all = QToolButton(self.response.header)

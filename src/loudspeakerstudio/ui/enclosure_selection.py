@@ -1,12 +1,12 @@
 """Driver-specific views over existing project references. No new ownership."""
 
-import re
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from uuid import UUID
 
 from loudspeakerstudio.application.box_alignment import aligned
 from loudspeakerstudio.application.session import ProjectSession
+from loudspeakerstudio.application.studies import custom_name
 from loudspeakerstudio.models.cabinet import Cabinet
 from loudspeakerstudio.models.enclosure import (
     Chamber,
@@ -48,10 +48,6 @@ class DesignRow:
             " ".join(line.splitlines())
             for line in (self.title, self.model, self.category, self.summary)
         )
-
-
-def custom_name(name: str) -> str:
-    return "" if re.fullmatch(r"Variant [0-9]+(?: copy(?: [0-9]+)?)*", name) else name
 
 
 def _summary(chamber: Chamber, project: Project) -> str:
@@ -244,7 +240,7 @@ def new_design(designs: Enclosures, driver: UUID | None) -> Enclosures:
         designs.add_variant()
         .set_cabinet(START_CABINET)
         .set_volume(VolumeDefinition(VolumeMode.NET, None))
-        .set_sealed(SealedTuning(target=True))
+        .set_sealed(SealedTuning(target=True, axis="depth"))
         .start_design()
     )
     return new.assign(driver, Role.DRIVER) if driver else new

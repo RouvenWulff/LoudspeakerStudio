@@ -565,7 +565,7 @@ class CabinetInputs(QWidget):
             self.axis.setCurrentIndex(
                 AXES.index(c.sealed.axis)
                 if c and c.linked
-                else self.axes.get(c.id, 0)
+                else self.axes.get(c.id, AXES.index(c.sealed.axis))
                 if c
                 else 0
             )

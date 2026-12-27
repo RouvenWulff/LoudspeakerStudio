@@ -11,6 +11,9 @@ from numpy.typing import NDArray
 
 type Limits = tuple[float, float]
 type Samples = NDArray[np.float64]
+# Shared absolute pressure display, independent of the sampled levels.
+SPL_SCALE = (60, 110, 5)
+SPL_BOUNDS: Limits = SPL_SCALE[:2]
 LEVEL_LIMITS = (-150, 150)
 IMPEDANCE_LIMITS = (0, 150)
 WRAPPED_PHASE_LIMITS = (-180, 180)

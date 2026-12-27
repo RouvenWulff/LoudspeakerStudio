@@ -2,7 +2,6 @@
 
 from dataclasses import replace
 from pathlib import Path
-from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -17,7 +16,7 @@ from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.ui.appearance import DARK, LIGHT
 from loudspeakerstudio.ui.diagram_layout import Position
 from loudspeakerstudio.ui.enclosure_layout import DiagramType
-from loudspeakerstudio.ui.modal_views import export_panel
+from loudspeakerstudio.ui.graphics_dialog import GraphicsDialog
 
 TOP = Position.TOP_LEFT
 LOW = Position.TOP_RIGHT
@@ -37,9 +36,7 @@ def test_position_history(qtbot: QtBot, tmp_path: Path) -> None:
     QApplication.processEvents()
     before = w.session.project
     assert r.room and scene.uid
-    r.browser.freeze.click()
-    frozen = r.drawing.references
-    assert frozen
+    assert not hasattr(r, "apply") and not hasattr(r, "reset")
     draw = r.drawing.field
     original = r.drawing.scene.part(scene.uid)
     assert original
@@ -51,9 +48,8 @@ def test_position_history(qtbot: QtBot, tmp_path: Path) -> None:
     QTest.mouseMove(draw, finish)
     assert r.axes[1].value() != m.y
     QTest.mouseRelease(draw, left, pos=finish)
-    assert r.drawing.references == frozen
-    assert w.session.project is before and r.apply.isEnabled()
-    proposed = r.draft
+    proposed = w.session.project
+    assert r.base is proposed
     assert proposed != before
     current = r.axes[1].value()
     QTest.mousePress(draw, left, pos=finish)
@@ -61,21 +57,20 @@ def test_position_history(qtbot: QtBot, tmp_path: Path) -> None:
     assert r.axes[1].value() != current
     QTest.keyClick(draw, Qt.Key.Key_Escape)
     QTest.mouseRelease(draw, left, pos=start)
-    assert r.draft is proposed and r.axes[1].value() == current
+    assert r.base is proposed and r.axes[1].value() == current
     r.axes[0].setValue(0)
-    assert r.draft == proposed and r.error.text()
-    r.reset.click()
-    assert not r.apply.isEnabled() and r.axes[1].value() == m.y
+    assert r.base == proposed and r.error.text()
+    w.session.undo()
+    assert w.session.project == before and r.axes[1].value() == m.y
     r.axes[1].setValue(m.y + 40)
-    expected = r.draft
-    r.apply.click()
+    expected = r.base
     assert w.session.project == expected and w.session.modified
     w.session.undo()
     assert w.session.project == before
     w.session.redo()
     assert w.session.project == expected
     w.session.new_project()
-    assert not r.room and not r.browser.references and not r.browser.rows
+    assert not r.room and not r.browser.rows
 
 
 def test_linked_charts(qtbot: QtBot, tmp_path: Path) -> None:
@@ -100,7 +95,7 @@ def test_linked_charts(qtbot: QtBot, tmp_path: Path) -> None:
         group not in {k.name for k in g.options}
         for group in ("MODES", "COUPLING", "SHAPE")
     )
-    r.link.setChecked(True)
+    r.options.link.setChecked(True)
     assert top.inspection.group == low.inspection.group
     top.inspection.cursor.trigger()
     assert low.inspection.cursor.isChecked()
@@ -108,11 +103,11 @@ def test_linked_charts(qtbot: QtBot, tmp_path: Path) -> None:
     assert not low.inspection.cursor.isChecked()
     top.apply_view(replace(top.state, frequency=(50, 1800)))
     assert low.state.frequency == (50, 1800)
-    r.limit.setValue(2500)
+    r.options.set_limit(2500)
     assert top.state.frequency == low.state.frequency and top.state.frequency[1] > 2500
-    r.groups["Height"].click()
+    r.options.groups["Height"].trigger()
     assert all(c.name != "Height" for c in top.curves)
-    r.groups["Tangential"].click()
+    r.options.groups["Tangential"].trigger()
     assert any(c.name == "Tangential" for c in top.curves)
     for t in (DARK, LIGHT):
         w.apply_theme(t)
@@ -121,13 +116,12 @@ def test_linked_charts(qtbot: QtBot, tmp_path: Path) -> None:
             assert r.drawing.plane.currentIndex() == i
             QApplication.processEvents()
             assert not r.drawing.grab().isNull()
-    out = tmp_path / "plot.png"
-    with patch(
-        "loudspeakerstudio.ui.modal_views.QFileDialog.getSaveFileName",
-        return_value=(str(out), ""),
-    ):
-        export_panel(top)
-    assert out.read_bytes().startswith(b"\x89PNG")
+    dialog = GraphicsDialog(w, top)
+    assert dialog.content.currentIndex() == 1
+    assert dialog.composition().encode(False).startswith(b"\x89PNG")
+    dialog.format.setCurrentIndex(1)
+    assert dialog.composition().encode(True).startswith(b"%PDF")
+    dialog.reject()
     g.toggle_maximum(LOW)
     assert len(g.plots) == 1
     g.reset_layout()
@@ -190,16 +184,15 @@ def test_vent_reference(qtbot: QtBot, tmp_path: Path) -> None:
         np.testing.assert_allclose(
             curve.magnitude, 20 * np.log10(abs(pressure) / 20e-6), rtol=1e-14
         )
-    r.browser.freeze.click()
-    assert r.drawing.references and r.browser.references
+    assert not hasattr(r.browser, "references")
     from loudspeakerstudio.application.cavity import cavity
 
     frozen = r.room.sources[r.room.ids.index(uid)][1]
     assert frozen.center == pytest.approx((0.101, 0.766, 0.146), abs=1e-14)
     r.axes[1].setValue(475)
-    d = r.draft.enclosures
+    d = r.base.enclosures
     assert d.variant and d.chamber
-    moved = cavity(r.draft, d.variant, d.chamber)
+    moved = cavity(r.base, d.variant, d.chamber)
     changed = moved.sources[moved.ids.index(uid)][1]
     first, second = (0, 1, 0), (0, 2, 0)
     assert changed.mean(moved.lengths, first) == pytest.approx(0, abs=1e-14)
@@ -207,14 +200,10 @@ def test_vent_reference(qtbot: QtBot, tmp_path: Path) -> None:
         frozen.mean(moved.lengths, second)
     )
     e.tabs.setCurrentIndex(0)
-    assert not e.browser.references
+    assert not hasattr(e.browser, "references")
     e.tabs.setCurrentIndex(2)
-    assert r.draft.enclosures == d and r.drawing.references
-    assert r.draft != r.original and not w.session.modified
+    assert r.base.enclosures == d and w.session.modified
     assert g.result.prediction is expected
-    assert r.browser.references[1][0].result.prediction is expected
-    r.browser.toggle(1, False)
-    assert not r.drawing.references and top.mode_plot.roots == roots
-    r.browser.remove(1)
-    r.reset.click()
-    assert r.draft == r.base and not r.browser.references
+    assert top.mode_plot.roots == roots
+    w.session.undo()
+    assert r.base.enclosures != d

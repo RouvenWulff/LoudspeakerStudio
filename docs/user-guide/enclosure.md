@@ -72,20 +72,26 @@ is complete. Physical validation against measured enclosures is pending.
 Check a row to display a simulation. Click its name to edit it, even
 while hidden. Arrow keys move the selection. Space toggles visibility.
 Right-click for **Show only this system**, **Curve Color…**, **Reset
-Curve Color** and ordering. The number beside each name matches its
-curves. Hover over the row to read a long name.
+Curve Color** and ordering. Edit **Simulation name** above Driver or
+choose **Rename**. Press Return to confirm. Clear the name to restore
+automatic naming. Undo and Redo also update the list and legends. Duplicate
+a variant before trying different parameters. The copy still uses the
+same project driver. Edit the driver itself only for shared changes.
 
 - With one simulation visible, colours identify physical quantities.
   With several, each simulation has its own colour. Response starts with
-  totals. Use **Curves** for contributions. Equal limits may share a label.
+  totals. In **Curves**, open a variant and toggle Total, Driver or the
+  available Port or Passive Radiator. Short dashes identify drivers and
+  long dashes identify the secondary source. These choices are local to
+  the plot and system. Hiding a variant preserves them. Legends shorten
+  long names and distinguish duplicates by number. Hover for full names.
+  Marker numbers refer to the rows. Equal limits may share a label.
   Only sources in the same acoustic system are added coherently.
 - **Signal → Input voltage (RMS)** changes all simulations, including hidden
   rows. Resistance, capacitor, ESR, quantity and wiring stay individual.
   Equal voltage does not imply equal power. Crossover has its own input.
-- Click **Set Reference** on the main toolbar before changing a setting.
-  Compare against the frozen result at its original voltage. Use **Compare**
-  to show, hide, rename or remove references. Simulation and Resonances
-  keep separate references until you close the project.
+- Only live variants participate. The comparison and reference controls
+  in [Crossover](crossover-comparison.md) are independent.
 - Save the project to keep comparison voltage, variant order, visibility
   and colour. Use Undo and Redo for edits. Older projects initially use
   the first eligible simulation's voltage. Original per-design values
@@ -98,13 +104,20 @@ take precedence and previous Analysis preferences fill missing choices.
 
 ### Explore resonances
 
-Select a design or expand it to choose a chamber. In **Resonances**,
-check **Height**, **Width** and **Depth** for standing waves along each
-axis. Enable **Tangential** or **Oblique** for combinations. **Upper
-frequency** limits the root search. Select **Port resonances** for
-longitudinal duct frequencies in vented designs. Hover near a peak for
-its frequency. Use the chart controls for a custom range or **Link
-frequency axes** to align both views. The legend can be moved or hidden.
+Click one cabinet or expand it to choose a chamber. **Cabinet Designer**
+and **Resonances** follow the same selection. Only this chamber contributes
+to the diagrams. Simulation checkmarks have no effect here. Open **Curves** in the Resonances diagram header. **Height**, **Width**
+and **Depth** start enabled. Vented designs also offer **Port resonances**,
+enabled initially. Choose **Tangential** or **Oblique** for combinations.
+Coloured strokes identify the curves. Hover near a peak for its frequency.
+
+Right-click this plot and choose **Axis Settings**. **Upper frequency
+(calculation)** limits the root search from 1 to 20,000 Hz with 1,500 Hz
+as the default. The frequency minimum and maximum set the visible interval.
+Widening that interval alone cannot add roots. Use **Link frequency axes**
+in the plot menu to align views. These choices persist locally. The
+normalized diagram stays separate from the [absolute SPL scale](diagram-headers.md).
+The legend can be moved or hidden.
 
 The top chart shows frequency locations. Every peak is one. The common
 display Q of 20 controls width only. A taller-looking cluster tells
@@ -122,15 +135,14 @@ ports are outside this model.
 **Frequency Response** below shows the same 10 Hz to 1 kHz calculation as
 Simulation. Vented and passive systems show individual contributions and
 the total from complex pressure addition. Changing the chart range does
-not extend the calculation. Right-click a chart on either comparison page
-for **Export diagram as PNG**.
+not extend the calculation. Right-click a chart and choose
+[Export Graphics…](export.md) for PNG or PDF.
 
 Select a component and mounting face. Drag on the face or edit X and Y.
-**Set Reference** also records the mounting centres. A dashed marker
-shows a displaced reference centre on its face. **Discard** restores
-the saved positions. **Apply positions** adopts the changes in one
-undoable step. Finish a trial before selecting another system. Use
-**Cabinet Designer** for construction changes.
+A valid move immediately changes the cabinet. A drag records one undo
+step on release. Invalid placement leaves the last accepted geometry
+intact. Use Undo to restore it or Redo to repeat the change. Save the
+project to keep the new positions. The lumped model has no position gain.
 
 For example, move a rear port towards half the clear height. The first
 vertical standing wave has a node there, but the next has an antinode.
@@ -382,6 +394,8 @@ section, including displacement. These settings are kept for Dimensions
 and for previewing cabinet proposals.
 
 In **Dimensions**, choose **Adjust** to select height, width or depth.
+New designs start with Depth. Existing preferences take precedence.
+Choosing an axis alone does not engage automatic volume control.
 Editing net volume holds the other two dimensions fixed. Use the focused
 wheel or arrows for 0.1 L steps, or Shift for 1 L. The calculation includes
 known displacements and recalculates a target-tuned duct. Hover over the
@@ -408,7 +422,8 @@ Side section. The illustration uses known driver sizes.
 
 Read the outside height, width and depth in millimetres. Hover over them
 for the unrounded solution. The net value uses the whole-millimetre
-dimensions. Δ shows its difference from the target. Check the tuning
+dimensions. Review the shared warning if mechanical data are missing.
+Check the tuning
 change where shown. **Use this design** applies the dimensions to the
 current design. One Undo restores the previous geometry and target.
 Returning to Net Volume recalls your independent manual value.
@@ -548,8 +563,8 @@ counts in the room behind the mounting surface.
   the conflict. Only supported rooms can provide a response.
 
 Select **Cabinet** for the clear interior, extra panel material, known
-displacement, room count and total gross and net air. An asterisk marks
-incomplete displacement information. Totals are rounded independently
+displacement, room count and total gross and net air. Hover over a value
+for displacement omissions. Totals are rounded independently
 to 0.1 L. Select a room or its hardware for individual values and applicable
 tuning. In **Side Section** pick the part, wall or clear air. Use the tree
 for overlapping projections. A click on the outer outline selects Cabinet.
@@ -650,6 +665,15 @@ Use **Save As** to keep an older file when rotating rectangular parts
 ([schema 13](../development/project-format.md#schema-13)) or for [schema 12](../development/project-format.md#schema-12)
 if older readers must still open the original.
 
+### Cabinet controls
+
+Use the buttons above the cabinet selector to create, rename, duplicate
+or delete a cabinet. **Create Cabinet** uses the simulation name and
+adds a numbered suffix for a conflict. The independent copy remains
+editable after the simulation changes. **Fit to View** resets the camera.
+**Maximize Drawing** hides the graphs. Click again or press Escape to
+restore the split. Escape cancels an active placement first.
+
 ### Add braces
 
 In **Cabinet Designer**, choose **Dimensions**, define a valid cabinet
@@ -658,8 +682,9 @@ Point at the intended chamber and check its name, displacement and net
 litres in the preview. In overlapping projections the smallest containing
 room wins. Change view to reach another space. Right-click cycles the
 three axes. Click once to place or press Escape to cancel. A red preview
-indicates a conflict. The common panel thickness and a 30 mm rail are
-starting values, reduced for small spaces.
+indicates a conflict. Window and Shelf start from the panel thickness.
+Cross, T and Bar start at 50 mm thickness with bar width equal to the
+cabinet material thickness. Check that the stock fits the chosen space.
 
 Select a brace in **Components** or on the drawing. Enter a name, type,
 orientation and whole millimetres. Plate position measures the leading
@@ -671,20 +696,29 @@ the original. Undo reverses a complete drag or placement.
 
 - **Window** follows the clear chamber span. Set the uniform frame
   width or expand **Individual frame widths**. **Use uniform width**
-  restores the common value. Radius rounds the opening.
+  restores the common value. Choose one window, two with a horizontal
+  or vertical divider, or four. Set the inner web separately if needed.
+  Radius rounds each opening. The web and frame remain one plate.
 - **Shelf** starts with a round through hole. Select a cutout, choose
   round or rectangular and edit the centre, diameter or side lengths.
-  Set a positive corner radius for a rounded rectangle. **View plate
-  face** opens the existing Bottom, Right or Front view. Local X and Y
+  Set a positive corner radius for a rounded rectangle. Choose the matching
+  Bottom, Right or Front projection to edit a cutout. Local X and Y
   start at the upper left of the plate in that view. Drag inside an
   opening on the selected shelf to move it. Keep a positive rim and at
   least one opening. Use **Add cutout** and **Remove cutout** here.
 - **Cross** uses offsets from the centre of the clear rectangle. The
   joint counts once. The indicated lap is schematic.
+- **T-Brace** has one continuous member and a single arm. Select its
+  direction or rotate in quarter turns. Both joint offsets remain editable.
 - **Bar** spans opposing surfaces. Its two positions locate the leading
   edges. For left–right, width runs toward the rear and thickness down.
   For top–bottom, width runs right and thickness toward the rear.
   For front–rear, width runs right and thickness down.
+
+Select a brace and click **Brace Detail** in Properties. Inspect the
+isolated face in mm. Drag to pan, use the wheel to zoom and right-click
+to export the complete detail. **Back to Cabinet** restores the previous
+projection and camera. Zoom in to read small cutouts.
 
 The mid-width Side Section hatches only cut stock. Dashed edges can
 overlap in projection. Missing mechanical dimensions require a physical
@@ -698,8 +732,8 @@ Enable **Include additional manual bracing** only for unmodelled stock,
 then check its amount and allocation. Removing the last brace restores
 ordinary manual accounting. Direct **Net Volume** remains the specified
 air volume. Return to Dimensions to edit the retained construction.
-Use **Save As** for a [schema 15](../development/project-format.md#schema-15)
-copy if an older version must still read the original.
+Use **Save As** to preserve the original for older readers. T-Braces and
+extended window settings need [schema 17](../development/project-format.md#schema-17).
 
 ## Read the volume balance
 

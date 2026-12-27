@@ -1264,7 +1264,9 @@ Provide local settings and resets on Drivers plots. In Crossover follow
 the [axis links](#synchronization) for settings and resets. Apply 5 dB steps to both directivity
 plots and 45° steps to Acoustic Phase within −180° to +180°. Reserve
 font-based axis space to prevent tick changes from moving the data area.
-Keep automatic fitting for detached directional views.
+Keep automatic fitting for detached relative directional views. Absolute
+SPL views use 60–110 dB SPL with 5 dB steps on first use and reset. Shift
+plus wheel changes the upper SPL limit by one step.
 Keep frequency
 logarithmic and impedance magnitude non-negative. Only Drivers plots and
 Crossover Impedance offer optional dashed phase on a secondary degree axis.
@@ -1516,8 +1518,8 @@ Keep wiring, filters and principle history specific to each variant.
 Duplicate shares the project driver. Create Cabinet captures separate
 data. Preserve [assignment rules](enclosure.md#assignment-rules), nominal
 wiring and legacy [volume definitions](enclosure.md#volume-definition).
-Keep [Resonances](../user-guide/enclosure.md#explore-resonances) for temporary
-placement and cavity and duct frequencies. Preserve the existing complex
+Keep [Resonances](../user-guide/enclosure.md#explore-resonances) for direct
+placement and cavity and duct frequencies of one selected cabinet chamber. Preserve the existing complex
 response. Exclude unvalidated position, absorber and material effects.
 Offer Compact, Floorstanding and Low Profile as checked geometric
 proposals in Cabinet Designer. Retain one-step undoable adoption.

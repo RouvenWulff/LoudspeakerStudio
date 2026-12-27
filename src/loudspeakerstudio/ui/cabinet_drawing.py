@@ -505,14 +505,16 @@ class CabinetView(QWidget):
             + self.drawing_scroll.horizontalScrollBar().sizeHint().height()
         )
         self.drawing_scroll.setWidget(self.strip)
+        from .brace_detail import BraceDetail
+
+        self.detail = BraceDetail()
+        layout.addWidget(self.detail, 1)
         layout.addWidget(self.drawing_scroll, 1)
         self.views.currentIndexChanged.connect(self.reset_view)
         self._view(0)
         self.legend = QLabel()
         self.legend.setAlignment(_CENTER)
-        self.legend.setFont(secondary_font())
-        self.legend.setContentsMargins(6, 5, 6, 6)
-        self.legend.setWordWrap(True)
+        self.legend.hide()
         layout.addWidget(self.legend)
         self.metrics = QWidget()
         self.metrics.setObjectName("cabinetBar")
@@ -551,6 +553,9 @@ class CabinetView(QWidget):
         layout.addWidget(self.metrics)
 
     def reset_view(self) -> None:
+        if not self.detail.isHidden():
+            self.detail.camera()
+            return
         self.strip.scene.zoom_changed.emit(1.0)
         for drawing in self.strip.drawings:
             drawing.fit()
@@ -573,21 +578,13 @@ class CabinetView(QWidget):
         self.grid.addWidget(self.warning, 4, 0, 1, cols)
 
     def apply_theme(self, theme: Theme) -> None:
+        self.detail.theme = theme
+        self.detail.update()
         for drawing in self.strip.drawings:
             drawing.theme = theme
             drawing.update()
         for label in self.values[-2:]:
             label.setStyleSheet(f"color:{theme.symbol_accent};")
-        self._legend()
-
-    def _legend(self) -> None:
-        c = self.drawing.cabinet
-        theme = self.drawing.theme
-        self.legend.setText(
-            f'External　 ·　<span style="color:{theme.symbol_accent}">'
-            f"Internal clear</span>　 ·　Recess {number(c.recess * 1000, 0)} mm"
-        )
-        self.legend.setVisible(self.drawing.geometry_data.outer is not None)
 
     def show_shared(self, box: Cabinet, totals: Allocation) -> None:
         """Display allocations without implying a verified internal partition."""
@@ -604,7 +601,7 @@ class CabinetView(QWidget):
             name.setText(title)
         values = (totals.available, totals.assigned, totals.occupied, totals.remaining)
         for metric, amount in zip(self.values[:4], values, strict=True):
-            metric.setText(litres(amount) + (" *" if totals.missing else ""))
+            metric.setText(litres(amount))
             metric.setToolTip("Known allocations only. Partitions are unverified.")
         self.warning.hide()
 
@@ -613,7 +610,9 @@ class CabinetView(QWidget):
             drawing.cabinet = cabinet
             drawing.geometry_data = geometry
         self._view(self.views.currentIndex())
-        self._legend()
+        self.views.setToolTip(
+            f"External · Internal clear · Recess {number(cabinet.recess * 1000, 0)} mm"
+        )
 
     def show_balance(self, cabinet: Cabinet, result: Balance) -> None:
         self.show_geometry(cabinet, result.geometry)

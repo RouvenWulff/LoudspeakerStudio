@@ -57,7 +57,7 @@ class BraceForm(QWidget):
         self.name.editingFinished.connect(self.rename)
         form.addWidget(self.name)
         self.kind = Choice("Brace type")
-        self.kind.addItems([s + " brace" for s in KINDS])
+        self.kind.addItems(["T-Brace" if s == "T" else s + " brace" for s in KINDS])
         self.kind.currentIndexChanged.connect(self.change_kind)
         form.addLayout(choice_row("Type", self.kind))
         self.axis = Choice("Orientation")
@@ -98,6 +98,12 @@ class BraceForm(QWidget):
         field(form, "radius", "Corner radius", 0)
         field(form, "dx", "Horizontal offset", -(10**9))
         field(form, "dy", "Vertical offset", -(10**9))
+        self.options_row = QWidget()
+        self.options = Choice("Brace layout")
+        self.options_row.setLayout(choice_row("Layout", self.options))
+        self.options.activated.connect(self.layout_choice)
+        form.addWidget(self.options_row)
+        field(form, "web", "Inner web")
         self.individual = QWidget()
         edge_layout = QVBoxLayout(self.individual)
         edge_layout.setContentsMargins(0, 0, 0, 0)
@@ -137,7 +143,8 @@ class BraceForm(QWidget):
         ):
             field(cut, "cut_" + key, label, 0 if key == "radius" else 1)
         form.addWidget(self.cut)
-        self.detail = QPushButton("View plate face")
+        self.detail = QPushButton("Brace Detail")
+        self.detail.setCheckable(True)
         self.detail.clicked.connect(self.show_plate)
         form.addWidget(self.detail)
         self.info = hint_label("")
@@ -153,8 +160,16 @@ class BraceForm(QWidget):
         self.hide()
 
     def show_plate(self) -> None:
-        if self.item:
-            self.panel.owner.view.views.setCurrentIndex((5, 7, 1)[self.item.axis])
+        view = self.panel.owner.view
+        active = self.detail.isChecked() and view.detail.stock is not None
+        self.detail.setText("Back to Cabinet" if active else "Brace Detail")
+        view.detail.setVisible(active)
+        view.drawing_scroll.setVisible(not active)
+        view.views.setEnabled(not active)
+        if active:
+            view.detail.camera()
+        else:
+            self.panel.tools.scale(view.drawing.zoom)
 
     def bind(self, v: Variant) -> None:
         b = next((x for x in v.braces if x.id == self.panel.scene.uid), None)
@@ -162,6 +177,13 @@ class BraceForm(QWidget):
         if self.drag and (changed or self.drag[0] is not self.session.project):
             self.cancel()
         self.item = b
+        detail = self.panel.owner.view.detail
+        detail.stock = self.panel.scene.assembly.stock.get(b.id) if b else None
+        self.detail.setEnabled(detail.stock is not None)
+        if self.detail.isChecked() and (changed or not detail.stock):
+            self.detail.setChecked(False)
+            self.show_plate()
+        detail.update()
         self.setVisible(b is not None)
         if not b:
             return
@@ -200,9 +222,25 @@ class BraceForm(QWidget):
             b.kind != "Shelf" and not (window and b.edges),
             "Frame width" if window else "Width" if bar else "Bar width",
         )
+        self.options_row.setVisible(window or b.kind == "T")
+        self.options.clear()
+        if window:
+            self.options.addItems(
+                [
+                    "One window",
+                    "Two · horizontal split",
+                    "Two · vertical split",
+                    "Four windows",
+                ]
+            )
+            self.options.setCurrentIndex(("1", "2H", "2V", "4").index(b.pattern))
+        elif b.kind == "T":
+            self.options.addItems(["Arm up", "Arm right", "Arm down", "Arm left"])
+            self.options.setCurrentIndex(b.turn)
+        show("web", b.web or b.width, window and b.pattern != "1")
         show("radius", b.radius, window)
-        show("dx", b.dx, b.kind == "Cross")
-        show("dy", b.dy, b.kind == "Cross")
+        show("dx", b.dx, b.kind in ("Cross", "T"))
+        show("dy", b.dy, b.kind in ("Cross", "T"))
         self.individual.setVisible(window)
         for i, value in enumerate(b.edges or (b.width,) * 4):
             show(
@@ -217,7 +255,6 @@ class BraceForm(QWidget):
                     else ("Left", "Right", "Top", "Bottom")
                 )[i],
             )
-        self.detail.setVisible(window or b.kind == "Shelf")
         self.cut.setVisible(b.kind == "Shelf")
         index = 0 if changed else self.index.currentIndex()
         self.index.clear()
@@ -241,12 +278,14 @@ class BraceForm(QWidget):
                 lines.append(f"Length · {extent(s.bounds[b.axis]):.0f} mm")
             else:
                 lines.append(
-                    f"Outer dimensions · {extent(s.bounds[u]):.0f} × "
-                    f"{extent(s.bounds[v_axis]):.0f} mm"
+                    f"Outer dimensions · {float(extent(s.span(u))):g} × "
+                    f"{float(extent(s.span(v_axis))):g} mm"
                 )
                 if window:
                     h = s.openings[0]
-                    lines.append(f"Opening · {extent(h.x):.0f} × {extent(h.y):.0f} mm")
+                    lines.append(
+                        f"Opening · {float(extent(h.x)):g} × {float(extent(h.y)):g} mm"
+                    )
                 area = (
                     extent(s.bounds[u]) * extent(s.bounds[v_axis])
                     - s.volume * 10**9 / b.thickness
@@ -301,6 +340,8 @@ class BraceForm(QWidget):
         try:
             if key in "XYZ":
                 b = b.at("XYZ".index(key), value)
+            elif key == "web":
+                b = replace(b, web=value)
             elif key.isdigit():
                 widths = list(b.edges or (b.width,) * 4)
                 widths[int(key)] = value
@@ -393,13 +434,34 @@ class BraceForm(QWidget):
             except ValueError as exc:
                 self.reject(exc)
 
+    def layout_choice(self, i: int) -> None:
+        b = self.item
+        if not b or self.busy or i < 0:
+            return
+        try:
+            self.commit(
+                replace(b, turn=i)
+                if b.kind == "T"
+                else replace(b, pattern=("1", "2H", "2V", "4")[i])
+            )
+        except ValueError as exc:
+            self.reject(exc)
+
     def change_kind(self, i: int) -> None:
         b = self.item
         v = self.session.project.enclosures.variant
         if self.busy or not b or not v:
             return
         try:
-            b = replace(b, kind=KINDS[i])
+            kind = KINDS[i]
+            if kind in ("Cross", "Bar", "T") and b.kind not in ("Cross", "T", "Bar"):
+                box = self.panel.box
+                material = round((box.thickness or box.panel("front") or 0) * 1000)
+                if b.thickness == material:
+                    b = replace(b, thickness=50)
+                if b.width == 30 and material:
+                    b = replace(b, width=material)
+            b = replace(b, kind=kind)
             if b.kind == "Shelf" and not b.holes:
                 b = replace(
                     b, holes=(automatic_hole(host(v, self.panel.box, b.room), b),)
@@ -471,7 +533,7 @@ class BraceForm(QWidget):
                 if kind == QEvent.Type.MouseButtonRelease:
                     result = self.preview
                     self.cancel()
-                    self.panel.owner.view._legend()
+                    self.panel.owner.view.legend.hide()
                     if result and not result.error:
                         self.session.edit_enclosure(
                             result.project.enclosures, "Move Brace"

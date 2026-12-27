@@ -75,6 +75,7 @@ class InteractiveDiagram(Diagram):
             unit,
             self.defaults.step,
         )
+        self.controls.wheel.shift_range = unit == "dB SPL"
         self.header.install_scale(self.controls.minus, self.controls.plus)
         if not selectable:
             header = self.header.layout()
