@@ -192,3 +192,44 @@ if ('LoudspeakerStudio' -in (Get-Item $registered).Property -or
 }
 Test-Installation check $fixtures
 Write-Host 'Uninstalled, owned registrations removed, unrelated files and handler preserved'
+
+# Exercise the published predecessor on this disposable runner only. Keep the
+# synthetic version fixtures above as separate downgrade and rollback checks.
+if ($display -eq '0.1.0a10') {
+    $release = 'https://github.com/RouvenWulff/LoudspeakerStudio/releases/download/v0.1.0-alpha.9'
+    $stem = 'LoudspeakerStudio-0.1.0-alpha.9-Windows-x64'
+    $legacy = Join-Path $env:RUNNER_TEMP "$stem-Setup.exe"
+    $archive = Join-Path $env:RUNNER_TEMP "$stem.zip"
+    $portable = Join-Path $env:RUNNER_TEMP 'Portable Ü Alpha 9'
+    foreach ($item in @($legacy, $archive)) {
+        $leaf = Split-Path -Leaf $item
+        Invoke-WebRequest -Uri "$release/$leaf" -OutFile $item -MaximumRetryCount 2
+    }
+    if ((Get-FileHash $legacy).Hash -ne 'b0461577e81c66b66386b2704602ae621a196848e8f0ace0d6da3886d78a9777' -or
+        (Get-FileHash $archive).Hash -ne 'abaf47cc18cd30b7c9987be000d97eb1ce811f29c3feaf8c5145eb8f092da48b') {
+        throw 'Published Alpha 9 checksum mismatch'
+    }
+    Expand-Archive -LiteralPath $archive -DestinationPath $portable
+    function Get-PortableInventory {
+        Get-ChildItem -LiteralPath $portable -Recurse -File | Sort-Object FullName |
+            ForEach-Object { $_.FullName + ':' + (Get-FileHash -LiteralPath $_.FullName).Hash }
+    }
+    $original = @(Get-PortableInventory)
+    Invoke-VerifiedSetup $legacy $flags
+    $old = Join-Path "$base\versions" (Get-ItemPropertyValue $state Slot)
+    if ((Get-ItemPropertyValue $uninstall $numeric) -ne '0.1.0.9' -or
+        !(Test-Path "$old\LoudspeakerStudio.exe")) { throw 'Expected Alpha 9' }
+    Test-Installation check $fixtures
+    Invoke-VerifiedSetup $setup $flags
+    $new = Join-Path "$base\versions" (Get-ItemPropertyValue $state Slot)
+    if ((Get-ItemPropertyValue $uninstall $numeric) -ne $current -or
+        (Get-ItemPropertyValue $uninstall DisplayVersion) -ne '0.1.0 Alpha 10' -or
+        (Test-Path "$old\LoudspeakerStudio.exe") -or
+        $shell.CreateShortcut($start).TargetPath -ne "$new\LoudspeakerStudio.exe") {
+        throw 'Alpha 9 to 10 upgrade failed'
+    }
+    Test-Installation installed $new
+    Test-Installation check $fixtures
+    if (Compare-Object $original @(Get-PortableInventory)) { throw 'Changed portable copy' }
+    Write-Host 'Published Alpha 9 upgraded to Alpha 10 with old portable copy intact'
+}
