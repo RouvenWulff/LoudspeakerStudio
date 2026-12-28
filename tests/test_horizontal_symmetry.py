@@ -10,6 +10,7 @@ import pytest
 from numpy.testing import assert_array_equal
 from PySide6.QtGui import QAccessible, QColor
 from pytestqt.qtbot import QtBot
+from shiboken6.Shiboken import invalidate, isValid
 from test_comparison import wait
 from test_component_properties import show
 from test_export_selection import ready
@@ -253,7 +254,14 @@ def test_compact_assumption_coverage(qtbot: QtBot, tmp_path: Path) -> None:
     assert hint.text() == "ⓘ Negative angles are mirrored."
     assert hint.toolTip() == explanation
     interface = QAccessible.queryAccessibleInterface(hint)
-    assert interface and interface.text(QAccessible.Text.Description) == explanation
+    assert interface is not None
+    try:
+        assert interface.text(QAccessible.Text.Description) == explanation
+    finally:
+        # Qt owns the cache entry. Retire only the Python wrapper before the
+        # label dies, even when pytest retains this frame for a failed assertion.
+        invalidate(interface)
+    assert not isValid(interface)
     assert hint.font().pointSizeF() < page.font().pointSizeF()
     w.resize(1600, 1000)
     for theme in (DARK, LIGHT):

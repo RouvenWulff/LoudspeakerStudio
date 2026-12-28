@@ -117,6 +117,25 @@ the rehearsal and its seven files on the same main revision. Promote only
 that rehearsal. Verify anonymous downloads and manual update detection
 before switching the local distribution link. No platform exception applies.
 
+#### Alpha 11 test isolation
+
+[The first candidate](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52365448453)
+lost contact with an Intel runner during testing. The cause was not
+established. Both ARM partitions initially lacked runners. On diagnostic
+retry, ARM partition one reported a QAccessibleWidget in place of a QWidget
+during two later slider style queries. Do not promote the
+[first rehearsal](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52365449643).
+
+The earlier horizontal symmetry test queries a label's accessible description.
+Qt [owns the cached interface](https://doc.qt.io/qt-6/qaccessible.html#queryAccessibleInterface).
+In a lifetime probe, the retained Python wrapper still reported itself valid
+after Qt had removed the native entry. This is consistent with the wrong
+wrapper being reused, although the exact address reuse was not reproduced.
+Release the Python wrapper explicitly in the test while its label is alive.
+Keep the native cache intact, assert the description and wrapper invalidation,
+and retain both failing UI checks unchanged. Require all six push partitions
+and a fresh rehearsal for the corrected revision. No exception applies.
+
 ### Promoting an existing rehearsal
 
 To promote, keep `main` at the accepted revision. Check the release name,
