@@ -2,10 +2,12 @@
 
 import re
 from dataclasses import fields, replace
+from typing import Any
 from uuid import UUID, uuid4
 
 from loudspeakerstudio.models import DriverDefinition, ProjectDriver
 from loudspeakerstudio.models.cabinet import Cabinet
+from loudspeakerstudio.models.drivers import ThieleSmallParameters
 from loudspeakerstudio.models.enclosure import (
     Enclosures,
     Role,
@@ -14,6 +16,9 @@ from loudspeakerstudio.models.enclosure import (
     VolumeMode,
 )
 from loudspeakerstudio.models.project import Project
+from loudspeakerstudio.models.specifications import MeasurementDetails, Specifications
+
+from .driver_fields import PARAMETERS
 
 Source = tuple[str, int, bytes]
 
@@ -96,6 +101,37 @@ def from_library(
     return select(project.add_driver(driver), driver.driver_id, change=change)
 
 
+class LocalConflict(ValueError):
+    """Project and editor independently changed the same saved library field."""
+
+
+def _merge[
+    T: (DriverDefinition, Specifications, MeasurementDetails, ThieleSmallParameters)
+](original: T, edited: T, local: T, conflicts: set[str]) -> T:
+    """Apply the library delta to a single copy, descending into editable groups."""
+    changes: dict[str, Any] = {}
+    for field in fields(original):
+        name = field.name
+        before = getattr(original, name)
+        after = getattr(edited, name)
+        current = getattr(local, name)
+        if name == "definition_id" or before == after or current == after:
+            continue
+        if name == "thiele_small":
+            empty = ThieleSmallParameters()
+            merged = _merge(
+                before or empty, after or empty, current or empty, conflicts
+            )
+            changes[name] = None if after is None and merged == empty else merged
+        elif isinstance(before, (Specifications, MeasurementDetails)):
+            changes[name] = _merge(before, after, current, conflicts)
+        else:
+            if current != before:
+                conflicts.add(name)
+            changes[name] = after
+    return replace(local, **changes) if changes else local
+
+
 def revise(
     project: Project,
     uid: UUID,
@@ -104,6 +140,7 @@ def revise(
     key: Source,
     *,
     new: bool,
+    overwrite_local: bool = False,
 ) -> Project:
     """Keep project-only measurements and attachments across T/S edits."""
     source = project.get_driver(uid)
@@ -114,6 +151,9 @@ def revise(
         or source.library_generation != UUID(bytes=key[2])
     ):
         raise ValueError("The library record has changed.")
+    conflicts: set[str] = set()
+    if original.definition_id != d.definition_id:
+        raise ValueError("The edited library record changed.")
     updates = []
     for driver in project.drivers:
         if driver.driver_id != uid and (
@@ -124,23 +164,15 @@ def revise(
             updates.append(driver)
             continue
         old = driver.definition
-        changes = {
-            field.name: getattr(d, field.name)
-            for field in fields(d)
-            if field.name not in ("definition_id", "specifications")
-            and getattr(original, field.name) != getattr(d, field.name)
-        }
-        specs = {
-            field.name: getattr(d.specifications, field.name)
-            for field in fields(d.specifications)
-            if getattr(original.specifications, field.name)
-            != getattr(d.specifications, field.name)
-        }
-        revised = replace(
-            old, specifications=replace(old.specifications, **specs), **changes
-        )
+        revised = _merge(original, d, old, conflicts)
         name = title(revised) if driver.name == title(old) else driver.name
         updates.append(linked(replace(driver, definition=revised, name=name), key))
+    if conflicts and not overwrite_local:
+        labels = {f.key: f.label for f in PARAMETERS}
+        names = ", ".join(labels.get(k, k.replace("_", " ")) for k in sorted(conflicts))
+        raise LocalConflict(
+            f"Replace local {names} values in linked drivers with your edits?"
+        )
     return replace(project, drivers=tuple(updates)).checked_against(project)
 
 

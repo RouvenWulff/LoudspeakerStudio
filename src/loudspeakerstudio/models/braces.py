@@ -238,9 +238,19 @@ class Stock:
             h.contains(Opening(block[u], block[v], radius)) for h in self.openings
         )
 
-    def collides(self, bounds: Bounds, round_axis: int | None = None) -> bool:
+    def collides(
+        self,
+        bounds: Bounds,
+        round_axis: int | None = None,
+        *,
+        mouth_axis: int | None = None,
+    ) -> bool:
+        """A port mouth is a plane. Its open area must also clear flush stock."""
         for block in self.blocks:
-            if any(overlap(a, b) <= 0 for a, b in zip(block, bounds, strict=True)):
+            if any(
+                not a[0] <= b[0] <= a[1] if axis == mouth_axis else overlap(a, b) <= 0
+                for axis, (a, b) in enumerate(zip(block, bounds, strict=True))
+            ):
                 continue
             if round_axis is not None:
                 u, v = PLANES[round_axis]

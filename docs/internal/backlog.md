@@ -1,5 +1,14 @@
 # Backlog
 
+## After the combined integrity and scientific review
+
+- Evaluate whether to add a persistent per-recording phase control for
+  ambiguous historic data. Preserve old declarations and raw bytes.
+- Acquire calibrated same-driver measurements with known cabinet geometry,
+  delay, level and distance before reconsidering the half-space extension.
+- Triage the remaining audit findings separately after
+  [product acceptance](acceptance-e1-e2.md).
+
 Use the [roadmap](roadmap.md) for order. Inclusion here does not
 schedule work. Read the [requirements](product-requirements.md) before
 turning a proposal into an implementation task.

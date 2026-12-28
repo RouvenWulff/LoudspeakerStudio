@@ -187,6 +187,9 @@ def test_numeric_and_context(qtbot: QtBot, tmp_path: Path) -> None:
         False,
     )
     QApplication.sendEvent(width, wheel)
+    assert variant(s).braces[0] == before
+    QTest.mouseClick(width, LEFT)
+    QApplication.sendEvent(width, wheel)
     assert variant(s).braces[0].width == 31
     f.name.setText("Upper window")
     f.name.editingFinished.emit()

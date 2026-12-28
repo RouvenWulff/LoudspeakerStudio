@@ -98,15 +98,25 @@ class PortResult:
 
 
 def port_result(
-    port: Port, cabinet: Cabinet, volume_m3: Decimal | None, *, direct: bool
+    port: Port,
+    cabinet: Cabinet,
+    volume_m3: Decimal | None,
+    *,
+    direct: bool,
+    minimum_m: Decimal | None = None,
 ) -> PortResult:
     """Use either final air volume or the balance before deducting the duct."""
     with localcontext(prec=50):
-        return _solve(port, cabinet, volume_m3, direct)
+        return _solve(port, cabinet, volume_m3, direct, minimum_m)
 
 
 def _fabricate(
-    p: Port, cabinet: Cabinet, v: Decimal, direct: bool, length: Decimal
+    p: Port,
+    cabinet: Cabinet,
+    v: Decimal,
+    direct: bool,
+    length: Decimal,
+    minimum: Decimal | None,
 ) -> PortResult:
     """Compare actual forward solutions, including each candidate's displacement."""
     mm = length * 1000
@@ -116,7 +126,7 @@ def _fabricate(
         if not n:
             continue
         fixed = replace(p, mode=TuningMode.FIXED, length_m=n / 1000)
-        actual = _solve(fixed, cabinet, v, direct)
+        actual = _solve(fixed, cabinet, v, direct, minimum)
         if actual.fb_hz and (direct or actual.fits):
             candidates.append(actual)
     if not candidates:
@@ -128,7 +138,9 @@ def _fabricate(
     return min(candidates, key=lambda x: abs((x.fb_hz or 0) - (p.target_hz or 0)))
 
 
-def _solve(p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool) -> PortResult:
+def _solve(
+    p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool, minimum: Decimal | None
+) -> PortResult:
     notes = []
     wall = exact(p.wall_m) if p.wall_m is not None else None
     if p.shape == Shape.ROUND:
@@ -163,6 +175,9 @@ def _solve(p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool) -> PortRe
     result = PortResult(area, correction, warnings=tuple(notes))
     front = cabinet.panel("front")
     panel = exact(front) if front else None
+    # Equal ports use the mean panel for volume, the thickest for penetration.
+    if minimum is None:
+        minimum = panel
     outer_total = None if outer is None else outer * p.count
     if p.mode == TuningMode.TARGET:
         if not p.target_hz:
@@ -174,6 +189,16 @@ def _solve(p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool) -> PortRe
         k = area * (exact(SOUND_SPEED) / (2 * PI * exact(p.target_hz))) ** 2
         if direct:
             effective = k / v
+            if (
+                minimum
+                and float(
+                    exact(SOUND_SPEED)
+                    / (2 * PI)
+                    * (area / (v * (minimum + correction))).sqrt()
+                )
+                == p.target_hz
+            ):
+                effective = minimum + correction
         else:
             if outer_total is None or panel is None:
                 return replace(
@@ -181,14 +206,32 @@ def _solve(p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool) -> PortRe
                 )
             # Smaller root, rationalized to avoid cancellation. V = b - A L_eff.
             b = v + outer_total * (panel + correction)
-            disc = b * b - 4 * outer_total * k
-            if disc < 0:
-                return replace(
-                    result,
-                    impossible=True,
-                    error="Target too low for the available volume.",
+            # A rounded forward target need not invert to the exact boundary.
+            # Accept that point only on the decreasing-frequency branch,
+            # with identical binary64 forward rounding. No length tolerance.
+            assert minimum is not None
+            boundary = minimum + correction
+            available = v - outer_total * (minimum - panel)
+            if (
+                boundary > 0
+                and available > outer_total * boundary
+                and float(
+                    exact(SOUND_SPEED)
+                    / (2 * PI)
+                    * (area / (available * boundary)).sqrt()
                 )
-            effective = 2 * k / (b + disc.sqrt())
+                == p.target_hz
+            ):
+                effective = boundary
+            else:
+                disc = b * b - 4 * outer_total * k
+                if disc < 0:
+                    return replace(
+                        result,
+                        impossible=True,
+                        error="Target too low for the available volume.",
+                    )
+                effective = 2 * k / (b + disc.sqrt())
         length = effective - correction
         if length <= 0:
             return replace(
@@ -203,17 +246,21 @@ def _solve(p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool) -> PortRe
                 error="Required length outside the supported range.",
             )
         if p.whole_mm:
-            return _fabricate(p, cabinet, v, direct, length)
+            return _fabricate(p, cabinet, v, direct, length, minimum)
     else:
         if p.length_m is None:
             return replace(result, error="Enter the physical port length.")
         length = exact(p.length_m)
-    inside = length - panel if panel is not None and length >= panel else None
+    inside = (
+        length - panel
+        if panel is not None and minimum is not None and length >= minimum
+        else None
+    )
     displaced = (
         inside * outer_total if inside is not None and outer_total is not None else None
     )
-    if panel is not None and length < panel:
-        notes.append("Shorter than the front panel. Check mounting.")
+    if minimum is not None and length < minimum:
+        notes.append("Shorter than the mounting panel. Check length.")
     clear = cabinet.geometry().clear
     if clear and inside is not None and inside >= exact(clear.depth):
         result = replace(result, fits=False)
@@ -243,8 +290,8 @@ def _solve(p: Port, cabinet: Cabinet, v: Decimal | None, direct: bool) -> PortRe
     if not direct and displaced is None:
         return replace(
             result,
-            impossible=panel is not None and length < panel,
-            error="Check wall thickness and front panel penetration.",
+            impossible=minimum is not None and length < minimum,
+            error="Check wall thickness and mounting panel penetration.",
         )
     if v is None:
         return replace(result, error="Complete the net volume.")

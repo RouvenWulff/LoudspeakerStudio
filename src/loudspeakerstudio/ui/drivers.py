@@ -406,13 +406,21 @@ class DriversWorkspace(QSplitter):
 
     def _add(self) -> None:
         self.editor.finish()
-        self.refresh(self.session.add_driver())
+        try:
+            self.refresh(self.session.add_driver())
+        except ValueError as exc:
+            QMessageBox.warning(self, "Add Driver", str(exc))
+            return
         self.changed.emit()
 
     def _duplicate(self) -> None:
         self.editor.finish()
         if self.editor.driver_id is not None:
-            self.refresh(self.session.duplicate_driver(self.editor.driver_id))
+            try:
+                self.refresh(self.session.duplicate_driver(self.editor.driver_id))
+            except ValueError as exc:
+                QMessageBox.warning(self, "Duplicate Driver", str(exc))
+                return
             self.changed.emit()
 
     def _focus_name(self) -> None:

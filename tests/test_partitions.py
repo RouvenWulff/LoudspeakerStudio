@@ -259,6 +259,12 @@ def test_native(qtbot: QtBot, tmp_path: Path) -> None:
     QTest.keyClick(view.side, Qt.Key.Key_Down)
     assert panel.structures.position.value() == pos + 1
     old_thickness = panel.structures.thickness.value()
+    start = s.project
+    count = len(s.history.past)
+    QApplication.sendEvent(panel.structures.thickness, wheel(1))
+    assert s.project is start and len(s.history.past) == count
+    assert panel.structures.thickness.value() == old_thickness
+    QTest.mouseClick(panel.structures.thickness, left)
     QApplication.sendEvent(panel.structures.thickness, wheel(1))
     assert panel.structures.thickness.value() == old_thickness + 1
     s.undo()

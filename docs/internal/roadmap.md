@@ -1,5 +1,12 @@
 # Product direction and roadmap
 
+## Before further feature work
+
+Review the joint [E1 and E2 maintenance candidate](acceptance-e1-e2.md).
+Alpha 11 remains a proposed milestone. Keep physical baffle validation,
+possible explicit phase controls and the remaining audit packages separate.
+Phase 8.6-B requires a new decision.
+
 [Alpha 10](development-status.md#alpha-10-published) shipped the driver-based
 Simulation workflow and separate Cabinet Designer and Resonances pages.
 [Manual review](acceptance-86a.md) is pending. Simulation remains an independent acoustic design tool.

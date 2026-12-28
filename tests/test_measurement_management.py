@@ -38,10 +38,8 @@ def _file(root: Path, name: str, data: bytes = SAMPLE) -> Path:
 
 
 def _session(definition: DriverDefinition | None = None) -> ProjectSession:
-    session = ProjectSession()
     driver = ProjectDriver(name="Monitor", definition=definition or DriverDefinition())
-    session._project = Project(drivers=[driver])
-    return session
+    return ProjectSession(Project(drivers=[driver]))
 
 
 def _target(session: ProjectSession) -> MeasurementTarget:
@@ -309,7 +307,7 @@ def test_duplicate_isolation_references_and_lifecycle(tmp_path: Path) -> None:
         first.version_id,
         Circuit(components=[DriverElement(reference="D1", driver_id=key)]),
     )
-    s._project = project.set_polarity(second.version_id, key, Polarity.INVERTED)
+    s = ProjectSession(project.set_polarity(second.version_id, key, Polarity.INVERTED))
     before = s.project
     for group, name in [(H, "h_0.frd"), (V, "v_0.frd"), (Z, "z.zma")]:
         s.import_measurements(ImportPlan(_target(s), group, [_file(tmp_path, name)]))

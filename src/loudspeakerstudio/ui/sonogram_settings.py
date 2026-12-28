@@ -18,6 +18,7 @@ from .diagram_layout import Presentation
 from .diagram_view import Limits
 from .dropdown import Dropdown
 from .sonogram_raster import INTERVALS, SPANS, Options
+from .wheel import wheel_on_focus
 
 RANGES = ((-180, 180), (-90, 90), (-60, 60), (-45, 45), (0, 90), (-90, 0))
 
@@ -64,7 +65,7 @@ class SonogramSettings(QDialog):
             self.span.addItem(f"{span} dB", span)
         self.span.setCurrentIndex(SPANS.index(options.span))
         form.addRow("&Dynamic range", self.span)
-        self.upper = QSpinBox()
+        self.upper = wheel_on_focus(QSpinBox())
         self.upper.setRange(-150, 150)
         self.upper.setSuffix(" dB")
         self.upper.setValue(options.top)

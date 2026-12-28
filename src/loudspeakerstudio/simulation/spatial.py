@@ -3,7 +3,7 @@
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from enum import Enum
-from math import log, pi, remainder, sin
+from math import log, pi, sin
 from typing import Self, cast
 
 import numpy as np
@@ -11,6 +11,7 @@ from numpy.typing import NDArray
 
 from loudspeakerstudio.models import MeasurementPlane
 from loudspeakerstudio.models._numeric import Samples, Scalar, as_float64, finite_scalar
+from loudspeakerstudio.models.measurement_evidence import mismatch, physical
 
 from .frequency import evaluation_frequencies
 from .summation import ReferenceGroup, SummationResult
@@ -42,10 +43,7 @@ class Direction:
     @property
     def key(self) -> PhysicalKey:
         """Identify exact full turns and the two shared axes without snapping."""
-        angle = remainder(self.angle_deg, 360.0)
-        if angle == 0 or abs(angle) == 180:
-            return ("axis", abs(angle))
-        return (self.plane.name, angle)
+        return physical(self.plane, self.angle_deg)
 
 
 @dataclass(frozen=True, slots=True)
@@ -259,15 +257,8 @@ def _check_sources(selected: Sequence[tuple[DirectionalResponse, float]]) -> Non
     ]
     if len({(s.project_id, s.version_id) for s in sources}) > 1:
         raise ValueError("Different project or version")
-    distances = {
-        m.metadata.distance_m
-        for source in sources
-        for path in source.individuals.values()
-        for m in path.measurements
-        if m.metadata and m.metadata.distance_m is not None
-    }
-    if len(distances) > 1:
-        raise ValueError("incompatible_distance")
+    if conflict := mismatch(c for source in sources for c in source.conditions):
+        raise ValueError(conflict)
     if selected[0][0].reference.absolute:
         return
     refs = [ref for s in sources for ref in s.references.values()]

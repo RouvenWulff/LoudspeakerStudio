@@ -217,6 +217,8 @@ class SimulationPicker(QDialog):
                 else:
                     result = self.save_record(lib)
             self.session.adopt_study(self.base, result, self.windowTitle())
+        except studies.LocalConflict:
+            return
         except (ValueError, PersistenceError, OSError) as exc:
             QMessageBox.warning(self, self.windowTitle(), str(exc))
             return
@@ -230,6 +232,8 @@ class SimulationPicker(QDialog):
             )
         entry = lib.entry
 
+        overwrite = False
+
         def stage(key: studies.Source) -> Project:
             if self.edit:
                 return studies.revise(
@@ -239,12 +243,39 @@ class SimulationPicker(QDialog):
                     d,
                     key,
                     new=entry is None,
+                    overwrite_local=overwrite,
                 )
             return studies.from_library(self.base, d, key, change=self.change)
 
         # Preflight project constraints before writing. Library.save checks the
         # exact revision and generation again inside the write transaction.
-        staged = stage(entry.key if entry else (str(d.definition_id), 1, uuid4().bytes))
+        provisional = (
+            (str(entry.id), entry.revision + 1, entry.generation)
+            if entry
+            else (str(d.definition_id), 1, uuid4().bytes)
+        )
+        try:
+            staged = stage(provisional)
+        except studies.LocalConflict as exc:
+            button = QMessageBox.StandardButton
+            if (
+                QMessageBox.question(
+                    self,
+                    "Update Linked Drivers",
+                    str(exc),
+                    button.Yes | button.Cancel,
+                    button.Cancel,
+                )
+                != button.Yes
+            ):
+                raise
+            if self.base is not self.session.project:
+                raise ValueError(
+                    "The project changed. Select the driver again."
+                ) from exc
+            overwrite = True
+            staged = stage(provisional)
+        staged = self.session.prepare_edit(staged.checked_against(self.base))
         ref = self.session.reference
         if ref and ref.conflict(staged):
             raise ValueError(

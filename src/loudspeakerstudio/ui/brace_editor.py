@@ -34,6 +34,7 @@ from .enclosure_form import (
     litres,
     numeric_row,
 )
+from .wheel import bind_wheel, wheel_on_focus
 
 if TYPE_CHECKING:
     from .cabinet_components import Components
@@ -75,7 +76,7 @@ class BraceForm(QWidget):
             row = QWidget()
             grid = QGridLayout(row)
             grid.setContentsMargins(0, 0, 0, 0)
-            control = QSpinBox()
+            control = wheel_on_focus(QSpinBox())
             control.setRange(low, 10**9)
             control.setKeyboardTracking(False)
             control.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
@@ -177,6 +178,9 @@ class BraceForm(QWidget):
         if self.drag and (changed or self.drag[0] is not self.session.project):
             self.cancel()
         self.item = b
+        for key, field in self.fields.items():
+            if not key.startswith("cut_"):
+                bind_wheel(field, b.id if b else None)
         detail = self.panel.owner.view.detail
         detail.stock = self.panel.scene.assembly.stock.get(b.id) if b else None
         self.detail.setEnabled(detail.stock is not None)
@@ -312,6 +316,7 @@ class BraceForm(QWidget):
         self.captions["cut_width"].setText("Diameter" if h.circular else "Width")
         self.fields["cut_width"].setAccessibleName(self.captions["cut_width"].text())
         for attr in ("x", "y", "width", "height", "radius"):
+            bind_wheel(self.fields["cut_" + attr], (self.item.id, i))
             self.fields["cut_" + attr].setValue(getattr(h, attr))
             self.rows["cut_" + attr].setVisible(
                 not h.circular or attr not in ("height", "radius")

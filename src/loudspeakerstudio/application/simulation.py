@@ -18,6 +18,12 @@ from loudspeakerstudio.models import (
     Project,
     Resistor,
 )
+from loudspeakerstudio.models.measurement_evidence import (
+    canonical,
+    declaration,
+    indexed,
+    physical,
+)
 from loudspeakerstudio.simulation import AcousticReference as AcousticReference
 from loudspeakerstudio.simulation import (
     ElectricalResponse,
@@ -26,7 +32,6 @@ from loudspeakerstudio.simulation import (
     ResolvedImpedance,
     SummationReference,
     SummationResult,
-    coherent_sum,
     common_frequency_coverage,
     electrical_response,
     frequency_grid,
@@ -37,10 +42,11 @@ from loudspeakerstudio.simulation.directional import DriverPhase
 from loudspeakerstudio.simulation.extension import Guide, comparison, splice
 from loudspeakerstudio.simulation.spatial import Direction as Polar
 from loudspeakerstudio.simulation.spatial import Real
-from loudspeakerstudio.simulation.summation import _sum
+from loudspeakerstudio.simulation.summation import _sum as coherent_sum
 from loudspeakerstudio.simulation.topology import driven_circuit
 
-from .extension import TerminalResponses, identity
+from .extension import TerminalResponses, identity, target
+from .measurement_warnings import load_warning
 from .spatial import SpatialCache, SpatialSettings, SpatialSnapshot
 
 type Direction = tuple[MeasurementPlane, float]
@@ -63,6 +69,20 @@ def effective_project(project: Project) -> Project:
     return project.update_version(replace(version, circuit=circuit, layout=None))
 
 
+def acoustic_context(project: Project) -> tuple[object, ...]:
+    """Include setup changes and alternate labels in the cache key."""
+    return tuple(
+        (
+            d.acoustic_measurements,
+            d.specifications.horizontal,
+            d.specifications.vertical,
+        )
+        for part in elements(project)
+        if part.driver_id
+        for d in (project.get_driver(part.driver_id).definition,)
+    )
+
+
 def reference_axis(project: Project) -> Direction | None:
     """Prefer the most complete measured zero-degree plane. Never use off-axis."""
     active = effective_project(project)
@@ -70,7 +90,10 @@ def reference_axis(project: Project) -> Direction | None:
 
     def coverage(direction: Direction) -> tuple[int, int]:
         records = recordings(active, direction)
-        return len(records), sum(m.phase_deg is not None for m in records.values())
+        return len(records), sum(
+            m.phase_deg is not None and m.plane is direction[0]
+            for m in records.values()
+        )
 
     return max(candidates, key=coverage, default=None)
 
@@ -78,13 +101,19 @@ def reference_axis(project: Project) -> Direction | None:
 def direction_counts(project: Project) -> Counter[Direction]:
     """Count participating drivers at each recorded direction in one pass."""
     project = effective_project(project)
-    return Counter(
-        (m.plane, m.angle_deg)
-        for c in elements(project)
-        if c.driver_id
-        for m in project.get_driver(c.driver_id).definition.acoustic_measurements
-        if m.plane is not None and m.angle_deg is not None
-    )
+    counts: Counter[Direction] = Counter()
+    for c in elements(project):
+        if c.driver_id:
+            counts.update(
+                {
+                    (m.plane, canonical(m.angle_deg))
+                    for m in project.get_driver(
+                        c.driver_id
+                    ).definition.acoustic_measurements
+                    if m.plane is not None and m.angle_deg is not None
+                }
+            )
+    return counts
 
 
 def directions(project: Project) -> list[Direction]:
@@ -98,13 +127,69 @@ def directions(project: Project) -> list[Direction]:
 def recordings(
     project: Project, direction: Direction | None
 ) -> dict[UUID, AcousticMeasurement]:
-    return {
-        c.component_id: m
-        for c in elements(project)
-        if c.driver_id
-        for m in project.get_driver(c.driver_id).definition.acoustic_measurements
-        if (m.plane, m.angle_deg) == direction
+    """Bind decisions to physical recordings, retaining disputed legacy raw slots."""
+    if direction is None:
+        return {}
+    if canonical(direction[1]) != direction[1]:
+        # Preserve a raw legacy scope only for its actual raw recordings.
+        # Its confirmation cannot implicitly grant the new canonical scope.
+        return {
+            c.component_id: m
+            for c in elements(project)
+            if c.driver_id
+            for m in project.get_driver(c.driver_id).definition.acoustic_measurements
+            if (m.plane, m.angle_deg) == direction
+        }
+    groups, conflicts = _sweep(project, None, direction)
+    records = groups[direction]
+    if direction in conflicts:
+        # Legacy decisions must remain loadable even if a physical conflict
+        # now prevents calculation. Never offer these slots to the pressure sum.
+        for c in elements(project):
+            if c.driver_id and c.component_id in conflicts[direction]:
+                for m in project.get_driver(
+                    c.driver_id
+                ).definition.acoustic_measurements:
+                    if (m.plane, m.angle_deg) == direction:
+                        records[c.component_id] = m
+    return records
+
+
+def _sweep(
+    project: Project,
+    metadata: Mapping[AcousticMeasurement, AcousticReference] | None,
+    only: Direction | None = None,
+) -> tuple[
+    dict[Direction, dict[UUID, AcousticMeasurement]], dict[Direction, tuple[UUID, ...]]
+]:
+    """Group before filtering. Keep a disputed slot to block interpolation."""
+    requested = [only] if only else list(direction_counts(project))
+    groups: dict[Direction, dict[UUID, AcousticMeasurement]] = {
+        d: {} for d in requested
     }
+    disputed: dict[Direction, tuple[UUID, ...]] = {}
+    for part in elements(project):
+        if not part.driver_id:
+            continue
+        driver = project.get_driver(part.driver_id).definition
+        series = driver.acoustic_measurements
+        if only:
+            target = physical(*only)
+            series = tuple(
+                m
+                for m in series
+                if m.plane is not None
+                and m.angle_deg is not None
+                and physical(m.plane, m.angle_deg) == target
+            )
+        selected, conflicts = indexed(series, driver.specifications, metadata)
+        for d, group in groups.items():
+            key = physical(*d)
+            if key in conflicts:
+                disputed[d] = (*disputed.get(d, ()), part.component_id)
+            elif key in selected:
+                group[part.component_id] = selected[key]
+    return groups, disputed
 
 
 @dataclass(frozen=True)
@@ -184,6 +269,8 @@ class Results:
         default_factory=dict, compare=False, repr=False
     )
 
+    load_advice: str = ""
+
     @property
     def measured(self) -> "Results":
         """Directional analyses always use the unmodified measured axis."""
@@ -223,6 +310,9 @@ def calculate(
         and direction
         and direction[1] == 0
         and solved.acoustic
+        and not any(
+            d.code == "ambiguous_direction" for d in solved.acoustic.diagnostics
+        )
         and solved.electrical
     ):
         solved = _extend(
@@ -262,11 +352,19 @@ def _extend(
         for p in parts
         if p.extension and p.extension.enabled and p.extension.design
     ]
-    if not links:
+    warnings = []
+    if any(
+        (saved := p.extension)
+        and not saved.enabled
+        and saved.chamber
+        and target(project, saved) is None
+        for p in parts
+    ):
+        warnings.append("Bass extension off. Select an available enclosure chamber.")
+    if not links and not warnings:
         return solved
     records = recordings(project, direction)
     fits = {}
-    warnings = []
     for part, link in links:
         uid = part.component_id
         measurement = records.get(uid)
@@ -292,7 +390,7 @@ def _extend(
                 f"{part.reference} · Low Frequency Extension inactive. {error}"
             )
     total = (
-        _sum(
+        coherent_sum(
             project,
             project.active_version.version_id,
             electrical,
@@ -300,6 +398,7 @@ def _extend(
             references,
             distinct,
             prepared={uid: fit.merged for uid, fit in fits.items()},
+            selected=records,
         )
         if fits
         else solved.acoustic
@@ -362,7 +461,13 @@ def _calculate(
     electrical_range = common_frequency_coverage(required) if required else None
     if electrical_range and electrical_range.actual_hz is None:
         return Results(problem="No common impedance range within 20 Hz – 20 kHz.")
-    required.extend(recordings(project, direction).values())
+    groups, conflicts = (
+        _sweep(project, workspace.metadata if workspace else None, direction)
+        if direction
+        else ({}, {})
+    )
+    if direction:
+        required.extend(groups[direction].values())
     shared = common_frequency_coverage(required) if required else None
     coverage = shared if shared and shared.actual_hz else electrical_range
     reduction = coverage.actual_hz if coverage and coverage.status != "full" else None
@@ -385,18 +490,33 @@ def _calculate(
             problem="Check impedance samples and frequency coverage.",
             reduction=reduction,
         )
+    notices: dict[str, list[str]] = {}
+    for c in elements(project):
+        if message := load_warning(loads[c.component_id]):
+            notices.setdefault(message, []).append(c.reference)
+    advice = " ".join(
+        f"{', '.join(names)} · {message}" for message, names in notices.items()
+    )
     if direction is None:
         return Results(
             e,
+            load_advice=advice,
             problem="Import a 0° acoustic measurement for each driver."
             if loads
             else "Add a driver branch.",
             reduction=reduction,
         )
     r = coherent_sum(
-        project, v.version_id, e, *direction, references, distinct_radiators=distinct
+        project,
+        v.version_id,
+        e,
+        *direction,
+        references,
+        distinct,
+        selected=groups[direction],
+        disputed=conflicts.get(direction, ()),
     )
-    return Results(e, r, reduction=reduction)
+    return Results(e, r, reduction=reduction, load_advice=advice)
 
 
 @dataclass(frozen=True)
@@ -546,6 +666,8 @@ class WorkspaceSimulation:
             and all(m in impedances for m in k.loads)
         }
         active = effective_project(project)
+        if self.direction:
+            self.direction = (self.direction[0], canonical(self.direction[1]))
         if self.direction not in directions(active):
             self.direction = reference_axis(active)
         context = scope(project, self.direction)
@@ -557,10 +679,20 @@ class WorkspaceSimulation:
             for c in elements(active)
             if c.driver_id
         ]
+        # Other directions have their own cache keys. Include declarations on
+        # every alias of this direction, even when the chosen row is unchanged.
+        selected = physical(*self.direction) if self.direction else None
         common = (
             tuple(c.component_id for c in project.active_version.circuit.components),
             confirmation,
-            tuple(self.metadata.get(m) for m in records.values()),
+            tuple(
+                (m, ref)
+                for m, ref in self.metadata.items()
+                if m.plane is not None
+                and m.angle_deg is not None
+                and physical(m.plane, m.angle_deg) == selected
+            ),
+            acoustic_context(active),
             tuple((d.settings, polarity) for d, polarity in drivers),
         )
         key = context, common, identity(active)
@@ -612,12 +744,15 @@ class WorkspaceSimulation:
         refs = {}
         for m in records.values():
             declared = self.metadata.get(m, AcousticReference())
+            mode = declared.phase_mode
+            if mode == "unknown":
+                mode = (
+                    "unwrapped"
+                    if declaration(m, "phase_mode") == "unwrapped"
+                    else "wrapped"
+                )
             ref = replace(
-                declared,
-                preserve_level=not declared.absolute,
-                phase_mode="wrapped"
-                if declared.phase_mode == "unknown"
-                else declared.phase_mode,
+                declared, preserve_level=not declared.absolute, phase_mode=mode
             )
             refs[m] = SummationReference(
                 acoustic=ref,
@@ -727,8 +862,14 @@ class WorkspaceSimulation:
         context: Context,
         records: dict[UUID, AcousticMeasurement],
         choice: Confirmation,
+        disputed: tuple[UUID, ...] = (),
     ) -> tuple[object, ...]:
-        return context, choice, tuple(self.metadata.get(m) for m in records.values())
+        return (
+            context,
+            choice,
+            disputed,
+            tuple(self.metadata.get(m) for m in records.values()),
+        )
 
     def angular_results(
         self, project: Project, *, planes: frozenset[MeasurementPlane] | None = None
@@ -739,19 +880,13 @@ class WorkspaceSimulation:
             return {}
         active = effective_project(project)
         base = scope(active, None)
-        groups: dict[Direction, dict[UUID, AcousticMeasurement]] = {}
-        for part in elements(active):
-            if part.driver_id is None:
-                continue
-            driver = active.get_driver(part.driver_id)
-            for record in driver.definition.acoustic_measurements:
-                if record.plane is not None and record.angle_deg is not None:
-                    direction = (record.plane, record.angle_deg)
-                    groups.setdefault(direction, {})[part.component_id] = record
+        groups, conflicts = _sweep(active, self.metadata)
         for stale in self._angular.keys() - groups.keys():
             del self._angular[stale]
         return {
-            direction: self._angular_response(active, base, direction, records)
+            direction: self._angular_response(
+                active, base, direction, records, conflicts.get(direction, ())
+            )
             for direction, records in groups.items()
             if planes is None
             or direction[0] in planes
@@ -764,8 +899,14 @@ class WorkspaceSimulation:
         if project.electrical_problem(project.active_version.version_id):
             return self.current
         active = effective_project(project)
+        direction = (direction[0], canonical(direction[1]))
+        groups, conflicts = _sweep(active, self.metadata, direction)
         return self._angular_response(
-            active, scope(active, None), direction, recordings(active, direction)
+            active,
+            scope(active, None),
+            direction,
+            groups[direction],
+            conflicts.get(direction, ()),
         )
 
     def _angular_response(
@@ -774,12 +915,13 @@ class WorkspaceSimulation:
         base: Context,
         direction: Direction,
         records: dict[UUID, AcousticMeasurement],
+        disputed: tuple[UUID, ...],
     ) -> Results:
         if direction == self.direction:
             return self.current.measured
         context = replace(base, direction=direction, recordings=tuple(records.items()))
         choice = self.context_choices.get(context, Confirmation())
-        key = self._angular_key(context, records, choice)
+        key = self._angular_key(context, records, choice, disputed)
         cache = self._angular.get(direction)
         if cache and cache[0] == key:
             saved = cache[1]
@@ -823,7 +965,9 @@ class WorkspaceSimulation:
                 e,
                 *direction,
                 refs,
-                distinct_radiators=distinct,
+                distinct,
+                selected=records,
+                disputed=disputed,
             )
             result = Results(e, total)
         if self.current.inactive:

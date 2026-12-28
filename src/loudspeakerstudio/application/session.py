@@ -34,7 +34,12 @@ from .box_alignment import tune_project
 from .driver_fields import edit_field
 from .editing import History, State
 from .measurement_target import MeasurementTarget
-from .project_files import load_project, save_project
+from .project_files import (
+    open_snapshot,
+    save_project,
+    validate_layout_edit,
+    validate_size,
+)
 from .rooms import protect_links
 from .simulation import WorkspaceSimulation
 
@@ -90,9 +95,9 @@ class ProjectSession:
             for uid in self.comparisons
             if uid in valid and uid != self.project.active_version.version_id
         )
+        self._previous = self.state()
         if self.on_change:
             self.on_change()
-        self._previous = self.state()
 
     @property
     def project(self) -> Project:
@@ -114,9 +119,11 @@ class ProjectSession:
         target = self.path if path is None else path.absolute()
         if target is None:
             raise ValueError("Choose a project file first")
-        if (
-            self.geometry_original
-            and target.resolve() == self.geometry_original.resolve()
+        if self.geometry_original and (
+            target.resolve() == self.geometry_original.resolve()
+            or target.exists()
+            and self.geometry_original.exists()
+            and target.samefile(self.geometry_original)
         ):
             raise OSError(
                 "Save the geometry update to a new file to preserve the original."
@@ -134,7 +141,7 @@ class ProjectSession:
     ) -> bool:
         """Validate before prompting. A nested Save may overwrite the chosen file."""
         path = path.absolute()
-        project, simulation = load_project(path)
+        project, simulation, migrated = open_snapshot(path)
         if self.modified and approve is not None:
             if not approve():
                 return False
@@ -145,32 +152,8 @@ class ProjectSession:
                     # Revalidate if the selected file changed during the prompt.
                     overwritten = True
                 if overwritten:
-                    project, simulation = load_project(path)
-        from .chambers import sync
-        from .rooms import resolve
-
-        variants = []
-        for v in project.enclosures.variants:
-            if v.shell and v.shell.geometry().clear:
-                updated = sync(project, v) if v.constructed else resolve(project, v)
-                if updated != v:
-                    v = updated
-            elif not v.shell and len(v.chambers) == 1:
-                c = v.chambers[0].physical_loading()
-                if c is not v.chambers[0]:
-                    v = replace(v, chambers=(c,))
-            variants.append(v)
-        migrated = tuple(variants) != project.enclosures.variants
-        if migrated:
-            project = protect_links(
-                project,
-                replace(
-                    project,
-                    enclosures=replace(project.enclosures, variants=tuple(variants)),
-                ),
-            )
-        self._replace(project, simulation, path)
-        self.geometry_original = path if migrated else None
+                    project, simulation, migrated = open_snapshot(path)
+        self._replace(project, simulation, path, migrated=migrated)
         return True
 
     def new_project(self) -> None:
@@ -185,8 +168,9 @@ class ProjectSession:
         path: Path | None,
         *,
         recovered: bool = False,
+        migrated: bool = False,
     ) -> None:
-        self.geometry_original = None
+        self.geometry_original = path if migrated else None
         self.library_sources.clear()
         self.history = History()
         self.reference = None
@@ -194,7 +178,7 @@ class ProjectSession:
         self.simulation.on_reference_change = None
         self.simulation = simulation
         self.simulation.on_reference_change = self._changed
-        self._project = project
+        self._project = protect_links(project, project)
         self._path = path
         self._modified = recovered
         if recovered:
@@ -241,26 +225,54 @@ class ProjectSession:
         # The workspace calls back after a recording declaration has changed.
         after = self.state()
         self._previous.apply(self.simulation)
+        validate_size(after.project, after.workspace())
         if self._protect(after):
             self.history.record(self._previous, "Change Measurement References")
             after.apply(self.simulation)
             self._modified = True
         self._notify()
 
-    def _apply(
-        self, updated: Project, label: str = "Edit Project", key: object = None
-    ) -> None:
+    def prepare_edit(self, updated: Project) -> Project:
+        """Check the final tuned project before any library or history write."""
         if (
             updated.enclosures is not self.project.enclosures
             or updated.drivers is not self.project.drivers
         ):
             updated = protect_links(self.project, tune_project(updated, self.project))
+        if updated.enclosures is not self.project.enclosures:
+            validate_layout_edit(updated)
+        if updated != self.project:
+            validate_size(updated, self.simulation)
+        return updated
+
+    def _apply(
+        self,
+        updated: Project,
+        label: str = "Edit Project",
+        key: object = None,
+        *,
+        source: tuple[UUID, UUID] | None = None,
+    ) -> None:
+        if updated.project_id != self.project.project_id:
+            # A different document must not inherit the previous file target,
+            # reference declarations or history, even during a live refresh.
+            simulation = WorkspaceSimulation(updated.project_id)
+            validate_layout_edit(updated)
+            validate_size(updated, simulation)
+            if self._release():
+                # Keep live views attached to their current simulation owner.
+                self.simulation.refresh(updated)
+                self._replace(updated, self.simulation, None, recovered=True)
+            return
+        updated = self.prepare_edit(updated)
         if updated == self.project:
             return
         before = self.state()
         if not self._protect(replace(before, project=updated)):
             return
         self.history.record(before, label, key, updated.active_version.version_id)
+        if source:
+            self.library_sources[source[0]] = source[1]
         self._project = updated
         self._modified = True
         self._notify()
@@ -313,6 +325,7 @@ class ProjectSession:
             return
         current = self.state()
         target = self.reference.restore(current)
+        validate_size(target.project, target.workspace())
         self.reference = None
         self.end_gesture()
         if target.project != self.project or dict(target.choices) != dict(
@@ -598,13 +611,7 @@ class ProjectSession:
         if base is not self.project:
             raise ValueError("Project changed. Choose the component again.")
         updated = proposed.checked_against(base)
-        if source:
-            self.library_sources[source[0]] = source[1]
-        try:
-            self._apply(updated, "Place Cabinet Component")
-        finally:
-            if source and self.project is base:
-                self.library_sources.pop(source[0], None)
+        self._apply(updated, "Place Cabinet Component", source=source)
 
     def assign_to_chamber(
         self,
@@ -724,9 +731,9 @@ class ProjectSession:
             )
         if keep_dimensions and to_chamber:
             project = replace(project, enclosures=project.enclosures.keep_dimensions())
-        if source is not None:
-            self.library_sources[driver.driver_id] = source
-        self._apply(project, label)
+        self._apply(
+            project, label, source=(driver.driver_id, source) if source else None
+        )
         return driver.driver_id
 
     def duplicate_driver(self, driver_id: UUID) -> UUID:
@@ -741,9 +748,13 @@ class ProjectSession:
             settings=source.settings,
             frame=source.frame,
         )
-        if driver_id in self.library_sources:
-            self.library_sources[copy.driver_id] = self.library_sources[driver_id]
-        self._apply(self.project.add_driver(copy), "Duplicate Driver")
+        updated = self.project.add_driver(copy)
+        origin = self.library_sources.get(driver_id)
+        self._apply(
+            updated,
+            "Duplicate Driver",
+            source=(copy.driver_id, origin) if origin else None,
+        )
         return copy.driver_id
 
     def rename_driver(self, driver_id: UUID, name: str) -> None:

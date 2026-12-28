@@ -34,6 +34,10 @@ from .measurement_settings import ImportSettingsPanel
 _USE, _FILE, _ANGLE, _SOURCE, _REPLACE = range(5)
 
 
+class ReviewRequired(ValueError):
+    """Show the existing import review before accepting a new measurement warning."""
+
+
 def import_checked(
     parent: QWidget,
     plan: ImportPlan,
@@ -46,13 +50,16 @@ def import_checked(
         for row in plan.rows
         if row.included and row.preview
     )
-    if size < 256 * 1024:
-        session.import_measurements(plan)
-        return True
-
     from .library_exchange import Cancelled, run
 
     def validate(work: Callable[[], DriverDefinition]) -> DriverDefinition:
+        previous = plan.advice
+        result = work() if size < 256 * 1024 else background(work)
+        if plan.advice and plan.advice != previous:
+            raise ReviewRequired(plan.advice)
+        return result
+
+    def background(work: Callable[[], DriverDefinition]) -> DriverDefinition:
         reviewed = plan.rows
         result = run(
             parent,
@@ -364,7 +371,9 @@ class MeasurementDialog(QDialog):
 
     def _details(self) -> None:
         row = self.plan.rows[self.advanced.row]
-        details = [row.filename]
+        details = (
+            [self.plan.advice, row.filename] if self.plan.advice else [row.filename]
+        )
         if row.conflict:
             metadata = row.conflict.metadata
             name = metadata.original_filename if metadata else None
@@ -467,6 +476,9 @@ class MeasurementDialog(QDialog):
             ):
                 self.refresh()
                 return
+        except ReviewRequired:
+            self.refresh()
+            return
         except ValueError as exc:
             self.refresh()
             self._show_problem()

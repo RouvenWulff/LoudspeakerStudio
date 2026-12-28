@@ -753,7 +753,7 @@ def test_disk_full_and_unexpected_read_failure(tmp_path: Path) -> None:
     assert target.read_bytes() == original and list(tmp_path.iterdir()) == [target]
     with (
         patch(
-            "loudspeakerstudio.application.session.load_project",
+            "loudspeakerstudio.application.project_files.load_project",
             side_effect=RuntimeError("unexpected"),
         ),
         pytest.raises(RuntimeError, match="unexpected"),

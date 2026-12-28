@@ -19,11 +19,15 @@ from loudspeakerstudio.models.specifications import Specifications
 
 from . import _measurements
 from ._archive import (
+    MAX_ENTRIES,
+    MAX_ENTRY,
+    MAX_FILE,
     Archive,
     Object,
     PersistenceError,
     boolean,
     check,
+    check_json_limits,
     decode,
     encode,
     fields,
@@ -34,9 +38,47 @@ from ._archive import (
     sequence,
     uid,
 )
+from ._enclosure import LEGACY_VARIANTS
 from ._project import Measurement, lookup, project_data, read_project
 
 SCHEMA = 17
+MAX_MEASUREMENTS = 4096
+MAX_DECISIONS = 1024
+
+
+def validate_media(project: Project) -> None:
+    """Check media collection limits without encoding or copying the samples."""
+    # The writer shares definitions by object identity, not UUID. Measurements
+    # are separate payloads and may be shared across independent definitions.
+    definitions = {id(d.definition): d.definition for d in project.drivers}
+    records: set[Measurement] = set()
+    members = 3  # manifest, project and references
+    size = 0
+    for d in definitions.values():
+        records.update(d.acoustic_measurements)
+        if d.impedance_measurement is not None:
+            records.add(d.impedance_measurement)
+        if len(records) > MAX_MEASUREMENTS:
+            raise ValueError(
+                f"A project can contain at most {MAX_MEASUREMENTS} measurements."
+            )
+        if d.specifications.photo:
+            members += 1
+            size += len(d.specifications.photo)
+    for record in records:
+        channels = 2 if record.phase_deg is None else 3
+        samples = channels * record.frequency_hz.nbytes
+        origin = record.metadata.origin if record.metadata else None
+        source = len(origin.content) if origin else 0
+        if max(samples, source) > MAX_ENTRY:
+            raise ValueError("A measurement or original file is too large to embed.")
+        size += samples + source
+        members += 2 if origin else 1
+    if members > MAX_ENTRIES or size >= MAX_FILE:
+        raise ValueError(
+            "Too many embedded files or too much data. "
+            "Remove some measurements or photos first."
+        )
 
 
 def requires_schema_17(project: Project) -> bool:
@@ -45,7 +87,8 @@ def requires_schema_17(project: Project) -> bool:
 
 def requires_schema_16(project: Project) -> bool:
     return (
-        project.enclosures.simulation_voltage is not None
+        len(project.enclosures.variants) > LEGACY_VARIANTS
+        or project.enclosures.simulation_voltage is not None
         or any(v.simulation or v.cabinet_copy for v in project.enclosures.variants)
         or any(d.library_id for d in project.drivers)
     )
@@ -117,43 +160,55 @@ def has_construction(project: Project) -> bool:
     )
 
 
+def required_schema(project: Project) -> int:
+    """Return the lowest writable schema preserving all current features."""
+    variants = project.enclosures.variants
+    if requires_schema_17(project):
+        return 17
+    if requires_schema_16(project):
+        return 16
+    if requires_schema_15(project):
+        return 15
+    if requires_schema_14(project):
+        return 14
+    if any(m.rotated for v in variants for m in v.mounts):
+        return 13
+    if any(v.internals for v in variants):
+        return 12
+    if any(v.partitions for v in variants):
+        return 11
+    if has_construction(project):
+        return 10
+    if has_extension(project):
+        return 9
+    if has_coil_data(project):
+        return 8
+    if variants:
+        return 7
+    if _extended(project):
+        return 6
+    if any(d.settings.horizontal_symmetry is not None for d in project.drivers):
+        return 5
+    if any(
+        getattr(c, "state", ComponentState.ACTIVE) is not ComponentState.ACTIVE
+        for v in project.crossover_versions.versions
+        for c in v.circuit.components
+    ):
+        return 4
+    return 3
+
+
 def needs_upgrade(path: Path, project: Project) -> bool:
-    """Ask before introducing incompatible driver, enclosure or coil data."""
-    required = (
-        SCHEMA
-        if requires_schema_17(project)
-        else 16
-        if requires_schema_16(project)
-        else 15
-        if requires_schema_15(project)
-        else 14
-        if requires_schema_14(project)
-        else 13
-        if any(m.rotated for v in project.enclosures.variants for m in v.mounts)
-        else 12
-        if any(v.internals for v in project.enclosures.variants)
-        else 11
-        if any(v.partitions for v in project.enclosures.variants)
-        else 10
-        if has_construction(project)
-        else 9
-        if has_extension(project)
-        else 8
-        if has_coil_data(project)
-        else 7
-        if project.enclosures.variants
-        else 6
-        if _extended(project)
-        else 0
-    )
-    if not required or not path.exists():
+    """Keep the original desktop warning threshold for pre-schema-6 edits."""
+    required = required_schema(project)
+    if required < 6 or not path.exists():
         return False
     manifest = manifest_only(path)
     schema = manifest.get("schema")
     check(
         manifest.get("format") == "LoudspeakerStudio"
         and type(schema) is int
-        and schema in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, SCHEMA),
+        and schema in range(1, SCHEMA + 1),
         "Unsupported destination project.",
         "schema",
     )
@@ -161,19 +216,40 @@ def needs_upgrade(path: Path, project: Project) -> bool:
     return schema < required
 
 
+class _SizeCheck(Archive):
+    """Count the writer's uncompressed ZIP without creating or hashing media."""
+
+    def __init__(self) -> None:
+        self.size = 22  # End of central directory. No ZIP64 or archive comment.
+
+    def put_samples(self, name: str, size: int, pack: Callable[[], bytes]) -> str:
+        # ASCII names, fixed local and central headers, no extra fields.
+        self.size += 30 + 46 + 2 * len(name) + size
+        if self.size > MAX_FILE:
+            raise ValueError("Project too large. Remove some measurements or photos.")
+        return "0" * 64
+
+    def put(self, name: str, data: bytes) -> str:
+        if name.endswith(".json"):
+            check_json_limits(data, name)
+        return self.put_samples(name, len(data), lambda: data)
+
+
+def validate_size(snapshot: Snapshot) -> None:
+    """Preflight metadata and ZIP limits using the actual project encoder."""
+    validate_media(snapshot.project)
+    try:
+        _write(_SizeCheck(), snapshot)
+    except PersistenceError as exc:
+        raise ValueError(
+            "Project limit reached. Shorten notes or reduce the number of items."
+        ) from exc
+
+
 def _write(z: Archive, snapshot: Snapshot) -> None:
     records: dict[Measurement, int] = {}
-    enclosed = bool(snapshot.project.enclosures.variants)
-    coils = has_coil_data(snapshot.project)
-    linked = has_extension(snapshot.project)
-    extended = (
-        linked
-        or coils
-        or enclosed
-        or _extended(snapshot.project)
-        or has_construction(snapshot.project)
-    )
-    body = project_data(snapshot.project, records, z, extended)
+    schema = required_schema(snapshot.project)
+    body = project_data(snapshot.project, records, z, extended=schema >= 6)
     body["measurements"] = [_measurements.store(z, i, r) for r, i in records.items()]
     digest = z.put("project.json", encode(body))
     refs = {
@@ -207,47 +283,7 @@ def _write(z: Archive, snapshot: Snapshot) -> None:
         encode(
             {
                 "format": "LoudspeakerStudio",
-                "schema": SCHEMA
-                if requires_schema_17(snapshot.project)
-                else 16
-                if requires_schema_16(snapshot.project)
-                else 15
-                if requires_schema_15(snapshot.project)
-                else 14
-                if requires_schema_14(snapshot.project)
-                else 13
-                if any(
-                    m.rotated
-                    for v in snapshot.project.enclosures.variants
-                    for m in v.mounts
-                )
-                else 12
-                if any(v.internals for v in snapshot.project.enclosures.variants)
-                else 11
-                if any(v.partitions for v in snapshot.project.enclosures.variants)
-                else 10
-                if has_construction(snapshot.project)
-                else 9
-                if linked
-                else 8
-                if coils
-                else 7
-                if enclosed
-                else 6
-                if extended
-                else 5
-                if any(
-                    d.settings.horizontal_symmetry is not None
-                    for d in snapshot.project.drivers
-                )
-                else 4
-                if any(
-                    getattr(c, "state", ComponentState.ACTIVE)
-                    is not ComponentState.ACTIVE
-                    for v in snapshot.project.crossover_versions.versions
-                    for c in v.circuit.components
-                )
-                else 3,
+                "schema": schema,
                 "project_sha256": digest,
                 "references_sha256": refs_digest,
             }
@@ -291,7 +327,7 @@ def _references(
         "reference",
     )
     decisions = []
-    for item in sequence(data["decisions"], 1024):
+    for item in sequence(data["decisions"], MAX_DECISIONS):
         c = fields(item, "version direction repeated reduced")
         direction = None
         if c["direction"] is not None:
@@ -319,9 +355,7 @@ def load(path: Path) -> Snapshot:
         )
         version = manifest.get("schema")
         check(
-            type(version) is int
-            and version
-            in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, SCHEMA),
+            type(version) is int and version in range(1, SCHEMA + 1),
             f"Unsupported project schema {version!r} (expected 1, 2, "
             f"3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 or {SCHEMA})",
             "schema",
@@ -333,7 +367,7 @@ def load(path: Path) -> Snapshot:
         refs = decode(
             z.read("references.json", manifest["references_sha256"]), "references.json"
         )
-        rows = sequence(data.pop("measurements"), 4096)
+        rows = sequence(data.pop("measurements"), MAX_MEASUREMENTS)
         records = [_measurements.restore(z, i, r) for i, r in enumerate(rows)]
         project = read_project(data, records, version, z)
         return _references(refs, project, records, sha256(raw).hexdigest())

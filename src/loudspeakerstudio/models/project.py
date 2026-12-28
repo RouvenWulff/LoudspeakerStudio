@@ -10,6 +10,8 @@ from .drivers import DriverSimulationSettings, Polarity, ProjectDriver
 from .enclosure import Enclosures, Role
 from .versions import CrossoverVersion, CrossoverVersions, DriverPolarity
 
+MAX_DRIVERS = 512
+
 
 def _driver_references(
     version: CrossoverVersion,
@@ -90,6 +92,8 @@ class Project:
         ):
             raise TypeError("drivers must be an ordered sequence")
         drivers = tuple(self.drivers)
+        if len(drivers) > MAX_DRIVERS:
+            raise ValueError(f"A project can contain at most {MAX_DRIVERS} drivers.")
         ids: dict[UUID, ProjectDriver] = {}
         issues: list[AssignmentConflict] = []
         for index, driver in enumerate(drivers):

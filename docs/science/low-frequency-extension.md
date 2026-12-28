@@ -177,3 +177,21 @@ The two-way case adds reversed polarity, a second pressure contribution
 and non-grid boundaries. Compare the interior samples within 0.002 dB
 on these synthetic fixtures. This is a numerical regression tolerance,
 not an estimate of accuracy in a physical cabinet.
+
+## Finite baffle and measurement distance
+
+An active link identifies its half-space assumption. Matching a level
+and delay across a band cannot recover a frequency-dependent exterior
+transfer. For a fixed volume velocity and distance, the compact full-space
+monopole has half the pressure of its half-space counterpart in the
+far-field limit. The limiting difference is 20 log10(1/2), about −6.02 dB.
+It is not a constant correction for a real cabinet.
+
+The measured trace can already include the cabinet, time window or an
+exporter's compensation. Applying another edge term could count the same
+effect twice. The synthetic comparisons favor an experimental edge term
+in some far-field cases and show greater errors at short distance and
+for the ideal half-space control. No such term is applied. Measure the
+same mounted driver with known timing, level, geometry and distance
+before interpreting the splice as a physical prediction. Include the
+complex sum with a second calibrated source in any future validation.

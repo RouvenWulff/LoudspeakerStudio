@@ -96,7 +96,7 @@ def encode(data: Object) -> bytes:
     ).encode()
 
 
-def decode(raw: bytes, name: str) -> Object:
+def check_json_limits(raw: bytes, name: str) -> None:
     check(len(raw) <= MAX_JSON, "JSON too large", "limit", name)
     check(
         raw.count(b",") + raw.count(b"[") + raw.count(b"{") <= 250000,
@@ -104,6 +104,10 @@ def decode(raw: bytes, name: str) -> Object:
         "limit",
         name,
     )
+
+
+def decode(raw: bytes, name: str) -> Object:
+    check_json_limits(raw, name)
     try:
         data = json.loads(
             raw.decode("utf-8"),
@@ -126,6 +130,9 @@ class Archive:
         self.z = z
         self.remaining = set(z.namelist())
         self.size = 0
+
+    def put_samples(self, name: str, size: int, pack: Callable[[], bytes]) -> str:
+        return self.put(name, pack())
 
     def put(self, name: str, data: bytes) -> str:
         self.size += len(data)

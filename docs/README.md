@@ -3,6 +3,12 @@
 [Download Alpha 4](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.4) ·
 [What's changed](../CHANGELOG.md) · [Project overview](../README.md)
 
+## Development checks
+
+[Project and measurement acceptance](internal/acceptance-e1-e2.md) ·
+[Measurement evidence](science/audit-measurements.md) ·
+[Enclosure boundaries](science/audit-enclosures.md)
+
 ## Design a crossover
 
 1. [Install on Windows (Deutsch)](windows-alpha-de.md) or [run from source](development/setup.md).

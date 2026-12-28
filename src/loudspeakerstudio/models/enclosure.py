@@ -580,6 +580,7 @@ def opening(chamber: UUID, index: int) -> UUID:
 
 
 MAX_OPENINGS = 128
+MAX_ENCLOSURE_ENTRIES = 8192
 
 
 @dataclass(frozen=True, slots=True)
@@ -846,7 +847,7 @@ class Enclosures:
             and finite_scalar("Input voltage", self.simulation_voltage) <= 0
         ):
             raise ValueError("Enter a positive RMS voltage.")
-        _validate(self.variants, Variant, 8192)
+        _validate(self.variants, Variant, MAX_ENCLOSURE_ENTRIES)
         ranks = [v.simulation.rank for v in self.variants if v.simulation]
         if len(set(ranks)) != len(ranks):
             raise ValueError("Duplicate simulation number.")
@@ -860,7 +861,7 @@ class Enclosures:
                 ids.append(c.id)
                 ids.extend(c.port_ids)
                 ids.extend(i.id for i in c.instances)
-        if len(ids) > 8192:
+        if len(ids) > MAX_ENCLOSURE_ENTRIES:
             raise ValueError("Too many enclosure entries in this project.")
         if len(set(ids)) != len(ids):
             raise ValueError("Duplicate enclosure identity")

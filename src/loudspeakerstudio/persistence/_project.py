@@ -9,6 +9,7 @@ from loudspeakerstudio import models as m
 from loudspeakerstudio.models.circuits import BassExtension, Coil
 from loudspeakerstudio.models.drivers import Frame
 from loudspeakerstudio.models.enclosure import Enclosures
+from loudspeakerstudio.models.project import MAX_DRIVERS
 from loudspeakerstudio.models.specifications import (
     DATASETS,
     MeasurementDetails,
@@ -17,6 +18,7 @@ from loudspeakerstudio.models.specifications import (
     Source,
     Specifications,
 )
+from loudspeakerstudio.models.versions import MAX_VERSIONS
 
 from ._archive import Archive, Object, check, fields, scalar, sequence, uid
 from ._enclosure import decode_enclosures, encode_enclosures
@@ -253,11 +255,11 @@ def read_project(
     enclosed = schema == 7 or (schema >= 8 and "enclosures" in data)
     p = fields(data, names + (" enclosures" if enclosed else ""))
     definitions = read_definitions(
-        archive, sequence(p["definitions"], 512), records, schema >= 6
+        archive, sequence(p["definitions"], MAX_DRIVERS), records, schema >= 6
     )
     used: set[int] = set()
     drivers = []
-    for item in sequence(p["drivers"], 512):
+    for item in sequence(p["drivers"], MAX_DRIVERS):
         names = "id name definition settings"
         if schema >= 5 and isinstance(item, dict) and "horizontal_symmetry" in item:
             names += " horizontal_symmetry"
@@ -305,7 +307,9 @@ def read_project(
         if enclosed
         else Enclosures(),
         crossover_versions=m.CrossoverVersions(
-            versions=[_read_version(v, schema) for v in sequence(p["versions"], 256)],
+            versions=[
+                _read_version(v, schema) for v in sequence(p["versions"], MAX_VERSIONS)
+            ],
             active_version_id=uid(p["active"]),
             next_number=p["next_number"],
         ),

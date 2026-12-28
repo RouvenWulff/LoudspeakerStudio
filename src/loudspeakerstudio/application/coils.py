@@ -126,6 +126,19 @@ def configure(part: Inductor, key: str, text: str) -> Inductor:
     raise ValueError("Unknown coil setting")
 
 
+def extrapolated(part: Inductor) -> bool:
+    """Only flag automatic empirical estimates beyond their validated interval."""
+    coil = part.coil
+    return bool(
+        coil
+        and coil.auto_dcr
+        and coil.source == "Empirical"
+        and coil.family
+        and coil.wire_um
+        and not CURVES[coil.family, coil.wire_um].validated(float(part.inductance_h))
+    )
+
+
 def origin(part: Inductor) -> str:
     coil = part.coil
     if coil and coil.relink_dcr_on_edit:
@@ -139,7 +152,7 @@ def origin(part: Inductor) -> str:
         return "No saved estimate. Enter DC resistance to simulate this branch."
     if coil.source == "Empirical":
         assert coil.family and coil.wire_um
-        if not CURVES[coil.family, coil.wire_um].validated(float(part.inductance_h)):
+        if extrapolated(part):
             return (
                 "Estimated DC resistance extrapolated beyond the validated "
                 "reference range. A measured value can be entered manually."

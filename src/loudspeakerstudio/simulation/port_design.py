@@ -21,6 +21,7 @@ from .bass_reflex import Vent, network_for
 from .driver_parameters import BULK, resolve
 from .voice_coil import select_coil
 
+ZERO_STROKE = "Xmax is zero. Check driver travel or choose a bore manually."
 BORES_MM = (30, 32, 35, 40, 50, 60, 66, 70, 80, 99, 100, 120, 150)
 
 
@@ -45,6 +46,8 @@ def operating_point(
     vent: Vent,
 ) -> Rating:
     """Sample from tuning upward. Never infer a missing thermal or stroke limit."""
+    if parameters.xmax_m == 0:
+        raise ValueError(ZERO_STROKE)
     t = resolve(parameters).parameters
     if (
         not (t.fs_hz and t.qms and t.qes and t.vas_m3 and t.re_ohm)
@@ -79,7 +82,7 @@ def operating_point(
         / vent.total_area_m2
     )
     limits = []
-    if t.sd_m2 and t.xmax_m:
+    if t.sd_m2 and t.xmax_m is not None:
         peak = (
             sqrt(2)
             * float(np.max(abs((motion * state.cone)[band])))
@@ -149,7 +152,7 @@ def select_port(
 ) -> Recommendation | None:
     """Prefer one suitable duct, then two. Rank compromised options explicitly."""
     choices = []
-    if not template.target_hz:
+    if not template.target_hz or parameters.xmax_m == 0:
         return None
     cabinet = mount.cabinet if mount else Cabinet()
     for count in (1, 2):

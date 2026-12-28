@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import math
 import sqlite3
 from collections.abc import Callable, Iterable, Iterator
 from contextlib import closing, contextmanager
 from dataclasses import dataclass, replace
 from enum import Enum
+from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
 from tempfile import NamedTemporaryFile, TemporaryDirectory
@@ -196,6 +198,50 @@ class Entry:
         return " ".join((self.manufacturer, self.model)).strip() or "Unnamed driver"
 
 
+def _index_text(raw: bytes) -> object:
+    """Let the row validator isolate invalid SQLite text before displaying it."""
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return object()
+
+
+def _snapshot(db: sqlite3.Connection, progress: Progress) -> bytes:
+    """Bind the entire staged content to the transaction that validated it."""
+    digest = sha256()
+    count = db.execute("SELECT count(*) FROM drivers").fetchone()[0]
+    check(count <= LIMIT, "Driver capacity exceeded.")
+    check(
+        not db.execute("PRAGMA foreign_key_check").fetchone(),
+        "Orphaned library attachment.",
+    )
+    rows = db.execute(
+        "SELECT id,revision,generation,manufacturer,model,classification,"
+        "nominal,thumbnail,payload,name,digest,content FROM drivers "
+        "LEFT JOIN datasheets USING(id) ORDER BY drivers.rowid"
+    )
+    for i, row in enumerate(rows):
+        progress("Verifying import", i, count)
+        # Separate SQLite storage types and frame each value, including NULL.
+        for value in row:
+            data = value if isinstance(value, bytes) else repr(value).encode()
+            digest.update(b"B" if isinstance(value, bytes) else b"S")
+            digest.update(len(data).to_bytes(8))
+            digest.update(data)
+    return digest.digest()
+
+
+def _verify_index(driver: DriverDefinition, entry: Entry) -> None:
+    check(
+        driver.definition_id == entry.id
+        and (driver.model or "") == entry.model
+        and (driver.manufacturer or "") == entry.manufacturer
+        and (driver.classification or "") == entry.classification
+        and driver.specifications.nominal_ohm == entry.nominal,
+        "Driver index mismatch.",
+    )
+
+
 class Library:
     """Use short transactions. Reject stale changes from a second application."""
 
@@ -203,7 +249,7 @@ class Library:
         self, path: Path, thumbnail: Callable[[bytes], bytes] | None = None
     ) -> None:
         self.last_backup: Path | None = None
-        self._validated: frozenset[EntryKey] | None = None
+        self._validated: bytes | None = None
         self.path = path
         self.thumbnail = thumbnail
         try:
@@ -312,12 +358,19 @@ class Library:
         except (sqlite3.Error, OSError, ValueError, TypeError, OverflowError) as exc:
             raise PersistenceError("library", f"Driver Library: {exc}") from exc
 
-    def entries(self, previous: list[Entry] | None = None) -> list[Entry]:
+    def entries(
+        self,
+        previous: list[Entry] | None = None,
+        *,
+        invalid_rows: list[int] | None = None,
+    ) -> list[Entry]:
         with self._connection() as db:
             check(
                 db.execute("SELECT count(*) FROM drivers").fetchone()[0] <= LIMIT,
                 "Driver capacity exceeded.",
             )
+            if invalid_rows is not None:
+                db.text_factory = _index_text
             if previous:
                 # After an edit, reconcile all keys in one snapshot. Reuse unchanged
                 # thumbnails and labels while still observing other writers.
@@ -328,19 +381,24 @@ class Library:
                     )
                 )
                 changed = [key for key in keys if key not in known]
-                if len(changed) <= 32:
+                if len(changed) <= 32 and (not changed or invalid_rows is None):
                     for key in changed:
                         for item in self._index(db, " WHERE id=?", (key[0],)):
                             check(item.key == key, "Invalid driver index.")
                             known[item.key] = item
                     return [known[key] for key in keys]
-            return list(self._index(db))
+            return list(self._index(db, invalid_rows=invalid_rows))
 
     @staticmethod
     def _index(
-        db: sqlite3.Connection, where: str = "", args: tuple[str, ...] = ()
+        db: sqlite3.Connection,
+        where: str = "",
+        args: tuple[str, ...] = (),
+        *,
+        invalid_rows: list[int] | None = None,
     ) -> Iterator[Entry]:
         for (
+            rowid,
             key,
             rev,
             generation,
@@ -351,32 +409,45 @@ class Library:
             image,
             filename,
         ) in db.execute(
-            "SELECT id,revision,generation,manufacturer,model,"
+            "SELECT drivers.rowid,id,revision,generation,manufacturer,model,"
             "classification,nominal,thumbnail,name FROM drivers "
             "LEFT JOIN datasheets USING(id)" + where,
             args,
         ):
-            check(
-                all(isinstance(s, str) for s in (key, brand, model, category))
-                and type(rev) is int
-                and isinstance(generation, bytes)
-                and len(generation) == 16
-                and (nominal is None or isinstance(nominal, float))
-                and (image is None or isinstance(image, bytes) and len(image) <= 65536),
-                "Invalid driver index.",
-            )
-            if filename is not None:
-                validate_filename(filename)
+            try:
+                check(
+                    all(isinstance(s, str) for s in (key, brand, model, category))
+                    and type(rev) is int
+                    and 1 <= rev < 2**63
+                    and isinstance(generation, bytes)
+                    and len(generation) == 16
+                    and any(generation)
+                    and (
+                        nominal is None
+                        or isinstance(nominal, float)
+                        and math.isfinite(nominal)
+                        and nominal > 0
+                    )
+                    and (
+                        image is None
+                        or isinstance(image, bytes)
+                        and len(image) <= 65536
+                    ),
+                    "Invalid driver index.",
+                )
+                uid = UUID(key)
+                check(str(uid) == key and uid.int != 0, "Invalid driver identity.")
+                if filename is not None:
+                    validate_filename(filename)
+            except (PersistenceError, ValueError, TypeError) as exc:
+                if invalid_rows is None:
+                    raise PersistenceError(
+                        "library", f"Invalid driver index at row {rowid}."
+                    ) from exc
+                invalid_rows.append(rowid)
+                continue
             yield Entry(
-                UUID(key),
-                rev,
-                generation,
-                brand,
-                model,
-                category,
-                nominal,
-                image,
-                filename,
+                uid, rev, generation, brand, model, category, nominal, image, filename
             )
 
     @staticmethod
@@ -389,7 +460,9 @@ class Library:
             raise LibraryConflict()
         check(isinstance(row[0], bytes), "Invalid driver payload.")
         driver = read_drivers(row[0], DRIVER)[0]
-        check(driver.definition_id == entry.id, "Driver index mismatch.")
+        current = next(Library._index(db, " WHERE id=?", (str(entry.id),)))
+        _verify_index(driver, current)
+        _verify_index(driver, entry)
         return driver
 
     def load(self, entry: Entry) -> DriverDefinition:
@@ -463,6 +536,7 @@ class Library:
         else:
             if not isinstance(entry, Entry) or entry.id != d.definition_id:
                 raise LibraryConflict()
+            check(entry.revision < 2**63 - 1, "Driver revision limit reached.")
             result = db.execute(
                 "UPDATE drivers SET manufacturer=?,model=?,classification=?,"
                 "nominal=?,thumbnail=?,payload=?,revision=revision+1 "
@@ -539,14 +613,13 @@ class Library:
             )
 
             def items() -> Iterator[collection.Payload]:
-                for key, raw in db.execute(
-                    "SELECT id,payload FROM drivers ORDER BY id"
-                ):
-                    check(
-                        str(_stored_driver(raw).definition_id) == key,
-                        "Driver index mismatch.",
-                    )
-                    yield raw, self._pdf(db, key)
+                for item in self._index(db, " ORDER BY id"):
+                    raw = db.execute(
+                        "SELECT payload FROM drivers WHERE id=?", (str(item.id),)
+                    ).fetchone()[0]
+                    check(isinstance(raw, bytes), "Invalid driver payload.")
+                    _verify_index(_stored_driver(raw), item)
+                    yield raw, self._attachment(db, item)
 
             def verify(temp: Path) -> None:
                 actual = sum(1 for _ in _records(temp, LIBRARY, progress))
@@ -575,6 +648,8 @@ class Library:
                     driver = replace(driver, definition_id=uuid4())
                 self._save(db, driver, None, pdf)
                 keys.append(driver.definition_id)
+            if kind == LIBRARY:
+                self._validated = _snapshot(db, progress)
         return keys
 
     def stage(self, path: Path, folder: Path, progress: Progress = quiet) -> Library:
@@ -587,7 +662,6 @@ class Library:
         check(not target.exists(), "Use an empty staging directory.")
         staged = Library(target, self.thumbnail)
         staged._append(path, LIBRARY, progress)
-        staged._validated = staged.inventory()
         return staged
 
     def inventory(self) -> frozenset[EntryKey]:
@@ -610,7 +684,7 @@ class Library:
         with staged._connection() as source, self._connection(write=True) as db:
             checked = staged._validated
             check(
-                checked is not None and checked == staged._inventory(source),
+                checked is not None and checked == _snapshot(source, progress),
                 "The staged library changed. Import the original file again.",
             )
             count = source.execute("SELECT count(*) FROM drivers").fetchone()[0]

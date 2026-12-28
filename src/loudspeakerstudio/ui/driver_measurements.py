@@ -33,6 +33,7 @@ from loudspeakerstudio.models import (
     HorizontalSymmetry,
     ProjectDriver,
 )
+from loudspeakerstudio.models.measurement_evidence import canonical, indexed, physical
 from loudspeakerstudio.simulation.directional import horizontal_mirrors
 
 from .appearance import (
@@ -47,6 +48,7 @@ from .appearance import (
 from .diagram_view import SPL_SCALE
 from .dropdown import Dropdown
 from .measurement_plots import MeasurementDiagram, swatch
+from .wheel import bind_wheel
 
 
 def _local_paths(data: QMimeData) -> list[Path]:
@@ -57,6 +59,15 @@ def _local_paths(data: QMimeData) -> list[Path]:
     ):
         raise ValueError("Drop local measurement files or a single local folder.")
     return [Path(u.toLocalFile()) for u in urls]
+
+
+def _angle_label(record: AcousticMeasurement, disputed: set[tuple[str, float]]) -> str:
+    angle = record.angle_deg
+    if angle is None:
+        return "Unknown"
+    if record.plane and physical(record.plane, angle) in disputed:
+        return f"{angle}° · Conflict"
+    return f"{angle}°"
 
 
 class _InventoryTable(QTableWidget):
@@ -193,7 +204,12 @@ class _Inventory(QWidget):
             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
         )
 
-    def populate(self, target: MeasurementTarget | None, theme: Theme) -> None:
+    def populate(
+        self,
+        target: MeasurementTarget | None,
+        theme: Theme,
+        disputed: set[tuple[str, float]],
+    ) -> None:
         previous = self.target
         self.target = target
         records = target.records(self.group) if target else {}
@@ -203,6 +219,7 @@ class _Inventory(QWidget):
                 if target
                 else HorizontalSymmetry.AUTOMATIC
             )
+            bind_wheel(self.symmetry, target.driver.driver_id if target else None)
             self.symmetry.setEnabled(target is not None)
             self.symmetry.setCurrentText((mode or HorizontalSymmetry.DISABLED).value)
             explanation = {
@@ -232,6 +249,16 @@ class _Inventory(QWidget):
             and previous.driver.driver_id == target.driver.driver_id
             and previous.records(self.group) == records
         ):
+            # A change in the other plane can alter a shared-axis warning.
+            # Keep the current selection and plot items for unchanged rows.
+            if previous.driver.definition is not target.driver.definition:
+                for row, record in enumerate(records.values()):
+                    if isinstance(record, AcousticMeasurement):
+                        item = self.table.item(row, 0)
+                        assert item is not None
+                        label = _angle_label(record, disputed)
+                        item.setText(label)
+                        item.setToolTip(f"<p>{escape(label)}</p>")
             self.buttons["delete"].setEnabled(bool(target.records()))
             return
         for icon, button in self.buttons.items():
@@ -251,7 +278,9 @@ class _Inventory(QWidget):
         summary = f"{len(records)} file" + ("" if len(records) == 1 else "s")
         if self.group.plane is not None:
             zero = any(
-                isinstance(m, AcousticMeasurement) and m.angle_deg == 0
+                isinstance(m, AcousticMeasurement)
+                and m.angle_deg is not None
+                and canonical(m.angle_deg) == 0
                 for m in records.values()
             )
             summary += "   ·   0° " + ("present" if zero else "absent")
@@ -268,8 +297,7 @@ class _Inventory(QWidget):
                 str(record.frequency_hz.size),
             ]
             if isinstance(record, AcousticMeasurement):
-                angle = record.angle_deg
-                values.insert(0, "Unknown" if angle is None else f"{angle}°")
+                values.insert(0, _angle_label(record, disputed))
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 item.setData(Qt.ItemDataRole.UserRole, slot)
@@ -407,11 +435,19 @@ class DriverMeasurements(QWidget):
     def _set_symmetry(self, index: int) -> None:
         page = self.pages[0]
         if page.target:
-            self.session.set_horizontal_symmetry(
-                page.target.driver.driver_id,
-                HorizontalSymmetry(page.symmetry.itemText(index)),
-            )
-            self._refresh(page.target)
+            target = page.target
+            try:
+                self.session.set_horizontal_symmetry(
+                    target.driver.driver_id,
+                    HorizontalSymmetry(page.symmetry.itemText(index)),
+                )
+            except ValueError as exc:
+                self.show_driver(
+                    self.session.project.get_driver(target.driver.driver_id)
+                )
+                self.rejected.emit(str(exc))
+                return
+            self._refresh(target)
 
     def show_driver(self, driver: ProjectDriver | None) -> None:
         """Unbind passive measurements without altering the underlying definition."""
@@ -423,11 +459,17 @@ class DriverMeasurements(QWidget):
             if driver and not passive
             else None
         )
+        disputed: set[tuple[str, float]] = set()
+        if target:
+            definition = target.driver.definition
+            _, disputed = indexed(
+                definition.acoustic_measurements, definition.specifications
+            )
         with QSignalBlocker(self.tabs):
             self.tabs.setTabVisible(3, bool(target and target.records(Group.UNKNOWN)))
             for page in self.pages:
                 with QSignalBlocker(page.table):
-                    page.populate(target, self.theme)
+                    page.populate(target, self.theme, disputed)
         self._size_inventory()
         self._display()
         self.impedance.display(
@@ -505,7 +547,11 @@ class DriverMeasurements(QWidget):
     ) -> None:
         from loudspeakerstudio.application.measurement_import import ImportPlan
 
-        from .measurement_dialog import MeasurementDialog, import_checked
+        from .measurement_dialog import (
+            MeasurementDialog,
+            ReviewRequired,
+            import_checked,
+        )
 
         if not self._active(page, target):
             self.rejected.emit("The target changed. Select the files again.")
@@ -525,6 +571,9 @@ class DriverMeasurements(QWidget):
                 if import_checked(self, plan, self.session, active):
                     self._refresh(target)
                 return
+            except ReviewRequired:
+                # Open the same review used for unresolved files.
+                pass
             except ValueError as exc:
                 # A late data error stays on its original row for correction.
                 if plan.ready or not active():

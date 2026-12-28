@@ -52,6 +52,7 @@ from .cabinet_tree import ComponentRow, ComponentTree
 from .driver_assignment import Choice
 from .enclosure_form import choice_row, litres, numeric_row, section_toggle
 from .enclosure_selection import PRINCIPLES
+from .wheel import bind_wheel, wheel_on_focus
 
 if TYPE_CHECKING:
     from .enclosure import EnclosureWorkspace
@@ -122,7 +123,7 @@ class Components(QWidget):
         form.addLayout(grid)
         self.axes = []
         for i, key in enumerate(("X", "Y")):
-            field = QSpinBox()
+            field = wheel_on_focus(QSpinBox())
             field.setRange(-(10**9), 10**9)
             field.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
             field.setKeyboardTracking(False)
@@ -619,6 +620,7 @@ class Components(QWidget):
 
     def display(self, m: Mount) -> None:
         for field, n in zip(self.axes, (m.x, m.y), strict=True):
+            bind_wheel(field, m.id)
             with QSignalBlocker(field):
                 if field.value() != n:
                     field.setValue(n)

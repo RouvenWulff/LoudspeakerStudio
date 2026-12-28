@@ -5,7 +5,7 @@ from decimal import Decimal
 from math import hypot, pi, sqrt
 from uuid import UUID
 
-from .braces import Assembly
+from .braces import PLANES, Assembly, patch
 from .cabinet import Cabinet
 from .enclosure import Mount
 from .partitions import VIEWS, Layout
@@ -155,10 +155,77 @@ def brace_check(box: Cabinet, part: Part, assembly: Assembly, base: Check) -> Ch
         else None
     )
     issues = list(base.collisions)
+    mouth = None
+    if not part.driver and part.wall is not None:
+        normal = VIEWS[part.mount.face][2]
+        n = abs(normal) - 1
+        end = block[n][int(normal > 0)]
+        mouth = patch(block, n, (end, end))
+        wall = Decimal(str(part.wall))
+        for dim in PLANES[n]:
+            lo, hi = mouth[dim]
+            mouth = patch(mouth, dim, (lo + wall, hi - wall))
     for s in assembly.stock.values():
         if s.collides(block, axis):
             issues.append("Intersects " + s.brace.title)
+        elif mouth and s.collides(mouth, axis, mouth_axis=n):
+            issues.append("Port exit obstructed by " + s.brace.title)
     return Check(tuple(issues), base.uncertain)
+
+
+type Envelope = tuple[tuple[float, float], ...]
+
+
+def _port_overlap(a: Part, b: Part, first: Envelope, second: Envelope) -> bool:
+    """Test circular and rectangular cross sections in world coordinates."""
+    i, j = (abs(VIEWS[p.mount.face][2]) - 1 for p in (a, b))
+    if i == j:
+        # Parallel rounded rectangles intersect when the distance between
+        # their core rectangles is less than the sum of the radii.
+        depth = min(first[i][1], second[i][1]) - max(first[i][0], second[i][0])
+        if depth < -1e-8:
+            return False
+        radius = sum((p.cut or 0) / 2 for p in (a, b) if p.round)
+        gaps = [
+            max(first[k][0] - second[k][1], second[k][0] - first[k][1])
+            for k in PLANES[i]
+        ]
+
+        def intersects(bore: Part | None = None) -> bool:
+            inset = (bore.wall or 0) if bore else 0
+            limit = radius - inset if bore and bore.round else radius
+            if not limit:
+                return max(gaps) + inset < -1e-8
+            return hypot(*(max(0, g + inset + limit) for g in gaps)) < limit - 1e-8
+
+        # Contact between end rims alone leaves both openings clear.
+        if depth <= 1e-8:
+            return intersects(a) or intersects(b)
+        return intersects()
+
+    # Perpendicular axes. Clip each transverse disk to the other's axial
+    # interval, then intersect the remaining spans on their common axis.
+    if any(
+        min(first[n][1], second[n][1]) <= max(first[n][0], second[n][0]) + 1e-8
+        for n in (i, j)
+    ):
+        return False
+    k = 3 - i - j
+
+    def span(
+        p: Part, bounds: Envelope, clip: tuple[float, float], along: int
+    ) -> tuple[float, float]:
+        lo, hi = bounds[k]
+        if not p.round:
+            return lo, hi
+        mid = sum(bounds[along]) / 2
+        gap = max(0.0, clip[0] - mid, mid - clip[1])
+        half = sqrt(max(0.0, ((hi - lo) / 2) ** 2 - gap**2))
+        return (lo + hi) / 2 - half, (lo + hi) / 2 + half
+
+    lo, hi = span(a, first, second[j], j)
+    start, end = span(b, second, first[i], i)
+    return min(end, hi) > max(start, lo) + 1e-8
 
 
 def check_part(box: Cabinet, a: Part, others: list[Part]) -> Check:
@@ -187,7 +254,7 @@ def check_part(box: Cabinet, a: Part, others: list[Part]) -> Check:
     if a.depth and a.depth > s.depth - s.far + 1e-8:
         problems.append("Insufficient mounting depth")
     if a.driver is None:
-        if a.depth and a.depth <= s.near:
+        if a.depth and a.depth < s.near:
             problems.append("Port does not clear panel")
         if a.depth and abs(a.depth - s.depth + s.far) < 1e-8:
             problems.append("Blocked port exit")
@@ -208,14 +275,16 @@ def check_part(box: Cabinet, a: Part, others: list[Part]) -> Check:
         if face == b.mount.face or not bounds:
             continue
         other = b.bounds(box)
-        if other and all(
+        if not other:
+            continue
+        if not a.driver and not b.driver:
+            if _port_overlap(a, b, bounds, other):
+                problems.append("Port paths intersect · " + b.name)
+        elif all(
             min(hi, v) > max(lo, u) + 1e-8
             for (lo, hi), (u, v) in zip(bounds, other, strict=True)
         ):
-            if not a.driver and not b.driver and not a.round and not b.round:
-                problems.append("Port paths intersect · " + b.name)
-            else:
-                notes.append("Depth envelopes intersect · " + b.name)
+            notes.append("Depth envelopes intersect · " + b.name)
     return Check(tuple(problems), tuple(notes))
 
 
@@ -301,7 +370,13 @@ def check_internal(
                 else:
                     notes.append("Basket and magnet clearance at internal chamber")
             elif not part.driver and part.depth and abs(part.depth - lo) < 1e-8:
-                problems.append("Blocked port exit at internal chamber")
+                wall = part.wall or 0
+                if (
+                    hypot(dx, dy) < r - wall - 1e-8
+                    if part.round
+                    else dx < r - wall - 1e-8 and dy < s - wall - 1e-8
+                ):
+                    problems.append("Blocked port exit at internal chamber")
 
 
 def check_room(box: Cabinet, part: Part, layout: Layout, base: Check) -> Check:
@@ -351,10 +426,28 @@ def check_room(box: Cabinet, part: Part, layout: Layout, base: Check) -> Check:
         if bounds:
             (x0, x1), (y0, y1), _ = bounds
             if min(x1, r) > max(x0, left) and min(y1, b) > max(y0, t):
+                if not part.driver and face in ("front", "rear"):
+                    # The exact cross-section check above already rejected
+                    # intersections. A disk's bounding square can clip a corner.
+                    continue
                 if not part.driver:
                     problems.append("Straight port intersects partition")
                 else:
                     notes.append("Check basket and magnet clearance at partition")
+            elif not part.driver and part.depth:
+                # A side opening can terminate exactly on a through partition.
+                px, py, _ = xyz(box, part.mount, part.depth)
+                wall = part.wall or 0
+                if (
+                    face in ("left", "right")
+                    and min(abs(px - left), abs(px - r)) < 1e-8
+                    and min(y1 - wall, b) > max(y0 + wall, t)
+                ) or (
+                    face in ("top", "bottom")
+                    and min(abs(py - t), abs(py - b)) < 1e-8
+                    and min(x1 - wall, r) > max(x0 + wall, left)
+                ):
+                    problems.append("Blocked port exit at partition")
         elif part.depth:
             end_x, end_y, _ = xyz(box, part.mount, part.depth)
             if (

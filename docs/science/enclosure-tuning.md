@@ -70,6 +70,30 @@ The assembly occupies A(L−t) inside the chamber. This includes air inside
 the duct and its walls. The panel was already excluded from gross volume.
 Acoustic corrections have no physical displacement.
 
+For N equal ducts through different mounting panels, each duct of
+outer area A/N occupies (A/N)(L − tᵢ). The sum uses the mean thickness,
+but every duct must reach its own inner face. Check L ≥ max(tᵢ) before
+accepting the balance. Equality is a flush bore. Its end correction is
+still an approximation. Unlike ducts can have individual displacements,
+but a common response still requires matching ducts.
+
+A nominal volume calculation alone does not establish a clear path.
+The [installation check](../../src/loudspeakerstudio/application/rooms.py)
+checks saved openings individually. A known collision along a duct
+or across its outlet blocks the installed response, linked terminal
+response and cavity reference. At a flush brace, any positive overlap
+of the open bore with solid stock obstructs the exit. A recess or hole
+must leave the bore clear. For perpendicular circular ducts, clip each
+cross section to the axial interval of the other duct and intersect the
+remaining chords on their common transverse axis. See the
+[installation regressions](../../tests/test_port_clearance.py).
+
+Suggested drawing positions are provisional. A basket need not fill its
+bounding box. Unknown mounting data and uncertain envelope overlap
+leave nominal tuning available if the acoustic inputs suffice. Pairwise
+collision checks are limited to 512 parts. A positive gap does not prove
+a particular radiation impedance. No proximity correction is applied.
+
 In Net Volume use the entered V unchanged. Direct inversion gives
 L = K/V − δ. The mounting estimate is informational and may be absent
 without dimensions. In Dimensions let V₀ be the positive gross internal

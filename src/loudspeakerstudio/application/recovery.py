@@ -10,7 +10,12 @@ from threading import Lock
 from uuid import uuid4
 
 from .editing import State
-from .project_files import PersistenceError, load_project, save_project
+from .project_files import (
+    PersistenceError,
+    load_project,
+    save_project,
+    validate_layout_edit,
+)
 
 
 @dataclass(frozen=True)
@@ -58,6 +63,7 @@ class Journal:
                 # Validate the local time before offering this generation.
                 stamp = stamp.astimezone()
                 project, owner = load_project(folder / "project.lss")
+                validate_layout_edit(project)
             except (
                 OSError,
                 ValueError,

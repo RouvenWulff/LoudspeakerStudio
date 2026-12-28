@@ -9,6 +9,8 @@ from .circuits import Circuit, DriverElement
 from .drivers import Polarity
 from .schematic import Layout
 
+MAX_VERSIONS = 256
+
 
 def _validate_number(name: str, number: int) -> None:
     if not isinstance(number, int) or isinstance(number, bool):
@@ -108,6 +110,10 @@ class CrossoverVersions:
 
     def __post_init__(self) -> None:
         versions = _entries("versions", self.versions, CrossoverVersion)
+        if len(versions) > MAX_VERSIONS:
+            raise ValueError(
+                f"A project can contain at most {MAX_VERSIONS} crossover versions."
+            )
         if not versions:
             raise ValueError("versions must contain at least one version")
         validate_id("active_version_id", self.active_version_id)

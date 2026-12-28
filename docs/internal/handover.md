@@ -1,5 +1,17 @@
 # Start a development session
 
+## E1 and E2 · local development candidate
+
+On `technical/alpha11-audit-e1-e2`, preserve the uncommitted changes
+based on `54d12c7`. The two packages belong together.
+The [integrated local validation](development-status.md#audit-e1-and-e2--awaiting-product-review)
+is complete. Preserve the source and tests as one review unit. The
+[manual checks](acceptance-e1-e2.md) take priority before integration.
+Use copies and a disposable library for linked editing. Check loaded
+module paths in isolated Python processes before reusing test results.
+The release version, distribution and default branch are unchanged.
+No authorization for publication or 8.6-B is implied.
+
 ## Alpha 10 release handover
 
 [Alpha 10](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.10)

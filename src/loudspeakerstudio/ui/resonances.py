@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 from loudspeakerstudio.application.cavity import Cavity, cavity
 from loudspeakerstudio.application.enclosure_response import Response
 from loudspeakerstudio.application.position_study import reposition
+from loudspeakerstudio.application.rooms import geometry_error
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models.cabinet import PANELS
 from loudspeakerstudio.models.enclosure import Mount, Principle
@@ -45,6 +46,7 @@ from .enclosure_form import (
 from .enclosure_layout import SimulationPlots
 from .enclosure_selection import DriverSelection
 from .modal_field import Shape
+from .wheel import bind_wheel, wheel_on_focus
 
 
 def index_of(choice: Choice, uid: UUID | None) -> int:
@@ -114,7 +116,7 @@ class Resonances(QWidget):
         axes = QHBoxLayout()
         self.axes = []
         for key in ("X", "Y"):
-            spin = QSpinBox()
+            spin = wheel_on_focus(QSpinBox())
             spin.setAccessibleName("Position " + key)
             spin.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
             spin.setRange(-(10**9), 10**9)
@@ -239,7 +241,11 @@ class Resonances(QWidget):
             room = self.room
             if room:
                 if not room.approximate or self.ideal.isChecked():
-                    bands.extend(cabinet_bands(room.lengths, limit))
+                    try:
+                        bands.extend(cabinet_bands(room.lengths, limit))
+                    except ValueError as exc:
+                        # Keep valid port and response traces for this chamber.
+                        warnings.append(f"Cabinet modes unavailable. {exc}")
                 elif any(self.options.groups[k].isChecked() for k in GROUPS[:-1]):
                     warnings.append(
                         "Complex cavity · enable idealization for cabinet modes."
@@ -277,6 +283,12 @@ class Resonances(QWidget):
                         warnings.append(str(exc))
                 if roots:
                     bands.append(Band("Port", tuple(sorted(roots))))
+                    if self.options.groups["Port"].isChecked() and geometry_error(
+                        self.base, c
+                    ):
+                        warnings.append(
+                            "Isolated duct only. Check fit in Cabinet Designer."
+                        )
                 if not notes and self.options.groups["Port"].isChecked():
                     warnings.append("Check physical port length.")
             b.bands[uid] = tuple(
@@ -315,6 +327,7 @@ class Resonances(QWidget):
 
     def display(self, p: Part | None) -> None:
         for i, axis in enumerate(self.axes):
+            bind_wheel(axis, p.id if p else None)
             with QSignalBlocker(axis):
                 axis.setEnabled(p is not None)
                 axis.setValue((p.mount.x, p.mount.y)[i] if p else 0)

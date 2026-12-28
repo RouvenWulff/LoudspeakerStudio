@@ -54,6 +54,8 @@ def evidence(project: Project) -> frozenset[object]:
         (
             part.driver_id,
             active.get_driver(part.driver_id).definition.acoustic_measurements,
+            active.get_driver(part.driver_id).definition.specifications.horizontal,
+            active.get_driver(part.driver_id).definition.specifications.vertical,
             active.get_driver(part.driver_id).settings.target_distance_m,
             active.get_driver(part.driver_id).settings.horizontal_symmetry,
         )

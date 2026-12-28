@@ -20,6 +20,7 @@ from loudspeakerstudio.models.mounting import (
     Check,
     Part,
     brace_check,
+    check_part,
     check_room,
     surface,
     xyz,
@@ -159,61 +160,92 @@ def protect_links(before: Project, after: Project) -> Project:
             ids = {i.id for i in c.drivers}
             if ids and c.id in by_room and not ids.issubset(by_room[c.id]):
                 uncertain.add((current.id, c.id))
-    if not uncertain:
-        return after
+    available = {(v.id, c.id) for v in after.enclosures.variants for c in v.chambers}
     for version in after.crossover_versions.versions:
         revised = version
         for part in version.circuit.components:
-            if (
-                isinstance(part, DriverElement)
-                and (link := part.extension)
-                and (link.design, link.chamber) in uncertain
-            ):
-                revised = component_fields.update(
-                    revised, replace(part, extension=replace(link, chamber=None))
-                )
+            if not isinstance(part, DriverElement) or not (link := part.extension):
+                continue
+            pair = link.design, link.chamber
+            if pair in uncertain:
+                link = replace(link, chamber=None)
+            elif link.enabled and link.chamber is not None and pair not in available:
+                # Retain the identity and crossover band for diagnosis and undo.
+                link = replace(link, enabled=False)
+            else:
+                continue
+            revised = component_fields.update(revised, replace(part, extension=link))
         if revised is not version:
             after = after.update_version(revised)
     return after
 
 
+def geometry_check(project: Project, c: Chamber) -> Check:
+    """Distinguish confirmed obstructions from unverified nominal tuning."""
+    v = next(
+        (
+            v
+            for v in project.enclosures.variants
+            if any(r.id == c.id for r in v.chambers)
+        ),
+        None,
+    )
+    nominal = "Nominal tuning. Verify port placement and clearance."
+    reflex = c.principle == Principle.REFLEX
+    if not v or not (v.physical or v.braces):
+        return Check((), (nominal,) if reflex else ())
+    box = v.shell or c.cabinet
+    if not box.geometry().clear:
+        return Check((), (nominal,) if reflex else ())
+
+    # Check the requested room even when a different one is selected,
+    # including a pending length or volume preview.
+    if v.selected != c.id or v.chamber is not c:
+        v = v.revise(
+            tuple(c if r.id == c.id else r for r in v.chambers), c.id, v.independent
+        )
+
+    saved = {m.id for m in v.mounts}
+    if not (v.braces or v.constructed or reflex and saved):
+        return Check((), (nominal,) if reflex else ())
+    # A saved obstruction remains physical even if net air volume was
+    # entered directly. Uncommitted drawing suggestions stay nominal.
+    assembly = bracing(v, box) if v.braces else None
+    if assembly:
+        for brace in v.braces:
+            if brace.room == c.id and brace.id in assembly.errors:
+                return Check((assembly.errors[brace.id],), ())
+    layout = subdivide(box, v.partitions, v.internals) if v.constructed else None
+    parts = components(project, v, box)
+    installed = [part for part in parts if part.id in saved]
+    unknown = reflex and (
+        c.port.count > MAX_OPENINGS or not all(uid in saved for uid in c.openings)
+    )
+    issues = []
+    for part in parts:
+        if part.chamber not in (None, c.id):
+            continue
+        label = part.name
+        check = Check((), ())
+        if not part.driver:
+            # Suggested drawing positions are not physical commitments.
+            if part.id not in saved:
+                continue
+            label = f"Port {c.openings.index(part.id) + 1} ({part.mount.face})"
+            check = check_part(box, part, installed)
+            unknown |= bool(check.uncertain)
+        if assembly:
+            check = brace_check(box, part, assembly, check)
+        if layout and part.chamber == c.id and destination(box, layout, part) != c.id:
+            check = check_room(box, part, layout, check)
+            if not check.collisions:
+                issues.append(label + " · Check the chamber opening.")
+        if check.collisions:
+            issues.append(label + " · " + check.collisions[0])
+    return Check(tuple(issues), (nominal,) if unknown else ())
+
+
 def geometry_error(project: Project, c: Chamber) -> str:
     """An ambiguous penetration cannot be treated as an acoustic connection."""
-    for v in project.enclosures.variants:
-        if (
-            v.braces
-            and (v.shell or c.volume_mode == VolumeMode.DIMENSIONS)
-            and any(r.id == c.id for r in v.chambers)
-        ):
-            box = v.shell or c.cabinet
-            assembly = bracing(v, box)
-            for brace in v.braces:
-                if brace.room == c.id and brace.id in assembly.errors:
-                    return assembly.errors[brace.id]
-            for part in components(project, v, box):
-                if part.chamber in (None, c.id):
-                    collisions = brace_check(
-                        box, part, assembly, Check((), ())
-                    ).collisions
-                    if collisions:
-                        return part.name + " · " + collisions[0]
-        if (
-            not v.shell
-            or not v.constructed
-            or not any(r.id == c.id for r in v.chambers)
-        ):
-            continue
-        layout = subdivide(v.shell, v.partitions, v.internals)
-        for part in components(project, v, v.shell):
-            if part.chamber == c.id and destination(v.shell, layout, part) != c.id:
-                check = check_room(v.shell, part, layout, Check((), ()))
-                return (
-                    part.name
-                    + " · "
-                    + (
-                        check.collisions[0]
-                        if check.collisions
-                        else "Check the chamber opening."
-                    )
-                )
-    return ""
+    result = geometry_check(project, c)
+    return result.collisions[0] if result.collisions else ""

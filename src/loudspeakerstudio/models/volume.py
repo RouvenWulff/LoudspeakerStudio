@@ -129,18 +129,20 @@ def duct_panel(v: Variant, c: Chamber) -> tuple[Cabinet, Decimal]:
             raise ValueError("Check duct placement before subdividing this cabinet.")
         return box, exact(box.panel("front") or 0)
     panels = [exact(box.panel(faces.get(uid, "rear")) or 0) for uid in c.openings]
-    if v.shell:
-        return Cabinet(front=float(sum(panels) / len(panels))), max(panels)
-    if not any(uid in faces for uid in c.openings) or not box.geometry().clear:
+    if not v.shell and (
+        not any(uid in faces for uid in c.openings) or not box.geometry().clear
+    ):
         return box, exact(box.panel("front") or 0)
-    return replace(box, front=float(sum(panels) / len(panels))), max(panels)
+    # The mean panel describes penetration only. Reusing the original
+    # front footprint/depth checks here would invent a mounting plane.
+    return Cabinet(front=float(sum(panels) / len(panels))), max(panels)
 
 
-def installed_panel(c: Chamber, project: Project) -> Cabinet:
+def installed_panel(c: Chamber, project: Project) -> tuple[Cabinet, Decimal | None]:
     for v in project.enclosures.variants:
         if not v.shell and v.mounts and any(r.id == c.id for r in v.chambers):
-            return duct_panel(v, c)[0]
-    return c.cabinet
+            return duct_panel(v, c)
+    return c.cabinet, None
 
 
 def unequal_displacement(
@@ -262,10 +264,12 @@ def balance(chamber: Chamber, project: Project) -> Balance:
             remaining = geometry.gross - occupied
     port = None
     if chamber.principle == Principle.REFLEX:
+        panel, thickest = installed_panel(chamber, project)
         port = port_result(
             chamber.port,
-            installed_panel(chamber, project),
+            panel,
             None if VolumeIssue.ASSIGNMENT_CONFLICT in issues else remaining,
+            minimum_m=thickest,
             direct=False,
         )
         if chamber.individual:
@@ -356,13 +360,13 @@ def resolve_port(chamber: Chamber, project: Project) -> PortResult:
     if chamber.individual and chamber.volume_mode == VolumeMode.NET:
         return PortResult(error=chamber.issue)
     if chamber.volume_mode == VolumeMode.NET:
+        panel, thickest = installed_panel(chamber, project)
         return port_result(
             chamber.port,
-            Cabinet(front=chamber.cabinet.panel("front"))
-            if chamber.port.whole_mm
-            else chamber.cabinet,
+            Cabinet(front=panel.panel("front")) if chamber.port.whole_mm else panel,
             effective_volume(chamber, project).net_m3,
             direct=True,
+            minimum_m=thickest,
         )
     result = balance(chamber, project).port
     assert result is not None
@@ -380,7 +384,8 @@ def required_gross(c: Chamber, project: Project, target: Decimal) -> Decimal:
         if v is not None
     )
     if c.principle == Principle.REFLEX:
-        port = port_result(c.port, installed_panel(c, project), target, direct=True)
+        panel, thickest = installed_panel(c, project)
+        port = port_result(c.port, panel, target, direct=True, minimum_m=thickest)
         if port.error or port.displacement_m3 is None:
             raise ValueError(
                 port.error or "Check port wall and front panel penetration."

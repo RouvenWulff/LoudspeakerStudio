@@ -468,7 +468,10 @@ class DriverLibrary(QSplitter):
     ) -> None:
         selected = selected or (self.entry.id if self.entry else None)
         try:
-            entries = self.store.entries(self.entries if expected else None)
+            invalid: list[int] = []
+            entries = self.store.entries(
+                self.entries if expected else None, invalid_rows=invalid
+            )
             current = next((e for e in entries if e.id == selected), None)
             # Never fall back to another row during recovery or after a save.
             if expected and (not current or current.key != expected):
@@ -479,6 +482,12 @@ class DriverLibrary(QSplitter):
         except PersistenceError as exc:
             self._error(str(exc))
             return
+        if invalid:
+            rows = ", ".join(map(str, invalid[:5])) + ("…" if len(invalid) > 5 else "")
+            self._error(
+                f"Skipped {len(invalid)} damaged entries (rows {rows}). "
+                "The original library is unchanged. Check your backup."
+            )
         self.entries = entries
         self._filters()
         available = self._rows() or self._candidates

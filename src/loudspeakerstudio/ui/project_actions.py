@@ -10,16 +10,7 @@ from PySide6.QtWidgets import QFileDialog, QMenu, QMessageBox, QWidget
 
 from loudspeakerstudio.application.project_files import PersistenceError
 from loudspeakerstudio.application.session import ProjectSession
-from loudspeakerstudio.persistence.project import (
-    has_coil_data,
-    has_construction,
-    has_extension,
-    needs_upgrade,
-    requires_schema_14,
-    requires_schema_15,
-    requires_schema_16,
-    requires_schema_17,
-)
+from loudspeakerstudio.persistence.project import needs_upgrade, required_schema
 
 from .appearance import APP_NAME
 
@@ -36,6 +27,8 @@ def _reason(error: PersistenceError | OSError) -> str:
     return {
         "format": "This is not a LoudspeakerStudio project.",
         "schema": "This project format version is unsupported.",
+        "geometry": "The cabinet layout cannot be resolved. Check the chambers "
+        "and port assignments in the version that created the project.",
         "limit": "The project exceeds the supported size or complexity limits.",
         "io": "Check the folder, free disk space and file permissions.",
         "cleanup": "Could not remove a temporary project file. Check permissions.",
@@ -171,36 +164,10 @@ class ProjectActions:
         box.setIcon(QMessageBox.Icon.Warning)
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(f"“{path.name}” requires a newer project format.")
+        version = required_schema(self.session.project)
         box.setInformativeText(
-            (
-                "Advanced braces require schema 17. Keep a copy for older readers."
-                if requires_schema_17(self.session.project)
-                else "Simulations require schema 16. Keep a copy for older readers. "
-                if requires_schema_16(self.session.project)
-                else "Braces require schema 15. Keep a copy for older readers. "
-                if requires_schema_15(self.session.project)
-                else "This cabinet needs schema 14. Keep a copy for older readers. "
-                if requires_schema_14(self.session.project)
-                else "Rotated openings require schema 13. "
-                if any(
-                    m.rotated
-                    for v in self.session.project.enclosures.variants
-                    for m in v.mounts
-                )
-                else "Partitions require schema 11 and internal chambers schema 12. "
-                "Keep a copy for older readers. "
-                if any(v.constructed for v in self.session.project.enclosures.variants)
-                else "Alpha 9 and earlier cannot read construction data. "
-                if has_construction(self.session.project)
-                else "Older versions cannot read low frequency extension settings. "
-                if has_extension(self.session.project)
-                else "Alpha 8 and older versions cannot open files with coil settings. "
-                if has_coil_data(self.session.project)
-                else "Alpha 6 and older versions cannot open projects with enclosures. "
-                if self.session.project.enclosures.variants
-                else "Alpha 4 and older versions cannot open the upgraded file. "
-            )
-            + "Save a separate copy to keep the original."
+            f"Older versions may not open projects saved with schema {version}. "
+            "Save a separate copy to keep the original."
         )
         role = QMessageBox.ButtonRole
         copy = box.addButton("Save As…", role.AcceptRole)

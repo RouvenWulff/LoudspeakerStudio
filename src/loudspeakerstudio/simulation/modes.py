@@ -2,9 +2,10 @@
 
 from dataclasses import dataclass
 from enum import StrEnum
+from fractions import Fraction
 from functools import lru_cache
 from itertools import product
-from math import cos, floor, fsum, hypot, isfinite, pi, prod
+from math import cos, floor, fsum, hypot, isfinite, lcm, pi, prod, sqrt
 
 import numpy as np
 from numpy.typing import NDArray
@@ -32,6 +33,19 @@ class Mode:
         return tuple(Family)[2 - self.order.count(0)]
 
 
+def _weights(lengths: Vector) -> tuple[Order, int]:
+    """Integer coefficients of squared spatial frequency on a common scale."""
+    a, b, c = (1 / Fraction(str(x)) ** 2 for x in lengths)
+    scale = lcm(a.denominator, b.denominator, c.denominator)
+    return (int(a * scale), int(b * scale), int(c * scale)), scale
+
+
+def _root(weights: Order, order: Order) -> int:
+    a, b, c = weights
+    i, j, k = order
+    return a * i * i + b * j * j + c * k * k
+
+
 @lru_cache(maxsize=24)
 def modes(
     lengths: Vector, ceiling: float, speed: float = SOUND_SPEED
@@ -48,12 +62,24 @@ def modes(
     ranges = [range(floor(n + 1e-10) + 1) for n in limits]
     if prod(map(len, ranges)) > 50000:
         raise ValueError(error)
-    result = []
-    w, h, d = lengths
+    # Form each squared frequency once from the same decimal input
+    # convention as the equality test. Independently rounded axes can
+    # all miss an exact cutoff in the same direction.
+    weights, scale = _weights(lengths)
+    factor = Fraction(str(speed)) ** 2 / (4 * scale)
+    num, den = factor.numerator, factor.denominator
+    frequencies: dict[int, float] = {}
+    result: list[Mode] = []
     for i, j, k in product(*ranges):
-        hz = speed / 2 * hypot(i / w, j / h, k / d)
-        if 0 < hz <= ceiling:
-            result.append(Mode(hz, (i, j, k)))
+        order = (i, j, k)
+        key = _root(weights, order)
+        if not key:
+            continue
+        if key not in frequencies:
+            frequencies[key] = sqrt(key * num / den)
+        hz = frequencies[key]
+        if hz <= ceiling:
+            result.append(Mode(hz, order))
             if len(result) > 4096:
                 raise ValueError(error)
     return tuple(sorted(result))
@@ -135,11 +161,13 @@ def pair_weight(
     roots = modes(lengths, mode.hz, speed)
     if mode not in roots:
         raise ValueError("Selected mode does not belong to this chamber.")
-    # Use the computed frequencies, never rounded labels or filtered rows.
+    # Distinct exact roots can also round to the same binary64 frequency.
+    weights, _ = _weights(lengths)
+    key = _root(weights, mode.order)
     return fsum(
         2 ** (3 - root.order.count(0))
         * source.mean(lengths, root.order)
         * receiver.mean(lengths, root.order)
         for root in roots
-        if root.hz == mode.hz
+        if _root(weights, root.order) == key
     )

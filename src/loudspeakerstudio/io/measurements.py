@@ -12,6 +12,7 @@ from loudspeakerstudio.models import (
     AcousticMeasurement,
     ImpedanceMeasurement,
     MeasurementMetadata,
+    MeasurementOrigin,
 )
 
 from ._mapping import resolve_columns, resolve_type, validate_settings
@@ -121,7 +122,8 @@ def _parse(
     if isinstance(settings, ImportSettings):
         settings = settings.explicit
     validate_settings(filename, settings)
-    delimiter, header, rows = table(source, settings)
+    declarations: dict[str, str] = {}
+    delimiter, header, rows = table(source, settings, declarations)
     sample = tuple(islice(rows, _SAMPLE_SIZE))
     count = len(header.fields if header else sample[0].fields)
     resolved = replace(settings, delimiter=delimiter, header=header is not None)
@@ -188,6 +190,16 @@ def _parse(
     resolved = replace(
         resolved, decimal_separator=decimal if preview else decimal or "."
     )
+    if declarations and resolved.measurement_type is MeasurementType.ACOUSTIC:
+        meta = resolved.metadata or MeasurementMetadata()
+        origin = meta.origin or MeasurementOrigin(source.filename, source.content)
+        interpretation = tuple(
+            (k, v) for k, v in origin.interpretation if k not in declarations
+        )
+        origin = replace(
+            origin, interpretation=(*interpretation, *declarations.items())
+        )
+        resolved = replace(resolved, metadata=replace(meta, origin=origin))
     resolved = settings._with_detection(resolved)
     return ImportPreview(source, resolved, header, count, sample, diagnostic), values
 

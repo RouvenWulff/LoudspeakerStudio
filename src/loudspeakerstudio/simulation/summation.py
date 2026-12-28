@@ -16,6 +16,13 @@ from loudspeakerstudio.models import (
     Project,
 )
 from loudspeakerstudio.models._numeric import finite_scalar
+from loudspeakerstudio.models.measurement_evidence import (
+    Conditions,
+    conditions,
+    indexed,
+    mismatch,
+    physical,
+)
 
 from ._mna import Complex, Real
 from .acoustic import (
@@ -170,6 +177,7 @@ class SummationResult:
     individuals: Mapping[UUID, AcousticResponse]
     references: Mapping[UUID, SummationReference]
     diagnostics: tuple[SimulationDiagnostic | SummationDiagnostic, ...]
+    conditions: tuple[Conditions, ...] = ()
 
 
 def _record(
@@ -214,6 +222,8 @@ def coherent_sum(
 ) -> SummationResult:
     """Calculate one exact direction from every assigned crossover driver.
 
+    Keep planes and raw labels separate for explicit source inspection,
+    but reject conflicting aliases within the requested plane.
     Pass the solved electrical response or its original failure. A blocked
     direction retains all available individual results without a partial sum.
     """
@@ -241,6 +251,8 @@ def _sum(
     distinct_radiators: frozenset[UUID],
     paths: Mapping[UUID, FilteredPath] | None = None,
     prepared: Mapping[UUID, PreparedRecording] | None = None,
+    selected: Mapping[UUID, AcousticMeasurement] | None = None,
+    disputed: tuple[UUID, ...] = (),
 ) -> SummationResult:
     """Shared validation and pressure sum for exact or aligned spatial paths."""
     if not isinstance(plane, MeasurementPlane):
@@ -258,6 +270,8 @@ def _sum(
     evidence: dict[UUID, SummationReference] = {}
     notes: list[SimulationDiagnostic | SummationDiagnostic] = []
 
+    setup: list[Conditions] = []
+
     def result(status: Status, total: AcousticTotal | None = None) -> SummationResult:
         return SummationResult(
             project.project_id,
@@ -269,6 +283,7 @@ def _sum(
             MappingProxyType(individuals),
             MappingProxyType(evidence),
             tuple(notes),
+            tuple(setup),
         )
 
     if isinstance(electrical, NetworkError):
@@ -321,8 +336,16 @@ def _sum(
             notes.append(SummationDiagnostic("unsupported_distance", (key,)))
             invalid = True
             continue
+        if key in disputed:
+            notes.append(SummationDiagnostic("ambiguous_direction", (key,)))
+            invalid = True
+            continue
         if paths is None:
-            m = _record(driver.definition.acoustic_measurements, plane, angle)
+            m = (
+                selected.get(key)
+                if selected is not None
+                else _record(driver.definition.acoustic_measurements, plane, angle)
+            )
             if m is None:
                 code = (
                     "missing_direction"
@@ -331,6 +354,22 @@ def _sum(
                 )
                 notes.append(SummationDiagnostic(code, (key,)))
                 continue
+            if selected is None:
+                # The exact-query API never substitutes another plane or
+                # angle, even if it is the only copy of a physical direction.
+                _, conflicts = indexed(
+                    (
+                        item
+                        for item in driver.definition.acoustic_measurements
+                        if item.plane is plane
+                    ),
+                    driver.definition.specifications,
+                    references,
+                )
+                if physical(plane, angle) in conflicts:
+                    notes.append(SummationDiagnostic("ambiguous_direction", (key,)))
+                    invalid = True
+                    continue
             ref = references.get(m, SummationReference())
             if not isinstance(ref, SummationReference):
                 raise TypeError("Expected SummationReference for each recording")
@@ -365,6 +404,10 @@ def _sum(
             invalid |= response.code == "invalid_response"
             continue
         individuals[key] = response
+        setup.extend(
+            conditions(driver.definition.specifications, m)
+            for m in response.measurements
+        )
         missing = ~np.isfinite(response.values)
         if missing.any():
             code = (
@@ -383,6 +426,9 @@ def _sum(
         return result("invalid")
     if incomplete or len(individuals) != len(parts):
         return result("incomplete" if incomplete or individuals else "unavailable")
+    if conflict := mismatch(setup):
+        notes.append(SummationDiagnostic(conflict, tuple(individuals)))
+        return result("invalid")
     if not _compatible(individuals, evidence, notes, distinct_radiators):
         return result("invalid")
     try:

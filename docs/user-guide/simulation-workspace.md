@@ -496,7 +496,11 @@ can make timing sensitive to small changes. Widen the band manually only
 where both responses remain reliable. If a link is unavailable,
 the phase is incompatible or the overlap is insufficient, check the message
 in Crossover. The affected path uses its original measurement where valid.
-Restore a deleted design with Undo or select a replacement. Use **Save As**
+A link with a deleted target is inactive. Its saved reference and blend
+range remain available for recovery. Restore the design with Undo or
+select a replacement. The half-space model adds no finite-baffle
+correction. Check the transition against a measurement on the actual
+cabinet before relying on bass level or phase. Use **Save As**
 to keep an older project readable by earlier versions.
 
 The extension changes only the on-axis response and sum. Directional views
@@ -622,3 +626,11 @@ interpolation and simulation settings before attributing discrepancies to
 either application. Compare against measurements of completed loudspeakers
 where available. Obtain explicit permission from the rights holder before publishing any private
 measurement data. Systematic comparison and physical validation remain open.
+
+## When a direction is unavailable
+
+Resolve conflicting equivalent angles and inconsistent recording
+distances in [Drivers](measurement-import.md#check-the-recording-before-summing).
+A missing sum can leave individual traces available. Confirm a restricted
+band or repeated driver again if the direction changes from a raw label
+such as 350° to −10°. Check a phase warning before trusting cancellations.

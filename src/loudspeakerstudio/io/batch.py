@@ -10,6 +10,7 @@ from pathlib import Path
 
 from loudspeakerstudio.models import AcousticMeasurement, MeasurementPlane
 from loudspeakerstudio.models._numeric import finite_scalar
+from loudspeakerstudio.models.measurement_evidence import indexed, physical
 
 from ._mapping import validate_settings
 from ._selection import Selection, capture
@@ -385,6 +386,25 @@ def import_batch(batch: BatchPreview) -> BatchImport:
                     )
                 )
         checked.append(replace(item, diagnostics=tuple(errors)))
+    # A five-row preview cannot prove that two different labels describe the
+    # same recording. Check every alias against the complete captured data.
+    _, disputed = indexed(
+        (
+            *(m for m in batch.existing if m.plane is batch.plane),
+            *(entry.measurement for entry in accepted),
+        )
+    )
+    for i, item in enumerate(checked):
+        if (
+            item.angle_deg is not None
+            and physical(batch.plane, item.angle_deg) in disputed
+        ):
+            issue = ImportDiagnostic(
+                "duplicate_angle",
+                item.path.name,
+                "Conflicting direction. Check angles and full turns.",
+            )
+            checked[i] = replace(item, diagnostics=(*item.diagnostics, issue))
     batch = replace(batch, files=tuple(checked))
     if batch.diagnostics:
         raise BatchImportError(batch)

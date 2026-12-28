@@ -17,6 +17,13 @@ from loudspeakerstudio.models import (
     Project,
 )
 from loudspeakerstudio.models._numeric import finite_scalar
+from loudspeakerstudio.models.measurement_evidence import (
+    canonical,
+    conditions,
+    indexed,
+    mismatch,
+)
+from loudspeakerstudio.models.specifications import Specifications
 from loudspeakerstudio.simulation import (
     ElectricalResponse,
     NetworkError,
@@ -116,26 +123,10 @@ class SpatialSnapshot:
     planes: frozenset[MeasurementPlane] | None = None
 
 
-def _same(a: AcousticMeasurement, b: AcousticMeasurement) -> bool:
-    """Require identical samples and reference evidence, ignoring filenames."""
-    left, right = a.phase_deg, b.phase_deg
-    return (
-        (a.metadata.distance_m if a.metadata else None)
-        == (b.metadata.distance_m if b.metadata else None)
-        and (a.metadata.reference if a.metadata else None)
-        == (b.metadata.reference if b.metadata else None)
-        and np.array_equal(a.frequency_hz, b.frequency_hz)
-        and np.array_equal(a.spl_db, b.spl_db)
-        and (
-            left is right
-            or (left is not None and right is not None and np.array_equal(left, right))
-        )
-    )
-
-
 def _inventory(
     records: Mapping[UUID, Recordings],
-    refs: Mapping[AcousticMeasurement, SummationReference],
+    specs: Mapping[UUID, Specifications],
+    refs: Mapping[AcousticMeasurement, object],
     coords: Mapping[AcousticMeasurement, Direction],
 ) -> tuple[
     dict[PhysicalKey, Direction],
@@ -146,17 +137,17 @@ def _inventory(
     selected = {}
     ambiguous: dict[PhysicalKey, list[UUID]] = {}
     for component, series in records.items():
-        by_key: dict[PhysicalKey, AcousticMeasurement] = {}
-        for m in sorted(
-            series, key=lambda r: (coords[r].plane.name, coords[r].angle_deg)
-        ):
+        by_key, disputed = indexed(series, specs[component], refs)
+        for key in disputed:
+            ambiguous.setdefault(key, []).append(component)
+        for m in series:
             d = coords[m]
             axes[d.key] = Direction(
                 MeasurementPlane.HORIZONTAL if d.key[0] == "axis" else d.plane, d.key[1]
             )
-            prev = by_key.setdefault(d.key, m)
-            if prev is not m and (refs[prev] != refs[m] or not _same(prev, m)):
-                ambiguous.setdefault(d.key, []).append(component)
+            # Keep disputed positions as barriers to interpolation. The plan
+            # rejects any support touching one before using its samples.
+            by_key.setdefault(d.key, m)
         selected[component] = by_key
     return axes, selected, ambiguous
 
@@ -275,6 +266,7 @@ class SpatialCache:
         data = (
             project.project_id,
             tuple(records.items()),
+            workspace.acoustic_context(project),
             tuple(owner.metadata.get(m) for series in records.values() for m in series),
             tuple(loads.items()),
             gap,
@@ -389,8 +381,11 @@ class _Calculation:
             PhysicalKey, tuple[Direction, Inputs, RangeHz, frozenset[UUID]]
         ] = {}
         self.coords = {m: coordinate(m) for m in refs}
+        self.specs = {
+            key: driver.definition.specifications for key, driver in drivers.items()
+        }
         self.axes, self.selected, self.ambiguous = _inventory(
-            records, refs, self.coords
+            records, self.specs, owner.metadata, self.coords
         )
         for component, driver in drivers.items():
             for angle, record in horizontal_mirrors(driver).items():
@@ -460,22 +455,24 @@ class _Calculation:
                 continue
             used = tuple(m for group in inputs.values() for m in group)
             conflicts = tuple(
-                k for m in used for k in self.ambiguous.get(self.coords[m].key, ())
+                k
+                for k, group in inputs.items()
+                if any(k in self.ambiguous.get(self.coords[m].key, ()) for m in group)
             )
             if conflicts:
                 self.failures[d.key] = self._blocked(
                     d, "ambiguous_direction", conflicts
                 )
                 continue
-            distances = {
-                m.metadata.distance_m
-                for m in used
-                if m.metadata and m.metadata.distance_m is not None
-            }
-            if len(distances) > 1:
-                self.failures[d.key] = self._blocked(
-                    d, "incompatible_distance", tuple(inputs)
-                )
+            # Reject conflicting capture distances and compare the effective
+            # joint level and time reference, including both angular supports.
+            conflict = mismatch(
+                conditions(self.specs[k], m)
+                for k, group in inputs.items()
+                for m in group
+            )
+            if conflict:
+                self.failures[d.key] = self._blocked(d, conflict, tuple(inputs))
                 continue
             coverage = common_frequency_coverage([*self.loads.values(), *used])
             if coverage.actual_hz is None:
@@ -485,7 +482,7 @@ class _Calculation:
                 continue
             permissions = [
                 self.choices.get(
-                    (self.coords[m].plane, self.coords[m].angle_deg),
+                    (self.coords[m].plane, canonical(self.coords[m].angle_deg)),
                     workspace.Confirmation(),
                 )
                 for m in used

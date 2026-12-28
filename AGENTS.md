@@ -117,6 +117,22 @@ Use pytest for automated testing.
 - Never weaken or remove tests merely to make an implementation pass.
 - Clearly distinguish verified functionality from unverified functionality.
 
+### Reproducible validation
+
+- Verify the loaded source path in each test process, including isolated
+  Python starts with `-I` and `-IB`. Use the editable installation for
+  that worktree. Avoid forcing `src` ahead of installed package metadata.
+- Use explicit temporary INI settings and temporary library, recovery
+  and project locations for application probes. On macOS a different
+  HOME alone cannot isolate native preferences.
+- Separate unchanged references, justified numerical corrections and
+  diagnostic-only changes before scientific integration. Record old,
+  new and independent results, units, tolerances and remaining limits.
+  Never rebaseline a failure without explaining its cause.
+- For a requested combined final validation, run the complete suite on
+  one stable integrated source and test tree. Preserve focused evidence
+  separately from that result.
+
 ### Risk-based validation
 
 - For routine work, run new and directly affected tests plus neighboring

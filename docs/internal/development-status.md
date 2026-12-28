@@ -1,5 +1,26 @@
 # Current development status
 
+## Audit E1 and E2 · awaiting product review
+
+Local candidate for Alpha 11, still reporting the Alpha 10 version.
+Includes field-level library updates, project and import checks, session
+publication, wheel handling, result ownership, measurement diagnostics
+and [enclosure boundary corrections](../science/audit-enclosures.md).
+See [acceptance](acceptance-e1-e2.md) for reproduction and outstanding
+decisions. Physical validation of the low-frequency extension is open.
+No new release or platform approval is recorded here.
+
+The combined local run on Intel macOS passed all 4,271 tests with
+warnings treated as errors. Source, test, tool and asset hashes matched
+before and after the run. Statement coverage was 95.07% and branch
+coverage 87.67%. The historical 197,891 values remained byte-identical.
+Refer to the [boundary cases](../science/audit-enclosures.md) for
+intentional changes outside that set. Ruff, format, strict mypy and
+dependency checks passed. Native Cocoa checks at 2× and offscreen Qt
+checks at 1× and 2× covered both themes. Windows, Apple Silicon and Linux
+were not validated in this work package. The new archive preflight
+increases edit cost, particularly near the 512-driver limit.
+
 ## Alpha 10 published
 
 [Windows x64 prerelease](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.10)

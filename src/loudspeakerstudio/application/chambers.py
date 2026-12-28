@@ -106,7 +106,7 @@ def ledger(project: Project, v: Variant) -> dict[UUID, Account]:
         ducts = Decimal()
         if c.principle == Principle.REFLEX:
             panel, thickest = duct_panel(v, c)
-            port = port_result(c.port, panel, net, direct=False)
+            port = port_result(c.port, panel, net, direct=False, minimum_m=thickest)
             if c.individual:
                 port = unequal_displacement(c, box, {m.id: m.face for m in v.mounts})
             if port.physical_m and port.physical_m < thickest:
@@ -437,8 +437,8 @@ def fit_internal(
     account = ledger(project, v)[c.id]
     duct = account.ducts
     if c.principle == Principle.REFLEX:
-        panel, _ = duct_panel(v, c)
-        result = port_result(c.port, panel, target, direct=True)
+        panel, thickest = duct_panel(v, c)
+        result = port_result(c.port, panel, target, direct=True, minimum_m=thickest)
         if result.displacement_m3 is not None:
             duct = result.displacement_m3
     clear = (b - a) + (target + account.fixed + duct - account.gross) / step
@@ -497,8 +497,8 @@ def fit_room(
     sign = 1 if wall.position == b else -1
     ducts = account.ducts
     if c.principle == Principle.REFLEX:
-        panel, _ = duct_panel(v, c)
-        revised = port_result(c.port, panel, target, direct=True)
+        panel, thickest = duct_panel(v, c)
+        revised = port_result(c.port, panel, target, direct=True, minimum_m=thickest)
         if revised.displacement_m3 is not None:
             ducts = revised.displacement_m3
     exact_position = (

@@ -28,7 +28,7 @@ TSP = T(fs_hz=40, re_ohm=6, sd_m2=A, vas_m3=0.04, qms=5, qes=0.4, le_h=0.00055)
 UNIT = Diaphragm(0.060, 0.001, 0.015, 1.3, 0.005, 0.01)
 
 
-def reference(f: Real, d: Drive, b: Load) -> Complex:
+def reference(f: Real, d: Drive, b: Load, *, leach: bool = False) -> Complex:
     """Full currents, pistons and cavity without elimination."""
     s = 1j * tau * f
     n = 3 + b.count
@@ -37,7 +37,8 @@ def reference(f: Real, d: Drive, b: Load) -> Complex:
     feed = d.resistance_ohm + (
         C.esr + 1 / (s * C.farads) if C.enabled and C.farads else 0.0
     )
-    matrix[:, 0, 0] = d.series * (6 + s * 0.00055) + d.parallel * feed
+    blocked = 6 + (4 * (s / (tau * 1000)) ** 0.61 if leach else s * 0.00055)
+    matrix[:, 0, 0] = d.series * blocked + d.parallel * feed
     matrix[:, 0, 1] = d.series * B
     matrix[:, 1, 0] = -B
     matrix[:, 1, 1] = M * (tau * 40 / 5 + s + (tau * 40) ** 2 / s)
@@ -194,6 +195,24 @@ def test_leach_feedback_and_damped_notch() -> None:
     assert abs(p.pressure[np.searchsorted(p.hz, UNIT.fs)]) > 0
     assert len(p.passive.peaks) == 2
     assert p.passive.peaks[0] < b.fb(d.volume_m3) < p.passive.peaks[1]
+
+    # Differentiate the phase of the total pressure from independent
+    # force and flow balances. No differentiation of a fitted impedance.
+    def pressure(hz: Real) -> Complex:
+        _, v, _, u, w = reference(hz, d, b, leach=True)
+        flow = A * v + UNIT.area * (u + w)
+        return np.asarray(1j * hz * 1.204 * flow, dtype=np.complex128)
+
+    indices = [np.argmin(abs(p.hz - f)) for f in (20, 40, 100, 500, 1000)]
+    h = p.hz[indices]
+    assert len(np.unique(h)) == 5
+    estimates = []
+    for step in (1e-5, 1e-6):
+        lo, hi = pressure(h * (1 - step)), pressure(h * (1 + step))
+        assert min(abs(lo).min(), abs(hi).min()) > 1e-6
+        estimates.append(-np.angle(hi / lo) / (2 * step * tau * h))
+    np.testing.assert_allclose(estimates[0], estimates[1], rtol=0, atol=1e-8)
+    np.testing.assert_allclose(p.delay_s[indices], estimates[-1], rtol=0, atol=1e-9)
 
 
 def test_common_mass_offer_and_redundant_data() -> None:

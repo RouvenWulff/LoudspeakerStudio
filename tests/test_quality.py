@@ -5,6 +5,7 @@ import sys
 from collections import Counter
 from dataclasses import FrozenInstanceError, replace
 from math import fsum, inf
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -551,11 +552,17 @@ def test_scientific_boundary() -> None:
             "-W",
             "error",
             "-c",
+            "import sys, loudspeakerstudio as package; from pathlib import Path; "
+            "assert Path(package.__file__).resolve() == Path(sys.argv[1]); "
             "import sys, loudspeakerstudio.simulation.quality; "
             "assert not any(k.startswith(('PySide6','pyqtgraph','sqlite3',"
             "'loudspeakerstudio.ui','loudspeakerstudio.application',"
             "'loudspeakerstudio.persistence','loudspeakerstudio.io')) "
             "for k in sys.modules)",
+            str(
+                Path(__file__).resolve().parents[1]
+                / "src/loudspeakerstudio/__init__.py"
+            ),
         ],
         check=True,
     )

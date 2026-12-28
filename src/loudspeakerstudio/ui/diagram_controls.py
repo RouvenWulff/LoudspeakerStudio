@@ -28,6 +28,7 @@ from PySide6.QtWidgets import (
 from loudspeakerstudio.application.driver_fields import NumericField
 
 from .diagram_view import DiagramView
+from .wheel import wheel_on_focus
 
 
 class WheelSteps:
@@ -127,7 +128,7 @@ class AxisDialog(QDialog):
                 layout.addWidget(line, row, col)
         self.upper: QSpinBox | None = None
         if upper is not None:
-            self.upper = QSpinBox()
+            self.upper = wheel_on_focus(QSpinBox())
             self.upper.setAccessibleName("Upper frequency")
             self.upper.setRange(1, 20000)
             self.upper.setValue(upper)

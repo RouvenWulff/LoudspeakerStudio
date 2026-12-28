@@ -43,5 +43,19 @@ def directional_field(
     if 180 in rows:
         rows[-180] = rows[180]
     if not any(r and abs(a) not in (0, 180) for a, r in rows.items()):
+        if any(
+            diagnostic.code == "ambiguous_direction"
+            for (p, _), result in sweep.items()
+            if p == plane and result.acoustic
+            for diagnostic in result.acoustic.diagnostics
+        ):
+            raise ValueError("Conflicting angles. Check recordings in Drivers.")
         raise ValueError("No valid directional sums")
-    return Sonogram(rows, snapshot.max_gap_deg)
+    try:
+        return Sonogram(rows, snapshot.max_gap_deg)
+    except ValueError as exc:
+        if str(exc) in {"incompatible_distance", "incompatible_recordings"}:
+            raise ValueError(
+                "Check measurement distances and setup in Drivers."
+            ) from exc
+        raise

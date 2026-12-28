@@ -92,12 +92,6 @@ def shared_forward(
     ):
         return False
     records = recordings(active, direction)
-    distances = {
-        m.metadata.distance_m
-        for m in records.values()
-        if m.metadata and m.metadata.distance_m is not None
-    }
-    return (
-        counts[direction] == len(records) == len(elements(active))
-        and len(distances) <= 1
-    )
+    # A complete measured sum has passed the effective level and timing
+    # reference check, including explicit joint normalization.
+    return counts[direction] == len(records) == len(elements(active))

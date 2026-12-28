@@ -52,6 +52,11 @@ class Curve:
 
     def resistance(self, henry: float) -> float | None:
         """Round once, retaining at least one positive unit of resolution."""
+        # NumPy scalar arithmetic can raise before our overflow fallback.
+        try:
+            henry = float(henry)
+        except OverflowError:
+            return None
         if not math.isfinite(henry) or henry <= 0:
             return None
         ohms = self._continuous(henry)

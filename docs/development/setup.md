@@ -44,6 +44,13 @@ metadata such as the version changes. Install the dependency group separately
 as shown above.
 Git ignores `.venv/`.
 
+Use a separate environment for each checkout. The test session compares
+the imported package path with this checkout in pytest and in isolated
+Python processes (`-I` and `-IB`). These modes ignore `PYTHONPATH`. After
+moving or copying a checkout, create its local environment and repeat the
+editable install before running tests. A mismatch stops the source tests.
+The independent packaged application checks still use their own runtime.
+
 See the [architecture guide](architecture.md) for package responsibilities,
 allowed imports and the testing strategy.
 

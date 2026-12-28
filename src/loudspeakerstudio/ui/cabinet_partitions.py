@@ -31,6 +31,7 @@ from loudspeakerstudio.models.partitions import Partition
 from .cabinet_internal import InternalForm
 from .driver_assignment import Choice
 from .enclosure_form import choice_row, hint_label, litres, numeric_row
+from .wheel import bind_wheel, wheel_on_focus
 
 if TYPE_CHECKING:
     from .cabinet_components import Components
@@ -71,8 +72,8 @@ class Structures(QWidget):
         wall.addLayout(choice_row("Orientation", self.orientation))
         numbers = QGridLayout()
         wall.addLayout(numbers)
-        self.position = QSpinBox()
-        self.thickness = QSpinBox()
+        self.position = wheel_on_focus(QSpinBox())
+        self.thickness = wheel_on_focus(QSpinBox())
         for i, (label, control) in enumerate(
             (("Position", self.position), ("Thickness", self.thickness))
         ):
@@ -231,6 +232,8 @@ class Structures(QWidget):
             self.e.partition_balance(replace(v, partitions=self.scene.walls))
 
     def preview(self, w: Partition) -> None:
+        bind_wheel(self.position, w.id)
+        bind_wheel(self.thickness, w.id)
         with (
             QSignalBlocker(self.position),
             QSignalBlocker(self.thickness),

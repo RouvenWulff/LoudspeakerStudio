@@ -30,6 +30,7 @@ from loudspeakerstudio.models import (
 
 from .driver_fields import NumericField
 from .measurement_target import Group, Measurement, MeasurementTarget
+from .measurement_warnings import load_warning, phase_warning
 
 _ANGLE = NumericField("angle_deg", "Angle", "°")
 _DISTANCE = NumericField("distance_m", "Distance", "m")
@@ -281,7 +282,8 @@ class ImportPlan:
             r.issues for r in self.rows
         )
 
-    def _review(self) -> None:
+    def _review(self, *, full: bool = False) -> None:
+        self.advice = ""
         definition = self.target.driver.definition
         existing = tuple(definition.acoustic_measurements)
         occupied = {
@@ -353,6 +355,10 @@ class ImportPlan:
                     )
                 )
         for index, (settings, late) in self._late.items():
+            # A full-file alias conflict can be resolved by editing or excluding
+            # *another* row. Invalidate those findings on the next review.
+            if not full:
+                late = tuple(issue for issue in late if issue.code != "duplicate_angle")
             if index in self._settings and _parsing(self._settings[index]) == _parsing(
                 settings
             ):
@@ -382,16 +388,27 @@ class ImportPlan:
             try:
                 result = import_batch(self._batch)
             except BatchImportError as exc:
+                self._late.clear()
                 for file in exc.preview.files:
                     if file.diagnostics:
                         self._late[file.index] = (
                             self._settings[file.index],
                             file.diagnostics,
                         )
-                self._review()
+                self._review(full=True)
                 raise ValueError(
                     "Full validation failed. Review the marked files."
                 ) from exc
+            warnings = {
+                entry.source.filename: warning
+                for entry in result.entries
+                if (warning := phase_warning(entry.measurement))
+            }
+            if warnings:
+                first = next(iter(warnings))
+                self.advice = f"{first} · {warnings[first]}"
+                if len(warnings) > 1:
+                    self.advice += f" ({len(warnings)} files to review)"
             retained = list(original.acoustic_measurements)
             for entry in result.entries:
                 old = self._replace.get(entry.index)
@@ -411,6 +428,7 @@ class ImportPlan:
             self._review()
             raise ValueError("Full validation failed. Review the marked file.") from exc
         assert isinstance(measurement, ImpedanceMeasurement)
+        self.advice = load_warning(measurement)
         if _unchanged(original.impedance_measurement, measurement):
             return original
         return replace(original, impedance_measurement=measurement)

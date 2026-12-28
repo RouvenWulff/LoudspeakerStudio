@@ -207,3 +207,34 @@ def test_vent_reference(qtbot: QtBot, tmp_path: Path) -> None:
     assert top.mode_plot.roots == roots
     w.session.undo()
     assert r.base.enclosures != d
+
+
+def test_mode_overflow_replaces_previous_design(qtbot: QtBot, tmp_path: Path) -> None:
+    p = example()
+    path = tmp_path / "pair.lss"
+    ProjectSession(
+        replace(p, enclosures=p.enclosures.add_variant(duplicate=True))
+    ).save(path)
+    w = window(qtbot, tmp_path)
+    assert w.session.open_project(path)
+    w.enclosure_button.click()
+    e = w.enclosure
+    e.tabs.setCurrentIndex(2)
+    r = e.resonances
+    top = e.graphs.plots[TOP]
+    assert top.mode_plot and top.mode_plot.roots
+    ids = tuple(r.browser.systems)
+    assert len(ids) == 2
+    r.options.set_limit(20000)
+    for uid in ids * 2:
+        r.choose(uid)
+        assert r.browser.selected == uid
+        assert e.graphs.traces
+        assert [(t.uid, t.result is r.live) for t in e.graphs.traces] == [
+            (str(uid), True)
+        ]
+        assert not top.mode_plot.roots and not top.curves and not r.browser.bands[uid]
+        assert r.warning.isVisible() and "upper frequency" in r.warning.text()
+    r.options.set_limit(1500)
+    assert top.mode_plot.roots and top.curves and not r.warning.isVisible()
+    assert not w.session.modified

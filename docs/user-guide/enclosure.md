@@ -24,7 +24,11 @@ where possible. Automatic alignments recalculate against the new data.
 
 **The pencil beside Thiele-Small Parameters saves to the library.**
 Review the library version if it differs from the project. Saving applies
-the edited fields to linked drivers in this open project. Every simulation
+only the fields changed since opening that library record, including
+any values you clear. Changing Fs preserves each linked driver's own Re
+and Vas. If a copy has a different value in the very field you changed,
+review the affected copies before replacing it. Cancel leaves both sides
+untouched. Every simulation
 using those drivers sees the change. Unrelated projects on disk keep
 their data. If there is no verified record you can save a new one and
 link this copy. A concurrent change can block saving. Reopen the editor
@@ -893,3 +897,21 @@ Earlier development readers may reject new volume, tuning
 or balanced wiring records. Saved Low Frequency Extension settings require
 [format 9](../development/project-format.md#schema-9), even after deleting
 the linked design.
+
+## Check the active design
+
+Click a field or use Tab to select it before adjusting it with the wheel.
+Scrolling past an inactive field moves the page. Select a reused field
+again after changing the object it edits. Plot gestures are unchanged.
+
+Check **Cabinet Designer** when a port cannot reach the inside face,
+crosses another duct or meets solid material at its mouth. Inspect each
+mounting panel, even with **Net Volume**. A flush end can be valid.
+A nominal tuning for an unplaced port cannot confirm clearance. An
+isolated duct resonance can remain available without a usable cabinet
+response. Lower the upper frequency in **Resonances** if there are too
+many modes. The other available plots follow the selected design.
+
+A specified Xmax of zero rules out a positive drive recommendation.
+Leave it empty only if the limit is unknown. A passive radiator can
+use exactly zero added mass. See the [calculation limits](../science/audit-enclosures.md).

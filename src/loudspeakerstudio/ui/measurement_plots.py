@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QSizePolicy
 
 from loudspeakerstudio.application.measurement_target import Group, Measurement
 from loudspeakerstudio.models import AcousticMeasurement
+from loudspeakerstudio.models.measurement_evidence import canonical
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
@@ -23,7 +24,11 @@ from .interactive_diagram import InteractiveDiagram
 
 
 def _on_axis(record: Measurement) -> bool:
-    return isinstance(record, AcousticMeasurement) and record.angle_deg == 0
+    return (
+        isinstance(record, AcousticMeasurement)
+        and record.angle_deg is not None
+        and canonical(record.angle_deg) == 0
+    )
 
 
 def _color(record: Measurement, rank: int, theme: Theme) -> QColor:
@@ -33,7 +38,7 @@ def _color(record: Measurement, rank: int, theme: Theme) -> QColor:
     if _on_axis(record):
         return themed(("#AC5500", "#FFC260"), theme)
     if record.angle_deg is not None:
-        return angular(record.angle_deg, theme, inventory=True)
+        return angular(canonical(record.angle_deg), theme, inventory=True)
     return driver(rank, theme)
 
 

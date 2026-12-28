@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 
 from loudspeakerstudio.models import AcousticMeasurement, DriverElement, Project
 
+from .rooms import protect_links
 from .simulation import (
     AcousticReference,
     Confirmation,
@@ -110,6 +111,7 @@ class State:
                 ),
             )
         project = project.update_version(replace(v, name=project.active_version.name))
+        project = protect_links(self.project, project)
         choices = {k: c for k, c in current.choices if k.version_id != v.version_id}
         for context, choice in self.choices:
             if context.version_id == v.version_id and context == scope(

@@ -15,8 +15,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from loudspeakerstudio.application.box_alignment import port_advice
+from loudspeakerstudio.application.box_alignment import bore_hint, port_advice
 from loudspeakerstudio.application.enclosure_response import Response
+from loudspeakerstudio.application.rooms import geometry_check
 from loudspeakerstudio.models.enclosure import Chamber, Principle, VolumeMode
 from loudspeakerstudio.models.ports import Ends, Port, PortResult, Shape, TuningMode
 from loudspeakerstudio.models.tuning import radiator_result, switch_tuning
@@ -777,7 +778,7 @@ class TuningInputs(QWidget):
                     tip = (
                         "Maximally Flat · " + suggested.summary
                         if suggested
-                        else "Enter a custom bore or choose a preferred size."
+                        else bore_hint(c, self.session.project)
                     )
                     self.bore.setToolTip(tip)
                     for i, mm in enumerate(BORES_MM):
@@ -836,6 +837,10 @@ class TuningInputs(QWidget):
             return ""
         if c.principle == Principle.REFLEX:
             port = geometry or resolve_port(c, self.session.project)
+            clearance = geometry_check(self.session.project, c)
+            if clearance.collisions:
+                port = replace(port, fb_hz=None, error=clearance.collisions[0])
+            self.readout.setToolTip(clearance.text)
             length = (
                 number(port.physical_m * 1000, 0)
                 if port.physical_m is not None
@@ -863,7 +868,9 @@ class TuningInputs(QWidget):
                     litres(port.displacement_m3, places=2),
                 )
             )
-            if port.error:
+            if clearance.collisions:
+                self._feedback(clearance.collisions[0])
+            elif port.error:
                 self._feedback(
                     port.error
                     + (
@@ -875,6 +882,8 @@ class TuningInputs(QWidget):
                 )
             elif port.warnings:
                 self._feedback("Note · " + " ".join(port.warnings), warning=True)
+            elif clearance.uncertain and c.volume_mode == VolumeMode.DIMENSIONS:
+                self._feedback(clearance.uncertain[0], missing=True)
             return f"Fb {fb} Hz  ·  Port {length} mm" if port.fb_hz else ""
         pr = radiator_result(c, self.session.project)
         if c.legacy_radiators:

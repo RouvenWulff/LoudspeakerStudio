@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 from functools import lru_cache
-from math import cos, isfinite, log, pi, sin, sqrt, tau
+from math import cos, isfinite, log, pi, sin, sqrt, tau, ulp
 
 from loudspeakerstudio.models.drivers import ThieleSmallParameters
 
@@ -23,8 +23,10 @@ def _fit(base: tuple[complex, complex], z: tuple[float, float]) -> tuple[float, 
 
     # The positive intersection of a ray from each base with |Z|=z.
     # Require sufficient leverage to prove a unique exponent (see science notes).
-    if any(v <= abs(b) for b, v in zip(base, z, strict=True)):
-        raise ValueError("Magnitude too low for a unique passive fit.")
+    # Require positive leverage beyond the forward rounding allowance.
+    # This also makes both factors of z² - Re(base)² strictly positive.
+    if any(v - abs(b) <= 4 * ulp(v) for b, v in zip(base, z, strict=True)):
+        raise ValueError("Magnitude too close to or below the motor impedance.")
     # For 0 <= theta <= pi/2 these component inequalities order
     # -Im(base * exp(-j theta))/|Z| and hence the log-radius slopes.
     first, second = base[0] / z[0], base[1] / z[1]
@@ -41,9 +43,26 @@ def _fit(base: tuple[complex, complex], z: tuple[float, float]) -> tuple[float, 
     def residual(n: float) -> float:
         return log(magnitude(1, n)) - log(magnitude(0, n)) - n * log(10)
 
+    # At n = 1 the ray is exactly imaginary. Use the higher anchor
+    # (ten times the reactance), then check both original magnitudes.
+    # Allow binary arithmetic noise only, never catalogue rounding.
+    b = base[1]
+    # The sign checks above imply Im(b) <= 0. The subtraction therefore
+    # adds non-negative terms. Factor the difference of squares.
+    ideal = (sqrt((z[1] - b.real) * (z[1] + b.real)) - b.imag) / 10
+    if 0 < ideal < float("inf") and all(
+        abs(abs(b + 1j * scale * ideal) - value) <= 4 * ulp(value)
+        for b, value, scale in zip(base, z, (1, 10), strict=True)
+    ):
+        return ideal, 1.0
+
     if residual(0) <= 0 or residual(1) > 0:
         raise ValueError("No passive power law fits both points.")
     n = float(brentq(residual, 0.0, 1.0, xtol=1e-14))
+    if n == 1 and residual(1) < 0:
+        n = float(brentq(residual, 0.0, 1.0, xtol=ulp(1.0)))
+    if n == 1:
+        raise ValueError("Uncertain inductive limit. Check Le and both points.")
     a = magnitude(0, n)
     if not (0 < n <= 1 and 0 < a < float("inf")):
         raise ValueError("Invalid loss parameters.")
@@ -78,7 +97,10 @@ def select_coil(t: ThieleSmallParameters) -> Coil:
                     a,
                     n,
                     "Leach",
-                    "Free-air Z1k/Z10k estimate including motion. Le is not added.",
+                    "Z1k/Z10k consistent with the ideal inductive limit "
+                    "within rounding. Le is not added."
+                    if n == 1
+                    else "Free-air Z1k/Z10k fit including motion. Le is not added.",
                 )
             except (ArithmeticError, RuntimeError, ValueError) as exc:
                 note = f"Z1k/Z10k unused. {exc}"

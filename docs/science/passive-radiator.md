@@ -187,6 +187,21 @@ are 3×10⁻¹⁰ relative and 2×10⁻¹¹ absolute in SI. Delay uses 10⁻⁶ 
 and 10⁻⁸ s absolute. These are mathematical checks. Catalogue comparisons
 check parameter conventions. Neither measures acoustic performance.
 
+For two damped radiators and a Leach coil with exponent 0.61, the
+[independent matrix test](../../tests/test_passive.py) compares five
+distinct samples near 20, 40, 100, 500 and 1000 Hz. At nonzero total
+pressure P and positive frequency f, use the phase of a local ratio
+to avoid subtracting wrapped phase angles directly.
+
+```text
+delay ≈ −arg(P(f(1+h)) / P(f(1−h))) / (4πfh)
+```
+
+Relative steps 10⁻⁵ and 10⁻⁶ must agree within 10⁻⁸ s. The analytic
+delay must match the finer estimate within 10⁻⁹ s. This checks the
+frequency dependence of the coil independently of its analytic
+derivative. It does not define delay at pressure zeros.
+
 Open work includes controlled measurements of sealed leakage, suspension
 creep and nonlinearity, actual mounting and trim limits, unequal tolerance
 effects, separation and mutual radiation, internal modes and near-field

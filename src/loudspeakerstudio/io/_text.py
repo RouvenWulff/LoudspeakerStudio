@@ -7,7 +7,13 @@ from io import StringIO
 from itertools import chain
 from pathlib import Path
 
-from ._mapping import check_comment, is_declaration, is_header, is_zma_response_pair
+from ._mapping import (
+    check_comment,
+    is_declaration,
+    is_header,
+    is_zma_response_pair,
+    parse_comment,
+)
 from ._types import (
     Delimiter,
     ImportSettings,
@@ -22,7 +28,7 @@ _PREFIX = re.compile(
 
 
 def _lines(
-    source: MeasurementSource, settings: ImportSettings
+    source: MeasurementSource, settings: ImportSettings, declarations: dict[str, str]
 ) -> Iterator[tuple[int, str | SourceRow]]:
     """Decode strictly and retain original line numbers, including blank lines."""
     encoding = "utf-8-sig" if settings.encoding == "utf-8" else settings.encoding
@@ -55,6 +61,8 @@ def _lines(
             if prefix:
                 labels = labels[prefix.end() :]
             if not labels:
+                continue
+            if parse_comment(source.filename, settings, labels, number, declarations):
                 continue
             delimiter = detect_delimiter(labels)
             row = split_row(source.filename, number, labels, delimiter, first=True)
@@ -142,11 +150,13 @@ def _data_rows(
 
 
 def table(
-    source: MeasurementSource, settings: ImportSettings
+    source: MeasurementSource,
+    settings: ImportSettings,
+    declarations: dict[str, str] | None = None,
 ) -> tuple[Delimiter, SourceRow | None, Iterator[SourceRow]]:
     """Identify a single optional header and stream the remaining data rows."""
     filename = source.filename
-    records = _lines(source, settings)
+    records = _lines(source, settings, declarations if declarations is not None else {})
     first = next(records, None)
     header = None
     if first and isinstance(first[1], SourceRow):

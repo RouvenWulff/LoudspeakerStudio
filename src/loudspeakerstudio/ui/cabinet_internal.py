@@ -22,6 +22,7 @@ from loudspeakerstudio.models.partitions import Internal, project
 from .appearance import title_font
 from .driver_assignment import Choice
 from .enclosure_form import choice_row, hint_label, litres, numeric_row
+from .wheel import bind_wheel, wheel_on_focus
 
 if TYPE_CHECKING:
     from .cabinet_components import Components
@@ -49,7 +50,7 @@ class InternalForm(QWidget):
         for i, key in enumerate(
             ("Position X", "Position Y", "Width", "Height", "Depth", "Panel thickness")
         ):
-            field = QDoubleSpinBox()
+            field = wheel_on_focus(QDoubleSpinBox())
             field.setDecimals(1 if i < 2 else 0)
             field.setSingleStep(0.5 if i < 2 else 1)
             field.setRange(1, 10**9)
@@ -91,6 +92,8 @@ class InternalForm(QWidget):
         self.error.setVisible(bool(text))
 
     def bind(self, v: Variant) -> None:
+        for field in self.sizes:
+            bind_wheel(field, v.selected)
         self.inner = next((w for w in v.internals if w.other == v.selected), None)
         self.setVisible(bool(self.inner))
         self.error.hide()

@@ -12,6 +12,7 @@ from loudspeakerstudio.application.bom import OPTIONAL, SORTS, bill
 from .bom_pdf import purchasing_pdf
 from .comparison import version_label
 from .export_dialog import ExportDialog
+from .wheel import wheel_on_focus
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -21,7 +22,7 @@ class BillDialog(ExportDialog):
     def __init__(self, shell: "MainWindow") -> None:
         super().__init__(shell, "Export Bill of Materials", "bill")
         self.versions()
-        self.speakers = QSpinBox()
+        self.speakers = wheel_on_focus(QSpinBox())
         self.speakers.setRange(1, 999999)
         self.speakers.setKeyboardTracking(False)
         raw = self.store.value(self.prefix + "count")
@@ -86,7 +87,7 @@ class BillDialog(ExportDialog):
                 OPTIONAL, ("designation", "dcr", "esr", "tolerance"), strict=True
             )
         }
-        self.page = QSpinBox()
+        self.page = wheel_on_focus(QSpinBox())
         self.page.setPrefix("Page ")
         self.page.setMinimum(1)
         self.page.valueChanged.connect(self.schedule)

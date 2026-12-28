@@ -49,12 +49,14 @@ def test_drag_both_limits(qtbot: QtBot) -> None:
         "Extend the measured frequency response at low "
         "frequencies using the simulated enclosure response."
     )
-    assert editor.controls.isHidden()
+    assert editor.controls.isHidden() and not editor.scope.isVisible()
     assert editor.design.count() == 1 and editor.design.currentIndex() == 0
     assert not elements(s.project)[0].extension
     editor.enable.click()
     QApplication.processEvents()
     assert elements(s.project)[0].extension == link
+    assert editor.scope.isVisible() and "no baffle correction" in editor.scope.text()
+    assert "twice" in editor.scope.accessibleDescription()
     panel = w.results.spl
     layer = panel.findChild(TransitionOverlay)
     assert layer and layer.isVisible()
@@ -162,6 +164,7 @@ def test_no_design_and_empty_chamber(qtbot: QtBot, theme: Theme) -> None:
     assert e.design.placeholderText() == "No enclosure designs"
     assert e.open.isEnabled() and all(v.isVisible() for v in e.fields)
     assert e.link.enabled and e.link.design is None
+    assert not e.scope.isVisible()
     assert s.simulation.current.acoustic and s.simulation.current.acoustic.total
     e.open.click()
     assert w.pages.currentWidget() is w.enclosure
@@ -238,7 +241,8 @@ def test_foreign_choice_persistence_and_navigation(
     e.enable.click()
     assert e.link == chosen
     s.edit_enclosure(s.project.enclosures.delete_variant(), "Delete")
-    assert e.link == chosen and e.design.currentIndex() == -1
+    assert e.link == replace(chosen, enabled=False) and e.design.currentIndex() == -1
+    assert not e.enable.isChecked()
     assert (
         e.design.placeholderText() == "Unavailable"
         and s.simulation.current.extension_warning
@@ -485,7 +489,8 @@ def test_invalid_extension_has_no_guides(qtbot: QtBot) -> None:
     s.undo()
     check_stroke(panel, True)
     s.edit_enclosure(s.project.enclosures.delete_variant(), "Delete")
-    assert e.link == link
+    assert e.link == replace(link, enabled=False)
+    assert not e.enable.isChecked()
     check_stroke(panel, False)
     s.undo()
     check_stroke(panel, True)

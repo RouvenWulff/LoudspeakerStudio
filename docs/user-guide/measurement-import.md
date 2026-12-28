@@ -696,3 +696,23 @@ Inspect individual metadata for details. Equal labels or distances do not
 prove compatible amplitude, calibration or timing references. Successful
 import alone cannot establish suitability for coherent summation or
 directivity analysis.
+
+## Check the recording before summing
+
+- Export Hz, dB SPL or ohms, and phase in degrees. Correct conflicting
+  labels in the export. Radians and cycles are unsupported.
+- Check equivalent directions such as 350° and −10°. Matching copies can
+  supply a direction once. Resolve different readings for the same
+  direction before using it. Original labels remain visible in Drivers.
+- Check distance, level calibration and time origin across recordings.
+  A matching label alone cannot establish compatible measurement conditions.
+- If the phase warning appears, inspect the original sampling density and
+  delay. A sparse trace can hide entire turns. When the source really
+  supplies continuous phase, export it with the comment
+  `* Phase: unwrapped`. Declaring wrapped data unwrapped cannot recover
+  missing turns. Old recordings retain their stored interpretation.
+- For a passive driver, check calibration, wiring and phase if the real
+  part of the measured impedance is negative. The warning leaves the
+  measured load intact.
+
+See [measurement checks and limits](../science/audit-measurements.md).

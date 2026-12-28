@@ -19,8 +19,11 @@ in the workspace, see [horizontal symmetry](../user-guide/measurement-import.md#
 
 No direction is added to another or assigned a weight. In particular 0° and
 360°, or −180° and +180°, are separate queries under the existing
-[import convention](../user-guide/measurement-import.md). Their possible physical
-equivalence is handled separately in [spatial analysis](spinorama.md#coordinates-and-support).
+[import convention](../user-guide/measurement-import.md). Conflicting
+full-turn aliases within the requested plane block the sum. The
+[workspace](audit-measurements.md) also resolves equivalent labels across
+drivers and shares front and rear axes between planes for
+[spatial analysis](spinorama.md#coordinates-and-support).
 
 Repeated assignments to the same project driver block the total unless
 `distinct_radiators` contains that driver UUID in a frozenset. This explicitly

@@ -4,6 +4,7 @@ import subprocess
 import sys
 from importlib import import_module
 from importlib.metadata import distribution
+from pathlib import Path
 
 import pytest
 
@@ -27,7 +28,13 @@ def test_simulation_import_is_independent() -> None:
             sys.executable,
             "-I",
             "-c",
+            "import sys, loudspeakerstudio as package; from pathlib import Path; "
+            "assert Path(package.__file__).resolve() == Path(sys.argv[1]); "
             "import sys, loudspeakerstudio.simulation; print(*sys.modules, sep='\\n')",
+            str(
+                Path(__file__).resolve().parents[1]
+                / "src/loudspeakerstudio/__init__.py"
+            ),
         ],
         check=True,
         stdout=subprocess.PIPE,

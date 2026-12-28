@@ -15,7 +15,7 @@ from loudspeakerstudio.models import MeasurementPlane
 from loudspeakerstudio.models._numeric import Samples, as_float64, finite_scalar
 
 from .acoustic import _amplitude, _complex_response
-from .spatial import Direction, DirectionalResponse, PhysicalKey, Real
+from .spatial import Direction, DirectionalResponse, PhysicalKey, Real, _check_sources
 from .summation import ReferenceGroup
 
 type PhaseMode = Literal["unknown", "wrapped", "unwrapped"]
@@ -410,6 +410,7 @@ def interpolate(
                 raise ValueError("angular_gap_exceeds_limit")
             if lft.reference != rgt.reference:
                 raise ValueError("incompatible_amplitude_reference")
+            _check_sources([(lft, 1.0), (rgt, 1.0)])
             if not np.array_equal(lft.frequency_hz, rgt.frequency_hz):
                 raise ValueError("common_frequency_grid_required")
             levels = _magnitude(lft.level_db, rgt.level_db, x - low, high - x)

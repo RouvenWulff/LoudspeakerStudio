@@ -28,9 +28,10 @@ def store(archive: Archive, index: int, record: Measurement) -> Object:
         arrays.append(phase)
     check(sum(a.nbytes for a in arrays) <= MAX_ENTRY, "Measurement too large", "limit")
     row["channels"] = len(arrays)
-    row["sha256"] = archive.put(
+    row["sha256"] = archive.put_samples(
         f"samples/{index}.f64",
-        b"".join(array.astype("<f8", copy=False).tobytes() for array in arrays),
+        sum(a.nbytes for a in arrays),
+        lambda: b"".join(array.astype("<f8", copy=False).tobytes() for array in arrays),
     )
     meta = record.metadata
     if meta is not None:

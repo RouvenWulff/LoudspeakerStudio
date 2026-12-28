@@ -26,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from loudspeakerstudio.application.driver_fields import NumericField
-from loudspeakerstudio.application.extension import designs, initial_limits
+from loudspeakerstudio.application.extension import designs, initial_limits, target
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.application.simulation import recordings, reference_axis
 from loudspeakerstudio.models import DriverElement
@@ -34,7 +34,7 @@ from loudspeakerstudio.models.circuits import BassExtension
 
 from .curve_styles import driver
 from .driver_assignment import Choice
-from .enclosure_form import SECTION_SPACING, choice_row, numeric_row
+from .enclosure_form import SECTION_SPACING, choice_row, hint_label, numeric_row
 from .numeric_edit import NumericEdit
 from .result_plots import ResultDiagram
 
@@ -69,6 +69,14 @@ class ExtensionEditor(QWidget):
         self.design = Choice("Enclosure Design")
         self.design.activated.connect(self._select)
         form.addLayout(choice_row("Enclosure Design", self.design))
+        self.scope = hint_label("Half-space model · no baffle correction")
+        self.scope.setToolTip(
+            "A finite baffle can change bass level and phase even with a close "
+            "match in the transition. Verify against a full-range measurement. "
+            "Avoid applying baffle correction twice."
+        )
+        self.scope.setAccessibleDescription(self.scope.toolTip())
+        form.addWidget(self.scope)
         grid = QGridLayout()
         form.addLayout(grid)
         self.fields = (NumericEdit(), NumericEdit())
@@ -140,6 +148,7 @@ class ExtensionEditor(QWidget):
             else "Select a design or open Enclosure to create one."
         )
         self.design.setEnabled(bool(choices))
+        self.scope.setVisible(link.enabled and target(project, link) is not None)
         self.enable.setChecked(link.enabled)
         self.controls.setVisible(link.enabled)
         self.link = link
@@ -165,10 +174,22 @@ class ExtensionEditor(QWidget):
 
     def _apply(self, link: BassExtension, gesture: str = "") -> None:
         if self.owner:
-            self.session.set_extension(self.owner, link, gesture=gesture)
+            try:
+                self.session.set_extension(self.owner, link, gesture=gesture)
+            except ValueError as exc:
+                self.enable.setChecked(self.link.enabled)
+                pair = (self.link.design, self.link.chamber)
+                self.design.setCurrentIndex(
+                    self._options.index(pair) if pair in self._options else -1
+                )
+                self._display()
+                self.rejected.emit(str(exc))
 
     def _enable(self, on: bool) -> None:
-        self._apply(replace(self.link, enabled=on))
+        link = self.link
+        if on and link.chamber and target(self.session.project, link) is None:
+            link = replace(link, design=None, chamber=None)
+        self._apply(replace(link, enabled=on))
 
     def _select(self, index: int) -> None:
         if 0 <= index < len(self._options):

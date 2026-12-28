@@ -33,13 +33,14 @@ SWEEPS = {H: (-30, 0, 15, 30), V: (-30, -10, 0, 25)}
 
 def sweep(*, gaps: bool = False) -> ProjectSession:
     """One direct load and one behind a series resistor. No angle symmetry."""
+    # H and V share the on-axis measurement. Off axis the planes differ.
     drivers = []
     for i in range(3):
         d = measured(f"D{i}")
         records = []
         for plane, angles in SWEEPS.items():
             for angle in angles:
-                level = 80 + angle / 10 + (2 if plane == V else 0)
+                level = 80 + angle / 10 + (2 if plane == V and angle != 0 else 0)
                 phase = 0 if i == 0 else 90 + angle
                 records.append(
                     m.AcousticMeasurement(
@@ -91,7 +92,7 @@ def check_sweep(w: MainWindow, gain: float) -> None:
         assert [c.angle for c in panel.curves] == list(angles)
         assert len(panel.traces) == len(angles)
         for angle, curve, item in zip(angles, panel.curves, panel.traces, strict=True):
-            level = 80 + angle / 10 + (2 if side == V else 0)
+            level = 80 + angle / 10 + (2 if side == V and angle != 0 else 0)
             ratio = 1 + gain * np.exp(1j * np.deg2rad(90 + angle))
             assert_allclose(
                 item.getData()[1], level + 20 * np.log10(abs(ratio)), atol=2e-12, rtol=0

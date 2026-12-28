@@ -1,6 +1,7 @@
 """Lossless tuning only. See docs/science/enclosure-tuning.md."""
 
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from math import isclose, isfinite, pi, sqrt
 from uuid import UUID
 
@@ -140,12 +141,26 @@ def radiator_result(c: Chamber, project: Project) -> RadiatorResult:
             if inverse:
                 if c.radiator_target_hz is None:
                     return replace(result, error="Enter the target tuning frequency.")
-                total = stiffness / (2 * pi * c.radiator_target_hz) ** 2
-                if c.radiator_target_hz == sqrt(stiffness / r.original_kg) / (2 * pi):
-                    total = r.original_kg
-                extra = total - r.original_kg
-                if extra < 0:
+                maximum = sqrt(stiffness / r.original_kg) / (2 * pi)
+                if c.radiator_target_hz > maximum:
                     return replace(result, error="Target requires negative added mass.")
+                total = (
+                    r.original_kg
+                    if c.radiator_target_hz == maximum
+                    else stiffness / (2 * pi * c.radiator_target_hz) ** 2
+                )
+                extra = total - r.original_kg
+                # Recover the smallest supported input without subtractive
+                # cancellation, only at its own distinct forward frequency.
+                minimum = 1e-15
+                at_minimum = sqrt(stiffness / (r.original_kg + minimum)) / (2 * pi)
+                if c.radiator_target_hz == at_minimum < maximum:
+                    extra = minimum
+                    total = r.original_kg + minimum
+                if c.radiator_target_hz < maximum and extra < minimum:
+                    return replace(
+                        result, error="Added mass is below the supported range."
+                    )
                 quantity(extra, zero=True)
                 data = tuple(replace(row, added_kg=extra) for row in data)
             assert total
@@ -154,17 +169,22 @@ def radiator_result(c: Chamber, project: Project) -> RadiatorResult:
                 raise ArithmeticError
             return RadiatorResult(data, True, fb)
         # Condense identical free resonances. Orthogonal combinations move no air.
-        groups: dict[float, float] = {}
+        # Compare stored decimal products before rounding either the sum
+        # of masses or the reciprocal. Distinct near-tunings remain coupled.
+        groups: dict[Fraction, float] = {}
         for r in data:
             mass = r.total_kg
             assert mass and r.compliance and r.area_m2
-            diagonal = 1 / (mass * r.compliance)
-            if diagonal <= 0 or not isfinite(diagonal):
-                raise ArithmeticError
-            groups[diagonal] = groups.get(diagonal, 0.0) + air * r.area_m2**2 / mass
+            assert r.original_kg and r.added_kg is not None
+            loaded = Fraction(str(r.original_kg)) + Fraction(str(r.added_kg))
+            product = loaded * Fraction(str(r.compliance))
+            groups[product] = groups.get(product, 0.0) + air * r.area_m2**2 / mass
         with np.errstate(all="raise"):
             vector = np.sqrt(list(groups.values()))
-            matrix = np.diag(list(groups)) + np.outer(vector, vector)
+            diagonal = [float(1 / product) for product in groups]
+            if min(diagonal) <= 0:
+                raise ArithmeticError
+            matrix = np.diag(diagonal) + np.outer(vector, vector)
             if not np.isfinite(matrix).all() or not (vector > 0).all():
                 raise ArithmeticError
             roots = np.linalg.eigvalsh(matrix)
@@ -202,6 +222,9 @@ def switch_tuning(c: Chamber, project: Project, mode: TuningMode) -> Chamber:
             updated = replace(p, mode=mode, target_hz=_adopt(p.target_hz, res.fb_hz))
             if res.fb_hz is not None:
                 check = resolve_port(replace(c, port=updated), project)
+                if check.fb_hz is None and updated.target_hz != res.fb_hz:
+                    updated = replace(updated, target_hz=res.fb_hz)
+                    check = resolve_port(replace(c, port=updated), project)
                 if check.fb_hz is None or not isclose(
                     float(check.physical_m or 0), p.length_m or 0, rel_tol=1e-9
                 ):
@@ -220,11 +243,20 @@ def switch_tuning(c: Chamber, project: Project, mode: TuningMode) -> Chamber:
             raise ValueError(
                 "Target mode requires identical, equally loaded radiators."
             )
-        return replace(
-            c,
-            radiator_mode=mode,
-            radiator_target_hz=_adopt(c.radiator_target_hz, result.fb_hz),
-        )
+        # Even a nearby previous target can require negative mass after
+        # a volume edit. Keep exact zero by using its forward frequency.
+        hz = _adopt(c.radiator_target_hz, result.fb_hz)
+        if result.fb_hz is not None and result.rows[0].added_kg in (0, 1e-15):
+            hz = result.fb_hz
+        candidate = replace(c, radiator_mode=mode, radiator_target_hz=hz)
+        if result.fb_hz is not None:
+            inverse = radiator_result(candidate, project)
+            if inverse.error and hz != result.fb_hz:
+                candidate = replace(candidate, radiator_target_hz=result.fb_hz)
+                inverse = radiator_result(candidate, project)
+            if inverse.error:
+                raise ValueError(inverse.error)
+        return candidate
     masses = {row.id: row.added_kg for row in result.rows} if result.fb_hz else {}
     return replace(
         c,

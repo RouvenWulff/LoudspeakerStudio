@@ -17,7 +17,12 @@ from loudspeakerstudio.models.ports import Shape, TuningMode
 from loudspeakerstudio.models.volume import balance, fit_dimension
 from loudspeakerstudio.simulation.alignments import fit
 from loudspeakerstudio.simulation.driver_parameters import effective_qts, resolve
-from loudspeakerstudio.simulation.port_design import Mount, Recommendation, select_port
+from loudspeakerstudio.simulation.port_design import (
+    ZERO_STROKE,
+    Mount,
+    Recommendation,
+    select_port,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -134,6 +139,15 @@ def _referred(c: Chamber, resistance: float) -> float:
     return resistance * wiring.parallel / wiring.series
 
 
+def bore_hint(c: Chamber, project: Project) -> str:
+    """Explain why there is no load-based suggestion for an explicit zero."""
+    if c.drivers and not c.mixed:
+        motor = project.get_driver(c.drivers[0].driver_id).definition.thiele_small
+        if motor and motor.xmax_m == 0:
+            return ZERO_STROKE
+    return "Enter a custom bore or choose a preferred size."
+
+
 def port_advice(
     c: Chamber, project: Project, resistance: float | None = None
 ) -> Recommendation | None:
@@ -142,7 +156,7 @@ def port_advice(
     if not wiring.parallel or not wiring.series:
         return None
     d = project.get_driver(c.drivers[0].driver_id).definition
-    if not d.thiele_small:
+    if not d.thiele_small or d.thiele_small.xmax_m == 0:
         return None
     rs = resistance_for(c, project) if resistance is None else resistance
     p = c.port
@@ -218,6 +232,8 @@ def aligned(
             port = c.port
             a = fit(t, port.ql, port.qa, port.qp, referred_ohm=referred)
             if port.auto_size:
+                if t.xmax_m == 0:
+                    return AlignmentResult(c, error=ZERO_STROKE)
                 pick = port_advice(c, project, rs)
                 if pick:
                     port = pick.port

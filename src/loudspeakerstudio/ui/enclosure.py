@@ -40,7 +40,7 @@ from loudspeakerstudio.application.chambers import (
 )
 from loudspeakerstudio.application.construction import allocation, components
 from loudspeakerstudio.application.enclosure_response import Response, response
-from loudspeakerstudio.application.rooms import geometry_error
+from loudspeakerstudio.application.rooms import geometry_check
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import DriverDefinition
 from loudspeakerstudio.models.cabinet import Geometry
@@ -1324,6 +1324,8 @@ class EnclosureWorkspace(QWidget):
                     detail += f"\nInput minimum at {spectrum.zmin_hz:.2f} Hz"
                     if prediction and prediction.coil:
                         detail += "\n" + prediction.coil.model
+                        if prediction.coil.note:
+                            detail += "\n" + prediction.coil.note
                 self.signal.title.setToolTip(detail)
             else:
                 p = result_view.prediction
@@ -1710,7 +1712,7 @@ class EnclosureWorkspace(QWidget):
                 layout.addWidget(button)
             (self.radiators if passive else self.drivers).rows.addWidget(row)
 
-    def refresh(self) -> None:
+    def refresh(self, *, allow_selection: bool = True) -> None:
         project = self.session.project
         current = project.enclosures.variant
         key = f"enclosure/selection/{project.project_id}/"
@@ -1738,7 +1740,9 @@ class EnclosureWorkspace(QWidget):
                 if (item.acoustic if index == 0 else item.simulation is None)
             ]
             preferred = self.last_simulation if index == 0 else self.designer_id
-            if options:
+            # Opening a project also resets hidden views. Only a visible
+            # workspace may navigate away from the persisted selection.
+            if options and allow_selection:
                 if index == 0:
                     self.designer_id = current.id
                 target = next((v for v in options if v.id == preferred), options[0])
@@ -1769,8 +1773,8 @@ class EnclosureWorkspace(QWidget):
             and old.independent == current.independent
             and old.mounts != current.mounts
             and replace(current, mounts=old.mounts) == old
-            and geometry_error(prev, current.chamber)
-            == geometry_error(project, current.chamber)
+            and geometry_check(prev, current.chamber)
+            == geometry_check(project, current.chamber)
             and effective_volume(current.chamber, prev)
             == effective_volume(current.chamber, project)
         ):

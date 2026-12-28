@@ -2469,3 +2469,32 @@ As features are added, test each responsibility separately.
   existing calculations. Test electrical connections independently of layout.
 - Use pytest-qt for interaction and rendering checks. Run integration tests
   on each target platform and record which environments were verified.
+
+## Publishing a project change
+
+1. Read and resolve into temporary state. Reject invalid legacy geometry
+   before replacing the session. Use the same required schema for writing
+   and for deciding whether overwriting requires confirmation.
+2. Preflight the prospective snapshot against [archive limits](project-format.md).
+   Install identity, migration protection, selections and history before
+   notifying observers. A hidden enclosure page may render the selection
+   but cannot choose a different design during initialization.
+3. For linked editing, compare the immutable library draft with the edit
+   at field level, then apply those differences separately to each copy.
+   Check conflicts and validate the anticipated project before writing.
+   Recheck the target after modal interaction. Library revision and
+   generation guard persistent writes. The library transaction and the
+   project's undo history have independent lifetimes.
+4. For a whole library import, verify the staged snapshot again inside
+   the source read transaction used for transfer. Include indexed fields,
+   records and attachments. Roll back incomplete destination changes.
+   A content digest detects changes since staging. It cannot certify
+   the origin of the input.
+5. Associate each displayed result with the selected construction.
+   A failed modal enumeration invalidates that layer. Publish valid
+   layers for the current design and an actionable diagnostic. A missing
+   extension target disables its link while retaining recovery data.
+
+See [measurement evidence](../science/audit-measurements.md) and
+[geometric and numerical boundaries](../science/audit-enclosures.md).
+Scientific calculations remain independent of Qt.

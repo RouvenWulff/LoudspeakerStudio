@@ -52,9 +52,40 @@ Catch `PersistenceError` from `loudspeakerstudio.application.project_files`.
 Its `code` distinguishes filesystem errors (`io`, `cleanup`), invalid containers
 (`archive`, `missing`, `corrupt`, `integrity`, `limit`), incompatible formats
 (`format`, `schema`) and invalid content (`json`, `invalid_data`, `reference`,
-`samples`, `serialization`). The message describes the failure and `entry`
+`geometry`, `samples`, `serialization`). The message describes the failure and `entry`
 identifies an archive member where available. Keep the existing session
 until the entire load succeeds.
+
+The session calls `open_snapshot` before asking to discard or save pending
+edits. This step resolves shared shells, checks mounted hardware assignments
+and determines whether the original file needs migration protection. A
+failed resolution raises `PersistenceError` with code `geometry` and keeps
+the current project, history, file association and simulation. A shared
+cabinet can assign up to 128 physical ports to one chamber. This also applies
+when several earlier planning volumes merge. A standalone legacy acoustic
+design with a greater port count may still open without that assignment.
+Before accepting a shared-shell edit or offering a journal generation, check
+that unpartitioned planning volumes can resolve on the next open. An invalid
+generation leaves the preceding valid recovery available.
+
+## Choosing the project format
+
+The [project writer](../../src/loudspeakerstudio/persistence/project.py)
+uses `required_schema(project)` for the manifest, mandatory definition fields
+and the desktop overwrite decision. Save, Save As and local recovery use the
+same writer. Read schemas 1–17 and write the lowest sufficient schema from
+3 through 17. Starting at 6, every definition contains `specifications`,
+including when the optional values are empty. No missing rating is inferred.
+
+The desktop warns before replacing an older project when the target schema
+is at least 6. Changes within schemas 1–5 retain the historical policy,
+including a 3→5 save without a prompt. Use **Save As…** to preserve older
+readers' access to the original. A new path, the same version or a lower
+target version requires no upgrade confirmation. The
+[compatibility matrix](../../tests/test_project_compatibility.py) exercises
+all reader versions against every writable version.
+[Dialog tests](../../tests/test_project_dialogs.py) cover overwrite, copy,
+cancellation and real recovery decisions.
 
 ### Optional 8.3.1 inputs
 
@@ -162,6 +193,10 @@ the previous session-only implementation.
   physical ownership, hybrid or individual ports can appear in Simulation.
   Do not convert a dimensioned, braced or subdivided cabinet on opening.
   Keep component UUIDs and LFE links. Never match by row number.
+- More than 256 variants require at least schema 16, even without
+  simulation settings. The overall limit remains 8,192 enclosure entries,
+  counting design IDs, chambers, partitions, braces, independent drivers,
+  explicit port IDs and instances together.
 - Optional driver fields `library_id`, `library_generation` and
   `library_revision` travel together. Embed definitions as before.
   Persist no database paths. Absent or stale identities cannot authorize
@@ -444,7 +479,8 @@ without treating navigation as a content edit.
 
 The desktop warns before overwriting a schema 1–6 file with schema 7.
 Choose **Save As…** by default. Alpha 6 and earlier cannot read schema 7.
-Removing all variants restores the existing schema selection rules.
+After removing all variants, a retained shared drive still requires schema
+16. Other features continue to determine the minimum version as usual.
 
 ## Schema 6
 
@@ -701,6 +737,19 @@ is involved.
 | Versions | 256 |
 | Scoped decisions | 1,024 |
 | Other individual lists | 8,192 |
+
+Check driver and crossover version limits before publishing an edit.
+Media checks count each definition object once for photos, and each
+distinct measurement object once for samples and optional original bytes.
+A copied driver can share recordings with its source. Its independent
+definition requires a separate photo entry. Before accepting a project edit,
+run the actual metadata encoder with a counting archive. It checks the
+JSON byte and delimiter budgets and counts the uncompressed payload,
+22 end bytes and 30 local plus 46 central header bytes per entry, with
+each ASCII name counted twice. Keep this count aligned with the writer.
+The preflight also checks decisions and reference expansion. A linked
+library save must include the next revision in that check. Saving still
+validates the completed archive. Disk and permission failures remain possible.
 
 Reference reconstruction limits repeated lookups to an estimated two
 million units. For each scoped decision count one plus the project driver

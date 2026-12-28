@@ -590,3 +590,10 @@ project environment. Inspect **Two-way** and **Symbols** in both themes.
 Try a series insertion on the long upper source wire, then try a branch
 and a group drag. Use a fresh project to check the default Ground.
 These examples include no measured driver responses.
+
+## Check estimated coil resistance before ordering
+
+The parts list flags estimates outside the supported data range. Check
+the listed coils against the supplier's resistance. When designations
+are hidden, use the affected count. Purchasing groups and manually
+entered values are preserved. Ordinary interpolation has no extra warning.

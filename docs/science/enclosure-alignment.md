@@ -149,6 +149,13 @@ low end. Deep sub-tuning unloading would otherwise set an arbitrary
 limit depending on the bottom of the grid. This design band is a
 product choice. Check sub-tuning stroke separately for the actual signal.
 
+An explicit Xmax of zero rules out a load-based port recommendation,
+including with rated power or missing Sd. In a linear system nonzero
+excursion scales with drive, so no positive voltage can satisfy this
+bound. Check the travel entry or select a manual bore for a nominal
+response. An empty Xmax leaves the thermal or reference estimate
+available.
+
 - With Xmax and Sd divide Xmax by the maximum per-volt peak excursion
   of one piston (total cone displacement volume times √2 divided by
   N Sd). With rated watts W per driver also compute the square root

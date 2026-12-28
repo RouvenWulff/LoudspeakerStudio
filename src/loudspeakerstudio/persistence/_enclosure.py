@@ -8,6 +8,7 @@ from uuid import UUID
 from loudspeakerstudio.models.braces import Brace, Cutout
 from loudspeakerstudio.models.cabinet import Cabinet
 from loudspeakerstudio.models.enclosure import (
+    MAX_ENCLOSURE_ENTRIES,
     Alignment,
     Balanced,
     Capacitor,
@@ -30,6 +31,8 @@ from loudspeakerstudio.models.partitions import Internal, Partition
 from loudspeakerstudio.models.ports import Ends, Port, Shape, TuningMode
 
 from ._archive import Object, check, fields, scalar, sequence, uid
+
+LEGACY_VARIANTS = 256
 
 
 def _connection(raw: object) -> Topology:
@@ -488,7 +491,9 @@ def decode_enclosures(value: object, schema: int = 17) -> Enclosures:
         value, "selected variants" + (" simulation_voltage" if shared else "")
     )
     variants = []
-    for row in sequence(data["variants"], 8192 if schema >= 16 else 256):
+    for row in sequence(
+        data["variants"], MAX_ENCLOSURE_ENTRIES if schema >= 16 else LEGACY_VARIANTS
+    ):
         voltage = isinstance(row, dict) and "voltage_rms_v" in row
         v = fields(
             row,

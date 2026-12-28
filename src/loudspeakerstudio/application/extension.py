@@ -63,7 +63,10 @@ def identity(project: Project) -> tuple[object, ...]:
         if (
             isinstance(part, DriverElement)
             and (link := part.extension)
-            and link.enabled
+            and (
+                link.enabled
+                or (link.chamber is not None and target(project, link) is None)
+            )
         ):
             chamber = target(project, link)
             result.append(

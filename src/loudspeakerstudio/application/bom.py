@@ -18,6 +18,8 @@ from loudspeakerstudio.models import (
 )
 from loudspeakerstudio.simulation.topology import driven_branches
 
+from .coils import extrapolated
+
 SORTS = ("Component Type", "Designation", "Nominal Value")
 OPTIONAL = (
     "Designations",
@@ -61,6 +63,7 @@ class Line:
     spec: Spec
     names: tuple[str, ...]
     disconnected: tuple[str, ...]
+    estimates: tuple[str, ...] = ()
 
     def description(self, designations: bool) -> tuple[str, str]:
         """Keep inactive parts identifiable even if designations are hidden."""
@@ -71,6 +74,13 @@ class Line:
                 names += f" ({self.spec.state})"
             else:
                 component += f" ({self.spec.state})"
+        if self.estimates:
+            affected = (
+                ", ".join(self.estimates)
+                if designations
+                else (f"{len(self.estimates)} of {len(self.names)}")
+            )
+            component += f" · DCR extrapolated ({affected})"
         return names, component
 
 
@@ -187,6 +197,7 @@ def bill(
             connected.update(driven_branches(circuit, source.component_id))
     groups: dict[tuple[Spec, str], list[str]] = {}
     disconnected = set[str]()
+    estimates = set[str]()
     excluded = 0
     for part in circuit.components:
         if isinstance(part, ACVoltageSource):
@@ -228,6 +239,8 @@ def bill(
                     esr=None if part.esr_ohm is None else float(part.esr_ohm),
                 )
             elif isinstance(part, Inductor):
+                if extrapolated(part):
+                    estimates.add(part.reference)
                 spec = Spec(
                     "Inductor",
                     float(part.inductance_h),
@@ -251,6 +264,7 @@ def bill(
                 spec,
                 tuple(names),
                 tuple(name for name in names if name in disconnected),
+                tuple(name for name in names if name in estimates),
             )
         )
     lines.sort(

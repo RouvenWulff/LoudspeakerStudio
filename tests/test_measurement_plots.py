@@ -62,6 +62,7 @@ def _load(
     empty = ProjectDriver(name="Monitor", definition=DriverDefinition())
     project = Project(drivers=[driver, empty])
     w.session._project = project
+    w.session.simulation.refresh(project)
     w.drivers.refresh()
     w.drivers_button.click()
     QApplication.processEvents()

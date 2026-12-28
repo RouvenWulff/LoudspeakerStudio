@@ -1,5 +1,6 @@
 """Recognize a small vocabulary of column labels and canonical units."""
 
+import math
 import re
 from pathlib import Path
 
@@ -25,7 +26,14 @@ _IMPEDANCE = {
     "magnitudeohm",
     "magnitudeohms",
 }
-_PHASE = {"deg", "degrees", "phasedeg", "phasedegrees", "phaseangledegrees"}
+_PHASE = {
+    "deg",
+    "degrees",
+    "phasedeg",
+    "phasedegrees",
+    "phaseangledegrees",
+    "phaseangledeg",
+}
 _BARE_FREQUENCY = {"frequency", "freq", "f"}
 _BARE_IMPEDANCE = {"impedance", "z"}
 _BARE_MAGNITUDE = {"magnitude", "mag"}
@@ -47,7 +55,7 @@ _GENERIC = re.compile(
 )
 _UNIT = re.compile(
     r"(?:[pnuμµkmg]?(?:hz|hertz|pa|v|a|w|ohms?|rad|s)|"
-    r"db.*|radians?|volts?|amperes?|pascals?|turns?)"
+    r"db.*|radians?|volts?|amperes?|pascals?|turns?|cycles?|revolutions?|kilohertz)"
 )
 _OTHER_QUANTITIES = {
     "pressure",
@@ -167,6 +175,81 @@ def is_declaration(row: SourceRow, *, delimited: bool) -> bool:
         recognized or _GENERIC.fullmatch(field)
         for recognized, field in zip(physical, row.fields, strict=True)
     )
+
+
+_STATEMENT = re.compile(
+    r"(?i)(frequency|freq|spl|level|pressure|impedance|z|magnitude|phase(?:\s+angle)?)"
+    r"(?:\s+units?\b\s*[:=]?|\s+in\b|\s*[:=])\s*(.+)"
+)
+
+
+def parse_comment(
+    filename: str,
+    settings: ImportSettings,
+    text: str,
+    line: int,
+    declarations: dict[str, str],
+) -> bool:
+    """Consume only structured units, phase mode and joint reference statements."""
+
+    def invalid() -> MeasurementImportError:
+        return MeasurementImportError(
+            "format",
+            filename,
+            "Check declarations. Use Hz, dB SPL or ohms, and degrees.",
+            line,
+            token=text,
+        )
+
+    def store(key: str, value: str) -> bool:
+        if declarations.setdefault(key, value) != value:
+            raise invalid()
+        return True
+
+    if _name(text) in _PHASE and text.lower().startswith("phase"):
+        return True
+    if match := re.fullmatch(
+        r"(?i)phase(?:\s+(?:mode|format|type))?\s*[:=]\s*(.+)", text
+    ):
+        mode = _name(match[1]).replace("-", "")
+        if mode in ("wrapped", "unwrapped"):
+            return store("phase_mode", mode)
+        if mode in ("minimum", "minimumphase"):
+            return store("phase_type", "minimum")
+        if re.match(r"(?i)phase\s+(?:mode|format|type)\b", text):
+            raise invalid()
+    if match := re.fullmatch(r"(?i)level and timing reference\s*[:=]\s*(.*)", text):
+        try:
+            distance = float(match[1].removesuffix("m").strip())
+        except ValueError as exc:
+            raise invalid() from exc
+        if not match[1].endswith("m") or not math.isfinite(distance) or distance <= 0:
+            raise invalid()
+        return store("level_timing_m", str(distance))
+    statement = _STATEMENT.fullmatch(text)
+    if not statement:
+        return False
+    quantity = statement[1].lower()
+    unit = _name(statement[2])
+    if quantity.startswith("phase"):
+        allowed = {"degrees", "degree", "deg"}
+    elif quantity in ("frequency", "freq"):
+        allowed = {"hz", "hertz"}
+    else:
+        kind = settings.measurement_type or _HINTS.get(Path(filename).suffix.lower())
+        if kind is MeasurementType.ACOUSTIC and quantity not in ("impedance", "z"):
+            allowed = {"db", "dbspl"}
+        elif kind is MeasurementType.IMPEDANCE and quantity in (
+            "impedance",
+            "z",
+            "magnitude",
+        ):
+            allowed = {"ohm", "ohms"}
+        else:
+            raise invalid()
+    if unit not in allowed:
+        raise invalid()
+    return True
 
 
 def check_comment(

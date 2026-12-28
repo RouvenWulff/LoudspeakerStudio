@@ -1,5 +1,15 @@
 # LoudspeakerStudio project context
 
+## Integrity and scientific evidence
+
+Linked T/S editing updates only the fields changed from the library
+draft. Confirm conflicting local values first. Undo is project-only.
+Keep original measurement labels and data. Evaluate physical directions
+consistently and withhold sums with contradictory references. A warning
+about phase or an active bass extension does not authorize reconstruction
+of lost turns or addition of a finite-baffle correction.
+See [E1 and E2 acceptance](acceptance-e1-e2.md).
+
 ## Enclosure comparison ownership
 
 [Simulation and Resonances](../development/architecture.md#enclosure-studies-and-cavity-analysis)

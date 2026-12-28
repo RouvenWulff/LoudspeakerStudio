@@ -10,10 +10,11 @@ from uuid import UUID
 import numpy as np
 from PySide6.QtCore import QSettings, Qt, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QIcon, QPixmap
-from PySide6.QtWidgets import QDialog, QMenu, QToolButton
+from PySide6.QtWidgets import QDialog, QMenu, QMessageBox, QToolButton
 
 from loudspeakerstudio.application.extension import identity as extension_identity
 from loudspeakerstudio.application.live import LiveAnalysis
+from loudspeakerstudio.application.measurement_warnings import phase_warning
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.application.simulation import (
     Confirmation,
@@ -85,6 +86,9 @@ _MESSAGES = {
     "missing_measurement": "Import acoustic measurements in Drivers.",
     "missing_phase": "Import acoustic measurements with phase.",
     "undefined_phase": "Check phase data and frequency spacing.",
+    "ambiguous_direction": "Conflicting direction. Review angles in Drivers.",
+    "incompatible_distance": "Conflicting distances. Check data in Drivers.",
+    "incompatible_recordings": "Different setups. Check references in Drivers.",
     "unsupported_distance": "Clear the unsupported target distance in Drivers.",
     "insufficient_coverage": "Check shared frequency range.",
     "incompatible_excitation": "Measurement excitation voltages differ.",
@@ -96,6 +100,22 @@ _MESSAGES = {
 
 
 def feedback(result: Results) -> str:
+    advice = _measurement_advice(result)
+    return " ".join(filter(None, (_status(result), advice)))
+
+
+def _measurement_advice(result: Results) -> str:
+    messages = [result.load_advice]
+    if result.acoustic:
+        for response in result.acoustic.individuals.values():
+            if response.frequency_interpolated:
+                messages.append(
+                    phase_warning(response.measurement, response.reference.phase_mode)
+                )
+    return " ".join(dict.fromkeys(filter(None, messages)))
+
+
+def _status(result: Results) -> str:
     if result.failure:
         return electrical_advice(result.failure)
     prefix = "Electrical result available. " if result.electrical else ""
@@ -117,7 +137,9 @@ def feedback(result: Results) -> str:
 def _diagnostic(result: Results, version: CrossoverVersion) -> str:
     """Reserve schematic space only for issues the user can act on."""
     if result.extension_warning:
-        return result.extension_warning
+        return " ".join(
+            filter(None, (result.extension_warning, _measurement_advice(result)))
+        )
     if not version.circuit.components:
         return ""
     if result.failure and result.failure.code == "open_terminal":
@@ -140,7 +162,7 @@ def _diagnostic(result: Results, version: CrossoverVersion) -> str:
             for c in version.circuit.components:
                 if isinstance(c, DriverElement) and c.component_id in result.inactive:
                     return f"Active paths only. Check the connections to {c.reference}."
-        return ""
+        return _measurement_advice(result)
     return feedback(result)
 
 
@@ -173,6 +195,9 @@ def _reason(result: Results) -> str:
             ("insufficient_coverage", "Check range"),
             ("missing_direction", "Missing angle"),
             ("missing_measurement", "Missing recording"),
+            ("ambiguous_direction", "Conflicting direction"),
+            ("incompatible_distance", "Check distances"),
+            ("incompatible_recordings", "Check references"),
             ("unsupported_distance", "Check distance"),
             ("numerical_range", "Numerical limit"),
         ):
@@ -781,6 +806,8 @@ class ResultsController:
     ) -> None:
         """Only exceptional choices require consent. Never infer it from assignment."""
         key = scope(self.session.project, direction)
+        if direction is not None and not key.recordings:
+            return
         choice = self.model.context_choices.get(key, Confirmation())
         ids = [
             c.driver_id
@@ -813,7 +840,10 @@ class ResultsController:
             if field == "repeated"
             else replace(old, reduced=enabled)
         )
-        self.model.set_decision(p, key.direction, choice)
+        try:
+            self.model.set_decision(p, key.direction, choice)
+        except ValueError as exc:
+            QMessageBox.warning(self.workspace, "Change rejected", str(exc))
 
     def _angular_permissions(self, plane: MeasurementPlane, menu: QMenu) -> None:
         """Keep exceptional permissions scoped to the labelled angle."""

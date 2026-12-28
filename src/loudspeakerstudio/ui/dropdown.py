@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 )
 
 from .appearance import DARK, LIGHT, Theme, symbol
+from .wheel import wheel_on_focus
 
 
 def popup_rect(control: QRect, available: QRect, width: int, height: int) -> QRect:
@@ -65,6 +66,7 @@ class Dropdown(QComboBox):
 
     def __init__(self, *, fit_choices: bool = False) -> None:
         super().__init__()
+        wheel_on_focus(self)
         self.fit_choices = fit_choices
         style = _ListStyle()
         style.setParent(self)

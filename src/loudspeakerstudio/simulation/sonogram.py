@@ -10,6 +10,7 @@ import numpy as np
 
 from .angular import magnitude_rows
 from .frequency import evaluation_frequencies
+from .interpolation import _log_distance
 from .spatial import DirectionalResponse, Real, _check_sources
 
 
@@ -28,10 +29,32 @@ def _at(spectrum: DirectionalResponse, hz: Real) -> Real:
     y = spectrum.level_db
     if np.array_equal(x, hz):
         return y
-    levels = np.interp(np.log10(hz), np.log10(x), y, left=np.nan, right=np.nan)
-    levels[(hz < x[0]) | (hz > x[-1])] = np.nan
-    if np.any(np.isneginf(y)):
-        levels[np.isneginf(levels) & ~np.isin(hz, x[y == -np.inf])] = np.nan
+    logs = np.log10(x)
+    # Keep the original fast path and arithmetic on regular grids.
+    # An interval smaller than sqrt(eps) on the log scale can lose more
+    # than half the significant digits in its length.
+    if np.all(np.isfinite(y)) and np.all(np.diff(logs) > np.sqrt(np.finfo(float).eps)):
+        levels = np.interp(np.log10(hz), logs, y, left=np.nan, right=np.nan)
+        levels[(hz < x[0]) | (hz > x[-1])] = np.nan
+        return levels
+    # Select brackets before taking logarithms. Distinct floats can have
+    # identical rounded logs, including a query immediately beside a null.
+    right = np.searchsorted(x, hz)
+    exact = x[np.minimum(right, len(x) - 1)] == hz
+    levels = np.full(hz.shape, np.nan)
+    levels[exact] = y[right[exact]]
+    between = (~exact) & (right > 0) & (right < len(x))
+    i = right[between]
+    finite = np.isfinite(y[i - 1]) & np.isfinite(y[i])
+    i = i[finite]
+    if i.size:
+        q = hz[between][finite]
+        a = _log_distance(x[i - 1], q)
+        b = _log_distance(q, x[i])
+        # A constant interval must not cross its own contour by roundoff.
+        same = y[i - 1] == y[i]
+        value = (b / (a + b)) * y[i - 1] + (a / (a + b)) * y[i]
+        levels[np.flatnonzero(between)[finite]] = np.where(same, y[i], value)
     return levels
 
 

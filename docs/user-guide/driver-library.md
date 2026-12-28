@@ -69,7 +69,9 @@ from the library entry. When opened from [Enclosure](enclosure.md#assign-drivers
 the library offers only the chassis allowed in the selected section.
 In **Simulation**, select an active driver to start a new acoustic variant.
 The [T/S pencil](enclosure.md#explore-the-workspace) edits the actual
-library entry and updates linked copies in this open project.
+library entry and updates only the fields you change in linked copies
+of this open project. Review any local values that would be replaced.
+Cancel to retain them. Project Undo leaves the saved library entry intact.
 
 Search by part of a name, classification or nominal impedance. Combine
 manufacturer and classification filters. Sort by manufacturer, model,
@@ -301,3 +303,11 @@ These recovery copies are local. Regular portable backups are manual.
       copy and verify that the next save needs no further warning.
 - [ ] Export and reimport one driver and the full collection. Check PDFs, duplicates
       and verify a damaged input leaves existing records unchanged.
+
+## If library checks fail
+
+A damaged entry can be unavailable while other entries remain readable.
+Preserve the original database and check a known good backup before
+replacing the collection. If the checked import changes before Merge or
+Replace, start again with the original archive. A failed transfer leaves
+the previous collection in place.

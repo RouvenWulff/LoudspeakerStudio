@@ -51,7 +51,7 @@ def test_empty_driver_identity_and_names() -> None:
     assert session.project.crossover_versions is initial.crossover_versions
 
 
-def test_measurements_settings_and_assignments(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_measurements_settings_and_assignments() -> None:
     metadata = MeasurementMetadata(original_filename="a.frd", distance_m=3.1)
     response = AcousticMeasurement([30, 50], [81, 92], [-395, 721], metadata=metadata)
     impedance = ImpedanceMeasurement([15], [6.8])
@@ -73,8 +73,7 @@ def test_measurements_settings_and_assignments(monkeypatch: pytest.MonkeyPatch) 
     project = assigned.duplicate_version(first).set_polarity(
         first, key, Polarity.INVERTED
     )
-    session = ProjectSession()
-    monkeypatch.setattr(session, "_project", project)
+    session = ProjectSession(project)
     session.edit_driver_field(key, "level_adjustment_db", "-2,25")
     session.edit_driver_field(key, "time_offset_s", "-0.31")
     session.edit_driver_field(key, "target_distance_m", "2.5")
@@ -195,23 +194,19 @@ def test_independent_si_references(key: str, text: str, expected: float) -> None
         ("vas_m3", "6 l"),
     ],
 )
-def test_rejected_fields_are_atomic(
-    key: str, text: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    session = ProjectSession()
+def test_rejected_fields_are_atomic(key: str, text: str) -> None:
     driver = ProjectDriver(name="A", definition=DriverDefinition())
     before = Project(drivers=[driver])
-    monkeypatch.setattr(session, "_project", before)
+    session = ProjectSession(before)
     with pytest.raises(ValueError):
         session.edit_driver_field(driver.driver_id, key, text)
     assert session.project is before and not session.modified
 
 
-def test_no_op_unknown_id_and_optional_values(monkeypatch: pytest.MonkeyPatch) -> None:
-    session = ProjectSession()
+def test_no_op_unknown_id_and_optional_values() -> None:
     driver = ProjectDriver(name="A", definition=DriverDefinition())
     before = Project(drivers=[driver])
-    monkeypatch.setattr(session, "_project", before)
+    session = ProjectSession(before)
     for key, text in display_fields(driver).items():
         session.edit_driver_field(driver.driver_id, key, text)
     session.edit_driver_field(driver.driver_id, "time_offset_s", "-0,00")

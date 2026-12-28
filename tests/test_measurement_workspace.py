@@ -1,6 +1,7 @@
 """Exercise the Drivers inventory, review and removal through Qt events."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -80,6 +81,7 @@ def _start(w: MainWindow, full: bool = False) -> Project:
         ]
     )
     w.session._project = project
+    w.session.simulation.refresh(project)
     w.drivers.refresh()
     w.drivers_button.click()
     w.drivers.measurements.splitter.setSizes([350, 400])
@@ -948,3 +950,22 @@ def test_large_import_delayed_progress(
     assert not window.findChildren(MeasurementDialog)
     assert (window.session.project is before) == (action != "success")
     assert not any(d.isVisible() for d in window.findChildren(QProgressDialog))
+
+
+def test_shared_axis_label_preserves_horizontal_filter(window: MainWindow) -> None:
+    project = _start(window, True)
+    driver = project.drivers[0]
+    area = window.drivers.measurements
+    page = area.pages[0]
+    page.table.setCurrentCell(1, 0)
+    (selected,) = area.response.plot.listDataItems()
+    rows = list(driver.definition.acoustic_measurements)
+    rows[1] = AcousticMeasurement([25], [82], plane=V, angle_deg=0)
+    conflict = replace(
+        driver, definition=replace(driver.definition, acoustic_measurements=rows)
+    )
+    for target, label in ((conflict, "0.0° · Conflict"), (driver, "0.0°")):
+        window.session._apply(project.update_driver(target))
+        area.show_driver(target)
+        assert _cell(page.table, 1, 0).text() == label
+        assert area.response.plot.listDataItems() == [selected]

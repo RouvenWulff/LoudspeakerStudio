@@ -54,6 +54,7 @@ def _populate(
 ) -> None:
     # Simulate an existing clean project without adding persistence to the session.
     monkeypatch.setattr(window.session, "_project", project)
+    window.session.simulation.refresh(project)
     window.drivers.refresh()
     window.drivers_button.click()
     QApplication.processEvents()

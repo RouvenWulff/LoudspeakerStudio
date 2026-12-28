@@ -705,12 +705,16 @@ class MainWindow(QMainWindow):
         target = self._project_target, self._library_target
         if target == (None, None):
             entry = self.library.entry if self.library else None
-            uid = self.session.add_from_library(
-                definition,
-                source_key=entry.key
-                if entry and entry.id == definition.definition_id
-                else None,
-            )
+            try:
+                uid = self.session.add_from_library(
+                    definition,
+                    source_key=entry.key
+                    if entry and entry.id == definition.definition_id
+                    else None,
+                )
+            except ValueError as exc:
+                QMessageBox.warning(self, "Driver Library", str(exc))
+                return
             self.drivers.refresh(uid)
             self._navigate(self.drivers)
             return
@@ -762,7 +766,11 @@ class MainWindow(QMainWindow):
                     self, "Driver Library", "Select an active driver for this project."
                 )
                 return
-            uid = existing or self.session.add_from_library(definition)
+            try:
+                uid = existing or self.session.add_from_library(definition)
+            except ValueError as exc:
+                QMessageBox.warning(self, "Driver Library", str(exc))
+                return
             self._navigate(self.enclosure)
             self.enclosure.select_driver(uid)
             return
@@ -1024,7 +1032,7 @@ class MainWindow(QMainWindow):
         project = self.session.project
         self.assignment_warning.setVisible(bool(project.assignment_conflicts))
         if self.results.model is not self.session.simulation:
-            self.enclosure.refresh()
+            self.enclosure.refresh(allow_selection=False)
             self.drivers.refresh()
             self.drivers.measurements.tabs.setCurrentIndex(0)
             self._navigate(self.splitter if self.session.path else self.drivers)
