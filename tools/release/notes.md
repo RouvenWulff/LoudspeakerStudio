@@ -7,18 +7,24 @@
 
 Both downloads are unsigned. Windows may show a SmartScreen warning. Compare your download with its matching SHA-256 file and keep Windows protection enabled. See the [German setup guide](https://github.com/{repo}/releases/download/{tag}/README-DE.md).
 
-## What's new since Alpha 9
+## Before you upgrade
 
-- **Start with a driver.** In Enclosure → Simulation, choose a project driver, select one from the library or create a new record. Compare recommended alignments before drawing a cabinet. Each enclosure principle remembers its own volume and tuning.
-- **Compare designs.** Name and colour your simulations, choose which ones to show and switch driver and port contributions independently. Compare at a common input voltage while keeping separate electrical settings. Closely spaced cutoff labels now follow frequency order.
-- **Edit linked driver data.** The Thiele-Small pencil saves to the library and updates linked drivers in the open project. Review any conflicting edit before saving. For project-only edits, use Drivers. Project Undo cannot reverse a library save.
-- **Build a cabinet.** Start from a simulation, adjust dimensions, place drivers and ports in the drawing and divide the cabinet into chambers. Review net volume, displacement and reported conflicts. Inspect individual braces in a dimensioned view. Choose Shelf, Bar, Cross, T or Window braces, including split windows.
-- **Inspect resonances.** Cabinet Designer and Resonances now follow the same physical design. Select axial, tangential and oblique cavity modes or duct resonances in Curves. Set the upper frequency in Axis Settings.
-- **Read and export plots.** Absolute SPL plots start at 60–110 dB. Customize the range or use Reset View. Export PNG or PDF graphics from the diagram menu.
+**Back up your projects and use Export Library… to save a separate copy of your Driver Library.** In earlier versions, changing one Thiele-Small parameter in the library could overwrite other local values in linked drivers in the open project. Alpha 11 transfers only the fields you change and asks before replacing a conflicting local value. It cannot reconstruct values already lost. Check older backups if you suspect a change.
+
+The pencil in Enclosure → Simulation saves to the library. Use Drivers for project-only edits. Project Undo cannot reverse a library save.
+
+## What changed since Alpha 10
+
+- **Projects and libraries.** More checks run before saving an edit, recovering a project or merging a library. Switching projects preserves the saved selection. Scrolling over inactive parameter fields no longer changes their values.
+- **Cabinets.** Resonance plots follow the selected cabinet even when there are too many modes to display. Port checks account for each mounting panel, flush ends and blocked openings.
+- **Measurements.** Conflicting readings at equivalent angles and incompatible measurement references can prevent a misleading sum. Explicitly unwrapped phase is respected on new imports. Check warnings about ambiguous phase, units and negative resistance.
+- **Calculations.** Corrections to repeated cavity modes, passive radiator loading, zero excursion limits and the ideal inductive coil fit can change results for affected designs. The parts list identifies extrapolated coil resistance estimates.
 
 ## Projects and limits
 
-Alpha 10 opens earlier projects. Keep the original with **Save As…** before editing. New cabinet and simulation data can require formats 10–17, which Alpha 9 cannot open. T braces and extended window layouts can require format 17. To upgrade, close LoudspeakerStudio and run the new installer.
+Alpha 11 opens earlier projects without introducing a new project format. Use **Save As…** to keep an older original. Formats 10–17 require Alpha 10 or later. Close all copies before running the installer.
+
+The bass extension still uses a half-space model without finite-baffle correction. Check the transition against your measurements. Physical validation of the passive radiator model remains limited.
 
 Check clearances against your actual hardware. A simplified mounting envelope cannot describe every basket or magnet. Resonance peaks indicate frequencies in idealized geometries. Their heights do not predict absolute sound levels. Position-dependent absolute port output, damping and coupled internal absorbers are outside this model.
 

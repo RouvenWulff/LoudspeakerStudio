@@ -3,6 +3,19 @@
 These Windows x64 pre-releases are listed in publication order, newest first.
 Each linked release includes its downloads and corresponding sources.
 
+## [0.1.0 Alpha 11](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.11)
+
+- Back up projects and export the Driver Library before upgrading. Editing
+  a linked library driver now preserves unrelated local parameters. Values
+  overwritten in earlier versions cannot be recovered automatically.
+- Improve project saving, recovery, migration and library import checks.
+  Prevent accidental wheel edits over inactive fields.
+- Keep resonance plots tied to the selected cabinet. Check port clearance,
+  flush lengths, repeated modes, passive radiator loading and coil fits.
+- Check equivalent angles, measurement references, phase and units before
+  combining measurements. Flag extrapolated coil resistance and explain
+  the half-space assumption of the bass extension.
+
 ## [0.1.0 Alpha 10](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.10)
 
 - Start a simulation with a project or library driver. Compare named,

@@ -1,6 +1,6 @@
 # LoudspeakerStudio documentation
 
-[Download Alpha 4](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.4) ·
+[Download Alpha 11](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.11) ·
 [What's changed](../CHANGELOG.md) · [Project overview](../README.md)
 
 ## Development checks

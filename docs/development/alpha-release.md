@@ -108,6 +108,15 @@ Alpha 9 downloads on the disposable hosted builder. Keep the old portable
 tree intact. Verify the public tag, downloads and update discovery.
 This change in manual review order applies only to Alpha 10.
 
+### Alpha 11
+
+Publication of `0.1.0a11` is authorized after all technical gates.
+Use the published Alpha 10 installer and portable hashes for the upgrade
+check on the disposable Windows runner. Verify all six push CI partitions,
+the rehearsal and its seven files on the same main revision. Promote only
+that rehearsal. Verify anonymous downloads and manual update detection
+before switching the local distribution link. No platform exception applies.
+
 ### Promoting an existing rehearsal
 
 To promote, keep `main` at the accepted revision. Check the release name,
