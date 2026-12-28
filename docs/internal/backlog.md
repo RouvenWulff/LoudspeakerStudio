@@ -1,13 +1,28 @@
 # Backlog
 
-## After the combined integrity and scientific review
+## Remaining audit work
 
-- Evaluate whether to add a persistent per-recording phase control for
-  ambiguous historic data. Preserve old declarations and raw bytes.
+Audit E1 and E2 covered 33 of 47 findings. Preserve these 14 for E3–E6
+and follow the combined corrections with Audit F.
+
+- ARCH-003 and ARCH-004 cover export dependencies and layer boundaries.
+- CAB-002 and CAB-003 cover chamber selection and large mode lists.
+- PERF-001 through PERF-004 cover plot replacement, input bursts, directivity
+  rendering and measurement validation. MEM-001 covers signal bindings.
+- UI-001, UI-002, UI-004 and UI-005 cover menu lifetime, duplicate refreshes,
+  keyboard access and accessible names. TEST-005 covers zoom fixture cost.
+
+## Research and product decisions
+
+- Evaluate persistent per-recording phase selection for ambiguous historical
+  measurements. Preserve original bytes and existing declarations.
 - Acquire calibrated same-driver measurements with known cabinet geometry,
-  delay, level and distance before reconsidering the half-space extension.
-- Triage the remaining audit findings separately after
-  [product acceptance](acceptance-e1-e2.md).
+  delay, level and distance to test finite-baffle effects on the half-space
+  extension. Keep the existing method until physical validation is available.
+- For Alpha 12, consider an optional automatic background check for GitHub
+  releases. Alpha 11 only checks on manual request. No background requests
+  or automatic installation were introduced.
+- Keep Blood for a later independent technology assessment.
 
 Use the [roadmap](roadmap.md) for order. Inclusion here does not
 schedule work. Read the [requirements](product-requirements.md) before

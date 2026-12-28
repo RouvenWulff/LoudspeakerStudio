@@ -1,14 +1,34 @@
 # Current development status
 
-## Audit E1 and E2 · awaiting product review
+## Alpha 11 published
 
-Local candidate for Alpha 11, still reporting the Alpha 10 version.
-Includes field-level library updates, project and import checks, session
-publication, wheel handling, result ownership, measurement diagnostics
-and [enclosure boundary corrections](../science/audit-enclosures.md).
-See [acceptance](acceptance-e1-e2.md) for reproduction and outstanding
-decisions. Physical validation of the low-frequency extension is open.
-No new release or platform approval is recorded here.
+[Windows x64 prerelease](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.11) `0.1.0a11` was published
+at 2026-12-28T22:27:21Z from `9a5de23e75b0a382b83d695dc30bca8eb54d28ae`.
+[All six platform checks](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52376646967) passed on Windows,
+Intel macOS and Apple Silicon. Intel passed 4,271 tests. Windows and Apple
+Silicon each passed 4,263 with eight skips for extended long double precision.
+Only confirmed runner capacity losses were retried on the final revision.
+The initial candidate was
+blocked by an Intel runner disconnect and ARM Qt test failures. See the
+[diagnosis](../development/alpha-release.md#alpha-11-test-isolation).
+The [corrected rehearsal](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52386857818) passed. [Publication](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52398427092)
+reused its original Windows build and seven verified files.
+The disposable Windows Server 2025 runner tested both packages, a fresh
+installation, upgrade from public Alpha 10, data preservation and removal.
+On Windows 11 the source version reopened 17 historical project copies
+after saving. Anonymous Windows downloads matched SHA-256. The manual
+update dialogs in Alpha 9 and 10 identified Alpha 11. Alpha 11 reported
+itself current. No Linux application validation is claimed.
+
+## Audit E1 and E2 completed
+
+All 33 assigned findings were addressed, including explicit model
+limits and stronger tests. Changes include field-level library updates,
+project and import checks, session state, wheel handling, result ownership,
+measurement diagnostics and [acoustic corrections](../science/audit-enclosures.md).
+See [reproduction cases](acceptance-e1-e2.md) and the [backlog](backlog.md).
+Previously overwritten driver values cannot be reconstructed automatically.
+The following local evidence applies to the unchanged application sources.
 
 The combined local run on Intel macOS passed all 4,271 tests with
 warnings treated as errors. Source, test, tool and asset hashes matched
@@ -17,8 +37,8 @@ coverage 87.67%. The historical 197,891 values remained byte-identical.
 Refer to the [boundary cases](../science/audit-enclosures.md) for
 intentional changes outside that set. Ruff, format, strict mypy and
 dependency checks passed. Native Cocoa checks at 2× and offscreen Qt
-checks at 1× and 2× covered both themes. Windows, Apple Silicon and Linux
-were not validated in this work package. The new archive preflight
+checks at 1× and 2× covered both themes. The local audit preceded the
+Windows and Apple Silicon release checks above. The new archive preflight
 increases edit cost, particularly near the 512-driver limit.
 
 ## Alpha 10 published

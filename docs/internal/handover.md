@@ -1,16 +1,18 @@
 # Start a development session
 
-## E1 and E2 · local development candidate
+## Alpha 11 release handover
 
-On `technical/alpha11-audit-e1-e2`, preserve the uncommitted changes
-based on `54d12c7`. The two packages belong together.
-The [integrated local validation](development-status.md#audit-e1-and-e2--awaiting-product-review)
-is complete. Preserve the source and tests as one review unit. The
-[manual checks](acceptance-e1-e2.md) take priority before integration.
-Use copies and a disposable library for linked editing. Check loaded
-module paths in isolated Python processes before reusing test results.
-The release version, distribution and default branch are unchanged.
-No authorization for publication or 8.6-B is implied.
+Start from [Alpha 11](development-status.md#alpha-11-published).
+Tag `v0.1.0-alpha.11` identifies `9a5de23e75b0a382b83d695dc30bca8eb54d28ae`.
+The release, manual update checks and local distribution index were verified.
+The product owner reviewed the joint E1 and E2 results. The 33 assigned
+findings are complete. Keep the [regression cases](acceptance-e1-e2.md)
+and all numerical tolerances. Use disposable libraries and project copies.
+
+The next separately authorized work is Audit E3 through E6 for 14
+[remaining findings](backlog.md#remaining-audit-work), followed by Audit F
+for integrated validation. Phase 8.6-B and any assessment of Blood require
+separate decisions. Earlier handover entries below are historical.
 
 ## Alpha 10 release handover
 
