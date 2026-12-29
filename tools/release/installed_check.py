@@ -1,5 +1,6 @@
 """Synthetic user files and native window checks for the hosted installer test."""
 
+import getpass
 import json
 import os
 import shutil
@@ -108,8 +109,18 @@ def dismiss(title: str, pid: int) -> None:
 if __name__ == "__main__":
     require(
         sys.platform == "win32"
-        and os.environ.get("GITHUB_ACTIONS") == "true"
-        and os.environ.get("LSS_RUNNER_KIND") == "github-hosted",
+        and (
+            (
+                os.environ.get("GITHUB_ACTIONS") == "true"
+                and os.environ.get("LSS_RUNNER_KIND") == "github-hosted"
+            )
+            or (
+                os.environ.get("LSS_DISPOSABLE_VM") == "installer-lifecycle"
+                and os.environ.get("LSS_DISPOSABLE_PROFILE") == "1"
+                and getpass.getuser() == "LSSReleaseTest"
+                and Path.home() == Path(r"C:\Users\LSSReleaseTest")
+            )
+        ),
         "Disposable Windows runner required",
     )
     match sys.argv[1:]:

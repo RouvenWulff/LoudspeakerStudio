@@ -1,6 +1,7 @@
 """Portable Windows GUI entry point. Keep worker startup ahead of Qt imports."""
 
 import multiprocessing
+import os
 import sys
 
 
@@ -25,6 +26,22 @@ def smoke_test() -> int:
 
 if __name__ == "__main__":
     multiprocessing.freeze_support()
+    if os.environ.get("LSS_LOCAL_BUNDLE") == "1" and sys.argv[1:] in (
+        ["--internal-smoke-test"],
+        ["--internal-visible-test"],
+    ):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from local_profile import isolate
+
+        with TemporaryDirectory() as temp:
+            isolate(Path(temp))
+            if sys.argv[1:] == ["--internal-smoke-test"]:
+                sys.exit(smoke_test())
+            from visible import run
+
+            sys.exit(run())
     if sys.argv[1:] == ["--internal-smoke-test"]:
         sys.exit(smoke_test())
     if sys.argv[1:] == ["--internal-visible-test"]:

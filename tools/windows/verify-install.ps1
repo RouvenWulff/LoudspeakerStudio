@@ -1,7 +1,23 @@
-# Disposable hosted Windows builder only. Never run against a personal profile.
+# Disposable Windows builder only. Never run against a personal profile.
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:LSS_RUNNER_KIND -ne 'github-hosted') {
-    throw 'A disposable hosted runner is required'
+    # A separate, explicitly enrolled disposable VM is required. Reject
+    # personal profiles even if environment variables were misconfigured.
+    $profileRoot = 'C:\Users\LSSReleaseTest'
+    $account = [Security.Principal.WindowsIdentity]::GetCurrent()
+    if ($env:LSS_DISPOSABLE_PROFILE -ne '1' -or
+        $env:LSS_DISPOSABLE_VM -ne 'installer-lifecycle' -or
+        $account.Name -ne "$env:COMPUTERNAME\LSSReleaseTest" -or
+        [Environment]::GetFolderPath('UserProfile') -ne $profileRoot -or
+        [Environment]::GetFolderPath('LocalApplicationData') -ne "$profileRoot\AppData\Local" -or
+        $env:LOCALAPPDATA -ne "$profileRoot\AppData\Local" -or
+        [Environment]::GetFolderPath('DesktopDirectory') -ne "$profileRoot\Desktop" -or
+        [Environment]::GetFolderPath('Programs') -ne "$profileRoot\AppData\Roaming\Microsoft\Windows\Start Menu\Programs" -or
+        (Test-Path "$env:LOCALAPPDATA\LoudspeakerStudio") -or
+        (Test-Path 'HKCU:\Software\LoudspeakerStudio') -or
+        (Get-Process -Name LoudspeakerStudio -ErrorAction SilentlyContinue)) {
+        throw 'A clean disposable hosted runner or isolated release VM is required'
+    }
 }
 $base = Join-Path $env:LOCALAPPDATA 'Programs\LoudspeakerStudio'
 $state = 'HKCU:\Software\LoudspeakerStudio.Windows.x64'

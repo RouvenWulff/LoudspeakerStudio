@@ -241,8 +241,14 @@ def verify(path: Path, build: str) -> None:
         }
         env.update(PATH=f"{system / 'System32'};{system}", QT_QPA_PLATFORM="windows")
         env["LSS_BUILD_TEST"] = "1"
-        if os.environ.get("GITHUB_ACTIONS") == "true":
+        if os.environ.get("GITHUB_ACTIONS") == "true" or (
+            os.environ.get("LSS_DISPOSABLE_PROFILE") == "1"
+            and os.environ.get("LSS_DISPOSABLE_VM") == "installer-lifecycle"
+            and os.environ.get("USERNAME") == "LSSReleaseTest"
+        ):
             env["LSS_RUNNER_CLIPBOARD_TEST"] = "1"
+        if os.environ.get("LSS_LOCAL_BUNDLE") == "1":
+            env["LSS_LOCAL_BUNDLE"] = "1"
         # No Python, Qt, repository or build-tool paths in the child environment.
         try:
             subprocess.run(

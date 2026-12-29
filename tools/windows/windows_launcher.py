@@ -1,5 +1,6 @@
 """Build the independent x64 entry point with the Windows SDK and inspect its PE."""
 
+import os
 import re
 import struct
 import subprocess
@@ -137,6 +138,10 @@ def build_launcher(work: Path, target: Path, version: str, names: list[str]) -> 
         f"static LPCWSTR const required[] = {{{entries}}};\n", encoding="ascii"
     )
     (work / "start.rc").write_text(resources(version), encoding="ascii")
+    if toolchain := os.environ.get("LSS_WINDOWS_LLVM"):
+        llvm_launcher(Path(toolchain), work, target)
+        inspect_launcher(target)
+        return
     subprocess.run(["rc.exe", "/nologo", "start.rc"], cwd=work, check=True)
     subprocess.run(
         [
@@ -165,3 +170,48 @@ def build_launcher(work: Path, target: Path, version: str, names: list[str]) -> 
         check=True,
     )
     inspect_launcher(target)
+
+
+def llvm_launcher(bin_dir: Path, work: Path, target: Path) -> None:
+    """Build the same CRT-free entry point on a guest without global MSVC."""
+    (work / "app.manifest").write_text(
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<assembly xmlns="urn:schemas-microsoft-com:asm.v1" manifestVersion="1.0">'
+        '<trustInfo xmlns="urn:schemas-microsoft-com:asm.v3"><security>'
+        '<requestedPrivileges><requestedExecutionLevel level="asInvoker" '
+        'uiAccess="false"/></requestedPrivileges></security></trustInfo>'
+        '<dependency><dependentAssembly><assemblyIdentity type="win32" '
+        'name="Microsoft.Windows.Common-Controls" version="6.0.0.0" '
+        'processorArchitecture="amd64" publicKeyToken="6595b64144ccf1df" '
+        'language="*"/></dependentAssembly></dependency></assembly>',
+        encoding="ascii",
+    )
+    with (work / "start.rc").open("a", encoding="ascii") as resource:
+        print('1 24 "app.manifest"', file=resource)
+    prefix = "x86_64-w64-mingw32-"
+    subprocess.run(
+        [bin_dir / (prefix + "windres.exe"), "start.rc", "-O", "coff", "-o", "start.o"],
+        cwd=work,
+        check=True,
+    )
+    subprocess.run(
+        [
+            bin_dir / (prefix + "clang.exe"),
+            "-Wall",
+            "-Wextra",
+            "-Werror",
+            "-Os",
+            "-I.",
+            "-ffreestanding",
+            "-nostdlib",
+            "-mwindows",
+            "-Wl,--entry,start,--dynamicbase,--nxcompat",
+            HERE / "start.c",
+            "start.o",
+            *("-l" + name[:-4] for name in sorted(SYSTEM)),
+            "-o",
+            target,
+        ],
+        cwd=work,
+        check=True,
+    )
