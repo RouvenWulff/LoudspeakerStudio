@@ -109,6 +109,44 @@ def check(record: Record, revision: str, lane: str) -> set[str]:
     return set(nodes)
 
 
+def _run_batches(lane: str, out: Path) -> list[Record]:
+    """Collect all independent test failures, but stop on a process error."""
+    batches = []
+    failed = []
+    for number in range(2):
+        receipt = out / f"part-{number}.json"
+        require(not receipt.exists(), "Preserve earlier test output")
+        env = os.environ | {
+            "QT_QPA_PLATFORM": "offscreen",
+            "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
+        }
+        if lane == "windows":
+            # Stay under MAX_PATH without enabling a system-wide policy. pytest
+            # clears an existing basetemp, so only allow a fresh private path.
+            work = Path(env["LSS_WINDOWS_ROOT"])
+            base = work / f"p{number}"
+            require(
+                out == work / "result" and not os.path.lexists(base),
+                "Unsafe guest test directory",
+            )
+            env["PYTEST_ADDOPTS"] = (
+                env.get("PYTEST_ADDOPTS", "") + f' --basetemp="{base.as_posix()}"'
+            )
+        result = subprocess.run(
+            [sys.executable, "-m", __spec__.name, lane, str(out), str(number)],
+            check=False,
+            env=env,
+        )
+        if result.returncode == pytest.ExitCode.TESTS_FAILED:
+            failed.append(number)
+            print(f"Failed batch {number} on {lane}. No retry.", flush=True)
+            continue
+        result.check_returncode()
+        batches.append(json.loads(receipt.read_bytes()))
+    require(not failed, f"Failed test batches on {lane}: {failed}")
+    return batches
+
+
 def run(lane: str, out: Path) -> None:
     import loudspeakerstudio as app
 
@@ -126,17 +164,7 @@ def run(lane: str, out: Path) -> None:
     require(packages == pins(lane), "Unreviewed environment")
     subprocess.run([sys.executable, "-m", "pip", "check"], check=True)
     out.mkdir(parents=True, exist_ok=True)
-    batches = []
-    for number in range(2):
-        receipt = out / f"part-{number}.json"
-        require(not receipt.exists(), "Preserve earlier test output")
-        subprocess.run(
-            [sys.executable, "-m", __spec__.name, lane, str(out), str(number)],
-            check=True,
-            env=os.environ
-            | {"QT_QPA_PLATFORM": "offscreen", "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1"},
-        )
-        batches.append(json.loads(receipt.read_bytes()))
+    batches = _run_batches(lane, out)
     record = dict(
         lane=lane,
         revision=revision,

@@ -11,6 +11,7 @@ import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_equal
 from numpy.typing import NDArray
+from PySide6.QtCore import QLocale
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 from test_component_properties import show
@@ -136,7 +137,9 @@ def test_mixed_cursor_axes_and_resize(
                 if y == 37.5:
                     assert "Interpolated" in overlay.text and "+37.5°" in overlay.text
                 elif y == 15:
-                    assert "5.00" in overlay.text and "sum" in overlay.text
+                    expected = QLocale.system().toString(5.0, "f", 2)
+                    assert f"{expected} dB re 0°" in overlay.text.splitlines()
+                    assert "Measured · sum" in overlay.text.splitlines()
                 else:
                     assert "Unavailable" in overlay.text
         assert a.image.pixmap().cacheKey() == ident

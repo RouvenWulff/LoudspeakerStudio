@@ -44,6 +44,14 @@ Each stage copies CPython to a fresh temporary directory. The reviewed
 SQLite DLL is read from the verified original Windows Alpha 12 portable ZIP
 in the release archive. Both the ZIP and the DLL must match their pinned
 hashes. The personal Python installation remains untouched.
+Test on a native NTFS volume where the test user can already create relative
+directory symlinks. Windows error 1314 blocks the distribution tests. Do not
+change user rights, enable developer mode, run the suite elevated or replace
+relative links with absolute junctions to obtain a green result. After
+ordinary assertion failures the remaining independent batch still runs once
+for diagnosis. Process errors stop the lane immediately. Neither failure
+produces a valid suite receipt.
+
 The host invokes a narrowly scoped batch file through the Parallels app.
 The guest checks the request, checks out a Git bundle, provisions an
 isolated environment, verifies installation paths and tests the native

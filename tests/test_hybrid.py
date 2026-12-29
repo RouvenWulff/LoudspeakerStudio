@@ -252,3 +252,26 @@ def test_offline_promotion_requires_exact_draft() -> None:
         del assets["asset0"]
         with pytest.raises(ValueError):
             h.plan(target, assets)
+
+
+@pytest.mark.parametrize(
+    "code", [pytest.ExitCode.TESTS_FAILED, pytest.ExitCode.INTERNAL_ERROR]
+)
+def test_failed_batch_never_retried_or_sealed(
+    tmp_path: Path, code: pytest.ExitCode
+) -> None:
+    completed: subprocess.CompletedProcess[bytes] = subprocess.CompletedProcess(
+        ["pytest"], code
+    )
+    with patch.object(subprocess, "run", return_value=completed) as execute:
+        if code == pytest.ExitCode.TESTS_FAILED:
+            with pytest.raises(
+                ValueError, match=r"Failed test batches on intel: \[0, 1\]"
+            ):
+                suite._run_batches("intel", tmp_path)
+            assert [call.args[0][-1] for call in execute.call_args_list] == ["0", "1"]
+        else:
+            with pytest.raises(subprocess.CalledProcessError):
+                suite._run_batches("intel", tmp_path)
+            execute.assert_called_once()
+    assert not (tmp_path / "tests.json").exists()

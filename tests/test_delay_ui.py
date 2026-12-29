@@ -8,7 +8,7 @@ from unittest.mock import patch
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QEvent, Qt
+from PySide6.QtCore import QEvent, QLocale, Qt
 from PySide6.QtWidgets import QApplication, QDialog
 from pytestqt.qtbot import QtBot
 from test_component_properties import show, wheel
@@ -176,8 +176,9 @@ def test_delay_cursor_and_highlight(qtbot: QtBot, scale: float) -> None:
         info.cursor.setChecked(True)
         info.inspect(3, -0.2)
         assert all(d.inspection.overlay.hz == 1000 for d in w.diagrams.panels)
-        assert "0.2 ms" in overlay.text and "Hz" in overlay.text
-        assert "-" in overlay.text or "−" in overlay.text
+        assert "Hz" in overlay.text
+        expected = QLocale.system().toString(-0.2, "f", 1) + " ms"
+        assert expected in overlay.text.splitlines()
         a.grab()
         assert overlay.rect().contains(overlay.panel.toAlignedRect())
         assert key == info.cache.image.cacheKey()

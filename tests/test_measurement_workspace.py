@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QMimeData, QPointF, Qt, QUrl
+from PySide6.QtCore import QLibraryInfo, QMimeData, QPoint, QPointF, Qt, QUrl
 from PySide6.QtGui import QDragEnterEvent, QDropEvent
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
@@ -205,6 +205,10 @@ def test_picker_target_preview_keyboard_and_inventory(
     )
 
 
+# The integer overload is required by Qt 6.11 and deprecated in Qt 6.12.
+_EnterPosition = QPointF if QLibraryInfo.version().minorVersion() >= 12 else QPoint
+
+
 def _drag(urls: list[QUrl]) -> tuple[QMimeData, QDragEnterEvent, QDropEvent]:
     data = QMimeData()
     data.setUrls(urls)
@@ -214,7 +218,11 @@ def _drag(urls: list[QUrl]) -> tuple[QMimeData, QDragEnterEvent, QDropEvent]:
         Qt.MouseButton.LeftButton,
         Qt.KeyboardModifier.NoModifier,
     )
-    return data, QDragEnterEvent(QPointF(2, 2), *args), QDropEvent(QPointF(2, 2), *args)
+    return (
+        data,
+        QDragEnterEvent(_EnterPosition(2, 2), *args),
+        QDropEvent(QPointF(2, 2), *args),
+    )
 
 
 @pytest.mark.parametrize("tab,folder", [(0, True), (1, False), (2, False)])
@@ -514,7 +522,7 @@ def test_move_only_drop_is_rejected(window: MainWindow, tmp_path: Path) -> None:
     path = _data(tmp_path, "a_0.frd")
     data.setUrls([QUrl.fromLocalFile(str(path))])
     event = QDragEnterEvent(
-        QPointF(5, 5),
+        _EnterPosition(5, 5),
         Qt.DropAction.MoveAction,
         data,
         Qt.MouseButton.LeftButton,
