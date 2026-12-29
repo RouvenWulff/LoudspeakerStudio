@@ -1,14 +1,28 @@
 # Verified Windows pre-releases
 
-The one-time Alpha 7 exception expired. All six successful partitions are required. The validation client now reports queues and stops waiting after 35 minutes. Earlier timings below describe historical runs.
+The one-time Alpha 7 exception expired. Public releases require all six successful partitions. The validation client now reports queues and stops waiting after 35 minutes. Earlier timings below describe historical runs.
 See [maintenance notes](../development/maintenance-832e.md).
+
+## Fast Windows handoff
+
+Dispatch one rehearsal on the versioned main commit as soon as its push CI
+starts. The independent Linux quality job runs alongside Windows packaging.
+A rehearsal skips the full CI waiter. Once Windows evidence passes, the
+verified package can enter native testing while macOS CI continues.
+A green rehearsal alone does not establish publication readiness.
+Investigate any executed CI failures before promotion.
+
+For publication, supply that successful rehearsal ID. Both the full CI
+waiter and the final publication checks still require all six partitions.
+No second build is needed. If macOS is queued, keep the verified package
+and resume promotion after CI succeeds within artifact retention.
 
 ## Independent Windows evidence
 
 The read-only `windows_validation` job runs after verified assembly or
-on promotion of a successful rehearsal. It depends on target and package,
-independently of the full validation job. It checks dependencies, Ruff,
-formatting and strict mypy on Linux. It validates the exact main push,
+on promotion of a successful rehearsal. It depends on target, quality and package,
+independently of the full validation job. The parallel quality job checks dependencies, Ruff,
+formatting and strict mypy on Linux. Windows evidence validates the exact main push,
 both complete Windows partitions (including solver and scientific cases)
 and the hosted seven-file artifact reference. The existing native Windows
 build, installer lifecycle, license inventory and source assembly remain

@@ -255,6 +255,8 @@ def test_pending_windows_times_out() -> None:
 
 def test_release_still_requires_full_ci_and_independent_check() -> None:
     workflow = Path(".github/workflows/release.yml").read_text()
+    quality = workflow.split("  quality:\n")[1].split("  windows_validation:\n")[0]
+    assert "needs: target" in quality and ": write" not in quality
     windows, publication = workflow.split("  windows_validation:\n")[1].split(
         "  publication:\n"
     )
@@ -265,7 +267,9 @@ def test_release_still_requires_full_ci_and_independent_check() -> None:
         "ruff format --check .",
         "mypy --strict src tests tools",
     ):
-        assert cmd in windows
+        assert cmd in quality
+    assert "needs: [target, quality, package]" in windows
+    assert "needs.quality.result == 'success'" in windows
     assert "needs.validation.result == 'success'" in publication
     assert "needs.windows_validation.result == 'success'" in publication
     assert "inputs.publish" in publication and "pipeline publish" in publication
@@ -314,3 +318,23 @@ def test_untrusted_windows_evidence(change: Record) -> None:
         pytest.raises(ValueError, match="origin"),
     ):
         ready.validate(target(), "28", "")
+
+
+def test_rehearsal_skips_full_wait_and_promotion_reuses_build() -> None:
+    workflow = Path(".github/workflows/release.yml").read_text()
+    validation, rest = workflow.split("  validation:\n")[1].split("  windows:\n")
+    assert "    if: inputs.publish\n" in validation
+    assert "pipeline ci" in validation
+    build, rest = rest.split("  package:\n")
+    assert "if: inputs.rehearsal == ''" in build
+    package, rest = rest.split("  quality:\n")
+    assert "needs: windows" in package
+    evidence, publication = rest.split("  windows_validation:\n")[1].split(
+        "  publication:\n"
+    )
+    assert "validation" not in evidence.split("    runs-on:")[0]
+    for job in (evidence, publication):
+        assert "needs.package.result == 'success'" in job
+        assert "inputs.rehearsal != '' && needs.package.result == 'skipped'" in job
+    assert "needs: [target, validation, package, windows_validation]" in publication
+    assert "needs.validation.result == 'success'" in publication
