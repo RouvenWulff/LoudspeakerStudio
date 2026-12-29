@@ -12,7 +12,7 @@ import tempfile
 from importlib.metadata import distribution, version
 from pathlib import Path
 
-from .package import APP, LOCK, digest, require
+from .package import APP, LOCK, deployment_floor, digest, require
 
 ROOT = Path(__file__).resolve().parents[2]
 IDENTITY = "com.loudspeakerstudio.LoudspeakerStudio"
@@ -78,7 +78,7 @@ def notices(folder: Path, revision: str) -> None:
 
 def native_files(app: Path, arch: str) -> tuple[str, int]:
     """Require native thin Mach-O code, no external private library paths."""
-    minimum = (14, 4, 0)
+    minimum = (0, 0, 0)
     count = 0
     for path in app.rglob("*"):
         if path.is_symlink():
@@ -110,7 +110,7 @@ def native_files(app: Path, arch: str) -> tuple[str, int]:
     return ".".join(map(str, minimum)), count
 
 
-def freeze(work: Path, arch: str, revision: str, run: str) -> Path:
+def freeze(work: Path, arch: str, revision: str, run: str) -> tuple[Path, str, int]:
     v = version(APP)
     info = work / "build.json"
     info.write_text(
@@ -171,8 +171,9 @@ def freeze(work: Path, arch: str, revision: str, run: str) -> Path:
     app = work / "dist" / f"{APP}.app"
     main = app / "Contents/MacOS" / APP
     command("codesign", "--force", "--sign", "-", main)
-    minimum, count = native_files(app, arch)
-    print("Mach-O", count, "minimum", minimum, flush=True)
+    native, count = native_files(app, arch)
+    minimum = deployment_floor(native, platform.mac_ver()[0])
+    print("Mach-O", count, "target", native, "minimum", minimum, flush=True)
     plist = app / "Contents/Info.plist"
     data = plistlib.loads(plist.read_bytes())
     short, ordinal = v.split("a")
@@ -200,7 +201,7 @@ def freeze(work: Path, arch: str, revision: str, run: str) -> Path:
     plist.write_bytes(plistlib.dumps(data))
     command("codesign", "--force", "--sign", "-", app)
     command("codesign", "--verify", "--deep", "--strict", app)
-    return app
+    return app, native, count
 
 
 def test_copy(app: Path, work: Path, arch: str, revision: str, run: str) -> None:
@@ -302,19 +303,25 @@ def main() -> None:
     run = os.environ["GITHUB_RUN_ID"] + "." + os.environ["GITHUB_RUN_ATTEMPT"]
     v = version(APP)
     require(platform.python_version() == LOCK["python"], "Unexpected CPython")
-    for name, pin in LOCK["packages"].items():
-        require(version(name) == pin, name)
+    for pin in LOCK["groups"]["macos-runtime"] + LOCK["groups"]["macos-build"]:
+        name, expected = pin.split("==")
+        require(version(name) == expected, name)
+    for name in ("PySide6", "PySide6_Essentials", "PySide6_Addons", "shiboken6"):
+        require(version(name) == LOCK["macos"]["bindings"], name)
     output = Path(os.environ["MAC_OUTPUT"]).resolve()
     output.mkdir()
     name = f"{APP}-{v.replace('a', '-alpha.')}-macOS-{ARCH[arch]}.dmg"
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp).resolve()
-        app = freeze(work, arch, revision, run)
+        app, native, count = freeze(work, arch, revision, run)
         image(work, app, output / name, arch, revision, run)
         minimum = plistlib.loads((app / "Contents/Info.plist").read_bytes())[
             "LSMinimumSystemVersion"
         ]
-        require(minimum == "26.0.0", "Review macOS deployment floor and instructions")
+        require(
+            minimum == deployment_floor(native, platform.mac_ver()[0]),
+            "Invalid macOS deployment floor",
+        )
         checksum = digest(output / name)
         (output / (name + ".sha256")).write_text(f"{checksum}  {name}\n")
         receipt = dict(
@@ -323,6 +330,10 @@ def main() -> None:
             run=run,
             arch=arch,
             minimum=minimum,
+            native_target=native,
+            native_count=count,
+            qt=version("PySide6"),
+            macos=platform.mac_ver()[0],
             sha256=checksum,
             signing="ad-hoc",
         )

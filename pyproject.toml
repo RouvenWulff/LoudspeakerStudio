@@ -26,6 +26,21 @@ dev = [
     "mypy==2.4.1",
 ]
 
+# Both macOS slices must use the same compatible Qt bindings.
+macos-runtime = [
+    "PySide6==6.11.3",
+    "numpy==2.5.5",
+    "scipy==1.18.1",
+    "pyqtgraph==0.14.0",
+]
+macos-dev = [
+    { include-group = "macos-runtime" },
+    "pytest==9.2.0",
+    "pytest-qt==4.5.0",
+    "ruff==0.17.7",
+    "mypy==2.4.1",
+]
+
 macos-build = [
     "pyinstaller==6.22.3",
     "pyinstaller-hooks-contrib==2026.9",

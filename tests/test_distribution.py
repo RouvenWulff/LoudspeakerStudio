@@ -271,7 +271,11 @@ def test_rehearsal_and_published_assets(tmp_path: Path, target: Target) -> None:
                         version=target.version,
                         run="123.1",
                         sha256=checksum,
-                        minimum="14.4.0",
+                        minimum="15.5.0",
+                        macos="15.5",
+                        native_target="15.0.0",
+                        native_count=216,
+                        qt="6.11.3",
                         signing="ad-hoc",
                     )
                 ),

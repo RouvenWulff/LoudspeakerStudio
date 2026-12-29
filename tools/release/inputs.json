@@ -45,6 +45,12 @@
       "pywin32-ctypes==0.2.3",
       "setuptools==80.9.0",
       "colorama==0.4.6"
+    ],
+    "macos-runtime": [
+      "PySide6==6.11.3",
+      "numpy==2.5.5",
+      "scipy==1.18.1",
+      "pyqtgraph==0.14.0"
     ]
   },
   "driver_artwork": {
@@ -59,5 +65,56 @@
     "assets/icons/drivers/Woofer.svg": "aa11cd145b73b703f63154b534f896deb818a4d61b3ad951e41312a31557ae4c"
   },
   "paths": "37a15c05a101581a95127628ae57ebc20468605f4321f35eaf87a71e423f4216",
-  "native_and_licenses": "831a255adecc21fd2ba6773713771a4d717c7d1571f86aec1c0a220d82b8550e"
+  "native_and_licenses": "831a255adecc21fd2ba6773713771a4d717c7d1571f86aec1c0a220d82b8550e",
+  "macos": {
+    "bindings": "6.11.3",
+    "native_target": "15.0.0",
+    "sources": {
+      "pyside-setup-everywhere-src-6.11.3.tar.xz": {
+        "url": "https://download.qt.io/official_releases/QtForPython/pyside6/PySide6-6.11.3-src/pyside-setup-everywhere-src-6.11.3.tar.xz",
+        "sha256": "050819cb05e14d6689f42b56e4fa9c8ff63be2bb339e0c094c45b990b7cabde1",
+        "notices_sha256": "2cab1cdd8a3624bba052b1732d09f90f1de34cb762e0561d18e6f80d25f5f2ec"
+      },
+      "qtbase-everywhere-src-6.11.3.tar.xz": {
+        "url": "https://download.qt.io/archive/qt/6.11/6.11.3/submodules/qtbase-everywhere-src-6.11.3.tar.xz",
+        "sha256": "46de0710b594945a5d446ae44354daa386141c6903c53781b2ca547bc62f8f8f",
+        "notices_sha256": "99f2deb598fceb4fe1b857397a3343c02d34f8fbcf148b6e2aa19bd2ec1af9ff"
+      },
+      "qtdeclarative-everywhere-src-6.11.3.tar.xz": {
+        "url": "https://download.qt.io/archive/qt/6.11/6.11.3/submodules/qtdeclarative-everywhere-src-6.11.3.tar.xz",
+        "sha256": "6d6db328a02ae3bb0b1e6944aeef8dfe44cd6b55ab59b1708bbf0400f5759cb5",
+        "notices_sha256": "fa350302c7c6a6f882c57b4b8f00fbd8bfede4412e151671fd77c62e56dec710"
+      },
+      "qtimageformats-everywhere-src-6.11.3.tar.xz": {
+        "url": "https://download.qt.io/archive/qt/6.11/6.11.3/submodules/qtimageformats-everywhere-src-6.11.3.tar.xz",
+        "sha256": "2759929c7abbc5376120394d1ccac1abbb816bc2791b34ece6c1412d323e6213",
+        "notices_sha256": "92c6e46de238b503b284ddf04aa61eb4e78ee6a9441d7b53fe1ef773954d0cb9"
+      },
+      "qtshadertools-everywhere-src-6.11.3.tar.xz": {
+        "url": "https://download.qt.io/archive/qt/6.11/6.11.3/submodules/qtshadertools-everywhere-src-6.11.3.tar.xz",
+        "sha256": "d86079425ec71eecbb05f4d20623b0a403a7d21a5cfa7efb9734ea3d538d801b",
+        "notices_sha256": "ce30afbf20b5d5f80a06488916e190b125118ec38523409edc46ef43d54141d2"
+      },
+      "qtsvg-everywhere-src-6.11.3.tar.xz": {
+        "url": "https://download.qt.io/archive/qt/6.11/6.11.3/submodules/qtsvg-everywhere-src-6.11.3.tar.xz",
+        "sha256": "9bdf6fa4b5a2d91c3eaa2edd12263fdff0ae19d0ac25d3c99946cd4189a07123",
+        "notices_sha256": "5d835c44c575fda625978e8c2518ddf08e2fe6a387c4e5465ca6abab4d8240f9"
+      },
+      "qttools-everywhere-src-6.11.3.tar.xz": {
+        "url": "https://download.qt.io/archive/qt/6.11/6.11.3/submodules/qttools-everywhere-src-6.11.3.tar.xz",
+        "sha256": "524ca79ee653fa36d4644ce66a5c0825930ee2550ff1d0987e703a66fd6c61ec",
+        "notices_sha256": "f0d060e4e8b982e168c9b73d8b36925dc3c5dbb96edb20f2a62323f56e405120"
+      },
+      "qtvirtualkeyboard-everywhere-src-6.11.3.tar.xz": {
+        "url": "https://download.qt.io/archive/qt/6.11/6.11.3/submodules/qtvirtualkeyboard-everywhere-src-6.11.3.tar.xz",
+        "sha256": "7c0ea4c6e05cc4d8225c862781efc78284d5f61809eedc405f37ea31acbb7478",
+        "notices_sha256": "6db276e9a4bb6265bf63780bfdf121342439c234d6091a5696177913b58b3f26"
+      },
+      "qtwebengine-everywhere-src-6.11.3.tar.xz": {
+        "url": "https://download.qt.io/archive/qt/6.11/6.11.3/submodules/qtwebengine-everywhere-src-6.11.3.tar.xz",
+        "sha256": "4f4701b4976d90571e67557f2c12cbfee8c64ecc8295430236921cae2f9f43ca",
+        "notices_sha256": "416780a096efe476f0e400bb93a66ce796d9ce7fbbcf9691f0e34174848c0eef"
+      }
+    }
+  }
 }

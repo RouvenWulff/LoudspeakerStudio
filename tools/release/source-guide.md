@@ -82,9 +82,10 @@ test is reserved for a disposable runner.
 
 ## Native macOS images
 
-Use the macOS matrix in LoudspeakerStudio/.github/workflows/release.yml
-with CPython 3.13.17 on a matching Intel or Apple Silicon Mac running
-macOS 26. Install the runtime and macos-build groups in a fresh venv.
+Use CPython 3.13.17 on a matching native Mac. Follow the isolated
+Intel setup in LoudspeakerStudio/docs/development/mac-packaging.md
+or the Apple Silicon job in LoudspeakerStudio/.github/workflows/ci.yml.
+Install the macos-dev and macos-build groups in a fresh venv.
 Install the project editable without build isolation. From the project
 root set EXPECTED_ARCH to x86_64 or arm64, MAC_OUTPUT to a new directory
 and the revision and run variables as above. Run
@@ -95,3 +96,12 @@ macOS provides system frameworks including Accelerate. The Windows-only
 PE edits, compiler and installer steps do not apply. Macholib is a
 build-time tool. The native launcher uses the PyInstaller bootloader.
 See tools/macos/Notices.md for LGPL library replacement.
+
+
+The macOS distribution uses PySide6, Shiboken and Qt 6.11.3. See
+macOS/UPSTREAM.json for URL and hash pins. The macOS/ tarballs contain
+the matching sources for the bindings, Qt libraries, plugins, Qt PDF
+including the PDFium tree in Qt WebEngine, and build tools. See the
+upstream LICENSES directories and macOS/Notices for accompanying
+third-party text. The 6.12.1 artifacts in Upstream/ belong to Windows.
+Never combine the two Qt runtimes in one environment.

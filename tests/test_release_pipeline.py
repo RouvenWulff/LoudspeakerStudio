@@ -215,7 +215,20 @@ def test_failed_job_blocks_early(target: Target, conclusion: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "key", ["revision", "version", "arch", "run", "signing", "minimum", "sha256"]
+    "key",
+    [
+        "revision",
+        "version",
+        "arch",
+        "run",
+        "signing",
+        "minimum",
+        "macos",
+        "native_target",
+        "native_count",
+        "qt",
+        "sha256",
+    ],
 )
 def test_mac_receipt(target: Target, key: str) -> None:
     import json
@@ -229,7 +242,11 @@ def test_mac_receipt(target: Target, key: str) -> None:
         version=target.version,
         run="22.1",
         signing="ad-hoc",
-        minimum="14.4.0",
+        minimum="15.7.2",
+        macos="15.7.2",
+        native_target="15.0.0",
+        native_count=216,
+        qt="6.11.3",
         sha256=h,
     )
     target.mac_receipt(arch, "22.1", json.dumps(record).encode(), h, side)

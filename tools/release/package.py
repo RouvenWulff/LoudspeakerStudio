@@ -10,6 +10,8 @@ import tomllib
 from pathlib import Path
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
+from .mac_sources import append_sources
+
 HERE = Path(__file__).parent
 LOCK = json.loads((HERE / "inputs.json").read_bytes())
 APP = "LoudspeakerStudio"
@@ -21,6 +23,19 @@ README = "README-DE.md"
 def require(condition: object, reason: str) -> None:
     if not condition:
         raise ValueError(reason)
+
+
+def deployment_floor(native: str, operating_system: str) -> str:
+    """Never claim an older system than this native verification host."""
+    require(native == LOCK["macos"]["native_target"], "Review native macOS target")
+    require(
+        re.fullmatch(r"\d+\.\d+(?:\.\d+)?", operating_system), "Invalid macOS version"
+    )
+    parts = [int(x) for x in operating_system.split(".")]
+    if len(parts) == 2:
+        parts.append(0)
+    require(parts >= [int(x) for x in native.split(".")], "Unsupported build host")
+    return ".".join(map(str, parts))
 
 
 def digest(path: Path) -> str:
@@ -176,7 +191,13 @@ class Target:
             and record["signing"] == "ad-hoc"
             and re.fullmatch(r"[a-f0-9]{64}", checksum)
             and record["sha256"] == checksum
-            and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", record["minimum"])
+            and record.get("qt") == LOCK["macos"]["bindings"]
+            and record.get("native_target") == LOCK["macos"]["native_target"]
+            and type(record.get("native_count")) is int
+            and record["native_count"] > 0
+            and isinstance(record.get("macos"), str)
+            and record["minimum"]
+            == deployment_floor(record["native_target"], record["macos"])
             and sidecar == f"{checksum}  {name}\n".encode(),
             f"Invalid macOS evidence for {arch}",
         )
@@ -336,6 +357,7 @@ class Target:
                     z.open(stable_entry(n), "w", force_zip64=True) as dst,
                 ):
                     shutil.copyfileobj(src, dst, 1024 * 1024)
+            append_sources(z, hashes, cache.parent, LOCK["macos"]["sources"])
             for n, b in files.items():
                 z.writestr(stable_entry(n), b)
                 hashes[n] = hashlib.sha256(b).hexdigest()
