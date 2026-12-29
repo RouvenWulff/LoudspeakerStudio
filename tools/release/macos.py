@@ -231,6 +231,8 @@ def test_copy(app: Path, work: Path, arch: str, revision: str, run: str) -> None
                 QT_SCALE_FACTOR="2" if (work / "First copy.app").exists() else "1",
                 LANG="en_US.UTF-8",
             )
+            if arch == "x86_64" and os.environ.get("GITHUB_ACTIONS") == "true":
+                env["LSS_INTEL_VM_SMOKE"] = "1"
             try:
                 subprocess.run(
                     [app / "Contents/MacOS" / APP, "--internal-smoke-test"],

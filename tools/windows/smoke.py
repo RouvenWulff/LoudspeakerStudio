@@ -3,7 +3,6 @@
 import json
 import logging
 import os
-import platform
 import sys
 import traceback
 from dataclasses import replace
@@ -56,7 +55,7 @@ def desktop_resources() -> None:
     dialog = QFileDialog()
     if (
         sys.platform == "darwin"
-        and platform.machine() == "x86_64"
+        and os.environ.get("LSS_INTEL_VM_SMOKE") == "1"
         and QApplication.platformName() == "cocoa"
         and diagnostics.bundle()
     ):
