@@ -7,7 +7,7 @@ permissions:
 jobs:
   diagnose:
     runs-on: macos-26-intel
-    timeout-minutes: 22
+    timeout-minutes: 24
     env:
       EXPECTED_ARCH: x86_64
       MAC_OUTPUT: diagnostic-files
@@ -21,7 +21,7 @@ jobs:
           architecture: x64
           cache: pip
           cache-dependency-path: pyproject.toml
-      - name: Observe the isolated Intel test process without publishing
+      - name: Prepare isolated Intel dependencies
         run: |
           python -m venv .venv
           source .venv/bin/activate
@@ -29,16 +29,58 @@ jobs:
           python -m pip install --only-binary=:all: --group runtime --group macos-build
           python -m pip install --no-build-isolation --no-deps --editable .
           python -m pip check
-          (
-            while sleep 10; do
-              for pid in $(pgrep -f '[L]oudspeakerStudio.app/Contents/MacOS/LoudspeakerStudio --internal-smoke-test' || true); do
-                ps -p "$pid" -o pid,etime,stat,%cpu,rss,comm || continue
-                if test "$(ps -p "$pid" -o etime= | tr -d ' :')" -ge 35 && test ! -f "$RUNNER_TEMP/$pid.txt"; then
-                  sample "$pid" 2 -file "$RUNNER_TEMP/$pid.txt" && head -120 "$RUNNER_TEMP/$pid.txt"
-                fi
-              done
-            done
-          ) &
-          observer=$!
-          trap 'kill "$observer" 2>/dev/null || true' EXIT
-          python -u -m tools.release.macos
+      - name: Freeze and inspect the Intel bundle
+        timeout-minutes: 10
+        run: |
+          .venv/bin/python -u - <<'PY'
+          from tools.release.macos import freeze, Path, os
+          work = Path(os.environ["RUNNER_TEMP"]) / "intel"
+          work.mkdir()
+          freeze(work, "x86_64", os.environ["GITHUB_SHA"], os.environ["GITHUB_RUN_ID"] + "." + os.environ["GITHUB_RUN_ATTEMPT"])
+          PY
+      - name: Run the Cocoa test directly from the signed bundle to isolate disk image effects
+        timeout-minutes: 4
+        run: |
+          .venv/bin/python -u - <<'PY'
+          from tools.release.macos import test_copy, Path, os
+          work = Path(os.environ["RUNNER_TEMP"]) / "intel"
+          direct = work / "direct"
+          direct.mkdir()
+          test_copy(work / "dist/LoudspeakerStudio.app", direct, "x86_64", os.environ["GITHUB_SHA"], os.environ["GITHUB_RUN_ID"] + "." + os.environ["GITHUB_RUN_ATTEMPT"])
+          PY
+      - name: Create and verify HFS disk image
+        timeout-minutes: 4
+        run: |
+          cd "$RUNNER_TEMP/intel"
+          mkdir volume
+          ln -s /Applications volume/Applications
+          ditto dist/LoudspeakerStudio.app volume/LoudspeakerStudio.app
+          hdiutil create -volname LoudspeakerStudio -srcfolder volume -fs HFS+ -format UDZO probe.dmg
+          hdiutil verify probe.dmg
+      - name: Mount read-only and copy
+        timeout-minutes: 2
+        run: |
+          cd "$RUNNER_TEMP/intel"
+          hdiutil attach -readonly -nobrowse -mountpoint "$PWD/mount" probe.dmg
+          test "$(readlink mount/Applications)" = /Applications
+          mkdir 'Test Ü'
+          ditto mount/LoudspeakerStudio.app 'Test Ü/LoudspeakerStudio.app'
+      - name: Test post-install startup and replacement
+        timeout-minutes: 6
+        run: |
+          .venv/bin/python -u - <<'PY'
+          from tools.release.macos import test_copy, Path, os, command
+          work = Path(os.environ["RUNNER_TEMP"]) / "intel"
+          installed = work / "Test Ü/LoudspeakerStudio.app"
+          for i in range(2):
+              if i:
+                  installed.rename(work / "First copy.app")
+                  command("ditto", work / "mount/LoudspeakerStudio.app", installed)
+              test_copy(installed, work, "x86_64", os.environ["GITHUB_SHA"], os.environ["GITHUB_RUN_ID"] + "." + os.environ["GITHUB_RUN_ATTEMPT"])
+          PY
+      - name: Detach diagnostic image
+        if: always()
+        timeout-minutes: 1
+        run: |
+          mount="$RUNNER_TEMP/intel/mount"
+          if test -d "$mount/LoudspeakerStudio.app"; then hdiutil detach "$mount"; fi
