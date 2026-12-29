@@ -1,0 +1,44 @@
+name: Intel launch diagnostics
+on:
+  push:
+    branches: [technical/alpha12-intel-diagnostics]
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: macos-26-intel
+    timeout-minutes: 22
+    env:
+      EXPECTED_ARCH: x86_64
+      MAC_OUTPUT: diagnostic-files
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13.17"
+          architecture: x64
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Observe the isolated Intel test process without publishing
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install pip==26.3.1
+          python -m pip install --only-binary=:all: --group runtime --group macos-build
+          python -m pip install --no-build-isolation --no-deps --editable .
+          python -m pip check
+          (
+            while sleep 10; do
+              for pid in $(pgrep -f '[L]oudspeakerStudio.app/Contents/MacOS/LoudspeakerStudio --internal-smoke-test' || true); do
+                ps -p "$pid" -o pid,etime,stat,%cpu,rss,comm || continue
+                if test "$(ps -p "$pid" -o etime= | tr -d ' :')" -ge 35 && test ! -f "$RUNNER_TEMP/$pid.txt"; then
+                  sample "$pid" 2 -file "$RUNNER_TEMP/$pid.txt" && head -120 "$RUNNER_TEMP/$pid.txt"
+                fi
+              done
+            done
+          ) &
+          observer=$!
+          trap 'kill "$observer" 2>/dev/null || true' EXIT
+          python -u -m tools.release.macos
