@@ -6,11 +6,13 @@ import sys
 if __name__ == "__main__":
     multiprocessing.freeze_support()
     if sys.argv[1:] == ["--internal-smoke-test"]:
+        import faulthandler
         import os
         import traceback
         from pathlib import Path
 
         with Path("trace.log").open("x") as trace:
+            faulthandler.dump_traceback_later(35, repeat=True, file=trace)
             try:
                 from PySide6.QtCore import QCoreApplication, QSettings, QStandardPaths
 
@@ -24,7 +26,9 @@ if __name__ == "__main__":
                 )
                 from smoke import run
 
-                sys.exit(run(trace))
+                result = run(trace)
+                faulthandler.cancel_dump_traceback_later()
+                sys.exit(result)
             except Exception:
                 traceback.print_exc(file=trace)
                 sys.exit(1)

@@ -22,6 +22,22 @@ Recheck downloads anonymously. Keep original receipts in local verification
 storage. Follow [Mac installation](../macos.md) and the existing Windows
 installer acceptance checklist. No credentials enter either package.
 
+### Intel package testing
+
+On hosted Intel macOS 26, initializing Qt's widget file chooser can
+block on a synchronous NSWorkspace request to IconServices. Qt also
+requests the generic application icon on the first Cocoa focus event.
+Only the internal hosted Intel test window is shown without requesting
+key focus. Check normal activation separately on a physical Intel Mac.
+See the
+[runner issue](https://github.com/actions/runner-images/issues/14773).
+The packaged test must start under Cocoa, check a Unicode directory on
+the native dialog and open a project via a Finder event. It also must
+pass the widget filename selection and the full desktop exercise in a
+separate Qt offscreen process. Require fresh evidence from the intended
+backend for each copy. Apple Silicon continues to exercise the widget
+selection under Cocoa. This does not change ordinary file dialogs.
+
 ## Fast Windows handoff
 
 Dispatch one rehearsal on the versioned main commit as soon as its push CI

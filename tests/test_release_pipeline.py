@@ -242,3 +242,56 @@ def test_no_windows_only_publication(target: Target) -> None:
     assert len(target.public_files) == 11
     with pytest.raises(ValueError, match="Missing platform"):
         pipe.publish(target, {name: (42, "sha256:abc") for name in target.files})
+
+
+@pytest.mark.parametrize(
+    ("arch", "backends"),
+    [("x86_64", ["cocoa", "offscreen"]), ("arm64", ["cocoa"])],
+)
+@pytest.mark.parametrize("hosted", [True, False])
+def test_mac_copy_requires_exact_backends(
+    tmp_path: Path, arch: str, backends: list[str], hosted: bool
+) -> None:
+    import json
+
+    from release import macos
+
+    seen: list[str] = []
+    actual = ""
+
+    def launch(
+        args: list[Path | str],
+        *,
+        env: dict[str, str],
+        cwd: Path,
+        timeout: int,
+        check: bool,
+    ) -> None:
+        assert args[1] == "--internal-smoke-test" and check and timeout > 0
+        assert ("LSS_INTEL_VM_SMOKE" in env) == (hosted and arch == "x86_64")
+        request = env["QT_QPA_PLATFORM"]
+        seen.append(request)
+        assert not (cwd / "smoke.json").exists()
+        (cwd / "smoke.json").write_text(
+            json.dumps(
+                dict(
+                    version="0.1.0a12",
+                    platform=actual or request,
+                    frozen=True,
+                    build=f"macOS {arch} #1.2 · {REVISION[:12]}",
+                )
+            ),
+            encoding="utf-8",
+        )
+
+    with (
+        patch.dict("os.environ", GITHUB_ACTIONS=str(hosted).lower()),
+        patch.object(macos, "command", return_value=arch),
+        patch.object(macos, "version", return_value="0.1.0a12"),
+        patch("release.macos.subprocess.run", side_effect=launch),
+    ):
+        macos.test_copy(tmp_path / "Test.app", tmp_path, arch, REVISION, "1.2")
+        assert seen == backends
+        actual = "offscreen" if arch == "arm64" else "cocoa"
+        with pytest.raises(ValueError, match="Wrong packaged smoke result"):
+            macos.test_copy(tmp_path / "Test.app", tmp_path, arch, REVISION, "1.2")

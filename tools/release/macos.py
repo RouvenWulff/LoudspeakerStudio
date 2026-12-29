@@ -216,39 +216,46 @@ def test_copy(app: Path, work: Path, arch: str, revision: str, run: str) -> None
         require(sentinel.read_text() == revision, "Profile lost on replacement")
     else:
         sentinel.write_text(revision)
-    with tempfile.TemporaryDirectory(dir=work) as folder:
-        tmp = Path(folder)
-        env = dict(
-            HOME=str(home),
-            CFFIXED_USER_HOME=str(home),
-            TMPDIR=str(tmp),
-            PATH="/usr/bin:/bin",
-            QT_SCALE_FACTOR="2" if (work / "First copy.app").exists() else "1",
-            LANG="en_US.UTF-8",
-        )
-        try:
-            subprocess.run(
-                [app / "Contents/MacOS" / APP, "--internal-smoke-test"],
-                env=env,
-                cwd=tmp,
-                timeout=150,
-                check=True,
+    # Hosted Intel IconServices can block Qt's widget file chooser indefinitely.
+    # Require both the native desktop and a separate widget selection on Intel.
+    for backend in ("cocoa", "offscreen") if arch == "x86_64" else ("cocoa",):
+        print("Testing", arch, backend, flush=True)
+        with tempfile.TemporaryDirectory(dir=work) as folder:
+            tmp = Path(folder)
+            env = dict(
+                QT_QPA_PLATFORM=backend,
+                HOME=str(home),
+                CFFIXED_USER_HOME=str(home),
+                TMPDIR=str(tmp),
+                PATH="/usr/bin:/bin",
+                QT_SCALE_FACTOR="2" if (work / "First copy.app").exists() else "1",
+                LANG="en_US.UTF-8",
             )
-        finally:
-            if (tmp / "trace.log").exists():
-                print((tmp / "trace.log").read_text())
-        record = json.loads((tmp / "smoke.json").read_bytes())
-        require(
-            record
-            == dict(
-                platform="cocoa",
-                version=version(APP),
-                frozen=True,
-                build=f"macOS {arch} #{run} · {revision[:12]}",
-            ),
-            "Wrong packaged smoke result",
-        )
-        print(record, flush=True)
+            if arch == "x86_64" and os.environ.get("GITHUB_ACTIONS") == "true":
+                env["LSS_INTEL_VM_SMOKE"] = "1"
+            try:
+                subprocess.run(
+                    [app / "Contents/MacOS" / APP, "--internal-smoke-test"],
+                    env=env,
+                    cwd=tmp,
+                    timeout=150,
+                    check=True,
+                )
+            finally:
+                if (tmp / "trace.log").exists():
+                    print((tmp / "trace.log").read_text())
+            record = json.loads((tmp / "smoke.json").read_bytes())
+            require(
+                record
+                == dict(
+                    platform=backend,
+                    version=version(APP),
+                    frozen=True,
+                    build=f"macOS {arch} #{run} · {revision[:12]}",
+                ),
+                "Wrong packaged smoke result",
+            )
+            print(record, flush=True)
     command("codesign", "--verify", "--deep", "--strict", app)
 
 

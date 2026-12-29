@@ -2,7 +2,7 @@
 
 ## First native macOS downloads
 
-Use **About This Mac** to choose your download. For an Intel processor choose [Intel](https://github.com/{repo}/releases/download/{tag}/LoudspeakerStudio-0.1.0-alpha.12-macOS-Intel.dmg). For an Apple M-series chip choose [Apple Silicon](https://github.com/{repo}/releases/download/{tag}/LoudspeakerStudio-0.1.0-alpha.12-macOS-Apple-Silicon.dmg).
+Both downloads require **macOS 26.0 or later**. Use **About This Mac** to choose your download. For an Intel processor choose [Intel](https://github.com/{repo}/releases/download/{tag}/LoudspeakerStudio-0.1.0-alpha.12-macOS-Intel.dmg). For an Apple M-series chip choose [Apple Silicon](https://github.com/{repo}/releases/download/{tag}/LoudspeakerStudio-0.1.0-alpha.12-macOS-Apple-Silicon.dmg).
 
 Open the DMG and drag LoudspeakerStudio into Applications. These builds are ad-hoc signed, without an Apple Developer ID or notarization. Gatekeeper may block the first launch. Verify the SHA-256 checksum first. See the [Mac installation guide](https://github.com/{repo}/blob/{revision}/docs/macos.md) and [Apple’s instructions](https://support.apple.com/102445).
 

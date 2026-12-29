@@ -36,6 +36,15 @@ from loudspeakerstudio.ui.recovery import Recovery
 from loudspeakerstudio.ui.sonogram import palette
 
 
+def hosted_intel_cocoa() -> bool:
+    return bool(
+        sys.platform == "darwin"
+        and os.environ.get("LSS_INTEL_VM_SMOKE") == "1"
+        and QApplication.platformName() == "cocoa"
+        and diagnostics.bundle()
+    )
+
+
 def desktop_resources() -> None:
     """Check resources affected by desktop packaging without opening a native dialog."""
     edit = QLineEdit()
@@ -53,13 +62,22 @@ def desktop_resources() -> None:
         if edit.text() != "aÜ音":
             raise RuntimeError("Clipboard")
     dialog = QFileDialog()
-    # The Windows shell has no selection until its modal dialog is opened.
-    # Exercise Qt's widget backend here and check shell integration on a desktop.
-    dialog.setOption(QFileDialog.Option.DontUseNativeDialog)
-    dialog.selectFile("Übertragung.lss")
-    selection = dialog.selectedFiles()
-    if len(selection) != 1 or Path(selection[0]).name != "Übertragung.lss":
-        raise RuntimeError("Unicode file selection")
+    if hosted_intel_cocoa():
+        # macos.test_copy also requires this executable's offscreen run.
+        # Avoid the hosted Intel icon service when testing the native dialog.
+        with TemporaryDirectory(prefix="Übertragung ") as folder:
+            dialog.setDirectory(folder)
+            dialog.selectFile("Übertragung.lss")
+            if not Path(dialog.directoryUrl().toLocalFile()).samefile(folder):
+                raise RuntimeError("Cocoa Unicode directory")
+    else:
+        # The Windows shell has no selection until its modal dialog is opened.
+        # Exercise Qt's widget backend here and check shell integration on a desktop.
+        dialog.setOption(QFileDialog.Option.DontUseNativeDialog)
+        dialog.selectFile("Übertragung.lss")
+        selection = dialog.selectedFiles()
+        if len(selection) != 1 or Path(selection[0]).name != "Übertragung.lss":
+            raise RuntimeError("Unicode file selection")
     dialog.reject()
     if palette(False).shape != (256, 4):
         raise RuntimeError("Turbo palette")
@@ -119,6 +137,11 @@ def exercise(root: Path) -> None:
     window.setAttribute(
         Qt.WidgetAttribute.WA_DontShowOnScreen, sys.platform != "darwin"
     )
+    if hosted_intel_cocoa():
+        # Qt fetches the system application icon on first Cocoa focus. Hosted
+        # Intel runners can hang in that synchronous IconServices request.
+        window.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        window.setWindowFlag(Qt.WindowType.WindowDoesNotAcceptFocus)
     window.show()
     try:
         canvas = window.crossover.canvas
