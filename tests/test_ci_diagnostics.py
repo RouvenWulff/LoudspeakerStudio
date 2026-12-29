@@ -67,3 +67,24 @@ def test_partition_uses_module_path_across_windows_volumes() -> None:
     selected: list[pytest.Item] = [item]
     Selection(partition(name)).pytest_collection_modifyitems(Mock(), selected)
     assert selected == [item]
+
+
+def test_intel_batches_cover_partition_once() -> None:
+    cases = sorted(Path(__file__).parent.rglob("test_*.py"))
+
+    def selected(batch: str) -> set[Path]:
+        items: list[pytest.Item] = [Mock(spec=pytest.Item, path=case) for case in cases]
+        Selection(2, batch).pytest_collection_modifyitems(Mock(), items)
+        return {item.path for item in items}
+
+    first, second = selected("first"), selected("second")
+    assert first and second and first.isdisjoint(second)
+    assert (
+        first | second
+        == selected("")
+        == {case for case in cases if partition(case.name) == 2}
+    )
+    with pytest.raises(ValueError):
+        Selection(1, "first")
+    with pytest.raises(ValueError):
+        Selection(2, "unknown")

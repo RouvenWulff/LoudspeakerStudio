@@ -38,6 +38,19 @@ separate Qt offscreen process. Require fresh evidence from the intended
 backend for each copy. Apple Silicon continues to exercise the widget
 selection under Cocoa. This does not change ordinary file dialogs.
 
+### Intel CI interruption
+
+[The subsequent candidate](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52602797535)
+lost contact with the second Intel runner during tests. Neither the job
+nor the attempt archive provided a test log for that runner. Resource
+pressure is possible but unconfirmed. Keep that revision ineligible even
+after a successful diagnostic retry. The affected partition now uses two
+sequential pytest processes to release native resources between batches
+and record an intermediate result. A failure in either blocks the job.
+The union is the original module set, checked for omissions and overlap.
+The other five partitions are unchanged. Require all six on the corrected
+commit and new packages bearing that same revision.
+
 ## Fast Windows handoff
 
 Dispatch one rehearsal on the versioned main commit as soon as its push CI

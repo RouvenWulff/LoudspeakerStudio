@@ -1,6 +1,7 @@
 """Partition complete pytest collection by module on isolated hosted runners."""
 
 import hashlib
+import os
 import sys
 
 import pytest
@@ -16,8 +17,11 @@ def partition(name: str) -> int:
 
 
 class Selection:
-    def __init__(self, number: int) -> None:
+    def __init__(self, number: int, batch: str = "") -> None:
+        if batch and (number != 2 or batch not in {"first", "second"}):
+            raise ValueError("Invalid Intel CI batch")
         self.number = number
+        self.batch = batch
         self.unexpected: list[str] = []
 
     def pytest_collection_modifyitems(
@@ -29,9 +33,17 @@ class Selection:
             # A node ID can start with a drive letter when the temporary
             # test is on a different Windows volume from the checkout.
             group = partition(item.path.name)
-            (selected if self.number == group else other).append(item)
+            matches = self.number == group and self.in_batch(item.path.name)
+            (selected if matches else other).append(item)
         config.hook.pytest_deselected(items=other)
         items[:] = selected
+
+    def in_batch(self, name: str) -> bool:
+        # Keep each module together. Bit zero already determines the partition.
+        if not self.batch:
+            return True
+        first = hashlib.sha256(name.encode()).digest()[0] & 2 == 0
+        return first == (self.batch == "first")
 
     def pytest_runtest_logreport(self, report: pytest.TestReport) -> None:
         if report.skipped and "longdouble" not in str(report.longrepr):
@@ -39,7 +51,7 @@ class Selection:
 
 
 if __name__ == "__main__":
-    plugin = Selection(int(sys.argv[1]))
+    plugin = Selection(int(sys.argv[1]), os.environ.pop("LSS_INTEL_BATCH", ""))
     result = pytest.main(
         # Avoid repr() on Qt frame arguments during failure reporting. Keep
         # test IDs and a stack dump for stalled event loops on hosted runners.

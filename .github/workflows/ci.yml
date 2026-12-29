@@ -69,8 +69,18 @@ jobs:
           "QT_QPA_FONTDIR=$env:QT_QPA_FONTDIR" >> $env:GITHUB_ENV
           python -c "from PySide6.QtGui import QGuiApplication, QFontDatabase, QFontInfo; app = QGuiApplication(['ci', '-platform', 'offscreen']); fonts = QFontDatabase.families(); print('Offscreen fonts:', len(fonts), QFontInfo(app.font()).family()); assert fonts"
 
+      # Release Qt and NumPy resources halfway through the affected Intel
+      # partition. A failed first process must prevent the second from passing.
+      - name: Run first Intel batch
+        if: matrix.os == 'macos-26-intel' && matrix.part == 2
+        env:
+          QT_QPA_PLATFORM: offscreen
+          LSS_INTEL_BATCH: first
+        run: python -m tools.ci_tests 2
+
       - name: Run tests
         env:
+          LSS_INTEL_BATCH: ${{ matrix.os == 'macos-26-intel' && matrix.part == 2 && 'second' || '' }}
           QT_QPA_PLATFORM: offscreen
         run: python -m tools.ci_tests ${{ matrix.part }}
 
