@@ -1,16 +1,16 @@
 # Start a development session
 
-## Alpha 12 release candidate
+## Alpha 12 release handover
 
-The E3–G integration and parallel Windows checks are committed. This
-candidate adds native DATS import, restricted space-separated filename
-angles and [native Mac images](../macos.md). Five private exports passed
-independent numeric comparison and project round trips (2,568 points).
-No private measurement is part of the repository. The 197,891 historical
-values matched byte for byte. Preserve the [joint release gates](../development/alpha-release.md#alpha-12).
-The owner authorized publication after technical verification. Record the
-actual commit, build evidence and public status separately. Phase 8.6-B
-remains deferred.
+[Alpha 12](development-status.md#alpha-12-published) is the published
+baseline. Tag `v0.1.0-alpha.12` points to
+`c5d128728fd8b6243909eaf5f1a02aef77ecbd4e`. Use the joint
+[release gates](../development/alpha-release.md#alpha-12) and preserve
+the [Intel test isolation](../development/alpha-release.md#intel-package-testing).
+The public ZIP, installer and both DMGs share the same commit. Check
+the actual artifact attempt for each architecture when archiving a retry.
+The Downloads and Latest Build entries were verified. The updater remains
+manual. Phase 8.6-B is deferred. Entries below describe earlier states.
 
 ## Local engineering candidate after Alpha 11
 

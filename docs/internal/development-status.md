@@ -1,16 +1,34 @@
 # Current development status
 
-## Alpha 12 release candidate
+## Alpha 12 published
 
-The E3–G integration and parallel Windows checks are committed. This
-candidate adds native DATS import, restricted space-separated filename
-angles and [native Mac images](../macos.md). Five private exports passed
-independent numeric comparison and project round trips (2,568 points).
-No private measurement is part of the repository. The 197,891 historical
-values matched byte for byte. Preserve the [joint release gates](../development/alpha-release.md#alpha-12).
-The owner authorized publication after technical verification. Record the
-actual commit, build evidence and public status separately. Phase 8.6-B
-remains deferred.
+[Public pre-release](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.12)
+at `c5d128728fd8b6243909eaf5f1a02aef77ecbd4e`, 29 December 2026.
+The [six push partitions](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52615077322)
+passed on their first attempt. Intel passed 4,404 tests. Windows and
+Apple Silicon each passed 4,396 with eight expected long-double skips.
+The [rehearsal](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52615079331)
+produced Windows, source and Intel in attempt 1 and Apple Silicon in
+attempt 3 following two unallocated runners. The
+[publication](https://github.com/RouvenWulff/LoudspeakerStudio/actions/runs/52624757812)
+reused those artifacts. All eleven anonymous downloads matched their
+verified assets. Earlier releases and tags were checked. The unchanged
+manual update logic offered Alpha 12 to Alpha 11 and reported Alpha 12
+current. The local index retains per-attempt receipts.
+
+The release incorporates the E3–G work, native DATS tables and conservative
+filename angle recognition. The five private exports passed individual
+numeric comparisons and project round trips on macOS and Windows 11
+(2,568 points). The 197,891 historical values matched byte for byte.
+Windows is unsigned. The Windows 11 VM exercised portable startup.
+Installer lifecycle tests ran on disposable Windows Server 2025.
+Both [macOS images](../macos.md) require 26.0, use ad hoc signatures and
+lack notarization. Gatekeeper rejected quarantined copies during assessment.
+Cocoa exercised both architectures. Hosted Intel used a non-activating
+test window plus the widget file selection offscreen. The physical Intel
+Mac exercised normal Cocoa activation via the copied executable. Finder
+events were injected, without a manual Finder or Retina review.
+The earlier candidates below are historical.
 
 ## Engineering candidate
 
