@@ -41,6 +41,18 @@ jobs:
       - name: Run the Cocoa test directly from the signed bundle to isolate disk image effects
         timeout-minutes: 4
         run: |
+          (
+            while sleep 8; do
+              for pid in $(pgrep -f '[L]oudspeakerStudio.app/Contents/MacOS/LoudspeakerStudio --internal-smoke-test' || true); do
+                if test "$(ps -p "$pid" -o etime= | tr -d ' :')" -ge 28; then
+                  sample "$pid" 2 -file "$RUNNER_TEMP/$pid.txt" && head -120 "$RUNNER_TEMP/$pid.txt"
+                  exit
+                fi
+              done
+            done
+          ) &
+          observer=$!
+          trap 'kill "$observer" 2>/dev/null || true' EXIT
           .venv/bin/python -u - <<'PY'
           from tools.release.macos import test_copy, Path, os
           work = Path(os.environ["RUNNER_TEMP"]) / "intel"

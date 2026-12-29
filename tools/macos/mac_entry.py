@@ -15,8 +15,16 @@ if __name__ == "__main__":
             print("Entered Intel smoke", file=trace, flush=True)
             faulthandler.dump_traceback_later(35, repeat=True, file=trace)
             try:
-                from PySide6.QtCore import QCoreApplication, QSettings, QStandardPaths
+                from PySide6.QtCore import (
+                    QCoreApplication,
+                    QSettings,
+                    QStandardPaths,
+                    Qt,
+                )
 
+                QCoreApplication.setAttribute(
+                    Qt.ApplicationAttribute.AA_DontUseNativeDialogs
+                )
                 QStandardPaths.setTestModeEnabled(True)
                 QCoreApplication.setOrganizationDomain("test.invalid")
                 QSettings.setDefaultFormat(QSettings.Format.IniFormat)
