@@ -1,5 +1,9 @@
 # Start a development session
 
+## Audit H development branch
+
+Start with the [hybrid rehearsal](../development/hybrid-release.md). Preserve original release evidence and all local worktrees. Never treat a successful freeze or simulated draft as authorization. Alpha 12 remains public. Phase 8.6-B is deferred.
+
 ## Alpha 12 release handover
 
 [Alpha 12](development-status.md#alpha-12-published) is the published

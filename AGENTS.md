@@ -304,19 +304,23 @@ LoudspeakerStudio is an offline-first desktop application.
 
 ### Release validation
 
-Use focused local tests during implementation. Run complete scientific
-validation for relevant implementation, numerical or architectural changes.
-For packaging an unchanged revision, verified complete push CI for that
-exact revision may replace a duplicate full local run. Keep independent
-Windows distribution and source checks. See [release gates](docs/development/alpha-release.md).
-Keep acceptance builds separate from publication. Publish a new release
-only after native acceptance and explicit maintainer authorization.
+Use the [hybrid release procedure](docs/development/hybrid-release.md)
+on the Audit H branch. Preserve all scientific, technical, licensing,
+native and installation gates. Use a single native Apple Silicon allocation
+for tests and packaging. Run Intel and Windows workloads in isolated
+environments on the host and guest. Do not duplicate the old push matrix
+or launch the historical release workflow for a hybrid candidate.
+Review every failed attempt. Reuse only exact, verified evidence. Keep
+the pull-request matrix. Never reclassify product failures as capacity.
+Do not enable real promotion until the hybrid evidence and publication
+adapter have been accepted. The offline simulation cannot grant approval.
+Never publish without explicit authorization and native acceptance.
 
 Follow the [local distribution procedure](docs/development/local-distribution.md)
 in the sibling `LoudspeakerStudio-Distribution` directory. Deliver a verified
 platform acceptance package as soon as its own checks pass. Leave unrelated
-platform jobs running independently. Require all mandatory CI jobs on the
-exact revision before publication.
+platform jobs running independently. Require every mandatory local and hosted
+check on the exact revision before publication.
 
 Keep active acceptance paths stable. Use the local indexer to record build
 identity and update `00 - Latest Build` only after successful verification.

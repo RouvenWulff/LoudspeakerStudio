@@ -61,7 +61,10 @@ allowed imports and the testing strategy.
 
 [`pyproject.toml`](../../pyproject.toml) pins these eight versions and configures
 pytest, Ruff and mypy. Indirect dependency versions may change on reinstall.
-The selected PySide6, NumPy and SciPy wheels target macOS 14 or later.
+For Mac packaging and compatibility testing use the separate macos-dev
+group with PySide6 6.11.3. Never infer support from wheel tags alone.
+The development 6.12.1 bindings contain native files targeting macOS 26.
+See [Mac packaging](mac-packaging.md) for the actual verification rules.
 
 For historical platform evidence see the [validation record](../internal/development-status.md).
 
@@ -137,11 +140,11 @@ returns complex driver voltage ratios and complete system input impedance.
 
 ## Continuous integration
 
-The [CI workflow](../../.github/workflows/ci.yml) runs on pushes to `main` and pull
-requests targeting `main`. You can
-also select **Actions → CI → Run workflow** on GitHub.
-
-Each run starts two isolated test partitions per platform on
+The [CI workflow](../../.github/workflows/ci.yml) keeps the complete
+pull-request matrix for main. On the Audit H branch use a manual dispatch
+with the exact SHA for the single native Apple Silicon job. See the
+[hybrid procedure](hybrid-release.md). There is no automatic main push
+matrix in this candidate. The following table describes PR checks on
 [standard GitHub-hosted runners](https://docs.github.com/en/actions/reference/runners/github-hosted-runners).
 
 | Configured target | Runner label |
@@ -152,10 +155,11 @@ Each run starts two isolated test partitions per platform on
 
 Ubuntu is temporarily paused. See the [CI and release procedure](alpha-release.md)
 for restoration, crash isolation and exact-revision pre-release gates.
-Ruff and strict typing run once on Apple Silicon.
+For PRs, Ruff and strict typing run once on Apple Silicon.
+The hybrid rehearsal runs those checks on the host.
 
-Each job creates a fresh Python 3.13 virtual environment, installs the `dev`
-group from `pyproject.toml` using prebuilt wheels and installs LoudspeakerStudio in
+Each job creates a fresh Python 3.13 virtual environment, installs the matching
+`dev` or `macos-dev` group from `pyproject.toml` using prebuilt wheels and installs LoudspeakerStudio in
 editable mode. To investigate a failure, open the affected job in **Actions**
 and expand the first failing step. An installation error can indicate a missing
 wheel for that platform. Later steps in that job are skipped on failure.

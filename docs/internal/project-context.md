@@ -1,5 +1,9 @@
 # LoudspeakerStudio project context
 
+## Release infrastructure decision
+
+Prefer [hybrid rehearsals](../development/hybrid-release.md) over repeated hosted checks of the same commit. Keep distinct evidence for actual test failures and unallocated machines. Preserve personal installations.
+
 ## Interaction and validation ownership
 
 Audit G keeps every relative detent and the original gesture history.

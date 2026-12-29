@@ -1,5 +1,9 @@
 # Current development status
 
+## Audit H candidate
+
+The hybrid orchestrator combines guarded Intel and Windows runs with a single native ARM job. Production science and project formats remain unchanged. The Mac candidate uses separately pinned Qt bindings and sources. Only an authenticated full set of receipts can complete a rehearsal. See the [operator guide](../development/hybrid-release.md). This branch does not enable public promotion.
+
 ## Alpha 12 published
 
 [Public pre-release](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.12)

@@ -1,5 +1,9 @@
 # Backlog
 
+## Audit H acceptance gates
+
+Review the [hybrid workflow](../development/hybrid-release.md), native platform evidence and protected disposable installer environment before any replacement of the public publishing path. Keep future production promotion separate from dry runs.
+
 ## Remaining audit work
 
 Audit E1 and E2 covered 33 of 47 findings. The local E3–E6 candidate

@@ -1,5 +1,9 @@
 # Verified desktop pre-releases
 
+## Current technical branch
+
+Use [hybrid release rehearsals](hybrid-release.md) on Audit H. The hosted publication procedure below records historical gates for released versions. It cannot certify a hybrid candidate. Live promotion is disabled in the rehearsal tool.
+
 The one-time Alpha 7 exception expired. Public releases require all six successful partitions. The validation client now reports queues and stops waiting after 35 minutes. Earlier timings below describe historical runs.
 See [maintenance notes](../development/maintenance-832e.md).
 
