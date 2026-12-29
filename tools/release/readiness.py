@@ -15,10 +15,16 @@ EXPECTED = {
 }
 
 
-def capacity(job: Record, read: Callable[[str], Any]) -> bool:
+def capacity(
+    job: Record, read: Callable[[str], Any], *, arm_job: str | None = None
+) -> bool:
     """Require explicit provider evidence and no allocated runner."""
     if (
-        not job["name"].startswith("Python 3.13 (macos-26,")
+        (
+            job["name"] != arm_job
+            if arm_job
+            else not job["name"].startswith("Python 3.13 (macos-26,")
+        )
         or job["conclusion"] != "cancelled"
         or job.get("runner_id") != 0
         or job.get("runner_name") != ""

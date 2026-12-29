@@ -1,17 +1,21 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      revision:
+        description: Exact reviewed hybrid release commit
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 jobs:
   checks:
+    if: github.event_name == 'pull_request'
     name: Python 3.13 (${{ matrix.os }}, ${{ matrix.part }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -46,7 +50,7 @@ jobs:
       - name: Install development dependencies
         run: |
           python -m pip install "pip>=25.1"
-          python -m pip install --only-binary=:all: --group dev
+          python -m pip install --only-binary=:all: --group ${{ runner.os == 'macOS' && 'macos-dev' || 'dev' }}
 
       - name: Install LoudspeakerStudio
         run: python -m pip install --editable .
@@ -95,3 +99,55 @@ jobs:
       - name: Check types
         if: matrix.os == 'macos-26' && matrix.part == 1
         run: python -m mypy --strict src tests tools
+
+  arm:
+    name: Native ARM release
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'RouvenWulff/LoudspeakerStudio' && github.ref_type == 'branch'
+    runs-on: macos-15
+    timeout-minutes: 85
+    env:
+      EXPECTED_ARCH: arm64
+      LSS_REVISION: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13.17"
+          architecture: arm64
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Pin native environment
+        env:
+          REQUESTED: ${{ inputs.revision }}
+        run: |
+          test "$REQUESTED" = "$(git rev-parse HEAD)"
+          test "$(uname -m)" = arm64
+          test -z "$(git status --porcelain)"
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install pip==26.3.1
+          python -m pip install --only-binary=:all: --group macos-dev --group macos-build
+          python -m pip install --no-build-isolation --no-deps --editable .
+          python -m pip check
+          echo "$GITHUB_WORKSPACE/.venv/bin" >> "$GITHUB_PATH"
+      - name: Complete native suite
+        run: |
+          python -m tools.release.hybrid_tests arm "$RUNNER_TEMP/arm"
+          test -z "$(git status --porcelain)"
+      - name: Freeze and verify native DMG
+        run: |
+          MAC_OUTPUT="$RUNNER_TEMP/arm/files" python -m tools.release.macos
+          test -z "$(git status --porcelain)"
+      - name: Upload verified ARM evidence
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: hybrid-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/arm/files/
+            ${{ runner.temp }}/arm/tests.json
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0
