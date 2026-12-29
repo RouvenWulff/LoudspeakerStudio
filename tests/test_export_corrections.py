@@ -29,7 +29,7 @@ from loudspeakerstudio.models import (
 )
 from loudspeakerstudio.simulation.spatial import Direction
 from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
-from loudspeakerstudio.ui.bom_dialog import BillDialog
+from loudspeakerstudio.ui.bom_dialog import BillDialog, _paper_preview
 from loudspeakerstudio.ui.bom_pdf import print_table, purchasing_pdf
 from loudspeakerstudio.ui.diagram_legend import Entry
 from loudspeakerstudio.ui.diagram_view import DiagramView
@@ -449,3 +449,19 @@ def test_angle_identity_and_system_suppression(qtbot: QtBot) -> None:
         )
         chart = capture(imp, "Impedance", LIGHT, {slot})
         assert plan_chart(chart, chart.rect, AUTO, False, False).legend
+
+
+def test_pdf_preview_paper_preserves_ink_and_transparent_edges() -> None:
+    image = QImage(3, 1, QImage.Format.Format_ARGB32)
+    image.fill(Qt.GlobalColor.transparent)
+    image.setPixelColor(1, 0, QColor(0, 0, 0, 128))
+    image.setPixelColor(2, 0, QColor(18, 30, 44))
+    result = _paper_preview(image)
+    assert [result.pixelColor(x, 0).getRgb() for x in range(3)] == [
+        (255, 255, 255, 255),
+        (127, 127, 127, 255),
+        (18, 30, 44, 255),
+    ]
+    assert image.pixelColor(0, 0).alpha() == 0
+    with pytest.raises(ValueError, match="Cannot render"):
+        _paper_preview(QImage())

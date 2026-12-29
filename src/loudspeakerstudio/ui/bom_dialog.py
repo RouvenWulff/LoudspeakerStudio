@@ -3,7 +3,7 @@
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QBuffer, QIODevice, QLocale, QSize, Qt
-from PySide6.QtGui import QColor
+from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtWidgets import QSpinBox
 
@@ -16,6 +16,17 @@ from .wheel import wheel_on_focus
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
+
+
+def _paper_preview(page: QImage) -> QImage:
+    """Composite transparent PDF pixels on white with both Qt 6.11 and 6.12."""
+    if page.isNull():
+        raise ValueError("Cannot render page")
+    image = QImage(page.size(), QImage.Format.Format_RGB32)
+    image.fill(QColor("white"))
+    with QPainter(image) as painter:
+        painter.drawImage(0, 0, page)
+    return image
 
 
 class BillDialog(ExportDialog):
@@ -161,8 +172,6 @@ class BillDialog(ExportDialog):
                 .toSize()
                 .scaled(QSize(1600, 1300), Qt.AspectRatioMode.KeepAspectRatio)
             )
-            self.preview.image = document.render(index, size, fillColor=QColor("white"))
-            if self.preview.image.isNull():
-                raise ValueError("Cannot render page")
+            self.preview.image = _paper_preview(document.render(index, size))
         finally:
             document.close()
