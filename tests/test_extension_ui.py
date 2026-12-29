@@ -658,3 +658,44 @@ def test_cached_panel_shows_and_clears_comparisons(qtbot: QtBot, theme: Theme) -
     symbol.setSelected(False)
     QApplication.processEvents()
     assert pixels() == baseline
+
+
+def test_compared_version_owns_extension_inputs(qtbot: QtBot) -> None:
+    from loudspeakerstudio.models.enclosure import VolumeDefinition, VolumeMode
+
+    s, uid, link, _ = setup()
+    s.set_extension(uid, link)
+    comparison = s.project.active_version.version_id
+    s.duplicate_version()
+    active = elements(s.project)[0]
+    s.set_extension(active.component_id, replace(link, enabled=False))
+    s.compare((comparison,))
+    w = show(qtbot, s)
+
+    def verify() -> float:
+        wait(qtbot, w)
+        version = s.project.activate_version(comparison)
+        result = simulation.WorkspaceSimulation().refresh(version)
+        assert (
+            result.acoustic and result.acoustic.total and not result.extension_warning
+        )
+        curve = next(c for c in w.results.spl.curves if c.slot == 1)
+        # Repeated evaluations of the fit and response can differ by a few ulps.
+        np.testing.assert_allclose(
+            curve.magnitude, result.acoustic.total.level_db, rtol=0, atol=1e-11
+        )
+        assert curve.hz[0] == 20
+        return float(curve.magnitude[0])
+
+    original = verify()
+    w.enclosure_button.click()
+    assert not w.results.active
+    volume = VolumeDefinition(VolumeMode.NET, Decimal("0.017"))
+    s.edit_enclosure(s.project.enclosures.set_volume(volume), "Edit comparison volume")
+    w.workspace.click()
+    changed = verify()
+    assert original - changed > 3.5
+    s.undo()
+    assert verify() == pytest.approx(original, abs=1e-11)
+    s.redo()
+    assert verify() == pytest.approx(changed, abs=1e-11)

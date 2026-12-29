@@ -71,13 +71,15 @@ def _amplitude(level_db: Real, reference: float) -> Real:
 def _complex_response(magnitude: Real, phase_deg: Real) -> Complex:
     """Keep unknown phasors distinct from silent samples with undefined phase."""
     known = (magnitude != 0) & np.isfinite(phase_deg)
-    result = np.full(magnitude.shape, complex(np.nan, np.nan))
-    result[magnitude == 0] = 0
-    if known.any():
-        try:
+    try:
+        if known.all():
+            return _phasors(magnitude, phase_deg)
+        result = np.full(magnitude.shape, complex(np.nan, np.nan))
+        result[magnitude == 0] = 0
+        if known.any():
             result[known] = _phasors(magnitude[known], phase_deg[known])
-        except ValueError as error:
-            raise ValueError("Acoustic phasor projection underflow") from error
+    except ValueError as error:
+        raise ValueError("Acoustic phasor projection underflow") from error
     return result
 
 
@@ -259,6 +261,16 @@ class PreparedRecording:
     phase: bytes = field(repr=False)
     second: AcousticMeasurement | None = None
     angular: "AngularResult | None" = None
+    wrapped_phase: bytes = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        # Keep the original phase for angular interpolation and LFE. The
+        # filter always starts from its signed remainder, independent of the
+        # current voltage transfer, polarity, level and time offset.
+        reduced = np.fmod(np.frombuffer(self.phase, np.float64), 360.0).tobytes()
+        object.__setattr__(
+            self, "wrapped_phase", self.phase if reduced == self.phase else reduced
+        )
 
 
 def prepare_recording(
@@ -301,7 +313,7 @@ def _filter(
         raise ValueError("Prepared recording requires the same grid")
     issues = list(prepared.issues)
     level = np.frombuffer(prepared.level, np.float64).copy()
-    phase = np.frombuffer(prepared.phase, np.float64)
+    phase = np.frombuffer(prepared.wrapped_phase, np.float64)
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             level += float(settings.level_adjustment_db)
@@ -319,8 +331,10 @@ def _filter(
             # H already contains the filter gain and source-relative phase.
             level += path.magnitude_db
             magnitude = _amplitude(level, 20e-6 if reference.absolute else 1.0)
-            phase = np.fmod(phase, 360.0) + path.phase_deg
-            phase -= np.fmod(hz * float(settings.time_offset_s), 1.0) * 360
+            phase = phase + path.phase_deg
+            offset = float(settings.time_offset_s)
+            # At zero delay all positive frequencies give the same signed zero.
+            phase -= np.fmod(hz * offset, 1.0) * 360 if offset else offset
             values = _complex_response(magnitude, phase)
             if resolved.polarity is Polarity.INVERTED:
                 values = -values
@@ -337,7 +351,7 @@ def _filter(
         reference,
         electrical.diagnostics,
         tuple(issues),
-        hz.tobytes(),
+        prepared.hz,
         level.tobytes(),
         values.tobytes(),
         prepared.interpolated,

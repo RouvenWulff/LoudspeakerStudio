@@ -21,6 +21,7 @@ MAX_FILE = 256 * MIB
 MAX_ENTRY = 64 * MIB
 MAX_JSON = 8 * MIB
 MAX_ENTRIES = 8192
+MAX_SEQUENCE = 8192
 _MEMBER = re.compile(
     r"(manifest|project|references|drivers)\.json|samples/[0-9]+\.f64|"
     r"(sources|photos)/[0-9]+\.bin|datasheets/[0-9]+\.pdf"
@@ -56,7 +57,7 @@ def fields(value: Any, names: str) -> Object:
     return cast(Object, value)
 
 
-def sequence(value: Any, limit: int = 8192) -> list[Any]:
+def sequence(value: Any, limit: int = MAX_SEQUENCE) -> list[Any]:
     check(isinstance(value, list), "Expected a list")
     check(len(value) <= limit, "Too many items", "limit")
     return cast(list[Any], value)

@@ -29,10 +29,11 @@ class Band:
 def cabinet_bands(lengths: tuple[float, float, float], limit: int) -> tuple[Band, ...]:
     groups: dict[str, list[float]] = {}
     for m in modes(lengths, limit):
+        family = m.family
         name = (
             ("Width", "Height", "Depth")[m.order.index(max(m.order))]
-            if m.family == Family.AXIAL
-            else m.family.value
+            if family == Family.AXIAL
+            else family.value
         )
         groups.setdefault(name, []).append(m.hz)
     return tuple(Band(name, tuple(groups[name])) for name in GROUPS if name in groups)

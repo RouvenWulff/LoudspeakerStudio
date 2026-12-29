@@ -1,7 +1,11 @@
 """Presentation of electrical failures shared by the schematic and diagrams."""
 
+from typing import TYPE_CHECKING
+
 from loudspeakerstudio.models import Circuit
-from loudspeakerstudio.simulation import NetworkError
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.simulation import NetworkError
 
 _FAILURES = {
     "open_terminal": ("Open terminal", "Connect the open terminals."),
@@ -37,7 +41,7 @@ _FAILURES = {
 }
 
 
-def electrical_issue(error: NetworkError) -> tuple[str, str]:
+def electrical_issue(error: "NetworkError") -> tuple[str, str]:
     """Return one short overlay and a plain-language explanation."""
     if error.code in {"grid_limit", "network_limit", "branch_limit"}:
         return (
@@ -62,7 +66,7 @@ def electrical_issue(error: NetworkError) -> tuple[str, str]:
     return "Invalid circuit", "Check circuit connections and component values."
 
 
-def electrical_advice(error: NetworkError, circuit: Circuit | None = None) -> str:
+def electrical_advice(error: "NetworkError", circuit: Circuit | None = None) -> str:
     """Identify a node only if the diagnostic actually singles it out."""
     message = electrical_issue(error)[1]
     details = []

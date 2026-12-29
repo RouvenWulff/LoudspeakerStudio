@@ -4,12 +4,14 @@ from dataclasses import dataclass, replace
 from enum import StrEnum
 from functools import partial
 from math import ceil, floor
+from typing import TYPE_CHECKING
 
 import numpy as np
 from PySide6.QtCore import QObject, QSettings, QSize, Qt, Slot
 from PySide6.QtGui import QAction, QActionGroup, QColor, QResizeEvent
 from PySide6.QtWidgets import (
     QFrame,
+    QGraphicsItem,
     QMenu,
     QScrollArea,
     QSizePolicy,
@@ -19,7 +21,6 @@ from PySide6.QtWidgets import (
 
 from loudspeakerstudio.application.enclosure_response import Response
 from loudspeakerstudio.models.enclosure import Principle
-from loudspeakerstudio.simulation.resonances import Band
 
 from .appearance import DARK, HANDLE_WIDTH, Theme
 from .arrangements import Arrangement
@@ -33,7 +34,12 @@ from .modal_views import exports
 from .mode_plot import ModeCurve, ModePlot, ModeSettings
 from .result_plots import Curve, ResultDiagram
 from .results import TraceMenu
+from .submenus import add_submenu
 from .workspace_sizes import SplitPreference
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.simulation.enclosure_grid import Complex
+    from loudspeakerstudio.simulation.resonances import Band
 
 
 class DiagramType(StrEnum):
@@ -99,6 +105,7 @@ class ResponseMenu(TraceMenu[str, ResultDiagram]):
         self.settings: QSettings | None = None
         self.prefix = ""
         self.single_hidden: set[str] = set()
+        self.source_principle: Principle | None = None
 
     def prepare(self, group: tuple["Trace", ...], curves: list[Curve]) -> None:
         if self.settings is None:
@@ -141,7 +148,7 @@ class ResponseMenu(TraceMenu[str, ResultDiagram]):
                 caption = (
                     title if len(title) <= 44 else title[:39].rstrip() + f"… · {rank}"
                 )
-                sub = menu.addMenu(caption.replace("&", "&&"))
+                sub = add_submenu(menu, caption.replace("&", "&&"))
                 sub.menuAction().setToolTip(title)
                 for name, (_, role, _) in sorted(
                     self.groups.items(), key=lambda item: self.available[item[0]].slot
@@ -209,8 +216,9 @@ class Trace:
     result: Response
     uid: str = ""
     label: str = ""
-    bands: tuple[Band, ...] = ()
+    bands: "tuple[Band, ...]" = ()
     ink: str = ""
+    principle: Principle | None = None
 
     def title(self, group: tuple["Trace", ...]) -> str:
         title = self.label or self.name
@@ -254,6 +262,7 @@ class StudyCurve(Curve):
 class EnclosureDiagram(ResultDiagram):
     """Reuse the normal result layers, cursor and persisted view."""
 
+    legend_index: int
     picker: ResponseMenu | None = None
     automatic: bool = True
     published: Response | None = None
@@ -290,7 +299,8 @@ class EnclosureDiagram(ResultDiagram):
             role = ""
         return title + (" · " + role if role else "")
 
-    available: tuple[DiagramType, ...]
+    available: tuple[DiagramType, ...] = ()
+    choices: QActionGroup
     max_action: QAction
 
     def restore_ranges(self, settings: QSettings, key: str) -> None:
@@ -475,8 +485,6 @@ class EnclosureDiagram(ResultDiagram):
                         ], ""
                 return [], "No port response"
             if kind == DiagramType.RESPONSE:
-                from loudspeakerstudio.simulation.enclosure_grid import Complex
-
                 sources: list[tuple[str, Complex]] = []
                 if data.reflex:
                     sources = [
@@ -582,6 +590,41 @@ class EnclosureDiagram(ResultDiagram):
                         )
                     )
         return curves, message
+
+    def _draw(self, curves: list[Curve], unit: str, message: str) -> None:
+        super()._draw(curves, unit, message)
+        self._cache_strokes()
+
+    def style_curves(self) -> None:
+        super().style_curves()
+        # Moving between screens can restyle a plot without a new solve.
+        self._cache_strokes()
+
+    def _cache_strokes(self) -> None:
+        # Reuse unchanged comparison strokes in their original scene order.
+        # Qt invalidates item pixels on updates and device transform changes.
+        # Avoid evicting other plots from the shared pixmap cache at high DPI
+        # or in large comparisons. Ten was the largest profitable test.
+        mode = QGraphicsItem.CacheMode
+        reuse = 1 < len(self.group) <= 10 and self.devicePixelRatioF() == 1
+        target = mode.DeviceCoordinateCache if reuse else mode.NoCache
+        for layer in self.layers:
+            for item in layer:
+                # Setting the same device mode again discards valid strokes.
+                if item is not None and item.curve.cacheMode() != target:
+                    item.curve.setCacheMode(target)
+
+    def _unchanged_samples(self, old: Curve, new: Curve) -> bool:
+        # Comparison layers use 1-D float64 samples, fixed axes and no display
+        # transform. Retain the native path only for the exact same values.
+        # Styling, bounds, annotations and legend still follow the new trace.
+        return (
+            len(self.group) > 1
+            and not self.mode_plot
+            and old.hz.tobytes() == new.hz.tobytes()
+            and old.magnitude.tobytes() == new.magnitude.tobytes()
+            and old.phase.tobytes() == new.phase.tobytes()
+        )
 
     def draw_series(self, curves: list[Curve], message: str) -> None:
         if self.automatic and curves and self.unit.text() != "dB SPL":
@@ -738,6 +781,8 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
         )
         for pos, panel in self.plots.items():
             panel.ceiling = self.ceiling
+            if self.comparison and not self.resonances and panel.picker:
+                self._sources(pos, panel)
             panel.compare(self.kinds[pos], traces)
 
     def toggle_maximum(self, position: Position) -> None:
@@ -769,6 +814,7 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
     def set_principle(self, principle: Principle) -> None:
         if principle == self.principle:
             return
+        changing = self.principle is not None and self.maximum is None
         self.principle = principle
         self.result = Response("Select a driver")
         self.options = [
@@ -820,7 +866,64 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
             self.kinds[pos] = choice
             used.add(choice)
         self.maximum = None
-        self._transition()
+        # Both grid and axes are keyed by slot and quantity. A change of
+        # principle alone need not detach any compatible widget.
+        if (
+            changing
+            and self.plots.keys() == self.arrangement.cells(None).keys()
+            and all(self._compatible(pos, panel) for pos, panel in self.plots.items())
+        ):
+            for pos, panel in self.plots.items():
+                panel.inspection.clear()
+                self._retarget(pos, panel)
+        else:
+            self._transition()
+
+    def _compatible(self, pos: Position, panel: EnclosureDiagram) -> bool:
+        kind = self.kinds[pos]
+        return panel.selector.title.full_title == kind.value
+
+    def _retarget(self, pos: Position, panel: EnclosureDiagram) -> None:
+        if panel.available != tuple(self.options):
+            self._options(pos, panel)
+            if self.comparison and not self.resonances and panel.picker:
+                self._sources(pos, panel)
+            elif not self.comparison and panel.picker:
+                self._cabinet_sources(pos, panel)
+
+    def _cabinet_sources(self, pos: Position, panel: EnclosureDiagram) -> None:
+        """Replace only the cabinet legend and rebind the response menu."""
+        picker = panel.picker
+        assert picker
+        picker.hidden = set()
+        picker.save_selection = None
+        picker._menu_key = None
+        panel.published = None
+        menu = panel.controls.menu
+        if hasattr(panel, "plot_legend"):
+            old = panel.plot_legend
+            old.hide()
+            panel.plot.removeEventFilter(old)
+            panel.plot.viewport().removeEventFilter(old)
+            panel.view.sigResized.disconnect(old.fit)
+            menu.removeAction(old.menu.menuAction())
+            old.menu.close()
+            old.menu.deleteLater()
+            old.deleteLater()
+            del panel.plot_legend
+        if self.principle in (Principle.REFLEX, Principle.PASSIVE):
+            prefs = Presentation(self.store, pos, Kind.SPL)
+            section = "reflex" if self.principle == Principle.REFLEX else "passive"
+            prefs.prefix = self.prefix + f"{section}/{pos}/response/"
+            picker.hidden = prefs.names()
+            picker.save_selection = prefs.save_hidden
+            legend = panel.plot_legend = PlotLegend(panel, prefs, group_sources=False)
+            action = legend.menu.menuAction()
+            before = menu.actions()[panel.legend_index]
+            if before is not action:
+                menu.insertAction(before, action)
+            if not self.store.contains(legend.key + "position"):
+                legend.anchor = (0.55, 1.0)
 
     def publish(self, result: Response) -> None:
         self.traces = None
@@ -842,6 +945,47 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
             elif chart_focus:
                 self.plots[pos].plot.setFocus()
 
+    def _options(self, pos: Position, panel: EnclosureDiagram) -> None:
+        """Only the selector menu depends on the set of available quantities."""
+        menu = panel.selector.title.choices
+        menu.close()
+        menu.clear()
+        panel.available = tuple(self.options)
+        kind = self.kinds[pos]
+        for option in self.options:
+            action = menu.addAction(option.value)
+            panel.choices.addAction(action)
+            action.setCheckable(True)
+            action.setChecked(option == kind)
+            action.triggered.connect(partial(self.select, pos, option))
+
+    def _sources(self, pos: Position, panel: EnclosureDiagram) -> None:
+        """Separate the single-system preference from per-trace selections."""
+        picker = panel.picker
+        assert picker
+        # A hidden design can own the editor while another system alone
+        # supplies the diagram. Bind preferences to the displayed system.
+        principle = self.principle
+        if self.traces and len(self.traces) == 1:
+            principle = self.traces[0].principle or principle
+        if picker.source_principle == principle:
+            return
+        picker.source_principle = principle
+        picker.single_hidden = set()
+        picker.save_selection = None
+        if principle in (Principle.REFLEX, Principle.PASSIVE):
+            section = "reflex" if principle == Principle.REFLEX else "passive"
+            single = Presentation(self.store, pos, Kind.SPL)
+            single.prefix = self.prefix + f"{section}/{pos}/response/"
+            picker.single_hidden = single.names()
+            picker.save_selection = lambda names: single.save_hidden(
+                {name for name in names if " · " not in name}
+            )
+        if not picker.groups:
+            picker.hidden = picker.single_hidden.copy()
+            picker._menu_key = None
+            panel.published = None
+
     def _create(self, pos: Position) -> EnclosureDiagram:
         kind = self.kinds[pos]
         discrete = kind == DiagramType.RESONANCES
@@ -854,7 +998,8 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
         else:
             unit, scale = AXES[kind]
         panel = EnclosureDiagram(kind.value, unit, scale)
-        panel.available = tuple(self.options)
+        panel.choices = QActionGroup(panel.selector.title.choices)
+        self._options(pos, panel)
         panel.restore_ranges(self.store, self.prefix + f"axes/{pos}/{kind.name}")
         panel.ceiling = self.ceiling
         if self.comparison:
@@ -876,19 +1021,7 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
                 if not self.resonances:
                     panel.picker.settings = self.store
                     panel.picker.prefix = self.prefix + f"sources/{pos}/"
-                if not self.resonances and self.principle in (
-                    Principle.REFLEX,
-                    Principle.PASSIVE,
-                ):
-                    section = (
-                        "reflex" if self.principle == Principle.REFLEX else "passive"
-                    )
-                    single = Presentation(self.store, pos, Kind.SPL)
-                    single.prefix = self.prefix + f"{section}/{pos}/response/"
-                    panel.picker.hidden = single.names()
-                    panel.picker.save_selection = lambda names: single.save_hidden(
-                        {name for name in names if " · " not in name}
-                    )
+                    self._sources(pos, panel)
                 panel.selector.install(panel.picker.button)
                 for action in self.cutoffs.actions.values():
                     action.toggled.connect(panel.annotations)
@@ -897,16 +1030,8 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
             panel.selector.install(panel.picker.button)
             for action in self.cutoffs.actions.values():
                 action.toggled.connect(panel.annotations)
-            if self.principle in (Principle.REFLEX, Principle.PASSIVE):
-                prefs = Presentation(self.store, pos, Kind.SPL)
-                section = "reflex" if self.principle == Principle.REFLEX else "passive"
-                prefs.prefix = self.prefix + f"{section}/{pos}/response/"
-                panel.picker.hidden = prefs.names()
-                panel.picker.save_selection = prefs.save_hidden
-                panel.plot_legend = PlotLegend(panel, prefs, group_sources=False)
-                # Keep the low-frequency knee clear on compact grids.
-                if not self.store.contains(panel.plot_legend.key + "position"):
-                    panel.plot_legend.anchor = (0.55, 1.0)
+            panel.legend_index = len(panel.controls.menu.actions())
+            self._cabinet_sources(pos, panel)
         if not self.comparison and kind == DiagramType.RADIATOR:
             prefs = Presentation(self.store, pos, Kind.SPL)
             prefs.prefix = self.prefix + f"passive/{pos}/excursion/"
@@ -928,14 +1053,6 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
             panel.publish(kind, self.result)
         else:
             panel.compare(kind, self.traces)
-        menu = panel.selector.title.choices
-        group = QActionGroup(menu)
-        for option in self.options:
-            action = menu.addAction(option.value)
-            group.addAction(action)
-            action.setCheckable(True)
-            action.setChecked(option == kind)
-            action.triggered.connect(partial(self.select, pos, option))
         panel.header.installEventFilter(self)
         panel.plot.viewport().installEventFilter(self)
         exports(panel, panel.controls.menu)
@@ -955,11 +1072,7 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
             panel.inspection.clear()
             panel.inspection.group = (panel.inspection,)
             self.grid.removeWidget(panel)
-            if (
-                pos not in cells
-                or panel.selector.title.full_title != self.kinds[pos].value
-                or panel.available != tuple(self.options)
-            ):
+            if pos not in cells or not self._compatible(pos, panel):
                 panel.hide()
                 panel.deleteLater()
                 del self.plots[pos]
@@ -967,6 +1080,7 @@ class SimulationPlots(DiagramArea[EnclosureDiagram]):
             if pos not in self.plots:
                 self.plots[pos] = self._create(pos)
             panel = self.plots[pos]
+            self._retarget(pos, panel)
             panel.plot_box.single = len(cells) == 1
             panel.plot_box.invalidate()
             label = "Restore Diagram" if self.maximum else "Maximize Diagram"

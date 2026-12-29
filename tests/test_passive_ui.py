@@ -78,7 +78,9 @@ def test_live_radiators(qtbot: QtBot, tmp_path: Path) -> None:
     assert current and current.radiator_mode == TuningMode.TARGET
     assert t.inputs["added_kg"] is a
     previous = a.text()
-    with patch("loudspeakerstudio.ui.tuning.balanced_mass") as optimizer:
+    with patch(
+        "loudspeakerstudio.application.enclosure_response.balanced_mass"
+    ) as optimizer:
         w.activateWindow()
         qtbot.waitUntil(w.isActiveWindow)
         e.viewport_scroll.ensureWidgetVisible(a)

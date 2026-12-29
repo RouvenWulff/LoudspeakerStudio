@@ -1,6 +1,7 @@
 """Shared float64 conversion for physical quantities in domain models."""
 
 from collections.abc import Sequence
+from math import isfinite
 
 import numpy as np
 from numpy.typing import ArrayLike, NDArray
@@ -49,6 +50,12 @@ def as_float64(name: str, data: Samples) -> NDArray[np.float64]:
 
 def finite_scalar(name: str, value: Scalar) -> float:
     """Return one finite number at float64 precision."""
+    # Direction coordinates are already binary64 Python floats. Other
+    # scalar types still need the exact conversion and shape checks below.
+    if type(value) is float:
+        if not isfinite(value):
+            raise ValueError(f"{name} must contain only finite numbers")
+        return value
     number = as_float64(name, value)
     if number.ndim != 0:
         raise ValueError(f"{name} must be a single number")

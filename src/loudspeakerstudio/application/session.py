@@ -35,6 +35,7 @@ from .driver_fields import edit_field
 from .editing import History, State
 from .measurement_target import MeasurementTarget
 from .project_files import (
+    SizeCache,
     open_snapshot,
     save_project,
     validate_layout_edit,
@@ -75,6 +76,7 @@ class ProjectSession:
 
     def __init__(self, project: Project | None = None) -> None:
         self._project = project if project is not None else _start(Project())
+        self._sizes = SizeCache()
         self.library_sources: dict[UUID, UUID] = {}
         self._modified = False
         self._path: Path | None = None
@@ -89,6 +91,7 @@ class ProjectSession:
         self.on_change: Callable[[], None] | None = None
 
     def _notify(self) -> None:
+        self._sizes.retain(self.project)
         valid = {v.version_id for v in self.project.crossover_versions.versions}
         self.comparisons = tuple(
             uid
@@ -179,7 +182,7 @@ class ProjectSession:
         self.simulation = simulation
         self.simulation.on_reference_change = self._changed
         self._project = protect_links(project, project)
-        self._path = path
+        self._path = None if recovered else path
         self._modified = recovered
         if recovered:
             self.history.saved = -1
@@ -188,13 +191,19 @@ class ProjectSession:
     def state(self) -> State:
         return State.read(self.project, self.simulation)
 
-    def recover(self, state: State) -> None:
+    def recover(self, state: State, *, geometry_original: Path | None = None) -> None:
         """A recovery starts an unsaved session without an overwrite target."""
         # A recovered session must have a valid conventional result even
         # when opened in Drivers without any active Crossover consumers.
         simulation = state.workspace()
         simulation.refresh(state.project)
-        self._replace(state.project, simulation, None, recovered=True)
+        self._replace(
+            state.project,
+            simulation,
+            geometry_original,
+            recovered=True,
+            migrated=geometry_original is not None,
+        )
 
     def gesture_boundary(self, begin: bool) -> None:
         self.history.gesture = None
@@ -242,7 +251,8 @@ class ProjectSession:
         if updated.enclosures is not self.project.enclosures:
             validate_layout_edit(updated)
         if updated != self.project:
-            validate_size(updated, self.simulation)
+            cache = self._sizes if updated.drivers is self.project.drivers else None
+            validate_size(updated, self.simulation, cache)
         return updated
 
     def _apply(

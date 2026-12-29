@@ -4,6 +4,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 from uuid import UUID
+from weakref import ref
 
 from PySide6.QtCore import QRectF, QSettings, QTemporaryDir
 from PySide6.QtWidgets import QWidget
@@ -72,7 +73,7 @@ class ExportResults:
     def __init__(
         self, parent: QWidget, shell: "MainWindow", pool: ThreadPoolExecutor
     ) -> None:
-        self.parent = parent
+        self.parent = ref(parent)
         self.shell = shell
         self.pool = pool
         self.pending: Future[WorkspaceSimulation] | None = None
@@ -122,6 +123,9 @@ class ExportResults:
         compare: bool,
         reference: bool,
     ) -> ResultsController:
+        parent = self.parent()
+        if parent is None:
+            raise RuntimeError("The export dialog has already closed.")
         key = (project.active_version.version_id, plots, compare, reference)
         if self.controller and self.key == key:
             return self.controller
@@ -146,7 +150,7 @@ class ExportResults:
             store.setValue(assignment(choice.pos), choice.kind.value)
         single = plots[0].pos if len(plots) == 1 else None
         workspace = DiagramWorkspace(store, single=single)
-        workspace.setParent(self.parent)
+        workspace.setParent(parent)
         workspace.hide()
         workspace.resize(source.size())
         workspace.grid.activate()

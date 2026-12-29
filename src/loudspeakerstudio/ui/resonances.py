@@ -18,22 +18,15 @@ from PySide6.QtWidgets import (
 )
 
 from loudspeakerstudio.application.cavity import Cavity, cavity
+from loudspeakerstudio.application.chamber_modes import ChamberModes, chamber_modes
 from loudspeakerstudio.application.enclosure_response import Response
 from loudspeakerstudio.application.position_study import reposition
-from loudspeakerstudio.application.rooms import geometry_error
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models.cabinet import PANELS
 from loudspeakerstudio.models.enclosure import Mount, Principle
 from loudspeakerstudio.models.mounting import Part
-from loudspeakerstudio.models.ports import TuningMode
 from loudspeakerstudio.models.project import Project
-from loudspeakerstudio.models.volume import resolve_port
-from loudspeakerstudio.simulation.resonances import (
-    GROUPS,
-    Band,
-    cabinet_bands,
-    duct_band,
-)
+from loudspeakerstudio.simulation.resonances import GROUPS
 
 from .analysis import DesignBrowser, detail
 from .appearance import Theme, title_font
@@ -226,81 +219,30 @@ class Resonances(QWidget):
         limit = self.options.limit
         self.plots.ceiling = limit
         b.bands.clear()
-        notes: list[str] = []
-        warnings: list[str] = []
-        has_port = False
-        cavity_available = bool(
-            self.room and (not self.room.approximate or self.ideal.isChecked())
-        )
-        for name in GROUPS[:-1]:
-            self.options.groups[name].setEnabled(cavity_available)
-        for uid, (_, c) in b.systems.items():
-            if uid != b.selected:
-                continue
-            bands: list[Band] = []
-            room = self.room
-            if room:
-                if not room.approximate or self.ideal.isChecked():
-                    try:
-                        bands.extend(cabinet_bands(room.lengths, limit))
-                    except ValueError as exc:
-                        # Keep valid port and response traces for this chamber.
-                        warnings.append(f"Cabinet modes unavailable. {exc}")
-                elif any(self.options.groups[k].isChecked() for k in GROUPS[:-1]):
-                    warnings.append(
-                        "Complex cavity · enable idealization for cabinet modes."
-                    )
-            for key in GROUPS[:-1]:
-                self.options.groups[key].setToolTip(
-                    "Rigid cavity · openings sealed. Idealization ignores obstacles."
-                )
-            if c.principle == Principle.REFLEX:
-                has_port = True
-                result = resolve_port(c, self.base)
-                ports = (
-                    [(c.port, result.physical_m)]
-                    if not c.individual
-                    else [
-                        (p, p.length_m)
-                        for p in c.individual
-                        if p.mode == TuningMode.FIXED
-                    ]
-                )
-                roots: set[float] = set()
-                for port, length in ports:
-                    if not length or result.impossible:
-                        continue
-                    try:
-                        branch = duct_band(port, float(length), limit)
-                        roots.update(branch.hz)
-                        notes.append(branch.note)
-                        if (
-                            self.options.groups["Port"].isChecked()
-                            and limit >= branch.cutoff_hz
-                        ):
-                            warnings.append("Port modes stop at transverse cut-on.")
-                    except ValueError as exc:
-                        warnings.append(str(exc))
-                if roots:
-                    bands.append(Band("Port", tuple(sorted(roots))))
-                    if self.options.groups["Port"].isChecked() and geometry_error(
-                        self.base, c
-                    ):
-                        warnings.append(
-                            "Isolated duct only. Check fit in Cabinet Designer."
-                        )
-                if not notes and self.options.groups["Port"].isChecked():
-                    warnings.append("Check physical port length.")
-            b.bands[uid] = tuple(
-                item for item in bands if self.options.groups[item.group].isChecked()
+        modes = ChamberModes()
+        uid = b.selected
+        if uid is not None and uid in b.systems:
+            modes = chamber_modes(
+                self.base,
+                b.systems[uid][1],
+                self.room,
+                limit,
+                idealize=self.ideal.isChecked(),
+                selected={k for k in GROUPS if self.options.groups[k].isChecked()},
+            )
+            b.bands[uid] = modes.bands
+        for key in GROUPS[:-1]:
+            self.options.groups[key].setEnabled(modes.cavity_available)
+            self.options.groups[key].setToolTip(
+                "Rigid cavity · openings sealed. Idealization ignores obstacles."
             )
         self.options.groups["Port"].setToolTip(
-            "\n".join(dict.fromkeys(notes))
+            "\n".join(modes.notes)
             + "\nIsolated duct · no nearby walls or mutual loading."
         )
-        self.warning.setText("\n".join(dict.fromkeys(warnings)))
-        self.warning.setVisible(bool(warnings))
-        self.options.groups["Port"].setVisible(has_port)
+        self.warning.setText("\n".join(modes.warnings))
+        self.warning.setVisible(bool(modes.warnings))
+        self.options.groups["Port"].setVisible(modes.has_port)
         source = self.base.enclosures.variant
         lines = b.traces(
             self.base,

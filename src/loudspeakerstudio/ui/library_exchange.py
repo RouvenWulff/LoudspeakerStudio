@@ -17,8 +17,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from loudspeakerstudio.persistence._library_archive import Cancelled as Cancelled
-from loudspeakerstudio.persistence._library_archive import Progress
+from loudspeakerstudio.persistence.library import Cancelled as Cancelled
+from loudspeakerstudio.persistence.library import Progress
 
 
 class ImportMode(QDialog):

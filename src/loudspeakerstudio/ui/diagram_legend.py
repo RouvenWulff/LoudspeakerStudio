@@ -23,6 +23,7 @@ from PySide6.QtWidgets import QListWidget, QListWidgetItem, QWidget, QWidgetActi
 
 from .appearance import Theme
 from .export_output import wrap
+from .submenus import add_submenu
 
 if TYPE_CHECKING:
     from .diagram_layout import Presentation
@@ -185,7 +186,7 @@ class PlotLegend(QWidget):
         self.cells: list[Cell] = []
         self.sources: list[Key] = []
         self.moved = False
-        self.menu = panel.controls.menu.addMenu("Legend")
+        self.menu = add_submenu(panel.controls.menu, "Legend")
         group = QActionGroup(self.menu)
         self.auto, self.show_action, self.hide_action = (
             self.menu.addAction(title)
@@ -204,7 +205,7 @@ class PlotLegend(QWidget):
             action.setCheckable(True)
             action.triggered.connect(lambda checked=False, p=pos: self.place(p))
             self.corners[name] = action
-        self.details = self.menu.addMenu("All Curves")
+        self.details = add_submenu(self.menu, "All Curves")
         self.listing = QListWidget(self.details)
         self.listing.setAccessibleName("All Curves")
         self.listing.setIconSize(QSize(32, 16))

@@ -7,6 +7,7 @@ from uuid import UUID
 
 import numpy as np
 
+from .driver_parameters import NAMES, resolve
 from .drivers import ThieleSmallParameters
 from .enclosure import Chamber, Principle
 from .ports import AIR_DENSITY, SOUND_SPEED, TuningMode, quantity
@@ -57,8 +58,6 @@ def mechanical(
     uid: UUID, t: ThieleSmallParameters | None, added: float | None
 ) -> Radiator:
     """Keep the original mechanical basis ahead of rounded redundant values."""
-    from loudspeakerstudio.simulation.driver_parameters import NAMES, resolve
-
     ts = t or ThieleSmallParameters()
     only = ThieleSmallParameters(
         fs_hz=ts.fs_hz,

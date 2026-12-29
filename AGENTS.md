@@ -119,12 +119,23 @@ Use pytest for automated testing.
 
 ### Reproducible validation
 
+- Before every GUI test, benchmark, helper and Python child, enforce
+  [disposable storage](docs/development/test-isolation.md). Fail before
+  writes if source, identity, INI, home, temporary, SQLite, library,
+  recovery, diagnostics or project destinations cannot be verified.
+  Explicitly cover isolated interpreters. Never let personal settings
+  change even temporarily.
+
 - Verify the loaded source path in each test process, including isolated
   Python starts with `-I` and `-IB`. Use the editable installation for
   that worktree. Avoid forcing `src` ahead of installed package metadata.
 - Use explicit temporary INI settings and temporary library, recovery
   and project locations for application probes. On macOS a different
   HOME alone cannot isolate native preferences.
+  External pytest modules using project window helpers must require
+  the local_ui_preferences fixture explicitly and load tests/conftest.py.
+  A helper import alone does not install its autouse fixture. Compare
+  the preferences digest before and after the first external probe.
 - Separate unchanged references, justified numerical corrections and
   diagnostic-only changes before scientific integration. Record old,
   new and independent results, units, tolerances and remaining limits.
@@ -132,6 +143,12 @@ Use pytest for automated testing.
 - For a requested combined final validation, run the complete suite on
   one stable integrated source and test tree. Preserve focused evidence
   separately from that result.
+
+- For interactive optimizations, keep the same input sequence, sample
+  grids and displays on both sides. Count delivered edits separately from
+  rendered frames. Check the final result against a fresh computation.
+  Run timing, coverage and memory instrumentation separately. See the
+  [interactive checks](docs/development/interactive-performance.md).
 
 ### Risk-based validation
 

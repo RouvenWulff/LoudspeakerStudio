@@ -52,6 +52,7 @@ from .cabinet_tree import ComponentRow, ComponentTree
 from .driver_assignment import Choice
 from .enclosure_form import choice_row, litres, numeric_row, section_toggle
 from .enclosure_selection import PRINCIPLES
+from .submenus import add_submenu, clear_commands
 from .wheel import bind_wheel, wheel_on_focus
 
 if TYPE_CHECKING:
@@ -163,7 +164,7 @@ class Components(QWidget):
             self.owner.parameters_requested.emit(p.driver)
 
     def actions_for_selection(self) -> None:
-        self.menu.clear()
+        clear_commands(self.menu)
         e = self.owner
         c = e.designs.chamber
         v = e.designs.variant
@@ -171,7 +172,7 @@ class Components(QWidget):
             return
 
         def add_group(title: str, role: Role, back: bool = False) -> None:
-            group = self.menu.addMenu(title)
+            group = add_submenu(self.menu, title)
             for label, action in (
                 ("From Project…", "new"),
                 ("From Library…", "library"),
@@ -320,8 +321,11 @@ class Components(QWidget):
         )
         self.scene.room = None if cabinet or p or wall or brace else target
         if target and v.selected != target:
+            # The synchronous workspace refresh rebinds and highlights the
+            # new selection, including its properties and volume balance.
             e.session.select_enclosure(target, chamber=True)
-        self.highlight()
+        else:
+            self.highlight()
         current = self.selected_id()
         if current and current != old:
 

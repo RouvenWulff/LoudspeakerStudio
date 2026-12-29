@@ -33,7 +33,9 @@ from ._archive import (
 )
 from ._library_archive import LIBRARY as LIBRARY
 from ._library_archive import LIMIT as LIMIT
-from ._library_archive import Progress, quiet
+from ._library_archive import Cancelled as Cancelled
+from ._library_archive import Progress as Progress
+from ._library_archive import quiet
 from ._project import Measurement, definition_data, read_definitions
 from .datasheets import Datasheet, validate_filename
 

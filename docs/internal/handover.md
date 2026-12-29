@@ -1,5 +1,27 @@
 # Start a development session
 
+## Local engineering candidate after Alpha 11
+
+Use the preserved working tree on `technical/alpha12-performance-optimization`.
+Base `3b3c0a4` contains the Alpha 11 handover. This candidate includes local
+changes and untracked tests. A new clone of the base lacks those changes.
+See [engineering status](development-status.md#engineering-candidate) and
+[performance checks](../development/interactive-performance.md).
+Review the changes with the product owner before integration. Keep the
+released version, pipeline and manual-only update check unchanged.
+The following release entries describe earlier checkpoints.
+
+Audit G is integrated locally over the complete Audit F candidate.
+The new tests and test isolation instructions are part of the working
+tree. Preserve them with the earlier changes. The single macOS suite
+passed 4,341 tests. See [measurements and remaining limits](../development/interactive-performance.md#audit-g).
+The external Audit G folder contains the source snapshots, findings,
+reproduction scripts and isolated manual copies. Check coil Lm in the
+three-way wheel study, then examples 22, 27 and 34–36. Compare two plots
+with a full six-panel layout. Check both immediate and trailing results.
+Use a guarded profile. Do not start a later phase or distribute this
+candidate before the maintainer's review.
+
 ## Alpha 11 release handover
 
 Start from [Alpha 11](development-status.md#alpha-11-published).

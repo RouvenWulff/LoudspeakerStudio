@@ -2,12 +2,15 @@
 
 from dataclasses import dataclass
 from math import ceil, log10
+from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import NDArray
 
 from loudspeakerstudio.simulation.sonogram import Sonogram
-from loudspeakerstudio.simulation.spatial import Real
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.simulation.spatial import Real
 
 SPANS = (15, 20, 25, 30, 40, 50, 60)
 INTERVALS = (3, 6, 10)
@@ -65,19 +68,19 @@ class Options:
 @dataclass(frozen=True, slots=True)
 class Raster:
     rgba: NDArray[np.uint8]
-    segments: Real
+    segments: "Real"
     left: float
     right: float
 
 
 def isobars(
-    z: Real,
+    z: "Real",
     levels: range,
     *,
-    bands: Real | None = None,
+    bands: "Real | None" = None,
     breaks: list[tuple[slice, NDArray[np.intp]]] | None = None,
-    reuse: dict[int, Real] | None = None,
-) -> Real:
+    reuse: "dict[int, Real] | None" = None,
+) -> "Real":
     """March only finite cells. At a saddle keep the high corners separate."""
     if reuse is None:
         reuse = {}
@@ -123,7 +126,9 @@ def isobars(
     return np.concatenate([reuse[level] for level in levels])
 
 
-def colors(z: Real, options: Options, palette: NDArray[np.uint8]) -> NDArray[np.uint8]:
+def colors(
+    z: "Real", options: Options, palette: NDArray[np.uint8]
+) -> NDArray[np.uint8]:
     """Clip exclusively for color lookup. Missing cells stay transparent."""
     # Index a packed RGBA word instead of copying four channels per pixel.
     index = np.clip(z, options.top - options.span, options.top)
@@ -131,7 +136,8 @@ def colors(z: Real, options: Options, palette: NDArray[np.uint8]) -> NDArray[np.
     index *= 255 / options.span
     index[np.isnan(index)] = 256
     lut = np.append(palette.view(np.uint32), np.uint32(0))
-    return lut[np.rint(index).astype(np.intp)].view(np.uint8).reshape(*z.shape, 4)
+    np.rint(index, out=index)
+    return lut[index.astype(np.intp)].view(np.uint8).reshape(*z.shape, 4)
 
 
 type Size = tuple[int, int]
@@ -162,7 +168,7 @@ def resolution(
 class Samples:
     """A single worker populates one original level grid per active field and mode."""
 
-    raw: Real | None = None
+    raw: "Real | None" = None
 
 
 type GridKey = tuple[Sonogram, bool, Size]
@@ -170,7 +176,7 @@ type Grids = dict[GridKey, Samples]
 
 
 def _null_breaks(
-    field: Sonogram, options: Options, angles: Real, width: int
+    field: Sonogram, options: Options, angles: "Real", width: int
 ) -> list[tuple[slice, NDArray[np.intp]]]:
     """Break contours even if a narrow spectral null falls between columns."""
     breaks = []

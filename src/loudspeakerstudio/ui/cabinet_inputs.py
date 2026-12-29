@@ -305,7 +305,7 @@ class CabinetInputs(QWidget):
         field.editingFinished.connect(partial(self._commit, key))
         field.stepped.connect(partial(self._step, key))
         field.boundary.connect(self.session.gesture_boundary)
-        field.history_changed.connect(self.history_changed.emit)
+        field.history_changed.connect(self.history_changed)
 
     def _mode(self, index: int) -> None:
         self.finish()
@@ -600,10 +600,11 @@ class CabinetInputs(QWidget):
             for uid in self.driver_keys:
                 del self.inputs[uid]
             while self.rows.count():
-                item = self.rows.takeAt(0)
+                item = self.rows.itemAt(0)
                 assert item is not None
                 widget = item.widget()
                 assert widget is not None
+                self.rows.removeWidget(widget)
                 widget.hide()
                 widget.deleteLater()
             self.driver_keys = ids

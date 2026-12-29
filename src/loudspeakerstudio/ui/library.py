@@ -5,6 +5,7 @@ from functools import partial
 from html import escape
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import TYPE_CHECKING
 from uuid import UUID, uuid4
 
 from PySide6.QtCore import (
@@ -43,7 +44,6 @@ from loudspeakerstudio.models import DriverDefinition, Project, ProjectDriver
 from loudspeakerstudio.models.drivers import is_radiator
 from loudspeakerstudio.models.enclosure import Role
 from loudspeakerstudio.persistence import PersistenceError
-from loudspeakerstudio.persistence.datasheets import Datasheet
 from loudspeakerstudio.persistence.library import (
     DRIVER,
     Attachment,
@@ -70,6 +70,9 @@ from .library_form import Form, combo, label
 from .library_list import DriverList, Thumbnails, display_names
 from .library_plots import Comparison, title
 from .workspace_sizes import DriverColumns
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.persistence.datasheets import Datasheet
 
 
 def database_path() -> Path:
@@ -676,7 +679,7 @@ class DriverLibrary(QSplitter):
         self._show_record(entry, d, pdf)
 
     def _show_record(
-        self, entry: Entry | None, d: DriverDefinition, pdf: Datasheet | None
+        self, entry: Entry | None, d: DriverDefinition, pdf: "Datasheet | None"
     ) -> None:
         self.entry = entry
         self.original_pdf = pdf

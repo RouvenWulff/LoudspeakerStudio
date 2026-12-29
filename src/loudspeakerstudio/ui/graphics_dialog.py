@@ -3,7 +3,7 @@
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QSignalBlocker
+from PySide6.QtCore import QSignalBlocker, Slot
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QLabel, QWidget
 
@@ -159,7 +159,7 @@ class GraphicsDialog(ExportDialog):
             ids=("auto", "tl", "tr", "bl", "br", "below"),
         )
         self.always = self.check("Label Single System Curves", key="singleLabel")
-        self.legend.toggled.connect(self.position.setEnabled)
+        self.legend.toggled.connect(self._enable_placement)
         self.minimum = self.check("Show Impedance Minimum", True, key="minimum")
         self.maximum = self.check("Show Impedance Maximum", True, key="maximum")
         self.comparisons = self.check(
@@ -173,6 +173,10 @@ class GraphicsDialog(ExportDialog):
         for selector in (self.content, self.version, self.diagram):
             selector.currentIndexChanged.connect(self.clear_source)
         self.schedule()
+
+    @Slot(bool)
+    def _enable_placement(self, enabled: bool) -> None:
+        self.position.setEnabled(enabled)
 
     @property
     def shape_key(self) -> str:

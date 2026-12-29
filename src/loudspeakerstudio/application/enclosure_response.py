@@ -13,11 +13,16 @@ from loudspeakerstudio.models.enclosure import (
     WiringState,
 )
 from loudspeakerstudio.models.ports import PortResult
-from loudspeakerstudio.models.tuning import radiator_result
+from loudspeakerstudio.models.tuning import Radiator, radiator_result
 from loudspeakerstudio.models.volume import effective_volume, resolve_port
 from loudspeakerstudio.simulation.bass_reflex import Vent
 from loudspeakerstudio.simulation.closed_box import Drive, Prediction, predict
-from loudspeakerstudio.simulation.passive import Diaphragm, Load, passive_response
+from loudspeakerstudio.simulation.passive import (
+    Diaphragm,
+    Load,
+    balanced_mass,
+    passive_response,
+)
 
 from .rooms import geometry_error
 
@@ -29,6 +34,46 @@ class Response:
     xmax: float | None = None
     xmech: float | None = None
     velocity_limit: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class MassRequest:
+    """Inputs that invalidate an earlier balanced radiator proposal."""
+
+    model: Prediction
+    original: float
+    xmax: float | None
+    xmech: float | None
+
+    @classmethod
+    def prepare(cls, result: Response, unit: Radiator) -> "MassRequest | None":
+        model = result.prediction
+        if model and model.spectrum and unit.original_kg and unit.resistance:
+            return cls(model, unit.original_kg, result.xmax, result.xmech)
+        return None
+
+    def same_balance_inputs(self, previous: "MassRequest") -> bool:
+        """Compare every input consumed by balanced_mass, independent of plot arrays."""
+        a, b = self.model.spectrum, previous.model.spectrum
+        return bool(
+            a
+            and b
+            and a.passive
+            and b.passive
+            and a.passive.load == b.passive.load
+            and self.model.driver.parameters == previous.model.driver.parameters
+            and self.model.drive == previous.model.drive
+            and self.original == previous.original
+            and self.xmax == previous.xmax
+            and self.xmech == previous.xmech
+        )
+
+    def suggest(self) -> float | None:
+        """A missing proposal leaves the current manual mass unchanged."""
+        try:
+            return balanced_mass(self.model, self.original, self.xmax, self.xmech)
+        except (ArithmeticError, ValueError):
+            return None
 
 
 def passive_load(project: Project, chamber: Chamber) -> Load:

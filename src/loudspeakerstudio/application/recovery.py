@@ -23,6 +23,7 @@ class Point:
     state: State
     original: Path | None
     timestamp: datetime
+    migrated: bool = False
 
 
 class Journal:
@@ -39,7 +40,10 @@ class Journal:
             (
                 p
                 for p in self.path.iterdir()
-                if p.name.isdecimal() and len(p.name) == 16 and not p.is_symlink()
+                if p.name.isascii()
+                and p.name.isdecimal()
+                and len(p.name) == 16
+                and not p.is_symlink()
             ),
             reverse=True,
         )
@@ -59,6 +63,9 @@ class Journal:
                 ):
                     continue
                 original = Path(name) if name is not None else None
+                migrated = meta.get("migrated", False)
+                if not isinstance(migrated, bool) or (migrated and original is None):
+                    continue
                 stamp = datetime.fromisoformat(meta["time"])
                 # Validate the local time before offering this generation.
                 stamp = stamp.astimezone()
@@ -75,7 +82,7 @@ class Journal:
             ):
                 continue
             if latest is None:
-                latest = Point(State.read(project, owner), original, stamp)
+                latest = Point(State.read(project, owner), original, stamp, migrated)
             self.valid.append(folder)
             if len(self.valid) == 2:
                 break
@@ -83,19 +90,32 @@ class Journal:
             raise ValueError("No valid recovery generation")
         return latest
 
-    def write(self, state: State, original: Path | None) -> None:
+    def write(
+        self, state: State, original: Path | None, *, migrated: bool = False
+    ) -> None:
+        if not isinstance(migrated, bool) or (migrated and original is None):
+            raise ValueError("Invalid recovery migration metadata")
+        if original is not None and (
+            not original.is_absolute() or "\x00" in str(original)
+        ):
+            raise ValueError("Invalid original recovery path")
         with self.lock:
             if self.closed:
                 return
             self.path.mkdir(mode=0o700, parents=True, exist_ok=True)
             entries = self.generations()
             number = int(entries[0].name) + 1 if entries else 1
+            if number >= 10**16:
+                # A damaged directory must not make a new generation
+                # undiscoverable while pruning a valid fallback.
+                raise OSError("Recovery generation limit reached")
         with TemporaryDirectory(dir=self.path.parent, prefix=".writing-") as tmp:
             folder = Path(tmp) / "generation"
             folder.mkdir(mode=0o700)
             save_project(folder / "project.lss", state.project, state.workspace())
             info = {
                 "path": str(original) if original else None,
+                "migrated": migrated,
                 "time": datetime.now().astimezone().isoformat(),
             }
             (folder / "info.json").write_text(json.dumps(info), encoding="utf-8")

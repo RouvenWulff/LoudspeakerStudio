@@ -22,6 +22,7 @@ from ._archive import (
     MAX_ENTRIES,
     MAX_ENTRY,
     MAX_FILE,
+    MAX_SEQUENCE,
     Archive,
     Object,
     PersistenceError,
@@ -39,7 +40,7 @@ from ._archive import (
     uid,
 )
 from ._enclosure import LEGACY_VARIANTS
-from ._project import Measurement, lookup, project_data, read_project
+from ._project import Measurement, driver_data, lookup, project_data, read_project
 
 SCHEMA = 17
 MAX_MEASUREMENTS = 4096
@@ -55,6 +56,10 @@ def validate_media(project: Project) -> None:
     members = 3  # manifest, project and references
     size = 0
     for d in definitions.values():
+        # Repeated references share sample payloads, but occupy individual
+        # JSON array entries. Enforce both reader budgets before an edit.
+        if len(d.acoustic_measurements) > MAX_SEQUENCE:
+            raise ValueError("Too many measurement references for one driver.")
         records.update(d.acoustic_measurements)
         if d.impedance_measurement is not None:
             records.add(d.impedance_measurement)
@@ -69,6 +74,8 @@ def validate_media(project: Project) -> None:
         channels = 2 if record.phase_deg is None else 3
         samples = channels * record.frequency_hz.nbytes
         origin = record.metadata.origin if record.metadata else None
+        if origin and len(origin.interpretation) > MAX_SEQUENCE:
+            raise ValueError("Too many interpretation entries for one measurement.")
         source = len(origin.content) if origin else 0
         if max(samples, source) > MAX_ENTRY:
             raise ValueError("A measurement or original file is too large to embed.")
@@ -134,7 +141,8 @@ class Snapshot:
 
 
 def _extended(project: Project) -> bool:
-    return any(d.definition.specifications != Specifications() for d in project.drivers)
+    defaults = Specifications()
+    return any(d.definition.specifications != defaults for d in project.drivers)
 
 
 def has_extension(project: Project) -> bool:
@@ -235,23 +243,75 @@ class _SizeCheck(Archive):
         return self.put_samples(name, len(data), lambda: data)
 
 
-def validate_size(snapshot: Snapshot) -> None:
+@dataclass(frozen=True, slots=True)
+class _Payload:
+    drivers: object
+    extended: bool
+    media_size: int
+    records: dict[Measurement, int]
+    encoded: bytes
+
+
+class SizeCache:
+    """One edit-only driver payload, keyed by immutable sequence identity."""
+
+    def __init__(self) -> None:
+        self._payload: _Payload | None = None
+
+    def retain(self, project: Project) -> None:
+        """Release media references when leaving the owning driver set."""
+        if self._payload and self._payload.drivers is not project.drivers:
+            self._payload = None
+
+    def measure(self, z: _SizeCheck, project: Project, extended: bool) -> _Payload:
+        self.retain(project)
+        if self._payload and self._payload.extended == extended:
+            z.size += self._payload.media_size
+            return self._payload
+        records: dict[Measurement, int] = {}
+        start = z.size
+        fields = driver_data(project, records, z, extended)
+        fields["measurements"] = _record_data(z, records)
+        encoded = encode(fields)
+        check_json_limits(encoded, "project.json")
+        self._payload = _Payload(
+            project.drivers, extended, z.size - start, records, encoded
+        )
+        return self._payload
+
+
+def validate_size(snapshot: Snapshot, cache: SizeCache | None = None) -> None:
     """Preflight metadata and ZIP limits using the actual project encoder."""
     validate_media(snapshot.project)
     try:
-        _write(_SizeCheck(), snapshot)
+        _write(_SizeCheck(), snapshot, cache)
     except PersistenceError as exc:
         raise ValueError(
             "Project limit reached. Shorten notes or reduce the number of items."
         ) from exc
 
 
-def _write(z: Archive, snapshot: Snapshot) -> None:
-    records: dict[Measurement, int] = {}
-    schema = required_schema(snapshot.project)
-    body = project_data(snapshot.project, records, z, extended=schema >= 6)
-    body["measurements"] = [_measurements.store(z, i, r) for r, i in records.items()]
-    digest = z.put("project.json", encode(body))
+def _record_data(z: Archive, records: dict[Measurement, int]) -> list[Object]:
+    return [_measurements.store(z, i, r) for r, i in records.items()]
+
+
+def _write(z: Archive, snapshot: Snapshot, cache: SizeCache | None = None) -> None:
+    project = snapshot.project
+    schema = required_schema(project)
+    if cache is not None and isinstance(z, _SizeCheck):
+        payload = cache.measure(z, project, schema >= 6)
+        records = payload.records
+        # Both are nonempty compact JSON objects. Joining their fields changes
+        # only key order, preserving every UTF-8 byte count and complexity token.
+        # Recheck the combined document and both reference files on every edit.
+        raw = encode(project_data(project, {}))[:-1] + b"," + payload.encoded[1:]
+    else:
+        records = {}
+        drivers = driver_data(project, records, z, extended=schema >= 6)
+        body = project_data(project, drivers)
+        body["measurements"] = _record_data(z, records)
+        raw = encode(body)
+    digest = z.put("project.json", raw)
     refs = {
         "project_sha256": digest,
         "confirmed": sorted(records[m] for m in snapshot.confirmed),

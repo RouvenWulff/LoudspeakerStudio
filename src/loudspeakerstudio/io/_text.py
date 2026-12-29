@@ -22,6 +22,7 @@ from ._types import (
     SourceRow,
 )
 
+_SPACES = re.compile(" +")
 _PREFIX = re.compile(
     r"(?i)^(data|columns?|units?|(?:measurement +)?type|quantity)\s*[:=]\s*"
 )
@@ -120,7 +121,10 @@ def split_row(
                 r"\([^()]*\)|\[[^\[\]]*\]", lambda m: m[0].replace(" ", ""), value
             )
             value = re.sub(r"(?i)db +spl\b", "dBSPL", value)
-        fields = tuple(re.split(" +", value.strip(" ")))
+        trimmed = value.strip(" ")
+        fields = tuple(
+            _SPACES.split(trimmed) if "  " in trimmed else trimmed.split(" ")
+        )
     else:
         try:
             fields = tuple(

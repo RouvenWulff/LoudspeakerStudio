@@ -26,10 +26,15 @@ def save_project(
     storage.save(path, _snapshot(project, workspace), validate=_restore)
 
 
-def validate_size(project: Project, workspace: WorkspaceSimulation) -> None:
+SizeCache = storage.SizeCache
+
+
+def validate_size(
+    project: Project, workspace: WorkspaceSimulation, cache: SizeCache | None = None
+) -> None:
     snapshot = _snapshot(project, workspace)
     _check_decisions(snapshot)
-    storage.validate_size(snapshot)
+    storage.validate_size(snapshot, cache)
 
 
 def _check_decisions(snapshot: storage.Snapshot) -> None:

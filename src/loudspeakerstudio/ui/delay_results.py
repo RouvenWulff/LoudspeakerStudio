@@ -1,5 +1,6 @@
 """Shared conventional delays for the current on-axis publication."""
 
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 import numpy as np
@@ -11,12 +12,14 @@ from loudspeakerstudio.application.simulation import (
     elements,
 )
 from loudspeakerstudio.models import Project
-from loudspeakerstudio.simulation.group_delay import Delay
-from loudspeakerstudio.simulation.summation import SummationResult
 
 from .delay_diagram import DelayDiagram, describe
 from .diagram_workspace import DiagramWorkspace
 from .result_plots import Curve, sample_batch
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.simulation.group_delay import Delay
+    from loudspeakerstudio.simulation.summation import SummationResult
 
 
 class DelayResults:

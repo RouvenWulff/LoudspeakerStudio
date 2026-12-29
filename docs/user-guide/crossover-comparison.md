@@ -172,6 +172,11 @@ Cancellation or a failed open preserves it. The single window opens
 one project at a time. Remaining journals can be reviewed on later
 starts. No recovery action automatically writes to the original file.
 
+If opening an older cabinet required a geometry update, save your recovered
+work under a new name. New recovery files retain the original file's
+overwrite protection. Recovery files created by older versions do not
+record this protection.
+
 Draft text, unsaved changes since the last successful generation,
 history, reference, overlays, calculated results and preferences cannot
 be recovered. Disk loss can affect both generations. Keep independent

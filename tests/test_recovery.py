@@ -49,13 +49,17 @@ def test_atomic_fallback(tmp_path: Path) -> None:
     assert not j.path.exists()
 
 
-@pytest.mark.parametrize("named", [True, False])
-def test_restart(qtbot: QtBot, tmp_path: Path, named: bool) -> None:
+@pytest.mark.parametrize(
+    ("named", "migrated"), [(True, False), (False, False), (True, True)]
+)
+def test_restart(qtbot: QtBot, tmp_path: Path, named: bool, migrated: bool) -> None:
     s = ProjectSession(fixture(1, [AX]))
     original = tmp_path / "original.lss" if named else None
     if original:
         s.save(original)
     data = original.read_bytes() if original else None
+    if migrated:
+        s.geometry_original = original
     s.rename_project("Editing")
     s.set_reference()
     w = show(qtbot, s)
@@ -84,7 +88,13 @@ def test_restart(qtbot: QtBot, tmp_path: Path, named: bool) -> None:
     assert fresh.reference is None and not fresh.history.past
     with pytest.raises(ValueError):
         fresh.save()
+    if original and migrated:
+        assert fresh.geometry_original == original
+        with pytest.raises(OSError, match="preserve the original"):
+            fresh.save(original)
+        assert original.read_bytes() == data
     fresh.save(tmp_path / "new.lss")
+    assert fresh.geometry_original is None
     assert not path.exists()
     if original:
         assert original.read_bytes() == data
@@ -251,3 +261,25 @@ os._exit(0)
         assert w.files.save()
     assert project.read_bytes() == initial and not path.exists()
     assert w.close()
+
+
+def test_corrupt_maximum_generation_preserves_fallback(tmp_path: Path) -> None:
+    journal = Journal(tmp_path / "recovery")
+    session = ProjectSession()
+    journal.write(session.state(), None)
+    (journal.path / ("9" * 16)).mkdir()
+    session.rename_project("after")
+    with pytest.raises(OSError, match="generation limit"):
+        journal.write(session.state(), None)
+    point = Journal(journal.path).latest()
+    assert point and point.state.project.name != "after"
+    assert len(list(journal.path.iterdir())) == 2
+
+
+def test_recovery_rejects_unreadable_metadata(tmp_path: Path) -> None:
+    journal = Journal(tmp_path / "recovery")
+    session = ProjectSession()
+    for original in (None, Path("relative.lss"), tmp_path / "invalid\x00.lss"):
+        with pytest.raises(ValueError):
+            journal.write(session.state(), original, migrated=True)
+    assert not journal.path.exists()

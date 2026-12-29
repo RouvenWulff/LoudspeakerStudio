@@ -4,6 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from functools import lru_cache, partial
 from textwrap import fill
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
@@ -27,7 +28,6 @@ from PySide6.QtWidgets import (
 )
 
 from loudspeakerstudio.models import MeasurementPlane
-from loudspeakerstudio.simulation.sonogram import Sonogram
 
 from .appearance import Theme
 from .diagram_controls import AxisDialog
@@ -38,6 +38,9 @@ from .result_plots import SolvedDiagram
 from .sonogram_raster import CLASSIC, Options, Raster, Size, resolution
 from .sonogram_settings import SonogramSettings, read_options, save_options
 from .update_indicator import UPDATING, UpdateIndicator
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.simulation.sonogram import Sonogram
 
 
 @lru_cache(maxsize=4)

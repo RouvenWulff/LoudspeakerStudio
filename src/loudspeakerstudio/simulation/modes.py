@@ -23,6 +23,9 @@ class Family(StrEnum):
     OBLIQUE = "Oblique"
 
 
+_FAMILIES = tuple(Family)
+
+
 @dataclass(frozen=True, order=True, slots=True)
 class Mode:
     hz: float
@@ -30,7 +33,7 @@ class Mode:
 
     @property
     def family(self) -> Family:
-        return tuple(Family)[2 - self.order.count(0)]
+        return _FAMILIES[2 - self.order.count(0)]
 
 
 def _weights(lengths: Vector) -> tuple[Order, int]:
@@ -82,7 +85,10 @@ def modes(
             result.append(Mode(hz, order))
             if len(result) > 4096:
                 raise ValueError(error)
-    return tuple(sorted(result))
+    # product() already visits the orders lexicographically. Stable sorting
+    # by frequency alone retains that tie-break for every repeated root.
+    result.sort(key=lambda mode: mode.hz)
+    return tuple(result)
 
 
 @lru_cache(maxsize=96)

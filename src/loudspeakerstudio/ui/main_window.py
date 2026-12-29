@@ -219,7 +219,6 @@ class MainWindow(QMainWindow):
         app = QApplication.instance()
         assert isinstance(app, QApplication)
         self._focus_connection = app.focusChanged.connect(self._focus_changed)
-        self.drivers.changed.connect(self._refresh)
         self.drivers.editor.rejected.connect(
             lambda message: self.statusBar().showMessage(message, 8000)
         )
@@ -289,6 +288,18 @@ class MainWindow(QMainWindow):
         action.triggered.connect(callback)
         return action
 
+    def export_graphics(self, source: QWidget | None = None) -> None:
+        """Use the invoking view, or the full crossover options from File."""
+        from .graphics_dialog import GraphicsDialog
+
+        GraphicsDialog(self, source).open()
+
+    def export_bill(self) -> None:
+        """Use the active crossover of this window's session."""
+        from .bom_dialog import BillDialog
+
+        BillDialog(self).open()
+
     def _menus(self, settings: QSettings | None) -> None:
         file = self.menuBar().addMenu("&File")
         self.new_action = self._action("New Project", self._new_project)
@@ -311,15 +322,10 @@ class MainWindow(QMainWindow):
         self.save_as_action.setShortcut(QKeySequence.StandardKey.SaveAs)
         file.addActions([self.save_action, self.save_as_action, self.rename_action])
         file.addSeparator()
-        from .bom_dialog import BillDialog
-        from .graphics_dialog import GraphicsDialog
-
         self.graphics_action = self._action(
-            "Export Graphics…", lambda: GraphicsDialog(self).open()
+            "Export Graphics…", lambda: self.export_graphics()
         )
-        self.bom_action = self._action(
-            "Export Bill of Materials…", lambda: BillDialog(self).open()
-        )
+        self.bom_action = self._action("Export Bill of Materials…", self.export_bill)
         file.addActions([self.graphics_action, self.bom_action])
         file.addSeparator()
         quit_action = self._action("Quit", self.close)
@@ -1133,15 +1139,17 @@ class MainWindow(QMainWindow):
         try:
             operation()
         except (ValueError, KeyError) as error:
-            self._refresh()
+            self.crossover.show_versions(self.session.project.crossover_versions)
             QMessageBox.warning(self, "Change rejected", str(error))
-            return
-        self._refresh()
 
     def _activate(self, index: int) -> None:
         if index >= 0:
             version_id = self.crossover.versions.itemData(index)
             self._edit(lambda: self.session.activate_version(version_id))
+            # Successful edits refresh through ProjectSession.on_change. Cancelling
+            # reference removal leaves only the tentative combo selection to undo.
+            if version_id != self.session.project.active_version.version_id:
+                self.crossover.show_versions(self.session.project.crossover_versions)
 
     def _rename(self, kind: str, current: str, apply: Callable[[str], None]) -> None:
         name, ok = QInputDialog.getText(

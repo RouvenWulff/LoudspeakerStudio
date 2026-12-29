@@ -23,7 +23,7 @@ class Support:
     mirrored: bool
 
 
-def _at(spectrum: DirectionalResponse, hz: Real) -> Real:
+def _at(spectrum: DirectionalResponse, hz: Real, log_hz: Real | None = None) -> Real:
     """Match Directivity's log-frequency dB segments. Break at true nulls."""
     x = spectrum.frequency_hz
     y = spectrum.level_db
@@ -34,7 +34,9 @@ def _at(spectrum: DirectionalResponse, hz: Real) -> Real:
     # An interval smaller than sqrt(eps) on the log scale can lose more
     # than half the significant digits in its length.
     if np.all(np.isfinite(y)) and np.all(np.diff(logs) > np.sqrt(np.finfo(float).eps)):
-        levels = np.interp(np.log10(hz), logs, y, left=np.nan, right=np.nan)
+        if log_hz is None:
+            log_hz = np.log10(hz)
+        levels = np.interp(log_hz, logs, y, left=np.nan, right=np.nan)
         levels[(hz < x[0]) | (hz > x[-1])] = np.nan
         return levels
     # Select brackets before taking logarithms. Distinct floats can have
@@ -90,7 +92,7 @@ class Sonogram:
             max(r.frequency_hz[-1] for r in self.rows.values()),
         )
 
-    def support(self, angle: float, interpolate: bool) -> Support | None:
+    def _bounds(self, angle: float, interpolate: bool) -> tuple[float, float] | None:
         """Never span an invalid direction, missing axis or unsupported gap."""
         if not -180 <= angle <= 180:
             return None
@@ -111,6 +113,14 @@ class Sonogram:
                 lo = hi = nearest
         if lo not in self.rows or hi not in self.rows:
             return None
+        return lo, hi
+
+    def support(self, angle: float, interpolate: bool) -> Support | None:
+        """Include provenance on demand for inspection and discrete contours."""
+        pair = self._bounds(angle, interpolate)
+        if pair is None:
+            return None
+        lo, hi = pair
         return Support(
             lo,
             hi,
@@ -131,19 +141,20 @@ class Sonogram:
         if normalized and 0 not in self.rows:
             return out
         aligned: dict[float, Real] = {}
+        log_hz = np.log10(hz)
 
         def row(a: float) -> Real:
             if a not in aligned:
-                aligned[a] = _at(self.rows[a], hz)
+                aligned[a] = _at(self.rows[a], hz, log_hz)
             return aligned[a]
 
         brackets: dict[tuple[float, float], list[int]] = {}
         for i, x in enumerate(angles):
             a = float(x)
-            pair = self.support(a, interpolate)
+            pair = self._bounds(a, interpolate)
             if pair is None:
                 continue
-            lo, hi = pair.lower, pair.upper
+            lo, hi = pair
             if lo == hi:
                 out[i] = row(lo)
             else:

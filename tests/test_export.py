@@ -4,12 +4,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
-from PySide6.QtCore import QBuffer, QIODevice, QPoint, Qt
+from PySide6.QtCore import QBuffer, QEvent, QIODevice, QPoint, Qt
 from PySide6.QtGui import QImage
 from PySide6.QtPdf import QPdfDocument
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QDialogButtonBox, QFileDialog, QMessageBox
 from pytestqt.qtbot import QtBot
+from shiboken6.Shiboken import isValid
 from test_comparison import wait
 from test_component_properties import show
 from test_live_spatial import FRONT, fixture
@@ -41,6 +42,31 @@ def pages(data: bytes, landscape: bool = True) -> list[str]:
     result = [doc.getAllText(i).text() for i in range(doc.pageCount())]
     doc.close()
     return result
+
+
+def test_repeated_export_controls(qtbot: QtBot) -> None:
+    w = show(qtbot, ProjectSession(fixture(1, FRONT)))
+    wait(qtbot, w)
+    for factory in (BillDialog, GraphicsDialog, GraphicsDialog, BillDialog):
+        dialog = factory(w)
+        dialog.open()
+        bar = dialog.findChild(QDialogButtonBox)
+        assert bar
+        expand = next(b for b in bar.buttons() if b.text() == "Expand Preview")
+        cancel = next(b for b in bar.buttons() if b.text() == "Cancel")
+        expand.click()
+        assert dialog.settings_area.isHidden() and expand.text() == "Show Settings"
+        expand.click()
+        assert not dialog.settings_area.isHidden() and expand.text() == "Expand Preview"
+        if isinstance(dialog, GraphicsDialog):
+            dialog.legend.setChecked(False)
+            assert not dialog.position.isEnabled()
+            dialog.legend.setChecked(True)
+            assert dialog.position.isEnabled()
+        with qtbot.waitSignal(dialog.rejected):
+            cancel.click()
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        assert not isValid(dialog)
 
 
 def test_controls_and_legend(qtbot: QtBot) -> None:

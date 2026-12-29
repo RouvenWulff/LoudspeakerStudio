@@ -2,6 +2,7 @@
 
 from dataclasses import replace
 from functools import partial
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 from PySide6.QtCore import (
@@ -32,7 +33,6 @@ from loudspeakerstudio.application.study import Comparison
 from loudspeakerstudio.models.enclosure import Chamber, Variant
 from loudspeakerstudio.models.project import Project
 from loudspeakerstudio.models.volume import effective_volume
-from loudspeakerstudio.simulation.resonances import Band
 
 from .appearance import DARK, Theme, secondary_font
 from .curve_styles import driver
@@ -41,6 +41,9 @@ from .drivers import DriverDelegate, ProjectColumn
 from .enclosure_form import litres
 from .enclosure_layout import Trace
 from .enclosure_selection import PRINCIPLES, DesignRow
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.simulation.resonances import Band
 
 
 def detail() -> QLabel:
@@ -146,6 +149,7 @@ class DesignBrowser(ProjectColumn):
         self.order: list[UUID] = []
         self.tree.setIconSize(QSize(26, 26))
         self.images: dict[UUID, tuple[object, QPixmap]] = {}
+        self._icon_keys: dict[UUID, tuple[int, int]] = {}
         self.tree.setUniformRowHeights(False)
         self.tree.setIndentation(14)
         self.tree.setFrameShape(QFrame.Shape.NoFrame)
@@ -176,6 +180,7 @@ class DesignBrowser(ProjectColumn):
         self.cache = Comparison()
         self.tree.clear()
         self.images.clear()
+        self._icon_keys.clear()
 
     def apply_theme(self, t: Theme) -> None:
         super().apply_theme(t)
@@ -216,12 +221,20 @@ class DesignBrowser(ProjectColumn):
                     0, QColor(self.theme.hover if active else self.theme.canvas)
                 )
                 ink = self.ink(uid)
+                image = self.images.get(uid)
+                # Replacing an identical QIcon repaints the entire tree. The pixmap
+                # key includes a newly rasterized photo after display-scale changes.
+                key = (image[1].cacheKey() if image else 0, ink.rgba())
+                if self._icon_keys.get(uid) == key:
+                    continue
+                self._icon_keys[uid] = key
                 if uid in self.images:
                     pix = self.images[uid][1].copy()
                     if not self.physical:
                         with QPainter(pix) as painter:
                             painter.fillRect(18, 18, 8, 8, ink)
                 elif self.physical:
+                    row.setIcon(0, QIcon())
                     continue
                 else:
                     pix = QPixmap(10, 10)
@@ -348,6 +361,7 @@ class DesignBrowser(ProjectColumn):
             if rebuild:
                 self.tree.clear()
                 self.rows.clear()
+                self._icon_keys.clear()
             parent_item = None
             for uid, parent, label, text in leaves:
                 self.ranks.setdefault(uid, len(self.ranks))
@@ -520,6 +534,7 @@ class DesignBrowser(ProjectColumn):
                 uid=str(uid),
                 label=self.labels[uid],
                 bands=self.bands.get(uid, ()),
+                principle=c.principle,
                 ink=v.simulation.color if v.simulation and not self.physical else "",
             )
             drive = voltage if common or selected else project_drive

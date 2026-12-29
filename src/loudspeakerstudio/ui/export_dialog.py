@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QRect, QSize, Qt, QTimer
+from PySide6.QtCore import QRect, QSize, Qt, QTimer, Slot
 from PySide6.QtGui import QColor, QImage, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -132,19 +132,27 @@ class ExportDialog(QDialog):
         layout.addWidget(buttons)
         role = QDialogButtonBox.ButtonRole
         buttons.addButton("Reset", role.ResetRole).clicked.connect(self.reset)
-        expand = buttons.addButton("Expand Preview", role.ActionRole)
-        expand.setCheckable(True)
-        expand.toggled.connect(self.settings_area.setHidden)
-        expand.toggled.connect(
-            lambda full: expand.setText("Show Settings" if full else "Expand Preview")
-        )
-        buttons.addButton("Cancel", role.RejectRole).clicked.connect(self.reject)
+        self.expand = buttons.addButton("Expand Preview", role.ActionRole)
+        self.expand.setCheckable(True)
+        self.expand.toggled.connect(self._expand_preview)
+        buttons.addButton("Cancel", role.RejectRole).clicked.connect(self._cancel)
         self.export = buttons.addButton("Export…", role.AcceptRole)
         self.export.clicked.connect(self.save)
         self.export.setDefault(True)
         self.export.setEnabled(False)
         self.version: QComboBox
         self.format: QComboBox
+
+    # Use receiver slots here and for the graphics legend. Repeatedly
+    # connecting bound Qt methods retained binding allocations after close.
+    @Slot(bool)
+    def _expand_preview(self, full: bool) -> None:
+        self.settings_area.setHidden(full)
+        self.expand.setText("Show Settings" if full else "Expand Preview")
+
+    @Slot()
+    def _cancel(self) -> None:
+        self.reject()
 
     def versions(self) -> None:
         versions = self.project.crossover_versions.versions

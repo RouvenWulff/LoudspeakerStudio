@@ -31,6 +31,7 @@ from loudspeakerstudio.models.partitions import Partition
 from .cabinet_internal import InternalForm
 from .driver_assignment import Choice
 from .enclosure_form import choice_row, hint_label, litres, numeric_row
+from .submenus import add_submenu
 from .wheel import bind_wheel, wheel_on_focus
 
 if TYPE_CHECKING:
@@ -122,19 +123,19 @@ class Structures(QWidget):
         if not box.geometry().clear:
             return
         if cells and c.id not in cells:
-            parents = menu.addMenu("Add internal chamber")
+            parents = add_submenu(menu, "Add internal chamber")
             for item in v.chambers:
                 if item.id in cells:
                     parents.addAction("Inside " + item.name).triggered.connect(
                         partial(self.attach_here, item.id, c.id)
                     )
             return
-        group = menu.addMenu("Add partition")
+        group = add_submenu(menu, "Add partition")
         free = [room for room in v.chambers if room.id != c.id and room.id not in cells]
         if c.id in structure(v).envelopes:
             group.setEnabled(False)
         if free:
-            chamber_menu = menu.addMenu("Add internal chamber")
+            chamber_menu = add_submenu(menu, "Add internal chamber")
             for room in free:
                 chamber_menu.addAction(room.name).triggered.connect(
                     partial(self.enclose, room.id)
@@ -148,7 +149,7 @@ class Structures(QWidget):
             )
         for horizontal, title in ((True, "Horizontal"), (False, "Vertical")):
             if free:
-                sub = group.addMenu(title)
+                sub = add_submenu(group, title)
                 for room in free:
                     sub.addAction(room.name).triggered.connect(
                         partial(self.add, horizontal, room.id)

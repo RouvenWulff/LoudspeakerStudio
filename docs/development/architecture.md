@@ -11,7 +11,7 @@ added. Avoid abstractions or placeholder implementations for deferred features.
 
 ## Responsibilities and dependency direction
 
-The last column lists the other LoudspeakerStudio packages each package may import.
+The last column lists the default imports between LoudspeakerStudio packages.
 Read each row from left to right. Each name is relative to `loudspeakerstudio`.
 
 | Package | Responsibility | Allowed internal imports |
@@ -26,6 +26,41 @@ Read each row from left to right. Each name is relative to `loudspeakerstudio`.
 Keep shared domain data in `models` so results can travel back to callers
 without reverse imports. Keep Qt types, database records and file formats out
 of these models. The application coordinates operations that span packages.
+
+### Checked boundaries and adapters
+
+[The architecture checks](../../tests/test_architecture.py) inspect package
+imports, including relative imports, local imports and type guards. Keep Qt,
+PyQtGraph and Shiboken out of the five non-UI packages. Extend the checks
+alongside any new package. They inspect Python import statements, so they
+cannot prove the direction of arbitrary dynamic calls.
+
+- The UI can use the root diagnostics module and public simulation or storage
+  types for static checking. Use `TYPE_CHECKING` for annotation-only dependencies.
+  The test's `DISPLAY` table lists each approved **runtime** exception by
+  importing view and public symbol. Review additions individually.
+- Views can interpret published directions, quality codes, labels and options.
+  The sonogram adapter can form a difference view and the mode plot can display
+  the existing envelope. Measurement mirroring uses the shared directional
+  convention. These exceptions do not grant access to new solver entry points.
+- Library views use the public library and datasheet APIs to present records,
+  coordinate transactions and handle conflicts, progress and cancellation.
+  Project file actions can ask for schema compatibility before confirmation.
+  Archive encoding, size limits and private storage helpers stay in persistence.
+- `models.driver_parameters` owns the shared small-signal parameter resolver.
+  The simulation import path re-exports the same objects and cache. No model
+  loads a solver. `application.chamber_modes` prepares independent cabinet and
+  duct bands and keeps partial results on a domain error. `MassRequest` in
+  `application.enclosure_response` owns proposal eligibility and computation.
+  The views own the selection, presentation and timing of those requests.
+  Follow this boundary for future geometry and acoustic studies.
+- `ui.modal_views` defines the export host protocol without importing a
+  workspace or dialog. A context action resolves the nearest host of its
+  source widget when triggered. This keeps menus correct across reparenting
+  and multiple open windows. File actions use the same host methods.
+  File > Export Graphics opens the full crossover options without a specific
+  source view. Only the owning shell opens each dialog with its project
+  and export preferences.
 
 ### Desktop entry point and project session
 
@@ -48,7 +83,10 @@ The session also owns the associated path and `WorkspaceSimulation`.
 Actual declaration or confirmation changes notify the session. Display
 choices and calculation caches stay outside persisted state. Theme, layout and dialog cancellation leave it unchanged.
 
-The window refreshes labels, counts and actions from the session. Version
+The session calls `on_change` once for a successful version command. The shell
+refreshes labels, counts, diagrams and actions there. Driver selection and
+local change signals do not initiate a second global refresh. On a cancelled
+reference prompt only the tentative version choice needs restoring. Version
 selection uses UUIDs, with assigned numbers displayed alongside names if
 names repeat. The UI confirms version deletion separately and defaults to
 Cancel when asking about unsaved changes. `ui.project_actions` coordinates
@@ -2498,3 +2536,13 @@ As features are added, test each responsibility separately.
 See [measurement evidence](../science/audit-measurements.md) and
 [geometric and numerical boundaries](../science/audit-enclosures.md).
 Scientific calculations remain independent of Qt.
+
+### Replaceable menu ownership
+
+Use `ui.submenus.add_submenu` to parent dynamic submenus explicitly.
+When rebuilding an owned command tree, `clear_commands` clears each
+owned level before deferred deletion. Keep shared direction actions with
+their original group. The permanent root action survives. Check both
+native destruction and release of invalid Python wrappers while the
+window stays open. Export dialogs use receiver slots for the three
+connections with measured retention after repeated open and close.

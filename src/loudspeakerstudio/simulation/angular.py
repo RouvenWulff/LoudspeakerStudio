@@ -168,20 +168,25 @@ def magnitude_rows(
     scale = 20 / log(10)
     peak = np.maximum(left, right)
     active = np.isfinite(peak) & (left != right)
-    result = np.broadcast_to(peak, (len(distances), len(peak))).copy()
+    dense = bool(active.all())
     if not active.any():
-        return result
+        return np.broadcast_to(peak, (len(distances), len(peak))).copy()
     weights = []
     for before, after in distances:
         total = log(before + after)
         weights.append((log(after) - total, log(before) - total))
     a, b = np.asarray(weights).T
     with np.errstate(over="ignore", under="ignore"):
-        x = (left[active] - peak[active]) / scale + a[:, None]
-        y = (right[active] - peak[active]) / scale + b[:, None]
-        combined = peak[active] + scale * np.logaddexp(x, y)
+        # No gather and scatter for fully populated, nonconstant brackets.
+        top = peak if dense else peak[active]
+        x = ((left if dense else left[active]) - top) / scale + a[:, None]
+        y = ((right if dense else right[active]) - top) / scale + b[:, None]
+        combined: Real = top + scale * np.logaddexp(x, y, out=x)
     if not np.isfinite(combined).all():
         raise ValueError("Angular magnitude outside numerical range")
+    if dense:
+        return combined
+    result = np.broadcast_to(peak, (len(distances), len(peak))).copy()
     result[:, active] = combined
     return result
 

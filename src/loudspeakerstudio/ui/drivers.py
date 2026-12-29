@@ -128,16 +128,14 @@ class DriverDelegate(QStyledItemDelegate):
 def _describe(item: QListWidgetItem, driver: ProjectDriver) -> None:
     definition = driver.definition
     owner = item.listWidget()
-    item.setIcon(
-        QIcon(
-            picture(
-                definition.classification,
-                None,
-                36,
-                owner.devicePixelRatioF() if owner else 1.0,
-            )
-        )
-    )
+    ratio = owner.devicePixelRatioF() if owner else 1.0
+    # Retain this row's SVG icon. Replacing an identical pixmap on every
+    # workspace switch also stores new scaled copies in Qt's global cache.
+    icon_role = Qt.ItemDataRole.UserRole + 2
+    key = (definition.classification, ratio)
+    if item.data(icon_role) != key or item.icon().isNull():
+        item.setIcon(QIcon(picture(definition.classification, None, 36, ratio)))
+        item.setData(icon_role, key)
     details = " ".join(filter(None, (definition.manufacturer, definition.model)))
     lines = (driver.name, details, definition.classification or "")
     text = "\n".join(" ".join(line.splitlines()) for line in lines)

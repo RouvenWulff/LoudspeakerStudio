@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
@@ -40,7 +40,6 @@ from loudspeakerstudio.models.specifications import (
     Setup,
     Source,
 )
-from loudspeakerstudio.persistence.library import Entry, Library
 
 from .appearance import Theme, header_height, symbol, title_font
 from .datasheets import Sources
@@ -48,6 +47,9 @@ from .driver_drawing import Drawing
 from .driver_images import FILES, load_photo
 from .dropdown import Dropdown
 from .numeric_edit import NumericDraft
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.persistence.library import Entry, Library
 
 
 def label(text: str = "", role: str = "") -> QLabel:
@@ -88,7 +90,7 @@ class Form(QWidget):
     edited = Signal()
     image_changed = Signal()
 
-    def __init__(self, store: Library) -> None:
+    def __init__(self, store: "Library") -> None:
         super().__init__()
         self.numeric_cells: dict[str, tuple[QWidget, ...]] = {}
         self.parameter_groups: list[tuple[QGridLayout, tuple[NumericField, ...]]] = []
@@ -336,7 +338,7 @@ class Form(QWidget):
             except (ValueError, OSError) as exc:
                 QMessageBox.warning(self, "Photograph", str(exc))
 
-    def load(self, d: DriverDefinition, entry: Entry | None = None) -> None:
+    def load(self, d: DriverDefinition, entry: "Entry | None" = None) -> None:
         self.loading = True
         s = d.specifications
         self.photo = s.photo

@@ -448,6 +448,7 @@ def test_keyboard_at_minimum_size(window: MainWindow) -> None:
         field for key, field in d.editor.fields.items() if key not in mechanical
     ]
     fields.insert(3, d.editor.classification)
+    fields.insert(fields.index(d.editor.fields["xmech_m"]), d.editor.mounting)
     for line in [*fields, d.editor.notes_toggle, d.editor.notes]:
         previous = QApplication.focusWidget()
         assert previous is not None
@@ -899,3 +900,60 @@ def test_driver_lines_and_legacy_classification_clear(
     d.editor.finish()
     assert d.list.item(0).text() == "Monitor\nMaker\n"
     assert d.list.currentRow() == 0 and d.editor.driver_id == legacy.driver_id
+
+
+@pytest.mark.parametrize("passive", [False, True])
+def test_mounting_keyboard_round_trip(
+    window: MainWindow, monkeypatch: pytest.MonkeyPatch, passive: bool
+) -> None:
+    window.resize(window.minimumSize())
+    driver = ProjectDriver(
+        name="Dimensions",
+        definition=DriverDefinition(
+            classification="Passive Radiator" if passive else None
+        ),
+    )
+    _populate(window, Project(drivers=(driver,)), monkeypatch)
+    d = window.drivers.editor
+    f = d.fields
+
+    def tab(source: QWidget, target: QWidget, *, back: bool = False) -> None:
+        assert source.hasFocus()
+        QTest.keyClick(source, Qt.Key.Key_Backtab if back else Qt.Key.Key_Tab)
+        QApplication.processEvents()
+        assert target.hasFocus() and not target.visibleRegion().isEmpty()
+
+    before = f["xmax_m" if passive else "rated_w"]
+    before.setFocus()
+    tab(before, d.mounting)
+    assert d.mounting.isChecked() == passive
+    if passive:
+        QTest.keyClick(d.mounting, Qt.Key.Key_Space)
+    assert not f["diameter_m"].isVisible()
+    QTest.keyClick(d.mounting, Qt.Key.Key_Space)
+    tab(d.mounting, f["xmech_m"])
+    tab(f["xmech_m"], f["diameter_m"])
+    tab(f["diameter_m"], f["cutout_m"])
+    tab(f["cutout_m"], f["depth_m"])
+    QTest.keyClicks(f["depth_m"], "81")
+    tab(f["depth_m"], f["flange_m"])
+    tab(f["flange_m"], f["displacement_m3"])
+    tab(f["displacement_m3"], d.rectangle)
+    QTest.keyClick(d.rectangle, Qt.Key.Key_Space)
+    tab(d.rectangle, f["frame_width"])
+    QTest.keyClicks(f["frame_width"], "205")
+    tab(f["frame_width"], f["frame_height"])
+    assert window.session.project.get_driver(driver.driver_id).frame.frame_width == 205
+    tab(f["frame_height"], f["frame_width"], back=True)
+    tab(f["frame_width"], d.rectangle, back=True)
+    QTest.keyClick(d.rectangle, Qt.Key.Key_Space)
+    assert not f["frame_width"].isVisible()
+    after = d.notes_toggle if passive else f["level_adjustment_db"]
+    tab(d.rectangle, after)
+    tab(after, d.rectangle, back=True)
+    tab(d.rectangle, f["displacement_m3"], back=True)
+    d.mounting.setFocus()
+    QTest.keyClick(d.mounting, Qt.Key.Key_Space)
+    assert not d.rectangle.isVisible()
+    tab(d.mounting, before, back=True)
+    assert f["depth_m"].text() == "81" and f["frame_width"].text() == "205"

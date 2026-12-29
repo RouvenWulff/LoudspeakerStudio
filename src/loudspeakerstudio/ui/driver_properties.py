@@ -5,7 +5,7 @@ from functools import partial
 from html import escape
 from uuid import UUID
 
-from PySide6.QtCore import QEvent, QObject, QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtGui import QKeyEvent, QResizeEvent
 from PySide6.QtWidgets import (
     QComboBox,
@@ -144,7 +144,8 @@ class DriverProperties(QScrollArea):
             self.mounting = section_toggle("Mounting dimensions")
             self.rectangle = section_toggle("Rectangular frame or cutout")
             for button in (self.mounting, self.rectangle):
-                button.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+                button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+                button.installEventFilter(self)
             self.mounting.toggled.connect(self.show_mounting)
             self.rectangle_panel = QWidget()
             self.rectangle_panel.hide()
@@ -338,28 +339,38 @@ class DriverProperties(QScrollArea):
                 backwards = key_code == Qt.Key.Key_Backtab or bool(
                     event.modifiers() & Qt.KeyboardModifier.ShiftModifier
                 )
-                paths: list[tuple[QWidget, QWidget, QWidget]] = [
-                    (self.fields["model"], self.classification, self.fields["fs_hz"])
-                ]
+                # Match the displayed order, including folded sections and
+                # layouts that move existing fields into a second column.
+                fields: list[QWidget] = list(self.fields.values())
+                fields.insert(fields.index(self.fields["fs_hz"]), self.classification)
                 if not self.enclosure:
-                    paths.append(
-                        (
-                            self.fields[
-                                "displacement_m3"
-                                if self._passive
-                                else "target_distance_m"
-                            ],
-                            self.notes_toggle,
-                            self.notes,
-                        )
+                    fields.insert(fields.index(self.fields["xmech_m"]), self.mounting)
+                    fields.insert(
+                        fields.index(self.fields["frame_width"]), self.rectangle
                     )
-                for before, control, after in paths:
-                    if watched is (after if backwards else before):
-                        control.setFocus(
+                    fields.extend((self.notes_toggle, self.notes))
+                visible = [field for field in fields if field.isVisibleTo(self)]
+                if backwards:
+                    visible.reverse()
+                for current, following in zip(visible, visible[1:]):
+                    if watched is current:
+                        following.setFocus(
                             Qt.FocusReason.BacktabFocusReason
                             if backwards
                             else Qt.FocusReason.TabFocusReason
                         )
+                        # Explicit focus traversal bypasses QScrollArea's
+                        # focusNextPrevChild. Notes reveal their full text
+                        # area separately on FocusIn.
+                        if self.enclosure or following is not self.notes:
+                            self.ensureWidgetVisible(following, 0, 6)
+                            if not self.enclosure and watched in (
+                                self.mounting,
+                                self.rectangle,
+                            ):
+                                # A just-expanded row can still have its
+                                # collapsed geometry until Qt lays it out.
+                                QTimer.singleShot(0, self, self._reveal_focus)
                         return True
             if watched is self.classification:
                 if key_code in (Qt.Key.Key_Delete, Qt.Key.Key_Backspace):
@@ -385,6 +396,11 @@ class DriverProperties(QScrollArea):
             elif event.type() == QEvent.Type.FocusOut and self.notes_toggle.isChecked():
                 self._finish_field("notes")
         return super().eventFilter(watched, event)
+
+    def _reveal_focus(self) -> None:
+        field = self.focusWidget()
+        if field and field.hasFocus() and self.isAncestorOf(field):
+            self.ensureWidgetVisible(field, 0, 6)
 
     def _text(self, key: str) -> str:
         if key == "classification":

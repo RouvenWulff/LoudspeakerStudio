@@ -1,11 +1,14 @@
 """Spinorama coordinates, local preferences and the live Curves lifecycle."""
 
+import gc
+import weakref
 from dataclasses import replace
 from unittest.mock import patch
 
 import numpy as np
 import pytest
 from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtWidgets import QApplication, QMenu
 from pytestqt.qtbot import QtBot
 from test_component_properties import show
 from test_curve_highlight import flat, move, point
@@ -125,6 +128,26 @@ def test_pending_preferences_and_current_diagnostics(
     # New projects can return to the project page. Check the header itself.
     assert not menu.button.isHidden() and not menu.button.isEnabled()
     assert not menu.available and not popup.actions()
+
+
+def test_unavailable_actions_expire_on_plot_switch(qtbot: QtBot) -> None:
+    w = show(qtbot, ProjectSession(fixture(1, [AX])))
+    ready(qtbot, w)
+    pos, picker = next(iter(w.results.spin_menus.items()))
+    picker._populate()
+    popup = picker.button.menu()
+    child = next(a.menu() for a in popup.actions() if a.text() == "Unavailable")
+    assert isinstance(child, QMenu)
+    actions = [weakref.ref(a) for a in child.actions()]
+    assert actions
+    del child
+    w.diagrams.select(pos, Kind.SPL)
+    ready(qtbot, w)
+    w.diagrams.select(pos, Kind.SPINORAMA)
+    ready(qtbot, w)
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    gc.collect()
+    assert all(ref() is None for ref in actions)
 
 
 def plot(qtbot: QtBot) -> SpinoramaDiagram:

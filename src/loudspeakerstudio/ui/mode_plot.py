@@ -119,7 +119,26 @@ class ModePlot(QObject):
         panel.selector.install(self.button)
         panel.controls.menu.addAction(options.link)
         self.roots: list[tuple[float, str]] = []
+        self._bands: tuple[Band, ...] = ()
+        self._limit = 0
+        self._previous: tuple[tuple[object, ...], QPixmap] | None = None
         panel.plot.viewport().installEventFilter(self)
+
+    def _raster_key(self) -> tuple[object, ...]:
+        # The panel's ceiling may already refer to the NEXT publication.
+        # Pair pixels with the complete bands and limit that produced them.
+        p = self.panel
+        return (
+            self._bands,
+            self._limit,
+            p.state,
+            p.theme,
+            p.plot.geometry(),
+            p.plot.viewportTransform(),
+            p.view.sceneBoundingRect(),
+            p.plot.devicePixelRatioF(),
+            p.plot.font(),
+        )
 
     def settings(self) -> None:
         state = self.panel.state
@@ -137,18 +156,30 @@ class ModePlot(QObject):
         dialog.open()
 
     def render(self, traces: tuple["Trace", ...], limit: int) -> None:
+        cache = self.panel.inspection.cache
+        image = cache.image
+        # Keep one prior raster up to 4 MiB for alternating groups or limits.
+        # The live model, inspection samples and export data are rebuilt below.
+        prior = None
+        if (
+            self._bands
+            and not image.isNull()
+            and image.width() * image.height() * image.depth() <= 4 * 1024**2 * 8
+        ):
+            prior = self._raster_key(), image
         self.roots = []
-        bands = [(line, b) for line in traces for b in line.bands if b.hz]
-        low = min((b.hz[0] for _, b in bands), default=100.0) * 0.78
+        self._bands = tuple(b for line in traces for b in line.bands if b.hz)
+        self._limit = limit
+        low = min((b.hz[0] for b in self._bands), default=100.0) * 0.78
         high = max(
             float(limit),
-            max((b.hz[-1] for _, b in bands), default=1.0) * 1.04,
+            max((b.hz[-1] for b in self._bands), default=1.0) * 1.04,
             low * 1.1,
         )
         low = float(f"{low:.2g}")
         high = float(np.ceil(high))
         curves: list[Curve] = []
-        for _, b in bands:
+        for b in self._bands:
             curves.append(peak_curve(b, low, high))
             self.roots.extend((f, b.group) for f in b.hz)
         self.panel.auto_span((low, high))
@@ -158,7 +189,26 @@ class ModePlot(QObject):
             "No frequencies in this range. Check geometry, groups and upper frequency.",
         )
 
+        if (
+            self._previous
+            and cache.image.isNull()
+            and self._previous[0] == self._raster_key()
+        ):
+            cache.image = self._previous[1]
+        self._previous = prior if self._bands else None
+
     def eventFilter(self, obj: QObject, event: QEvent) -> bool:
+        if event.type() in (
+            QEvent.Type.Hide,
+            QEvent.Type.Resize,
+            QEvent.Type.FontChange,
+            QEvent.Type.StyleChange,
+            QEvent.Type.PaletteChange,
+            QEvent.Type.LayoutDirectionChange,
+            QEvent.Type.DevicePixelRatioChange,
+            QEvent.Type.ScreenChangeInternal,
+        ):
+            self._previous = None
         if isinstance(event, QHelpEvent) and event.type() == QEvent.Type.ToolTip:
             v = self.panel.view
             lo, hi = self.panel.state.log_frequency

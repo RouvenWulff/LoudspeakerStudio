@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from functools import partial
+from typing import TYPE_CHECKING
 from uuid import UUID
 
 import numpy as np
@@ -10,13 +11,15 @@ from PySide6.QtGui import QColor, QIcon, QPixmap
 from PySide6.QtWidgets import QDialog, QToolButton
 
 from loudspeakerstudio.application.delay import Path, Source
-from loudspeakerstudio.simulation.group_delay import Delay, Mask
-from loudspeakerstudio.simulation.spatial import Real
 
 from .appearance import Theme
 from .curve_styles import REFERENCE, driver, themed
 from .result_plots import ResultDiagram
 from .spatial_details import result_dialog
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.simulation.group_delay import Delay, Mask
+    from loudspeakerstudio.simulation.spatial import Real
 
 
 def _token(path: Path) -> str:
@@ -43,7 +46,7 @@ def _selection(saved: set[str]) -> set[str]:
     return choices
 
 
-def _ranges(f: Real, flag: Mask) -> str:
+def _ranges(f: "Real", flag: "Mask") -> str:
     edges = np.flatnonzero(np.diff(np.r_[False, flag, False]))
     spans = [
         f"{f[i]:.5g} Hz" if j == i + 1 else f"{f[i]:.5g}–{f[j - 1]:.5g} Hz"
@@ -54,7 +57,7 @@ def _ranges(f: Real, flag: Mask) -> str:
     return ", ".join(spans)
 
 
-def describe(source: Source, result: Delay) -> str:
+def describe(source: Source, result: "Delay") -> str:
     valid = np.isfinite(result.seconds)
     lines = ["Complex acoustic response"]
     if valid.any():

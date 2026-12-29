@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
@@ -17,8 +18,6 @@ from PySide6.QtGui import (
     QPen,
 )
 
-from loudspeakerstudio.simulation.sonogram import Sonogram
-
 from .appearance import Theme
 from .diagram_axes import frequency_grid, frequency_labels, linear_grid, ticks
 from .diagram_legend import Entry, entry
@@ -29,6 +28,9 @@ from .measurement_plots import MeasurementDiagram
 from .result_plots import SolvedDiagram, SpinoramaDiagram, _samples
 from .sonogram import SonogramDiagram, palette
 from .sonogram_raster import Key, Options, Raster, resolution
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.simulation.sonogram import Sonogram
 
 
 @dataclass(frozen=True)
@@ -50,7 +52,7 @@ class Chart:
     state: DiagramView
     traces: tuple[Trace, ...]
     di: float | None = None
-    raster: tuple[Sonogram, Options, bool] | None = None
+    raster: "tuple[Sonogram, Options, bool] | None" = None
     message: str = ""
 
 

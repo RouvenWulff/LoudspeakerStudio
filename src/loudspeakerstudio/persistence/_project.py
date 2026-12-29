@@ -186,7 +186,7 @@ def _read_version(data: Any, schema: int) -> m.CrossoverVersion:
     )
 
 
-def project_data(
+def driver_data(
     project: m.Project,
     records: dict[Measurement, int],
     archive: Archive,
@@ -229,13 +229,16 @@ def project_data(
                 ),
             }
         )
+    return {"drivers": drivers, "definitions": definitions}
+
+
+def project_data(project: m.Project, payload: Object) -> Object:
     versions = project.crossover_versions
     return {
         "id": str(project.project_id),
         "name": project.name,
         "notes": project.notes,
-        "drivers": drivers,
-        "definitions": definitions,
+        **payload,
         "versions": [_version(v) for v in versions.versions],
         "active": str(versions.active_version_id),
         "next_number": versions.next_number,

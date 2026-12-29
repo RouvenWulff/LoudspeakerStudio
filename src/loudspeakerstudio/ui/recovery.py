@@ -96,7 +96,10 @@ class Recovery:
                 action = self._offer(point) if point else "skip"
                 if point and action == "recover":
                     # Install before connecting ordinary replacement cleanup.
-                    self.session.recover(point.state)
+                    self.session.recover(
+                        point.state,
+                        geometry_original=point.original if point.migrated else None,
+                    )
                     self.history = self.session.history
                     self.written = self.history.revision
                     self.original = point.original
@@ -168,7 +171,10 @@ class Recovery:
             assert journal
             self.pending = journal, self.history.revision
             self.job = self.executor.submit(
-                journal.write, self.session.state(), self.original
+                journal.write,
+                self.session.state(),
+                self.session.geometry_original or self.original,
+                migrated=self.session.geometry_original is not None,
             )
             self.poll.start()
         except OSError:

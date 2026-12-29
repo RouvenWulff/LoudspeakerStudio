@@ -192,6 +192,7 @@ class CrossoverWorkspace(QWidget):
             getattr(self, "_version_rows", None) == signature
             and self.versions.currentData() == collection.active_version_id
         ):
+            self._version_tooltip()
             return
         self._version_rows = signature
         names = {v.name for v in collection.versions}
@@ -205,6 +206,9 @@ class CrossoverWorkspace(QWidget):
                 self.versions.addItem(name, version.version_id)
                 if version.version_id == collection.active_version_id:
                     self.versions.setCurrentIndex(index)
+        self._version_tooltip()
+
+    def _version_tooltip(self) -> None:
         self.versions.setToolTip(
             f"<p>Active crossover version: {escape(self.versions.currentText())}</p>"
         )

@@ -2,8 +2,9 @@
 
 ## Remaining audit work
 
-Audit E1 and E2 covered 33 of 47 findings. Preserve these 14 for E3–E6
-and follow the combined corrections with Audit F.
+Audit E1 and E2 covered 33 of 47 findings. The local E3–E6 candidate
+addresses these 14. Preserve the following checks through independent
+review and product acceptance.
 
 - ARCH-003 and ARCH-004 cover export dependencies and layer boundaries.
 - CAB-002 and CAB-003 cover chamber selection and large mode lists.
@@ -11,6 +12,13 @@ and follow the combined corrections with Audit F.
   rendering and measurement validation. MEM-001 covers signal bindings.
 - UI-001, UI-002, UI-004 and UI-005 cover menu lifetime, duplicate refreshes,
   keyboard access and accessible names. TEST-005 covers zoom fixture cost.
+
+Audit G repeated the library, startup, workspace and export comparisons.
+Keep the [remaining interaction limits](../development/interactive-performance.md#audit-g)
+visible during acceptance. Recheck input delivery with two sonograms,
+single-design volume edits and cross-platform rendering. Retain the native
+memory controls for future changes to previews, row ownership and symbols.
+A performance target alone does not justify a new solver or GPU backend.
 
 ## Research and product decisions
 

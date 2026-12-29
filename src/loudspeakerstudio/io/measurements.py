@@ -8,6 +8,8 @@ from decimal import Decimal
 from itertools import chain, islice
 from pathlib import Path
 
+import numpy as np
+
 from loudspeakerstudio.models import (
     AcousticMeasurement,
     ImpedanceMeasurement,
@@ -33,6 +35,11 @@ _NUMBER = re.compile(
     r"(?:[eE][+-]?[0-9]+)?"
 )
 _GROUP = re.compile(r"[1-9][0-9]{0,2}[.,][0-9]{3}")
+# Fixed-point ASCII only. At most 15 integer digits are exact as binary64,
+# and the shortest nonzero fraction is far above the subnormal range.
+_FIXED = re.compile(r"[+-]?[0-9]{1,15}(?:\.[0-9]{1,15})?")
+_GROUP_LEAD = re.compile(r"[+-]?[1-9][0-9]{0,2}")
+_GROUP_TAIL = re.compile(r"[0-9]{3}")
 _SAMPLE_SIZE = 5
 
 
@@ -76,6 +83,10 @@ class _Decimals:
 
 def _number(filename: str, row: SourceRow, index: int, decimals: _Decimals) -> float:
     token = row.fields[index]
+    # The first decimal evidence, ambiguous separators, exponents, extreme
+    # values and all malformed tokens still take the diagnostic path.
+    if decimals.settled and decimals.separator == "." and _FIXED.fullmatch(token):
+        return float(token)
 
     def invalid(message: str) -> MeasurementImportError:
         return MeasurementImportError(
@@ -147,6 +158,12 @@ def _parse(
         resolved = replace(resolved, columns=mapping)
         indices = mapping.indices
         values = tuple(array("d") for _ in indices)
+        check_grouping = (
+            settings.delimiter is None
+            and header is None
+            and delimiter in (",", "whitespace")
+            and mapping.frequency == 0
+        )
         for row in chain(sample, () if preview else rows):
             if len(row.fields) != count:
                 raise MeasurementImportError(
@@ -158,12 +175,10 @@ def _parse(
                     min(count, len(row.fields)) + 1,
                 )
             if (
-                settings.delimiter is None
-                and header is None
-                and delimiter in (",", "whitespace")
-                and mapping.frequency == 0
-                and re.fullmatch(r"[+-]?[1-9][0-9]{0,2}", row.fields[0])
-                and re.fullmatch(r"[0-9]{3}", row.fields[1])
+                check_grouping
+                and len(row.fields[0]) <= 4
+                and _GROUP_LEAD.fullmatch(row.fields[0])
+                and _GROUP_TAIL.fullmatch(row.fields[1])
             ):
                 joiner = " " if delimiter == "whitespace" else ","
                 raise MeasurementImportError(
@@ -267,8 +282,10 @@ def import_measurement(
     metadata = resolved.metadata or MeasurementMetadata()
     if metadata.original_filename is None:
         metadata = replace(metadata, original_filename=source.filename)
-    frequency, magnitude = values[:2]
-    phase = values[2] if len(values) == 3 else None
+    # Use views of the validated double buffers. The domain still validates
+    # all arrays and owns immutable copies, without rescanning mixed Python types.
+    frequency, magnitude = (np.asarray(column) for column in values[:2])
+    phase = np.asarray(values[2]) if len(values) == 3 else None
     measurement: AcousticMeasurement | ImpedanceMeasurement
     try:
         if resolved.measurement_type is MeasurementType.ACOUSTIC:

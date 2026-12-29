@@ -4,6 +4,8 @@ from dataclasses import replace
 from unittest.mock import patch
 
 import numpy as np
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from pytestqt.qtbot import QtBot
 from test_component_properties import show, wheel
 from test_live_presentation import delayed
@@ -193,3 +195,91 @@ def test_exact_reversal_and_project_isolation() -> None:
     assert sim1.refresh(other) is not first
     assert sim1.refresh(p) is not first
     assert sim1.angular(p, (H, 15)).acoustic
+
+
+def test_pending_frame_yields_only_once(qtbot: QtBot) -> None:
+    w = wired(qtbot)
+    c = w.results
+    view = w.crossover.canvas.view
+    (uid,) = view.selected()
+    before = w.session.project
+    expected = component(before.active_version, uid)
+    with delayed() as started:
+        wheel(view.viewport())
+        expected = stepped(expected, view.series, 1)
+        assert started.wait(5)
+        # Deliver each single-shot expiry explicitly while the worker is held.
+        c._turn.stop()
+        c._finish_turn()
+        with patch.object(c.model, "refresh", wraps=c.model.refresh) as refresh:
+            for index, direction in enumerate((1, -1, 1)):
+                expected = stepped(expected, view.series, direction)
+                wheel(view.viewport(), 120 * direction)
+                assert component(w.session.project.active_version, uid) == expected
+                assert c.busy and c.queued and c._turn.isActive()
+                if index == 0:
+                    c._turn.stop()
+                    c._finish_turn()
+                    assert c._turn.isActive()
+                refresh.assert_not_called()
+            c._turn.stop()
+            c._finish_turn()
+            refresh.assert_called_once_with(w.session.project)
+            assert not c._turn.isActive()
+    drain(qtbot, w)
+    current(w)
+    after = w.session.project
+    assert after != before
+    w.session.undo()
+    assert w.session.project == before
+    w.session.redo()
+    assert w.session.project == after
+    drain(qtbot, w)
+    current(w)
+
+
+def test_first_step_after_gesture_boundary_is_immediate(qtbot: QtBot) -> None:
+    w = wired(qtbot)
+    c = w.results
+    view = w.crossover.canvas.view
+    (uid,) = view.selected()
+    with delayed() as started:
+        wheel(view.viewport())
+        assert started.wait(5)
+        w.session.end_gesture()
+        previous = c.model.current
+        wheel(view.viewport())
+        assert c.model.current is not previous
+        result = c.model.current.electrical
+        assert result and result.circuit
+        assert (
+            component(w.session.project.active_version, uid)
+            in result.circuit.components
+        )
+        assert not c._yield_frame
+    drain(qtbot, w)
+    current(w)
+
+
+def test_switch_source_within_one_gesture(qtbot: QtBot) -> None:
+    w = wired(qtbot)
+    s = w.session
+    view = w.crossover.canvas.view
+    field = w.crossover.properties.nominal
+    before = s.project
+    QTest.mouseClick(field, Qt.MouseButton.LeftButton)
+    revision = s.history.revision
+    s.gesture_boundary(True)
+    with patch.object(w.results, "refresh", wraps=w.results.refresh) as updates:
+        for i, widget in enumerate((field, view.viewport(), field), 1):
+            wheel(widget)
+            assert updates.call_count == i
+            assert s.history.past[-1].revision == revision
+    s.end_gesture()
+    drain(qtbot, w)
+    current(w)
+    assert s.project != before
+    s.undo()
+    assert s.project == before
+    drain(qtbot, w)
+    current(w)

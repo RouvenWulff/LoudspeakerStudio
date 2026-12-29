@@ -364,6 +364,7 @@ class EditorView(SchematicView):
         self.rejected.connect(self._failure)
         self.session: ProjectSession | None = None
         self.stepping = False
+        self.wheeling = False
         self.series = "E12"
         self.tool: Tool | None = None
         self.from_drag = False
@@ -1157,8 +1158,18 @@ class EditorView(SchematicView):
             return
         self._set_hover(None)
         self.pointer = event.position().toPoint()
-        super().wheelEvent(event)
-        self.viewport().update()
+        # Property editors also use step_selected. Only viewport detents
+        # can extend a burst of schematic wheel edits.
+        previous = self.session.project if self.session is not None else None
+        self.wheeling = True
+        try:
+            super().wheelEvent(event)
+        finally:
+            self.wheeling = False
+        # A detent that edited a passive component already invalidated its
+        # captions. Keep full updates for panning, zoom and tool previews.
+        if self.session is None or self.session.project is previous:
+            self.viewport().update()
 
     def viewportEvent(self, event: QEvent) -> bool:
         if isinstance(event, QNativeGestureEvent) and (

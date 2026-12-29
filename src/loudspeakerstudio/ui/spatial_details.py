@@ -1,5 +1,7 @@
 """On-demand explanations from the same quality records as the plotted samples."""
 
+from typing import TYPE_CHECKING
+
 import numpy as np
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QTextBrowser, QVBoxLayout, QWidget
@@ -15,9 +17,11 @@ from loudspeakerstudio.simulation.partial import (
     REAR_DI,
 )
 from loudspeakerstudio.simulation.quality import Origin, Reason, ResultQuality
-from loudspeakerstudio.simulation.spatial import PhysicalKey
 
 from .dropdown import Dropdown
+
+if TYPE_CHECKING:
+    from loudspeakerstudio.simulation.spatial import PhysicalKey
 
 AAEA = "Available-Angle Energy Average"
 INDEX = {"SPDI", "ERDI", "Estimated SPDI", AVAILABLE_DI, HORIZONTAL_DI, REAR_DI}
@@ -70,7 +74,7 @@ def _label(name: str) -> str:
     return NAMES.get(name, name)
 
 
-def _angle(k: PhysicalKey) -> str:
+def _angle(k: "PhysicalKey") -> str:
     return ("" if k[0] == "axis" else k[0][0]) + f"{k[1]:g}°"
 
 

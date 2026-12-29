@@ -219,6 +219,9 @@ class SolvedDiagram(InteractiveDiagram):
                 c.phase if self.phase_overlay else None,
             )
 
+    def _unchanged_samples(self, old: Curve, new: Curve) -> bool:
+        return False
+
     def _draw(self, curves: list[Curve], unit: str, message: str) -> None:
         restyle = len(curves) != len(self.curves) or any(
             old.style != new.style for old, new in zip(self.curves, curves, strict=True)
@@ -231,6 +234,7 @@ class SolvedDiagram(InteractiveDiagram):
             self.plot.removeItem(left)
             if right is not None:
                 self.phase_view.removeItem(right)
+        previous = self.curves
         self.curves = curves
         for index, (hz, values, phase) in enumerate(self.samples()):
             if index == len(self.layers):
@@ -244,6 +248,10 @@ class SolvedDiagram(InteractiveDiagram):
                 self.layers.append((left, right))
             left, right = self.layers[index]
             left.opts["name"] = curves[index].name
+            if index < len(previous) and self._unchanged_samples(
+                previous[index], curves[index]
+            ):
+                continue
             _set_samples(left, hz, values, phase=self.primary_phase)
             if right is not None and phase is not None:
                 _set_samples(right, hz, phase, phase=True)

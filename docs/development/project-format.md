@@ -68,6 +68,15 @@ Before accepting a shared-shell edit or offering a journal generation, check
 that unpartitioned planning volumes can resolve on the next open. An invalid
 generation leaves the preceding valid recovery available.
 
+The local journal's separate `info.json` carries a boolean `migrated` with
+the absolute path when preserving a planning-volume original. Recovering a
+generation still starts an unsaved session. Preserve this guard across
+subsequent snapshots and reject aliases of the original path until Save As
+succeeds elsewhere. Older local journals without the field do not record
+whether this migration occurred. Invalid flags and paths invalidate that
+generation. A saturated sixteen-digit generation counter fails before
+publication, preserving the last readable generation.
+
 ## Choosing the project format
 
 The [project writer](../../src/loudspeakerstudio/persistence/project.py)
@@ -747,6 +756,19 @@ run the actual metadata encoder with a counting archive. It checks the
 JSON byte and delimiter budgets and counts the uncompressed payload,
 22 end bytes and 30 local plus 46 central header bytes per entry, with
 each ASCII name counted twice. Keep this count aligned with the writer.
+
+An edit with the same immutable driver sequence can reuse one session-local
+encoding of driver and measurement fields, their record numbering and media
+byte count. A change of extended encoding or sequence identity invalidates
+that entry. Joining the two nonempty compact JSON objects replaces two braces
+with one comma. Field order can differ in this counting pass. The complete
+document still goes through both byte and delimiter checks, including escaped
+text. Project fields, references, decisions and the manifest are encoded on
+each check. Actual saves always use the full writer and reopen the result.
+A shared measurement consumes one distinct payload but each occurrence
+counts toward the reader limit of 8,192 references in a definition. Check
+that limit and the 8,192 interpretation pairs per source before committing
+the edit as well.
 The preflight also checks decisions and reference expansion. A linked
 library save must include the next revision in that check. Saving still
 validates the completed archive. Disk and permission failures remain possible.

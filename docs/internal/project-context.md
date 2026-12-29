@@ -1,5 +1,23 @@
 # LoudspeakerStudio project context
 
+## Interaction and validation ownership
+
+Audit G keeps every relative detent and the original gesture history.
+Bound pending presentation work to the latest state. Preserve numerical
+error handling across independent frequency slices. A worker completion
+does not establish that the matching plot reached the screen. Check the
+painted buffer and a fresh calculation separately. Keep the software
+renderer until a replacement also meets the text and stroke fidelity
+requirements. Use [isolated profiles](../development/test-isolation.md)
+for every application probe, including external scripts and children.
+
+Session state owns edits and history. Views may reuse compatible rendering
+and immutable derived data. Bind cached results to the complete set of
+inputs and invalidate them when they become incompatible. A worker cannot
+publish an older revision as the current one. Keep final file verification
+independent of edit-time reuse. Follow the
+[interactive regression protocol](../development/interactive-performance.md).
+
 ## Integrity and scientific evidence
 
 Linked T/S editing updates only the fields changed from the library

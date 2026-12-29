@@ -1,8 +1,11 @@
 """Dense, frequency-batched modified nodal analysis for independent sources."""
 
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
 from fractions import Fraction
 from math import fsum
+from threading import Lock
 
 import numpy as np
 from numpy.typing import NDArray
@@ -68,18 +71,56 @@ def _equilibrate(
     return a, b, row, col
 
 
+# Only the independent frequency dimension is split. Never nest another
+# parallel batch or queue one behind a competing plot or export.
+_workers = ThreadPoolExecutor(max_workers=2, thread_name_prefix="frequency")
+_batch_slot = Lock()
+
+
+def _factor[T: (Real, Complex)](
+    operation: Callable[[Complex, Complex], T], a: Complex, b: Complex
+) -> T:
+    if len(a) < 256 or not _batch_slot.acquire(blocking=False):
+        return operation(a, b)
+    try:
+        split = len(a) // 3
+        jobs = []
+        try:
+            for start in (0, split):
+                section = slice(start, start + split)
+                jobs.append(_workers.submit(operation, a[section], b[section]))
+            last = operation(a[2 * split :], b[2 * split :])
+        finally:
+            # Even a failed submission or a caller-side LAPACK error must
+            # drain the jobs before another batch or the diagnostic replay.
+            wait(jobs)
+        return np.concatenate((jobs[0].result(), jobs[1].result(), last))
+    finally:
+        _batch_slot.release()
+
+
+def _smallest(a: Complex, _: Complex) -> Real:
+    with np.errstate(all="ignore"):
+        return np.linalg.svd(a, compute_uv=False)[:, -1]
+
+
+def _solve(a: Complex, b: Complex) -> Complex:
+    with np.errstate(all="ignore"):
+        return np.linalg.solve(a, b[..., None])[..., 0]
+
+
 def _linear_solve(a: Complex, envelope: Real, b: Complex, branches: int) -> Complex:
     # Estimate perturbations against the absolute stamp envelope, not just
     # the potentially much smaller rounded sum. See docs/network-solver.md.
     eps = np.finfo(np.float64).eps
     budget = 8 * (a.shape[1] + branches) * eps
     try:
-        smallest = np.linalg.svd(a, compute_uv=False)[:, -1]
+        smallest = _factor(_smallest, a, b)
         _check(~np.isfinite(smallest), "condition_range")
         _check(smallest == 0, "singular")
         uncertainty = budget * np.linalg.norm(envelope, axis=(1, 2))
         _check(uncertainty > np.sqrt(eps) * smallest, "ill_conditioned")
-        scaled = np.linalg.solve(a, b[..., None])[..., 0]
+        scaled = _factor(_solve, a, b)
     except np.linalg.LinAlgError as error:
         # Batched LAPACK errors do not identify the failing matrix.
         for i in range(len(a)):

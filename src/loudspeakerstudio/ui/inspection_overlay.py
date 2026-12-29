@@ -7,13 +7,22 @@ from typing import TYPE_CHECKING
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
 from numpy.typing import NDArray
-from PySide6.QtCore import QLocale, QPointF, QRectF, Qt
+from PySide6.QtCore import (
+    QByteArray,
+    QDataStream,
+    QIODevice,
+    QLocale,
+    QPointF,
+    QRectF,
+    Qt,
+)
 from PySide6.QtGui import (
     QColor,
     QFont,
     QFontMetrics,
     QImage,
     QPainter,
+    QPainterPath,
     QPaintEvent,
     QPen,
 )
@@ -163,6 +172,53 @@ class Annotation:
     series: str = ""
 
 
+class _ReservedPaths:
+    """One bounded union of unchanged strokes, in logical overlay coordinates."""
+
+    def __init__(self) -> None:
+        self.previous: set[bytes] = set()
+        self.stable: set[bytes] = set()
+        self.mask = QImage()
+
+    def draw(self, painter: QPainter, image: QImage, paths: list[QPainterPath]) -> None:
+        # Only the solid, opaque, nine-pixel clearance strokes can be combined.
+        # Include every transformed point, subpath and curve type. Qt path
+        # equality alone is fuzzy and could incorrectly reuse a raster.
+        if (
+            len(paths) < 4
+            or image.sizeInBytes() + sum(p.elementCount() for p in paths) * 24 > 2**21
+        ):
+            self.previous.clear()
+            self.stable.clear()
+            self.mask = QImage()
+            for path in paths:
+                painter.drawPath(path)
+            return
+        current = {}
+        for path in paths:
+            raw = QByteArray()
+            stream = QDataStream(raw, QIODevice.OpenModeFlag.WriteOnly)
+            stream << path
+            current[bytes(raw.data())] = path
+        common = self.previous.intersection(current)
+        self.previous = set(current)
+        if common != self.stable or self.mask.size() != image.size():
+            self.stable = common
+            self.mask = QImage(image.size(), image.format())
+            self.mask.fill(0)
+            with QPainter(self.mask) as static:
+                static.setPen(painter.pen())
+                for key in common:
+                    static.drawPath(current[key])
+        if common:
+            painter.save()
+            painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Lighten)
+            painter.drawImage(0, 0, self.mask)
+            painter.restore()
+        for key in current.keys() - common:
+            painter.drawPath(current[key])
+
+
 class Overlay(QWidget):
     """Project cached values on each paint so resize cannot displace markers."""
 
@@ -170,6 +226,7 @@ class Overlay(QWidget):
         super().__init__(diagram)
         self.diagram = diagram
         self.highlight = CurveHighlight(diagram)
+        self._reserved = _ReservedPaths()
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         self.theme = DARK
         self.annotations: list[Annotation] = []
@@ -259,6 +316,7 @@ class Overlay(QWidget):
             p.setPen(QPen(Qt.GlobalColor.white, 9))
             if not legend.isEmpty():
                 p.fillRect(legend.adjusted(-4, -4, 4, 4), Qt.GlobalColor.white)
+            strokes: list[QPainterPath] = []
             views = [self.diagram.view]
             if self.diagram.phase_overlay:
                 views.append(self.diagram.phase_view)
@@ -273,7 +331,7 @@ class Overlay(QWidget):
                         if self.annotations and path.boundingRect().height() == 0:
                             p.strokePath(path, QPen(Qt.GlobalColor.white, 3))
                         else:
-                            p.drawPath(path)
+                            strokes.append(path)
                     if item.scatter.isVisible():
                         # Isolated samples and points-only plots have no line.
                         xs, ys = item.getData()
@@ -282,6 +340,7 @@ class Overlay(QWidget):
                         transform = item.sceneTransform()
                         for x, y in zip(xs[visible], ys[visible], strict=True):
                             p.drawPoint(transform.map(QPointF(x, y)))
+            self._reserved.draw(p, image, strokes)
             for pos, mark in zip(positions, marks, strict=True):
                 if pos is not None and mark.hz is not None:
                     p.drawEllipse(pos, 3, 3)

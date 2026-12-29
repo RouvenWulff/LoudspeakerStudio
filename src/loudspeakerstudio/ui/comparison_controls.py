@@ -12,6 +12,7 @@ from .comparison import version_label
 from .diagram_selector import DropdownButton
 from .driver_assignment import driver_names
 from .spatial_details import METRICS, NAMES
+from .submenus import add_submenu, clear_commands
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -64,9 +65,7 @@ class ComparisonControls(QWidget):
         self.shell.drivers.refresh()
 
     def populate(self) -> None:
-        for child in self.menu.findChildren(QMenu):
-            child.deleteLater()
-        self.menu.clear()
+        clear_commands(self.menu)
         s = self.session
         ids = s.comparisons
         self.menu.addSection(f"Versions   {1 + len(ids)} / 3")
@@ -87,7 +86,7 @@ class ComparisonControls(QWidget):
         self.menu.addAction(
             "Clear comparison selection", lambda: s.compare(())
         ).setEnabled(bool(ids))
-        curves = self.menu.addMenu("SPL, Phase and Group Delay")
+        curves = add_submenu(self.menu, "SPL, Phase and Group Delay")
         overlay = self.shell.results.overlays
         for driver, name in [
             (None, "System"),
@@ -102,13 +101,13 @@ class ComparisonControls(QWidget):
             action.setChecked(driver == overlay.driver)
             action.triggered.connect(partial(overlay.select, driver))
 
-        metrics = self.menu.addMenu("Spinorama")
+        metrics = add_submenu(self.menu, "Spinorama")
         for metric in METRICS:
             action = metrics.addAction(NAMES.get(metric, metric))
             action.setCheckable(True)
             action.setChecked(overlay.metric == metric)
             action.triggered.connect(partial(overlay.choose_metric, metric))
-        angles = self.menu.addMenu("Directivity angles")
+        angles = add_submenu(self.menu, "Directivity angles")
         choices = set(overlay.angles)
         for trace in self.shell.results.direction_menus.values():
             choices.update(trace.available)

@@ -3,8 +3,8 @@
 ## Before further feature work
 
 [Alpha 11](development-status.md#alpha-11-published) completes Audit E1 and E2.
-Address the [remaining 14 findings](backlog.md#remaining-audit-work) in E3–E6,
-then run the integrated Audit F. Keep the possible Alpha 12 background update
+Review [E3–E6](backlog.md#remaining-audit-work) and the integrated Audit F
+and G results before deciding on Alpha 12. Keep the possible background update
 check separate. Physical baffle validation, phase controls and an independent
 Blood technology assessment remain open. Phase 8.6-B needs a new decision.
 

@@ -1,23 +1,29 @@
-"""Route plot and schematic menus to the owning window's export dialogs."""
+"""Route exports to the nearest host of the invoking view, even across dialogs."""
+
+from typing import Protocol, runtime_checkable
 
 from PySide6.QtWidgets import QMenu, QWidget
 
 
+@runtime_checkable
+class ExportHost(Protocol):
+    def export_graphics(self, source: QWidget) -> None: ...
+
+    def export_bill(self) -> None: ...
+
+
 def exports(widget: QWidget, menu: QMenu, *, drawing: bool = False) -> None:
     def open_dialog(bill: bool = False) -> None:
-        from .bom_dialog import BillDialog
-        from .graphics_dialog import GraphicsDialog
-        from .main_window import MainWindow
-
-        parent: QWidget | None = widget
-        while parent is not None and not isinstance(parent, MainWindow):
-            parent = parent.parentWidget()
-        if parent is None:
-            return
-        if bill:
-            BillDialog(parent).open()
-        else:
-            GraphicsDialog(parent, widget).open()
+        # A view may move between hosts after menu construction.
+        owner: QWidget | None = widget
+        while owner is not None:
+            if isinstance(owner, ExportHost):
+                if bill:
+                    owner.export_bill()
+                else:
+                    owner.export_graphics(widget)
+                return
+            owner = owner.parentWidget()
 
     menu.addSeparator()
     menu.addAction("Export Graphics…", lambda: open_dialog())

@@ -47,23 +47,40 @@ def pytest_sessionstart(session: pytest.Session) -> None:
 def local_ui_preferences(
     request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    if "qtbot" not in request.fixturenames:
+    if "qtbot" not in request.fixturenames and "PySide6.QtCore" not in sys.modules:
         return
-    from PySide6.QtCore import QCoreApplication, QEvent, QSettings
+    from PySide6.QtCore import QCoreApplication, QEvent, QSettings, QStandardPaths
 
-    from loudspeakerstudio.ui import project_actions
+    from loudspeakerstudio.ui import inspection, project_actions
 
     # pytest-qt closes registered windows with deleteLater(). processEvents()
     # alone can leave those deletions until a later test enters a local loop.
     if QCoreApplication.instance() is not None:
         QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
-    path = str(request.getfixturevalue("tmp_path") / "local.ini")
-    monkeypatch.setattr(
-        project_actions,
-        "QSettings",
-        lambda *_: QSettings(path, QSettings.Format.IniFormat),
-    )
+    root = Path(request.getfixturevalue("tmp_path")).resolve(strict=True)
+    path = root / "local.ini"
+
+    def local_store(*_: object) -> QSettings:
+        if path.resolve() != path or (path.exists() and path.stat().st_nlink != 1):
+            raise RuntimeError("Unsafe test settings destination")
+        settings = QSettings(str(path), QSettings.Format.IniFormat)
+        settings.setFallbacksEnabled(False)
+        if Path(settings.fileName()).resolve() != path:
+            raise RuntimeError("Unexpected test settings destination")
+        return settings
+
+    def destination(location: QStandardPaths.StandardLocation) -> str:
+        # Keep the application defaults for library, recovery and diagnostics
+        # inside this test even when the caller did not inject a path.
+        folder = root / location.name
+        if folder.resolve() != folder:
+            raise RuntimeError("Unsafe test storage destination")
+        return str(folder)
+
+    monkeypatch.setattr(project_actions, "QSettings", local_store)
+    monkeypatch.setattr(inspection, "QSettings", local_store)
+    monkeypatch.setattr(QStandardPaths, "writableLocation", staticmethod(destination))
 
 
 @pytest.fixture

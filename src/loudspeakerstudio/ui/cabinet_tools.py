@@ -46,6 +46,7 @@ from .appearance import Theme, symbol
 from .cabinet_canvas import Interactive
 from .cabinet_placement import Proposal
 from .schematic_editor import ComponentBar
+from .submenus import add_submenu, clear_commands
 
 if TYPE_CHECKING:
     from .cabinet_components import Components
@@ -348,7 +349,7 @@ class CabinetTools(QWidget):
             return
         button = self.buttons[key]
         menu = self.menu
-        menu.clear()
+        clear_commands(menu)
         if key == "brace":
             for kind in KINDS:
                 menu.addAction(
@@ -362,7 +363,7 @@ class CabinetTools(QWidget):
                     partial(self.driver, group[0].driver_id, role, False)
                 )
             for back in (False, True) if role == Role.DRIVER else (False,):
-                group_menu = menu.addMenu("Sealed-back driver") if back else menu
+                group_menu = add_submenu(menu, "Sealed-back driver") if back else menu
                 for label, action in (
                     ("From Project…", "new"),
                     ("From Library…", "library"),
@@ -526,7 +527,7 @@ class CabinetTools(QWidget):
         if not v:
             return
         menu = self.menu
-        menu.clear()
+        clear_commands(menu)
         part = self.scene.part(self.scene.uid)
         if self.panel.brace_form.item:
             menu.addAction("Duplicate").triggered.connect(

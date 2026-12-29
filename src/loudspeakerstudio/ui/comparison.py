@@ -11,6 +11,7 @@ from PySide6.QtCore import QTimer
 
 from loudspeakerstudio.application.delay import inputs
 from loudspeakerstudio.application.editing import State
+from loudspeakerstudio.application.extension import identity as extension_identity
 from loudspeakerstudio.application.live import Request
 from loudspeakerstudio.application.simulation import (
     effective_project,
@@ -20,7 +21,6 @@ from loudspeakerstudio.application.simulation import (
 from loudspeakerstudio.application.sonogram import directional_field
 from loudspeakerstudio.application.spatial import SpatialSettings
 from loudspeakerstudio.models import MeasurementPlane, Project
-from loudspeakerstudio.simulation.sonogram import Sonogram
 from loudspeakerstudio.simulation.spatial import Direction
 
 from .diagram_layout import Kind
@@ -30,6 +30,8 @@ from .sonogram import SonogramDiagram
 from .spatial_details import INDEX, NAMES, curve_hint
 
 if TYPE_CHECKING:
+    from loudspeakerstudio.simulation.sonogram import Sonogram
+
     from .results import ResultsController
 
 H, V = MeasurementPlane.HORIZONTAL, MeasurementPlane.VERTICAL
@@ -76,7 +78,7 @@ class Demand:
 @dataclass
 class Output:
     curves: dict[Kind, list[Curve]]
-    fields: dict[MeasurementPlane, Sonogram]
+    fields: "dict[MeasurementPlane, Sonogram]"
 
 
 def _unit(absolute: bool) -> str:
@@ -325,7 +327,16 @@ class Overlays:
             choices = tuple(
                 (k, r) for k, r in state.choices if k.version_id == v.version_id
             )
-            key = (demand, v, drivers, state.metadata, state.confirmed, choices)
+            # Only this version's extension may depend on the edited enclosure.
+            key = (
+                demand,
+                v,
+                drivers,
+                state.metadata,
+                state.confirmed,
+                choices,
+                extension_identity(state.project),
+            )
             old = self.jobs.get(slot)
             wanted[slot] = old if old and old.key == key else Job(key, state, demand)
         self.jobs = wanted

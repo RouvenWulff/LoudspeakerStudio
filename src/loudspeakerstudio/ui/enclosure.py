@@ -44,6 +44,7 @@ from loudspeakerstudio.application.rooms import geometry_check
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.models import DriverDefinition
 from loudspeakerstudio.models.cabinet import Geometry
+from loudspeakerstudio.models.driver_parameters import NAMES
 from loudspeakerstudio.models.enclosure import (
     Balanced,
     Chamber,
@@ -59,7 +60,6 @@ from loudspeakerstudio.models.project import Project
 from loudspeakerstudio.models.proposals import adopt
 from loudspeakerstudio.models.tuning import radiator_result
 from loudspeakerstudio.models.volume import balance, effective_volume, resolve_port
-from loudspeakerstudio.simulation.driver_parameters import NAMES
 
 from .analysis import DesignBrowser
 from .appearance import (
@@ -676,10 +676,10 @@ class EnclosureWorkspace(QWidget):
                 row.driver for row in self.rows if row.variant == v.id
             )
             self.selection.last[self.selection.driver] = v.id
-            if v.id != self.session.project.enclosures.selected:
-                self.session.select_enclosure(v.id)
-            self.session.select_enclosure(uid, chamber=True)
-            self.refresh()
+            self.session.select_enclosure(v.id, room=uid)
+            # A visible Simulation already refreshed through the session listener.
+            if self.last_display is not self.session.project:
+                self.refresh()
         else:
             for i, row in enumerate(self.rows):
                 if uid == (row.variant or row.driver):
@@ -1272,10 +1272,14 @@ class EnclosureWorkspace(QWidget):
             net = None
         if source and self.signal.issue:
             issue = self.signal.issue
-        result_view = (
-            Response(issue)
-            if issue
-            else response(
+        if issue:
+            result_view = Response(issue)
+        elif (
+            chamber
+            and self.tabs.currentIndex() == 0
+            and chamber.id in self.browser.visible
+        ):
+            result_view = self.browser.cache.resolved(
                 project,
                 chamber,
                 net,
@@ -1284,7 +1288,16 @@ class EnclosureWorkspace(QWidget):
                 self.signal.capacitor,
                 self.signal.ohms,
             )
-        )
+        else:
+            result_view = response(
+                project,
+                chamber,
+                net,
+                self.signal.voltage,
+                port,
+                self.signal.capacitor,
+                self.signal.ohms,
+            )
         if self.tabs.currentIndex() == 0:
             self.live = result_view
             self._compare()
@@ -1534,10 +1547,11 @@ class EnclosureWorkspace(QWidget):
         self.parameter_buttons.clear()
         for section in (self.drivers.rows, self.radiators.rows):
             while section.count():
-                item = section.takeAt(0)
+                item = section.itemAt(0)
                 assert item is not None
                 widget = item.widget()
                 assert widget is not None
+                section.removeWidget(widget)
                 widget.hide()
                 widget.deleteLater()
         enabled = bool(c and c.principle == Principle.PASSIVE)

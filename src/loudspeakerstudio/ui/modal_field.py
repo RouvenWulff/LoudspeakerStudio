@@ -83,6 +83,7 @@ class Shape(QWidget):
         )
         head.addWidget(self.plane, 1)
         self.fit = QToolButton()
+        self.fit.setAccessibleName("Fit to View")
         self.fit.setToolTip("Fit to View")
         self.fit.setAutoRaise(True)
         self.fit.clicked.connect(self.reset)

@@ -1,6 +1,6 @@
 """Contextual tuning controls with native, undoable numeric drafts."""
 
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from decimal import Decimal, DecimalException
 from functools import partial
 from uuid import UUID
@@ -11,19 +11,18 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QLabel,
     QPushButton,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from loudspeakerstudio.application.box_alignment import bore_hint, port_advice
-from loudspeakerstudio.application.enclosure_response import Response
+from loudspeakerstudio.application.enclosure_response import MassRequest, Response
 from loudspeakerstudio.application.rooms import geometry_check
 from loudspeakerstudio.models.enclosure import Chamber, Principle, VolumeMode
 from loudspeakerstudio.models.ports import Ends, Port, PortResult, Shape, TuningMode
 from loudspeakerstudio.models.tuning import radiator_result, switch_tuning
 from loudspeakerstudio.models.volume import resolve_port
-from loudspeakerstudio.simulation.closed_box import Prediction
-from loudspeakerstudio.simulation.passive import balanced_mass
 from loudspeakerstudio.simulation.port_design import BORES_MM
 
 from .appearance import secondary_font, title_font
@@ -218,6 +217,19 @@ class PortReadout(QWidget):
             label.setText(text)
 
 
+@dataclass(frozen=True)
+class _TuningForm:
+    """Retain one matching group of widgets per tuning principle."""
+
+    structure: object
+    panel: QWidget
+    hardware: QWidget
+    advanced: QToolButton
+    losses: QWidget
+    inputs: dict[Key, TuningEdit]
+    mass_line: QLabel | None
+
+
 class TuningInputs(QWidget):
     grid: QGridLayout
     preview = Signal(object)
@@ -229,6 +241,7 @@ class TuningInputs(QWidget):
         self.pending: Key | None = None
         self.bound: UUID | None = None
         self.structure: object = None
+        self._forms: dict[Principle, _TuningForm] = {}
         self.inputs: dict[Key, TuningEdit] = {}
         self.outer = QVBoxLayout(self)
         self.outer.setContentsMargins(0, 0, 0, 0)
@@ -249,8 +262,8 @@ class TuningInputs(QWidget):
         )
         self.alignment.currentIndexChanged.connect(self._align)
         self.proposed: object = None
-        self.request: tuple[Prediction, float, float | None, float | None] | None = None
-        self.last_request: object = None
+        self.request: MassRequest | None = None
+        self.last_request: MassRequest | None = None
         self.suggested: float | None = None
         self.mode = Choice("Tuning mode")
         self.mode.fit_choices = True
@@ -308,7 +321,7 @@ class TuningInputs(QWidget):
         editor.editingFinished.connect(partial(self._commit, key))
         editor.stepped.connect(partial(self._step, key))
         editor.boundary.connect(self.session.gesture_boundary)
-        editor.history_changed.connect(self.history_changed.emit)
+        editor.history_changed.connect(self.history_changed)
 
     def _advanced(self, passive: bool = False) -> None:
         button = section_toggle("Advanced Loss Parameters")
@@ -351,8 +364,33 @@ class TuningInputs(QWidget):
 
     def _form(self, c: Chamber) -> None:
         self.panel.hide()
-        self.panel.deleteLater()
-        self.inputs.clear()
+        for field in self.inputs.values():
+            field.disarm()
+            field.end_draft()
+        # The parameter column includes hidden advanced captions. Parked forms
+        # must not contribute the labels of the previous principle.
+        for caption in self.panel.findChildren(QLabel, "enclosureParameter"):
+            caption.setObjectName("inactiveParameter")
+        if not self._forms:
+            self.panel.deleteLater()
+        reflex = c.principle == Principle.REFLEX
+        self.title.setText("Bass Reflex" if reflex else "Passive Radiator Tuning")
+        form = self._forms.get(c.principle)
+        if form and form.structure == self.structure:
+            self.panel = form.panel
+            self.hardware = form.hardware
+            self.advanced = form.advanced
+            self.loss_panel = form.losses
+            self.inputs = form.inputs
+            self.mass_line = form.mass_line
+            for caption in self.panel.findChildren(QLabel, "inactiveParameter"):
+                caption.setObjectName("enclosureParameter")
+            self.advanced.setChecked(self.expanded)
+            self.panel.show()
+            return
+        if form:
+            form.panel.deleteLater()
+        self.inputs = {}
         self.mass_line = None
         self.panel = QWidget()
         self.outer.insertWidget(self.outer.indexOf(self.mode_row) + 1, self.panel)
@@ -363,7 +401,6 @@ class TuningInputs(QWidget):
         self.grid = QGridLayout(self.hardware)
         self.grid.setContentsMargins(0, 0, 0, 0)
         if c.principle == Principle.REFLEX:
-            self.title.setText("Bass Reflex")
             self.shape = self._choice("Port shape", ["Circular", "Rectangular"])
             self.shape.currentIndexChanged.connect(self._shape)
             self._field("count", "Ports", "")
@@ -405,7 +442,6 @@ class TuningInputs(QWidget):
             self._field("length_m", "Physical length", "mm")
             self._advanced()
         else:
-            self.title.setText("Passive Radiator Tuning")
             self._field("radiator_target_hz", "Target Fb", "Hz")
             if c.radiators and not c.legacy_radiators:
                 self._field("added_kg", "Added mass each", "g")
@@ -414,6 +450,15 @@ class TuningInputs(QWidget):
                 line.setWordWrap(True)
                 self.grid.addWidget(line, self.grid.rowCount(), 0, 1, 3)
             self._advanced(True)
+        self._forms[c.principle] = _TuningForm(
+            self.structure,
+            self.panel,
+            self.hardware,
+            self.advanced,
+            self.loss_panel,
+            self.inputs,
+            self.mass_line,
+        )
         self.panel.show()
 
     def inspector(self, designer: bool, acoustic: bool, hardware: bool) -> None:
@@ -493,11 +538,7 @@ class TuningInputs(QWidget):
             return
         if self.pending is not None:
             return
-        model = result.prediction
-        original = pr.rows[0].original_kg
-        self.request = None
-        if model and model.spectrum and original and pr.rows[0].resistance:
-            self.request = (model, original, result.xmax, result.xmech)
+        self.request = MassRequest.prepare(result, pr.rows[0])
         if self.request is None:
             if self.mode.count() > 2:
                 with QSignalBlocker(self.mode):
@@ -512,7 +553,15 @@ class TuningInputs(QWidget):
             self.mode.addItem("Find balanced mass")
         if key != self.proposed:
             self.proposed = key
-            self._suggest()
+            if (
+                self.suggested is not None
+                and self.last_request is not None
+                and self.request.same_balance_inputs(self.last_request)
+            ):
+                self.last_request = self.request
+                self._show_proposal(self.suggested)
+            else:
+                self._suggest()
         elif self.last_request != self.request or self.suggested is None:
             self.suggested = None
             self.mode.setItemText(2, "Find balanced mass")
@@ -524,11 +573,12 @@ class TuningInputs(QWidget):
         if not self.request:
             return None
         self.last_request = self.request
-        try:
-            mass = balanced_mass(*self.request)
-        except (ArithmeticError, ValueError):
-            mass = None
+        mass = self.request.suggest()
         self.suggested = mass
+        self._show_proposal(mass)
+        return mass
+
+    def _show_proposal(self, mass: float | None) -> None:
         label = (
             f"Balanced · +{_mass(mass)} g each"
             if mass is not None
@@ -538,7 +588,6 @@ class TuningInputs(QWidget):
         tip = label + ". For this volume and input. Check trim and peak travel."
         self.mode.setToolTip(tip)
         self.mode.setItemData(2, tip, Qt.ItemDataRole.ToolTipRole)
-        return mass
 
     def _select_mode(self, index: int) -> None:
         self.finish()

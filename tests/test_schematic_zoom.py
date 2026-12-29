@@ -500,9 +500,12 @@ def test_every_approved_transition(window: MainWindow, use_wheel: bool) -> None:
     ],
 )
 def test_step_from_continuous_value(
-    window: MainWindow, percent: float, lower: int, higher: int
+    qtbot: QtBot, percent: float, lower: int, higher: int
 ) -> None:
-    c = window.crossover.canvas
+    c = SchematicCanvas()
+    qtbot.addWidget(c)
+    c.show()
+    QApplication.processEvents()
     for button, expected in ((c.tools.zoom_out, lower), (c.tools.zoom_in, higher)):
         scale = 0.9 * percent / 100
         c.view.restore_view(f"20 60 {scale}")

@@ -1,5 +1,35 @@
 # Current development status
 
+## Engineering candidate
+
+The local E3–E6 work covers the [14 follow-up findings](backlog.md#remaining-audit-work)
+on top of the published Alpha 11 calculations and file format. It includes
+explicit export routing, import-boundary tests, reusable engineering panels,
+per-chamber comparison reuse, spatial and measurement processing changes,
+incremental archive sizing, keyboard and accessibility fixes, and Qt object
+lifetime checks. Further review found stale comparison curves when only
+the compared crossover used a changed enclosure, and incorrect single-system
+curve settings while editing a hidden design. The fixes preserve the existing
+extension equations. Save preflight and local recovery now cover repeated
+media references, source metadata, saturated counters and migration guards. See [validation and limitations](../development/interactive-performance.md).
+Native product acceptance is pending. No new public revision is implied.
+
+The integrated Audit G changes reduce full schematic redraws, bound
+superseded directional work, split independent frequency batches and reuse
+compatible Simulation controls and plot strokes. They also repair native
+layout item ownership and the export preview reference cycle. One Intel
+macOS coverage run passed 4,341 tests (95.15% statements, 87.78% branches).
+All 197,891 historical values matched. The paired native and offscreen
+timings have different scopes. Read the [Audit G limits](../development/interactive-performance.md#audit-g)
+before assessing the candidate. No new platform CI was run.
+
+The earlier Audit F offscreen run passed 4,321 tests in a single coverage
+session (95.11% of statements, 87.73% of branches). All 197,891 historical
+values matched. The independent audit classifies 36 issues as corrected and
+six as covered test gaps. Three diagnoses, one model limit and the partial
+20 Hz latency target remain separate. See the [measured limits](../development/interactive-performance.md#local-engineering-results).
+The local candidate needs manual acceptance and later platform validation.
+
 ## Alpha 11 published
 
 [Windows x64 prerelease](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.11) `0.1.0a11` was published

@@ -24,6 +24,7 @@ from .summation import (
     SummationDiagnostic,
     SummationReference,
     SummationResult,
+    _DriveCache,
     _sum,
 )
 
@@ -123,6 +124,7 @@ class Preparation:
     """One caller-owned cache. Never retain a filtered path or an electrical result."""
 
     def __init__(self) -> None:
+        self._drives = _DriveCache()
         self._aligned: dict[
             tuple[AcousticMeasurement, SummationReference, bytes], PreparedRecording
         ] = {}
@@ -231,4 +233,5 @@ class Preparation:
             refs,
             distinct,
             paths,
+            drive_cache=self._drives,
         )

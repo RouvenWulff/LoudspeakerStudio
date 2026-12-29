@@ -71,6 +71,7 @@ from .spatial_details import (
     details,
     unavailable_reason,
 )
+from .submenus import add_submenu, clear_commands
 from .update_indicator import UPDATING, UpdateIndicator
 
 PLANES = {
@@ -371,11 +372,7 @@ class TraceMenu[K, P: SolvedDiagram]:
         if self.directions:
             for action in self.directions.actions():
                 menu.removeAction(action)
-        # QMenu.clear removes actions but leaves child menus alive.
-        for action in menu.actions():
-            if child := action.menu():
-                child.deleteLater()
-        menu.clear()
+        clear_commands(menu)
 
     def _populate(self) -> None:
         menu = self.button.menu()
@@ -438,7 +435,7 @@ class TraceMenu[K, P: SolvedDiagram]:
                 menu.addSeparator()
             menu.addAction("Result details…", self.details)
             if self.problems:
-                menu = menu.addMenu("Unavailable")
+                menu = add_submenu(menu, "Unavailable")
         elif self.problems and self.available:
             menu.addSeparator()
         for problem in self.problems:
@@ -519,6 +516,9 @@ class ResultsController:
         self.queued = False
         self._coalesced = False
         self._wheel_project: Project | None = None
+        self._wheel_origin: tuple[int, bool] | None = None
+        self._yield_frame = False
+        self._skipped_directional = False
         self._turn = QTimer(diagrams)
         self._turn.setSingleShot(True)
         self._turn.timeout.connect(self._finish_turn)
@@ -855,7 +855,7 @@ class ResultsController:
         repeated = len(ids) != len(set(ids))
         for direction, result in self.angular.items():
             if direction[0] == plane and (repeated or result.reduction):
-                child = menu.addMenu(f"{_angle(direction[1])} options")
+                child = add_submenu(menu, f"{_angle(direction[1])} options")
                 self._permissions(child, direction, result)
 
     def _choose_side(
@@ -1129,6 +1129,10 @@ class ResultsController:
             session.simulation,
             state.project.crossover_versions,
             extension_identity(state.project),
+            tuple(
+                extension_identity(state.project.activate_version(uid))
+                for uid in session.comparisons
+            ),
             state.project.drivers,
             state.metadata,
             state.confirmed,
@@ -1157,6 +1161,7 @@ class ResultsController:
             return
         self.queued = self._coalesced = False
         self._wheel_project = None
+        self._wheel_origin = None
         self._turn.stop()
         self._frame.stop()
         self._aggregate.stop()
@@ -1197,17 +1202,45 @@ class ResultsController:
         self._wheel_project = self.session.project
         for indicator in self._indicators():
             indicator.restart(start)
-        if self._turn.isActive():
-            # The editor has already applied each increment. A burst delivered
-            # in one Qt turn needs only the first and latest plot publication.
-            self.queued = self._coalesced = True
-            self._pause_intermediate()
-            return
-        self._turn.start(0)
-        self.refresh(interactive=True)
+        # Keep the first response of each gesture and input source immediate.
+        # Both property fields and the viewport can coalesce within one turn.
+        # Only a continuing viewport gesture may yield a further turn to a
+        # pending directional or raster frame.
+        history = self.session.history
+        wheeling = self.canvas is not None and self.canvas.view.wheeling
+        origin = (
+            (history.past[-1].revision, wheeling)
+            if history.gesture is not None and history.past
+            else None
+        )
+        continuing = origin is not None and origin == self._wheel_origin
+        self._wheel_origin = origin
+        if not continuing or not self._turn.isActive():
+            self._yield_frame = (
+                continuing
+                and wheeling
+                and (
+                    (self._working and self._planes is not None)
+                    or bool(self.maps.pending)
+                )
+            )
+            self._turn.start(0)
+            if not self._yield_frame:
+                self.refresh(interactive=True)
+                return
+        # The editor already committed each relative step. Retain the newest
+        # plot request, without extending its deadline on subsequent input.
+        self.queued = self._coalesced = True
+        self._pause_intermediate()
 
     def _finish_turn(self) -> None:
         if self._coalesced:
+            if self._yield_frame:
+                # Give queued wheel steps and label paints a bounded slice.
+                # No step restarts this deadline or waits for a worker.
+                self._yield_frame = False
+                self._turn.start(8)
+                return
             self._inputs = ()
             self.refresh(interactive=True)
 
@@ -1435,6 +1468,13 @@ class ResultsController:
         if result is None:
             return
         self._working = False
+        # A newer wheel request already owns the next frame. Avoid painting
+        # and rasterizing a superseded sweep. Publish at least every other
+        # completed sweep even if the gesture continues indefinitely.
+        if self.queued and not self._skipped_directional:
+            self._skipped_directional = True
+            return
+        self._skipped_directional = False
         self.snapshot, sweep = result
         refresh = sweep is not self.angular
         self.angular = sweep
@@ -1480,6 +1520,7 @@ class ResultsController:
     def shutdown(self) -> None:
         self.queued = self._coalesced = False
         self._wheel_project = None
+        self._wheel_origin = None
         self._turn.stop()
         self._frame.stop()
         self._aggregate.stop()
@@ -1536,6 +1577,7 @@ class ResultsController:
         started = monotonic_ns()
         self.queued = self._coalesced = False
         if not interactive:
+            self._wheel_origin = None
             self._turn.stop()
             self._frame.stop()
         self._aggregate.stop()

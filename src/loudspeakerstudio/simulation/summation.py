@@ -11,6 +11,7 @@ import numpy as np
 
 from loudspeakerstudio.models import (
     AcousticMeasurement,
+    Circuit,
     DriverElement,
     MeasurementPlane,
     Project,
@@ -125,9 +126,9 @@ def _total(responses: Sequence[AcousticResponse]) -> AcousticTotal:
                 (values.imag, [a.imag for a in arrays]),
             ):
                 target[:] = np.fromiter(
-                    # Convert the float64 columns once in C. Keep fsum and
-                    # the original order at every frequency, including nulls.
-                    map(fsum, zip(*(c.tolist() for c in columns), strict=True)),
+                    # Stream float64 samples without retaining Python lists.
+                    # Keep fsum and the original order, including at nulls.
+                    map(fsum, zip(*(memoryview(c) for c in columns), strict=True)),
                     dtype=np.float64,
                     count=hz.size,
                 )
@@ -241,6 +242,20 @@ def coherent_sum(
 type FilteredPath = tuple[AcousticResponse, SummationReference] | SummationDiagnostic
 
 
+@dataclass(slots=True)
+class _DriveCache:
+    """One graph traversal per immutable circuit and source across directions."""
+
+    _last: tuple[Circuit, UUID, set[UUID]] | None = None
+
+    def resolve(self, circuit: Circuit, source: UUID) -> set[UUID]:
+        entry = self._last
+        if entry is None or entry[0] is not circuit or entry[1] != source:
+            entry = circuit, source, driven_branches(circuit, source)
+            self._last = entry
+        return entry[2]
+
+
 def _sum(
     project: Project,
     version_id: UUID,
@@ -253,6 +268,7 @@ def _sum(
     prepared: Mapping[UUID, PreparedRecording] | None = None,
     selected: Mapping[UUID, AcousticMeasurement] | None = None,
     disputed: tuple[UUID, ...] = (),
+    drive_cache: _DriveCache | None = None,
 ) -> SummationResult:
     """Shared validation and pressure sum for exact or aligned spatial paths."""
     if not isinstance(plane, MeasurementPlane):
@@ -318,7 +334,11 @@ def _sum(
         notes.append(SummationDiagnostic("no_drivers"))
         return result("unavailable")
 
-    driven = driven_branches(circuit, electrical.source_component_id)
+    driven = (
+        driven_branches(circuit, electrical.source_component_id)
+        if drive_cache is None
+        else drive_cache.resolve(circuit, electrical.source_component_id)
+    )
     invalid = False
     incomplete = False
     for part in parts:
