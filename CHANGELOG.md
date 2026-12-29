@@ -1,7 +1,21 @@
 # Changelog
 
-These Windows x64 pre-releases are listed in publication order, newest first.
+These pre-releases are listed in publication order, newest first.
 Each linked release includes its downloads and corresponding sources.
+
+## [0.1.0 Alpha 12](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.12)
+
+- Erste eigenständige [Mac-Versionen](docs/macos.md) für Intel und Apple
+  Silicon. Windows x64 bleibt als Installer und portable ZIP verfügbar.
+- Beim Bearbeiten der Frequenzweiche zeichnet die Anwendung weniger
+  unveränderte Elemente neu. Die Gehäusesimulation nutzt passende
+  Zwischenergebnisse beim Wechsel zwischen Varianten wieder.
+- Die Anwendung gibt weitere Qt-Ressourcen nach dem Schließen frei.
+  Bei umfangreichen Projekten kann der Speicherbedarf weiterhin steigen.
+- DATS-Impedanzmessungen lassen sich mit Parameterblock importieren.
+  Die gespeicherten Treiberparameter bleiben erhalten. Die Winkelerkennung
+  versteht jetzt auch Dateinamen wie `HT 15.txt` und `TMT -15.frd`.
+- Vor dem Umstieg Projekte sichern und die Treiberbibliothek exportieren.
 
 ## [0.1.0 Alpha 11](https://github.com/RouvenWulff/LoudspeakerStudio/releases/tag/v0.1.0-alpha.11)
 

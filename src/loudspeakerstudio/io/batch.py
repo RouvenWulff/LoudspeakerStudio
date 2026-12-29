@@ -26,8 +26,18 @@ from .measurements import import_measurement, preview_measurement
 
 
 def angle_from_filename(filename: str) -> float | None:
-    """Read only a complete signed ASCII integer after the last underscore."""
-    _, separator, token = Path(filename).stem.rpartition("_")
+    """Keep legacy underscores and accept space suffixes only after driver roles."""
+    stem = Path(filename).stem
+    role = re.search(
+        r"(?:^|[ _-])(?:HT|MT|TT|TMT|BB|Tweeter|Midrange|Woofer|Midwoofer|"
+        r"Subwoofer|Hochtöner|Mitteltöner|Tieftöner) +([+-]?[0-9]{1,3})\Z",
+        stem,
+        re.IGNORECASE,
+    )
+    if role:
+        number = int(role[1])
+        return float(number) if abs(number) <= 180 else None
+    _, separator, token = stem.rpartition("_")
     if not separator or not re.fullmatch(r"[+-]?[0-9]+", token):
         return None
     # Avoid int's decimal string length limit, including long runs of zeros.

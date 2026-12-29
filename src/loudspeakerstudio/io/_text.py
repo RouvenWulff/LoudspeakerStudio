@@ -28,6 +28,38 @@ _PREFIX = re.compile(
 )
 
 
+_DATS = re.compile(
+    r"\*+\s*This data was exported from the Dayton Audio Test System:\s*DATS", re.I
+)
+_PARAMETER = re.compile(
+    r"(?:D|Re|Fs|Zm|BL|Qms|Qes|Qts|Vas|L10k|n0|dBSPL|Ms|Cms)"
+    r"[ \t]+[+-]?(?:[0-9]+(?:[.,][0-9]*)?|[.,][0-9]+)(?:[eE][+-]?[0-9]+)?"
+    r"(?:[ \t]+\[[^]\r\n]+\])?",
+    re.I,
+)
+
+
+def _dats_header(
+    filename: str, lines: Iterator[tuple[int, str]], line: int
+) -> SourceRow:
+    """Consume only the known metadata grammar. Never transfer driver parameters."""
+    for line, raw in lines:
+        text = raw.strip()
+        if not text or text.startswith("*") or _PARAMETER.fullmatch(text):
+            continue
+        if text.lower().split() == ["freq", "impedance", "phase"]:
+            # The native signature defines the units. The table has its own delimiter.
+            return SourceRow(line, ("Freq[Hz]", "Impedance[Ohm]", "Phase[Deg]"))
+        break
+    raise MeasurementImportError(
+        "format",
+        filename,
+        "Invalid DATS parameter or missing 'Freq Impedance Phase' header. "
+        "Export the complete impedance table again.",
+        line,
+    )
+
+
 def _lines(
     source: MeasurementSource, settings: ImportSettings, declarations: dict[str, str]
 ) -> Iterator[tuple[int, str | SourceRow]]:
@@ -43,7 +75,9 @@ def _lines(
             f"Invalid {settings.encoding} at byte {error.start + 1}. Check encoding.",
             line,
         ) from error
-    for number, raw in enumerate(StringIO(text, newline=None), 1):
+    lines = enumerate(StringIO(text, newline=None), 1)
+    first = True
+    for number, raw in lines:
         value = raw.rstrip("\n")
         stripped = value.lstrip()
         if not stripped:
@@ -55,6 +89,19 @@ def _lines(
                     number,
                 )
             continue
+        if first and _DATS.fullmatch(stripped.strip()):
+            header = _dats_header(source.filename, lines, number)
+            if settings.header is False:
+                raise MeasurementImportError(
+                    "format",
+                    source.filename,
+                    "DATS has a column header. Enable automatic header detection.",
+                    header.line,
+                )
+            yield header.line, header
+            first = False
+            continue
+        first = False
         if stripped.startswith(("*", "#", "//")):
             # A marked header may use a different separator from its data.
             labels = stripped.lstrip("*#/ \t").strip()
@@ -167,7 +214,12 @@ def table(
         header = first[1]
         first = next(records, None)
     if first is None:
-        raise MeasurementImportError("format", filename, "No measurement rows")
+        raise MeasurementImportError(
+            "format",
+            filename,
+            "No measurement rows. Export the complete table.",
+            header.line if header else None,
+        )
     if isinstance(first[1], SourceRow):
         raise MeasurementImportError(
             "structure", filename, "Multiple column declarations", first[0]

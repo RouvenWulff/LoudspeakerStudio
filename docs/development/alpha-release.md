@@ -1,7 +1,26 @@
-# Verified Windows pre-releases
+# Verified desktop pre-releases
 
 The one-time Alpha 7 exception expired. Public releases require all six successful partitions. The validation client now reports queues and stops waiting after 35 minutes. Earlier timings below describe historical runs.
 See [maintenance notes](../development/maintenance-832e.md).
+
+## Alpha 12
+
+The maintainer authorized a single pre-release after technical acceptance.
+Start one rehearsal from the reviewed main commit. The native Intel and
+Apple Silicon jobs run independently of one another and of Windows and
+Linux quality checks. Accept a platform immediately after its own checks.
+The verified Windows/source group still has seven files. Keep each Mac
+artifact ZIP, its verification.json, DMG and matching SHA-256 sidecar.
+A failed or missing architecture blocks the joint release.
+
+Promote the successful rehearsal by ID. The publication job requires the
+complete six-partition push CI and verifies the hosted hashes and exact
+inventories before reusing the three artifacts. Each receipt must match
+its architecture, application version, run, attempt and revision.
+All eleven public assets must be present in the draft before publication.
+Recheck downloads anonymously. Keep original receipts in local verification
+storage. Follow [Mac installation](../macos.md) and the existing Windows
+installer acceptance checklist. No credentials enter either package.
 
 ## Fast Windows handoff
 

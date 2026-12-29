@@ -33,7 +33,12 @@ def build_id() -> str:
             and re.fullmatch(r"[0-9a-f]{40}", data["revision"])
             and re.fullmatch(r"[0-9]+\.[0-9]+", data["run"])
         ):
-            return f"Windows x64 #{data['run']} · {data['revision'][:12]}"
+            target = (
+                f"macOS {platform.machine()}"
+                if sys.platform == "darwin" and data.get("platform") == "macOS"
+                else "Windows x64"
+            )
+            return f"{target} #{data['run']} · {data['revision'][:12]}"
     except (OSError, ValueError, TypeError, KeyError):
         return "Unknown package"
     return "Unknown package"

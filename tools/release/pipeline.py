@@ -134,7 +134,9 @@ def artifact_record(run: str, t: Target, prefix: str) -> Record:
     return record
 
 
-def artifact(run: str, t: Target, prefix: str, dest: Path) -> None:
+def artifact(
+    run: str, t: Target, prefix: str, dest: Path, *, arch: str | None = None
+) -> None:
     record = artifact_record(run, t, prefix)
     path = Path(prefix + ".zip")
     with path.open("wb") as stream:
@@ -150,11 +152,27 @@ def artifact(run: str, t: Target, prefix: str, dest: Path) -> None:
     with ZipFile(path) as z:
         names = inventory(z)
         expected = t.files if dest == OUT else t.windows_files
+        if arch is not None:
+            image = t.macs[arch]
+            expected = {image, image + ".sha256", "verification.json"}
         require(names == expected, "Incomplete artifact or unexpected files")
         dest.mkdir()
         for name in names:
             with z.open(name) as src, (dest / name).open("xb") as dst:
                 shutil.copyfileobj(src, dst, 1024 * 1024)
+    if arch is not None:
+        attempt = record["name"].rsplit("-", 1)[1]
+        image = t.macs[arch]
+        t.mac_receipt(
+            arch,
+            run + "." + attempt,
+            (dest / "verification.json").read_bytes(),
+            digest(dest / image),
+            (dest / (image + ".sha256")).read_bytes(),
+        )
+        for item in (image, image + ".sha256"):
+            require(not (OUT / item).exists(), "Duplicate image")
+            (dest / item).rename(OUT / item)
     print("Verified artifact", record["id"], record["digest"])
 
 
@@ -205,6 +223,7 @@ def existing(t: Target, assets: dict[str, tuple[int, str]]) -> Record | None:
 
 
 def publish(t: Target, assets: dict[str, tuple[int, str]]) -> None:
+    require(assets.keys() == t.public_files, "Missing platform assets")
     current = existing(t, assets)
     if current is None:
         current = api(
@@ -224,11 +243,13 @@ def publish(t: Target, assets: dict[str, tuple[int, str]]) -> None:
     if current["draft"]:
         rid = current["id"]
         uploaded = {a["name"] for a in current["assets"]}
-        for name in sorted(t.files - uploaded):
+        for name in sorted(t.public_files - uploaded):
             url = f"https://uploads.github.com/{API}releases/{rid}/assets?name={name}"
-            mime = {".zip": "application/zip", ".exe": "application/octet-stream"}.get(
-                Path(name).suffix, "text/plain"
-            )
+            mime = {
+                ".zip": "application/zip",
+                ".dmg": "application/x-apple-diskimage",
+                ".exe": "application/octet-stream",
+            }.get(Path(name).suffix, "text/plain")
             subprocess.run(
                 [
                     "gh",
@@ -249,7 +270,7 @@ def publish(t: Target, assets: dict[str, tuple[int, str]]) -> None:
             ready
             and ready["id"] == rid
             and ready["draft"]
-            and len(ready["assets"]) == len(t.files),
+            and len(ready["assets"]) == len(t.public_files),
             "Incomplete draft",
         )
         ci(t)
@@ -266,7 +287,7 @@ def publish(t: Target, assets: dict[str, tuple[int, str]]) -> None:
     public = existing(t, assets)
     require(public and not public["draft"], "Verify published release")
     assert public
-    for name in sorted(t.files):
+    for name in sorted(t.public_files):
         url = f"https://github.com/{REPO}/releases/download/{t.tag}/{name}"
         subprocess.run(
             [
@@ -329,7 +350,9 @@ def main(action: str) -> None:
             check_run(api("actions/runs/" + prior), t, "release", "workflow_dispatch")
         ci(t)
         artifact(prior or run, t, "verified", OUT)
-        publish(t, t.verify(OUT, prior or run))
+        for arch in t.macs:
+            artifact(prior or run, t, "mac-" + arch, Path("mac-" + arch), arch=arch)
+        publish(t, t.verify(OUT, prior or run, complete=True))
     else:
         raise ValueError(action)
 

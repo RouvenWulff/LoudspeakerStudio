@@ -78,3 +78,20 @@ docs/development/windows-installer.md. The unmodified compiler is a build
 tool from https://github.com/jrsoftware/issrc/releases/tag/is-7_1_1.
 Keep the original notices in the installer engine. The hosted installation
 test is reserved for a disposable runner.
+
+
+## Native macOS images
+
+Use the macOS matrix in LoudspeakerStudio/.github/workflows/release.yml
+with CPython 3.13.17 on a matching Intel or Apple Silicon Mac running
+macOS 26. Install the runtime and macos-build groups in a fresh venv.
+Install the project editable without build isolation. From the project
+root set EXPECTED_ARCH to x86_64 or arm64, MAC_OUTPUT to a new directory
+and the revision and run variables as above. Run
+`python -m tools.release.macos`. Xcode command line tools, iconutil,
+sips, codesign and hdiutil are build prerequisites. Use the upstream
+Python, Qt, NumPy, SciPy, PyQtGraph and PyInstaller sources in this archive.
+macOS provides system frameworks including Accelerate. The Windows-only
+PE edits, compiler and installer steps do not apply. Macholib is a
+build-time tool. The native launcher uses the PyInstaller bootloader.
+See tools/macos/Notices.md for LGPL library replacement.

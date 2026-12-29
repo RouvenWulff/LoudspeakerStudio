@@ -198,7 +198,27 @@ def verify(
         embedded, _ = target.windows(package / target.binary, run)
         require(embedded == raw, "Wrong embedded build")
     else:
-        verified = target.verify(package, run)
+        verified = target.verify(package, run, complete=published)
+        if published:
+            for arch, image in target.macs.items():
+                prefix = "mac-" + arch
+                path = evidence / (prefix + ".zip")
+                _artifact(evidence, response, prefix, path)
+                with ZipFile(path) as mac:
+                    sidecar = image + ".sha256"
+                    require(
+                        inventory(mac) == {image, sidecar, "verification.json"}
+                        and member(mac, image) == hashes[image]
+                        and member(mac, sidecar) == hashes[sidecar],
+                        "Changed macOS image",
+                    )
+                    target.mac_receipt(
+                        arch,
+                        meta["run"],
+                        mac.read("verification.json"),
+                        hashes[image],
+                        mac.read(sidecar),
+                    )
         with ZipFile(package / target.binary) as z:
             require(z.read(INTERNAL + "build.json") == raw, "Wrong embedded build")
         if rehearsal:

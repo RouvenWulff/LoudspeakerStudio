@@ -247,6 +247,45 @@ def test_rehearsal_and_published_assets(tmp_path: Path, target: Target) -> None:
     evidence = stage(tmp_path, target, True)
     package = tmp_path / "Ready-for-Testing"
     raw = (evidence / "build.json").read_bytes()
+    with patch.object(Target, "windows", return_value=(raw, b"guide")):
+        trial = dist.verify(tmp_path, "Trial", False, evidence / "verified.zip")
+        with pytest.raises(ValueError, match="inventory"):
+            dist.verify(tmp_path, "Incomplete", True)
+    listing = evidence / "artifacts.json"
+    records = json.loads(listing.read_bytes())
+    for i, (arch, image) in enumerate(target.macs.items()):
+        (package / image).write_bytes(arch.encode())
+        checksum = digest(package / image)
+        side = image + ".sha256"
+        (package / side).write_bytes(f"{checksum}  {image}\n".encode())
+        archive = evidence / f"mac-{arch}.zip"
+        with ZipFile(archive, "w") as z:
+            z.write(package / image, image)
+            z.write(package / side, side)
+            z.writestr(
+                "verification.json",
+                json.dumps(
+                    dict(
+                        arch=arch,
+                        revision=REV,
+                        version=target.version,
+                        run="123.1",
+                        sha256=checksum,
+                        minimum="14.4.0",
+                        signing="ad-hoc",
+                    )
+                ),
+            )
+        records["artifacts"].append(
+            dict(
+                records["artifacts"][0],
+                name=f"mac-{arch}-123-1",
+                id=600 + i,
+                size_in_bytes=archive.stat().st_size,
+                digest="sha256:" + digest(archive),
+            )
+        )
+    listing.write_text(json.dumps(records))
     assets = [
         dict(
             name=p.name,
@@ -268,10 +307,12 @@ def test_rehearsal_and_published_assets(tmp_path: Path, target: Target) -> None:
     record = evidence / "release.json"
     record.write_text(json.dumps(release))
     with patch.object(Target, "windows", return_value=(raw, b"guide")):
-        trial = dist.verify(tmp_path, "Trial", False, evidence / "verified.zip")
         public = dist.verify(tmp_path, "Release", True)
         assert (
-            public.published and not trial.published and public.hashes == trial.hashes
+            public.published
+            and not trial.published
+            and public.hashes.items() > trial.hashes.items()
+            and public.hashes.keys() == target.public_files
         )
         assets[0]["digest"] = "sha256:wrong"
         record.write_text(json.dumps(release))

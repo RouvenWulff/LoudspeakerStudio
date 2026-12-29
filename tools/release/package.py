@@ -154,6 +154,33 @@ class Target:
             self.source + ".sha256",
         }
 
+        self.macs = {
+            arch: f"{APP}-{self.tag[1:]}-macOS-{label}.dmg"
+            for arch, label in (("x86_64", "Intel"), ("arm64", "Apple-Silicon"))
+        }
+        self.public_files = self.files | {
+            n for name in self.macs.values() for n in (name, name + ".sha256")
+        }
+
+    def mac_receipt(
+        self, arch: str, run: str, receipt: bytes, checksum: str, sidecar: bytes
+    ) -> None:
+        """Bind a native test receipt and exact sidecar to the hosted image."""
+        record = json.loads(receipt)
+        name = self.macs[arch]
+        require(
+            record["revision"] == self.revision
+            and record["version"] == self.version
+            and record["run"] == run
+            and record["arch"] == arch
+            and record["signing"] == "ad-hoc"
+            and re.fullmatch(r"[a-f0-9]{64}", checksum)
+            and record["sha256"] == checksum
+            and re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", record["minimum"])
+            and sidecar == f"{checksum}  {name}\n".encode(),
+            f"Invalid macOS evidence for {arch}",
+        )
+
     def receipt(self, raw: bytes, portable: str, setup: str) -> bytes:
         """Bind both downloads to the same build and reviewed compiler."""
         return json.dumps(
@@ -338,15 +365,25 @@ class Target:
         ]:
             (out / (n + ".sha256")).write_text(f"{h}  {n}\n")
 
-    def verify(self, out: Path, run: str) -> dict[str, tuple[int, str]]:
+    def verify(
+        self, out: Path, run: str, *, complete: bool = False
+    ) -> dict[str, tuple[int, str]]:
         require(
-            {p.name for p in out.iterdir()} == self.files,
-            "Expected exactly seven assets",
+            {p.name for p in out.iterdir()}
+            == (self.public_files if complete else self.files),
+            "Unexpected release inventory"
+            if complete
+            else "Expected exactly seven assets",
         )
         assets = {
             p.name: (p.stat().st_size, "sha256:" + digest(p)) for p in out.iterdir()
         }
-        for name in (self.binary, self.source, self.setup):
+        for name in (
+            self.binary,
+            self.source,
+            self.setup,
+            *(self.macs.values() if complete else ()),
+        ):
             require(
                 (out / (name + ".sha256")).read_text()
                 == f"{assets[name][1][7:]}  {name}\n",

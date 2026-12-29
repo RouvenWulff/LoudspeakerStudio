@@ -336,7 +336,9 @@ def resolve_type(
         raise MeasurementImportError(
             "format",
             filename,
-            "Choose the measurement type and confirm its units",
+            "Cannot identify SPL or impedance. Choose the measurement type "
+            "and check the units in the export.",
+            header.line if header else None,
         )
     if kind is MeasurementType.IMPEDANCE and (
         settings.plane is not None or settings.angle_deg is not None
@@ -373,7 +375,8 @@ def resolve_columns(
             raise MeasurementImportError(
                 "format",
                 filename,
-                "Choose Manual under Columns in Advanced settings.",
+                "Cannot identify the column order. Check the header and delimiter, "
+                "or choose Manual under Columns in Advanced settings.",
                 row.line,
             )
         mapping = ColumnMapping(0, 1, 2 if count == 3 else None)

@@ -562,7 +562,28 @@ a stable zero-based `index`, `path`, captured `source` when available,
 index for edits, including when two directories have the same basename.
 Indices survive exclusions and can differ from tuple offsets.
 
+### Native DATS impedance tables
+
+Select impedance and open the complete Dayton Audio Test System text
+export. Keep its identification line and the Freq / Impedance / Phase
+header. The importer recognizes parameter rows before the header but
+does not apply them to the driver. Measurements are in Hz, ohms and degrees.
+Only the measured table is imported. A malformed header or data row
+requires a corrected export. The file line number includes the preamble.
+A CLIO-compatible conversion is a separate format.
+
 ### Filename angles and corrections
+
+Space-separated angles use a restricted driver token immediately before
+the final number. For example, `HT 00.txt`, `Project TMT -15.frd` and
+`Woofer +120.txt` give 0°, −15° and 120°. HT, MT, TT, TMT, BB,
+Tweeter, Midrange, Woofer, Midwoofer, Subwoofer, Hochtöner, Mitteltöner
+and Tieftöner accept one to three ASCII digits within ±180°. Review
+ambiguous names, duplicate directions and mixed series before importing.
+A number alone after an arbitrary model name does not identify a direction.
+
+The existing underscore convention is independent of the above limits.
+
 
 `angle_from_filename(filename)` examines the entire suffix after the last
 underscore of the basename with its final extension removed. The grammar

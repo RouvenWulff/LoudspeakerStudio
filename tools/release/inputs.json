@@ -27,6 +27,15 @@
       "scipy==1.18.1",
       "pyqtgraph==0.14.0"
     ],
+    "macos-build": [
+      "pyinstaller==6.22.3",
+      "pyinstaller-hooks-contrib==2026.9",
+      "altgraph==0.17.5",
+      "packaging==26.4",
+      "setuptools==80.9.0",
+      "colorama==0.4.6",
+      "macholib==1.16.4"
+    ],
     "windows-build": [
       "pyinstaller==6.22.3",
       "pyinstaller-hooks-contrib==2026.9",

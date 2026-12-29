@@ -23,6 +23,7 @@ from loudspeakerstudio.__main__ import application
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.application.simulation import Confirmation
 from loudspeakerstudio.dev_crossover import validation_project
+from loudspeakerstudio.io import MeasurementSource, import_measurement
 from loudspeakerstudio.models import (
     AcousticMeasurement,
     ImpedanceMeasurement,
@@ -70,6 +71,17 @@ def exercise(root: Path) -> None:
     desktop_resources()
     if expit(0.0) != 0.5:
         raise RuntimeError("SciPy native extension")
+    source = MeasurementSource(
+        "test.txt",
+        b"* This data was exported from the Dayton Audio Test System: DATS\n"
+        b"Re 0 [Ohms]\nFreq Impedance Phase\n20\t8\t0\n20000\t8\t0",
+    )
+    load = import_measurement(source).measurement
+    if not isinstance(load, ImpedanceMeasurement) or load.magnitude_ohm.tolist() != [
+        8,
+        8,
+    ]:
+        raise RuntimeError("Frozen impedance import")
     project = validation_project([])
     for driver in project.drivers:
         definition = replace(
@@ -84,7 +96,7 @@ def exercise(root: Path) -> None:
                 )
                 for angle in (0, 15)
             ],
-            impedance_measurement=ImpedanceMeasurement([20, 20000], [8, 8], [0, 0]),
+            impedance_measurement=load,
         )
         project = project.update_driver(replace(driver, definition=definition))
     session = ProjectSession(project)
@@ -99,10 +111,14 @@ def exercise(root: Path) -> None:
     ):
         raise RuntimeError("Project round trip")
     window = MainWindow(
-        session, settings=QSettings(str(root / "test.ini"), QSettings.Format.IniFormat)
+        session,
+        library_path=root / "isolated.db",
+        settings=QSettings(str(root / "test.ini"), QSettings.Format.IniFormat),
     )
     window.recovery = Recovery(window, root / "Recovery")
-    window.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    window.setAttribute(
+        Qt.WidgetAttribute.WA_DontShowOnScreen, sys.platform != "darwin"
+    )
     window.show()
     try:
         canvas = window.crossover.canvas
@@ -126,6 +142,15 @@ def exercise(root: Path) -> None:
             or hint.accessibleDescription() != hint.toolTip()
         ):
             raise RuntimeError("Horizontal symmetry information")
+        window.driver_tabs.setCurrentIndex(1)
+        if window.library is None or window.pages.currentWidget() is not window.library:
+            raise RuntimeError("Driver library")
+        window.driver_tabs.setCurrentIndex(0)
+        window.enclosure_button.click()
+        if window.pages.currentWidget() is not window.enclosure:
+            raise RuntimeError("Enclosure workspace")
+        window.dark_action.trigger()
+        window.light_action.trigger()
         window.workspace.click()
         limit = monotonic() + 30
         c = window.results
@@ -168,6 +193,27 @@ def exercise(root: Path) -> None:
             bill.render_preview()
         finally:
             bill.reject()
+        if sys.platform == "darwin" and diagnostics.bundle():
+            from PySide6.QtCore import QUrl
+            from PySide6.QtGui import QFileOpenEvent
+
+            from loudspeakerstudio.__main__ import FinderApplication
+
+            app = QApplication.instance()
+            if not isinstance(app, FinderApplication) or not window.isVisible():
+                raise RuntimeError("Cocoa window unavailable")
+            app.owner = window
+            try:
+                if not QApplication.sendEvent(
+                    app, QFileOpenEvent(QUrl.fromLocalFile(str(file)))
+                ) or app.waiting != [str(file)]:
+                    raise RuntimeError("Local Finder document event")
+                session.new_project()
+                app.deliver()
+                if session.project.project_id != project.project_id:
+                    raise RuntimeError("Finder document")
+            finally:
+                app.owner = None
     finally:
         if not window.close():
             raise RuntimeError("Window shutdown")

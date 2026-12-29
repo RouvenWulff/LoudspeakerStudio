@@ -1,4 +1,4 @@
-# LoudspeakerStudio 0.1.0 Alpha 11 für Windows x64
+# LoudspeakerStudio 0.1.0 Alpha 12 für Windows x64
 
 ## Start
 
@@ -34,7 +34,7 @@ geöffneten Projekt überschreiben. Alpha 11 überträgt nur die geänderten
 Felder. Bereits verlorene Werte lassen sich nicht automatisch rekonstruieren.
 Prüfe ältere Projektkopien und Sicherungen, bevor du Werte ersetzt.
 
-Alpha 11 öffnet Projekte aus Alpha 10 und früheren Versionen. Arbeite mit
+Alpha 12 öffnet Projekte aus Alpha 11 und früheren Versionen. Arbeite mit
 **Save As…** an einer Kopie. Gehäusekonstruktionen und neue Simulationen
 können die Formate 10 bis 17 erfordern. Alpha 9 kann diese nicht öffnen.
 Neue T-Verstrebungen und erweiterte Fensterteilungen benötigen Format 17.
@@ -91,7 +91,7 @@ Vermeide paralleles Speichern desselben Projekts in mehreren Fenstern.
 
 1. Vergleiche die SHA-256-Prüfsumme der ZIP-Datei mit der vom Herausgeber.
    In PowerShell im Downloadordner genügt dafür
-   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.11-Windows-x64.zip`.
+   `Get-FileHash .\LoudspeakerStudio-0.1.0-alpha.12-Windows-x64.zip`.
 2. Entpacke die komplette ZIP-Datei in einen eigenen Ordner. Lass den
    Unterordner `app` samt `_internal` neben `LoudspeakerStudio.exe` unverändert.
 3. Starte `LoudspeakerStudio.exe`. Die Alpha ist unsigniert. Falls Windows

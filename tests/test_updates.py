@@ -162,6 +162,8 @@ def test_check_feedback(
         ("0.1.0a8", "v0.1.0-alpha.9", True),
         ("0.1.0a9", "v0.1.0-alpha.10", True),
         ("0.1.0a10", "v0.1.0-alpha.11", True),
+        ("0.1.0a11", "v0.1.0-alpha.12", True),
+        ("0.1.0a12", "v0.1.0-alpha.12", False),
         ("0.1.0a10", "v0.1.0-alpha.9", False),
         ("0.1.0a10", "v0.1.0-alpha.10", False),
         ("0.1.0a10", "v0.1.0-beta.1", True),

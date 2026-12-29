@@ -324,7 +324,12 @@ def test_rehearsal_skips_full_wait_and_promotion_reuses_build() -> None:
     workflow = Path(".github/workflows/release.yml").read_text()
     validation, rest = workflow.split("  validation:\n")[1].split("  windows:\n")
     assert "    if: inputs.publish\n" in validation
+    validation, mac = validation.split("  macos:\n")
     assert "pipeline ci" in validation
+    assert "if: inputs.rehearsal == ''" in mac
+    assert "needs: target" in mac and "fail-fast: false" in mac
+    assert "macos-26-intel" in mac and "arch: arm64" in mac
+    assert "tools.release.macos" in mac and ": write" not in mac
     build, rest = rest.split("  package:\n")
     assert "if: inputs.rehearsal == ''" in build
     package, rest = rest.split("  quality:\n")
@@ -336,5 +341,9 @@ def test_rehearsal_skips_full_wait_and_promotion_reuses_build() -> None:
     for job in (evidence, publication):
         assert "needs.package.result == 'success'" in job
         assert "inputs.rehearsal != '' && needs.package.result == 'skipped'" in job
-    assert "needs: [target, validation, package, windows_validation]" in publication
+    assert (
+        "needs: [target, validation, package, windows_validation, macos]" in publication
+    )
+    assert "needs.macos.result == 'success'" in publication
+    assert "inputs.rehearsal != '' && needs.macos.result == 'skipped'" in publication
     assert "needs.validation.result == 'success'" in publication

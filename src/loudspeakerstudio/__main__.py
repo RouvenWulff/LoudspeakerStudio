@@ -3,7 +3,8 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QTimer
+from PySide6.QtCore import QEvent, QTimer
+from PySide6.QtGui import QFileOpenEvent
 from PySide6.QtWidgets import QApplication, QMessageBox
 
 from loudspeakerstudio import diagnostics
@@ -14,10 +15,33 @@ from loudspeakerstudio.ui.main_window import MainWindow
 from loudspeakerstudio.ui.recovery import Recovery, directory
 
 
+class FinderApplication(QApplication):
+    """Retain local Finder events received before the main window is ready."""
+
+    def __init__(self) -> None:
+        self.waiting: list[str] = []
+        self.owner: MainWindow | None = None
+        super().__init__(sys.argv[:1])
+
+    def event(self, event: QEvent) -> bool:
+        if isinstance(event, QFileOpenEvent) and event.url().isLocalFile():
+            self.waiting.append(event.url().toLocalFile())
+            QTimer.singleShot(0, self.deliver)
+            return True
+        return super().event(event)
+
+    def deliver(self) -> None:
+        if self.owner is not None and self.waiting:
+            files, self.waiting = self.waiting, []
+            open_document(self.owner, files)
+
+
 def application() -> QApplication:
     """Initialize the same identity and style for desktop and build checks."""
     # File arguments belong to the desktop entry point, never to Qt's option parser.
-    app = QApplication.instance() or QApplication(sys.argv[:1])
+    app = QApplication.instance() or (
+        FinderApplication() if sys.platform == "darwin" else QApplication(sys.argv[:1])
+    )
     if not isinstance(app, QApplication):
         raise RuntimeError(f"{APP_NAME} requires a graphical QApplication")
     app.setApplicationName(APP_NAME)
@@ -78,6 +102,9 @@ def main(
             "Local recovery unavailable. Save your changes regularly."
         )
     window.show()
+    if isinstance(app, FinderApplication):
+        app.owner = window
+        QTimer.singleShot(0, app.deliver)
     if arguments:
         QTimer.singleShot(0, lambda: open_document(window, arguments))
     return app.exec()

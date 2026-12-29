@@ -212,3 +212,33 @@ def test_failed_job_blocks_early(target: Target, conclusion: str) -> None:
         pytest.raises(ValueError, match="blocked"),
     ):
         pipe.ci(target, True)
+
+
+@pytest.mark.parametrize(
+    "key", ["revision", "version", "arch", "run", "signing", "minimum", "sha256"]
+)
+def test_mac_receipt(target: Target, key: str) -> None:
+    import json
+
+    arch = "arm64"
+    h = "a" * 64
+    side = f"{h}  {target.macs[arch]}\n".encode()
+    record = dict(
+        arch=arch,
+        revision=target.revision,
+        version=target.version,
+        run="22.1",
+        signing="ad-hoc",
+        minimum="14.4.0",
+        sha256=h,
+    )
+    target.mac_receipt(arch, "22.1", json.dumps(record).encode(), h, side)
+    record[key] = "wrong"
+    with pytest.raises(ValueError, match="macOS"):
+        target.mac_receipt(arch, "22.1", json.dumps(record).encode(), h, side)
+
+
+def test_no_windows_only_publication(target: Target) -> None:
+    assert len(target.public_files) == 11
+    with pytest.raises(ValueError, match="Missing platform"):
+        pipe.publish(target, {name: (42, "sha256:abc") for name in target.files})

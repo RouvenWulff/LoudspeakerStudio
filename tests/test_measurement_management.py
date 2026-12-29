@@ -466,3 +466,28 @@ def test_default_angle_is_scoped_and_undoable(tmp_path: Path, group: Group) -> N
         d.impedance_measurement
         and _origin(d.impedance_measurement).content == zma.read_bytes()
     )
+
+
+def test_native_impedance_keeps_parameters_and_original(tmp_path: Path) -> None:
+    ts = ThieleSmallParameters(fs_hz=31)
+    s = _session(DriverDefinition(thiele_small=ts))
+    data = (
+        b"* This data was exported from the Dayton Audio Test System: DATS\n"
+        b"Fs 0 [Hz]\nFreq Impedance Phase\n10\t7\t-5\n20\t8\t3"
+    )
+    source = _file(tmp_path, "load.TXT", data)
+    plan = ImportPlan(_target(s), Z, [source])
+    assert plan.ready and not s.modified
+    s.import_measurements(plan)
+    s.undo()
+    assert _target(s).driver.definition.impedance_measurement is None
+    s.redo()
+    saved = tmp_path / "test.lss"
+    s.save(saved)
+    assert s.open_project(saved)
+    definition = _target(s).driver.definition
+    assert definition.thiele_small == ts
+    assert (
+        definition.impedance_measurement
+        and _origin(definition.impedance_measurement).content == data
+    )

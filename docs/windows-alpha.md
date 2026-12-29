@@ -27,9 +27,9 @@ Alpha 8 uses `0.1.0a8`, display version `0.1.0 Alpha 8`, Windows version
 Alpha 9 uses `0.1.0a9`, display version `0.1.0 Alpha 9`, Windows version
 `0.1.0.9` and tag `v0.1.0-alpha.9`. See [release checks](development/alpha-release.md#alpha-9).
 
-Alpha 11 uses `0.1.0a11`, display version `0.1.0 Alpha 11`, Windows version
-`0.1.0.11` and tag `v0.1.0-alpha.11`. Follow the
-[Alpha 11 release procedure](development/alpha-release.md#alpha-11).
+Alpha 12 uses `0.1.0a12`, display version `0.1.0 Alpha 12`, Windows version
+`0.1.0.12` and tag `v0.1.0-alpha.12`. Follow the
+[Alpha 12 release procedure](development/alpha-release.md#alpha-12).
 
 For subsequent builds run the [rehearsal](development/alpha-release.md) on the exact revision with
 `publish=false`. Keep Setup, both archives, all three SHA-256 files and README-DE.md

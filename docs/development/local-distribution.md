@@ -19,6 +19,15 @@ artifact ID, publication and verification status, and file hashes.
 names use local time at indexing. Retention uses the timezone-aware GitHub
 artifact timestamp and artifact ID. Download and Finder dates are irrelevant.
 
+## Joint desktop releases
+
+For Alpha 12 keep `mac-x86_64.zip` and `mac-arm64.zip` in Verification
+under the original release run, alongside the Windows artifact, GitHub
+responses and all receipts. Ready-for-Testing contains the seven original
+Windows/source files and the two native DMGs with their SHA-256 sidecars.
+Use the public indexing mode only after all eleven downloads match.
+A partial platform handoff never replaces the full release link.
+
 ## Deliver a verified build
 
 For a platform-specific test, deliver as soon as the platform workflow
