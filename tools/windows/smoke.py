@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import platform
 import sys
 import traceback
 from dataclasses import replace
@@ -53,13 +54,27 @@ def desktop_resources() -> None:
         if edit.text() != "aÜ音":
             raise RuntimeError("Clipboard")
     dialog = QFileDialog()
-    # The Windows shell has no selection until its modal dialog is opened.
-    # Exercise Qt's widget backend here and check shell integration on a desktop.
-    dialog.setOption(QFileDialog.Option.DontUseNativeDialog)
-    dialog.selectFile("Übertragung.lss")
-    selection = dialog.selectedFiles()
-    if len(selection) != 1 or Path(selection[0]).name != "Übertragung.lss":
-        raise RuntimeError("Unicode file selection")
+    if (
+        sys.platform == "darwin"
+        and platform.machine() == "x86_64"
+        and QApplication.platformName() == "cocoa"
+        and diagnostics.bundle()
+    ):
+        # macos.test_copy also requires this executable's offscreen run.
+        # Avoid the hosted Intel icon service when testing the native dialog.
+        with TemporaryDirectory(prefix="Übertragung ") as folder:
+            dialog.setDirectory(folder)
+            dialog.selectFile("Übertragung.lss")
+            if not Path(dialog.directoryUrl().toLocalFile()).samefile(folder):
+                raise RuntimeError("Cocoa Unicode directory")
+    else:
+        # The Windows shell has no selection until its modal dialog is opened.
+        # Exercise Qt's widget backend here and check shell integration on a desktop.
+        dialog.setOption(QFileDialog.Option.DontUseNativeDialog)
+        dialog.selectFile("Übertragung.lss")
+        selection = dialog.selectedFiles()
+        if len(selection) != 1 or Path(selection[0]).name != "Übertragung.lss":
+            raise RuntimeError("Unicode file selection")
     dialog.reject()
     if palette(False).shape != (256, 4):
         raise RuntimeError("Turbo palette")

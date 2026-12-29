@@ -12,19 +12,10 @@ if __name__ == "__main__":
         from pathlib import Path
 
         with Path("trace.log").open("x") as trace:
-            print("Entered Intel smoke", file=trace, flush=True)
             faulthandler.dump_traceback_later(35, repeat=True, file=trace)
             try:
-                from PySide6.QtCore import (
-                    QCoreApplication,
-                    QSettings,
-                    QStandardPaths,
-                    Qt,
-                )
+                from PySide6.QtCore import QCoreApplication, QSettings, QStandardPaths
 
-                QCoreApplication.setAttribute(
-                    Qt.ApplicationAttribute.AA_DontUseNativeDialogs
-                )
                 QStandardPaths.setTestModeEnabled(True)
                 QCoreApplication.setOrganizationDomain("test.invalid")
                 QSettings.setDefaultFormat(QSettings.Format.IniFormat)
@@ -35,9 +26,7 @@ if __name__ == "__main__":
                 )
                 from smoke import run
 
-                print("Running Intel smoke", file=trace, flush=True)
                 result = run(trace)
-                print("Returned from Intel smoke", result, file=trace, flush=True)
                 faulthandler.cancel_dump_traceback_later()
                 sys.exit(result)
             except Exception:
