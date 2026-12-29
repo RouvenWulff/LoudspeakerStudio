@@ -14,18 +14,8 @@ if __name__ == "__main__":
         with Path("trace.log").open("x") as trace:
             faulthandler.dump_traceback_later(35, repeat=True, file=trace)
             try:
-                from PySide6.QtCore import (
-                    QCoreApplication,
-                    QSettings,
-                    QStandardPaths,
-                    Qt,
-                )
+                from PySide6.QtCore import QCoreApplication, QSettings, QStandardPaths
 
-                if os.environ.get("LSS_INTEL_VM_SMOKE") == "1":
-                    # Focus activates IconServices via the native menu in Qt.
-                    QCoreApplication.setAttribute(
-                        Qt.ApplicationAttribute.AA_DontUseNativeMenuBar
-                    )
                 QStandardPaths.setTestModeEnabled(True)
                 QCoreApplication.setOrganizationDomain("test.invalid")
                 QSettings.setDefaultFormat(QSettings.Format.IniFormat)

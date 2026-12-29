@@ -36,6 +36,15 @@ from loudspeakerstudio.ui.recovery import Recovery
 from loudspeakerstudio.ui.sonogram import palette
 
 
+def hosted_intel_cocoa() -> bool:
+    return bool(
+        sys.platform == "darwin"
+        and os.environ.get("LSS_INTEL_VM_SMOKE") == "1"
+        and QApplication.platformName() == "cocoa"
+        and diagnostics.bundle()
+    )
+
+
 def desktop_resources() -> None:
     """Check resources affected by desktop packaging without opening a native dialog."""
     edit = QLineEdit()
@@ -53,12 +62,7 @@ def desktop_resources() -> None:
         if edit.text() != "aÜ音":
             raise RuntimeError("Clipboard")
     dialog = QFileDialog()
-    if (
-        sys.platform == "darwin"
-        and os.environ.get("LSS_INTEL_VM_SMOKE") == "1"
-        and QApplication.platformName() == "cocoa"
-        and diagnostics.bundle()
-    ):
+    if hosted_intel_cocoa():
         # macos.test_copy also requires this executable's offscreen run.
         # Avoid the hosted Intel icon service when testing the native dialog.
         with TemporaryDirectory(prefix="Übertragung ") as folder:
@@ -133,6 +137,11 @@ def exercise(root: Path) -> None:
     window.setAttribute(
         Qt.WidgetAttribute.WA_DontShowOnScreen, sys.platform != "darwin"
     )
+    if hosted_intel_cocoa():
+        # Qt fetches the system application icon on first Cocoa focus. Hosted
+        # Intel runners can hang in that synchronous IconServices request.
+        window.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        window.setWindowFlag(Qt.WindowType.WindowDoesNotAcceptFocus)
     window.show()
     try:
         canvas = window.crossover.canvas
