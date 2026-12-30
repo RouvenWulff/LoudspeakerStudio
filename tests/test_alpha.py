@@ -164,6 +164,7 @@ def test_approved_artwork() -> None:
 
 def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
     import ast
+    import hashlib
     import runpy
     from zipfile import ZipFile
 
@@ -171,6 +172,15 @@ def test_windows_resources_and_archive_filter(tmp_path: Path) -> None:
 
     root = Path(__file__).resolve().parents[1]
     build = runpy.run_path(str(root / "tools/windows/windows_bundle.py"))
+    # Exact member hash of the independently verified Windows Alpha 12 ZIP.
+    license_text = (root / "tools/windows/LGPL-3.0.txt").read_bytes()
+    lf = license_text.replace(b"\r\n", b"\n")
+    for checkout in (lf, lf.replace(b"\n", b"\r\n")):
+        packaged = build["windows_lgpl"](checkout)
+        assert hashlib.sha256(packaged).hexdigest() == (
+            "ea7d049c7705dc13afc202dd18e1827f3484f8212fd3fa7b82fc4a0c363432c9"
+        )
+        assert packaged.replace(b"\r\n", b"\n") == lf
     name, resource = build["identity"]()
     assert name == "LoudspeakerStudio-0.1.0-alpha.12-Windows-x64"
     assert "filevers=(0, 1, 0, 12)" in resource and diag.DISPLAY_VERSION in resource

@@ -76,13 +76,20 @@ def identity() -> tuple[str, str]:
     return f"{APP}-{base}-alpha.{alpha}-Windows-x64", resource
 
 
+def windows_lgpl(source: bytes) -> bytes:
+    """Match the audited Windows license bytes regardless of Git checkout EOL."""
+    return source.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+
+
 def notices(folder: Path) -> None:
     shutil.copyfile(ROOT / "LICENSE", folder / "LICENSE.txt")
     shutil.copyfile(HERE / "THIRD-PARTY.md", folder / "THIRD-PARTY.md")
     shutil.copyfile(ROOT / "docs/windows-alpha-de.md", folder / "README-DE.md")
     licenses = folder / "licenses"
     licenses.mkdir()
-    shutil.copyfile(HERE / "LGPL-3.0.txt", licenses / "LGPL-3.0.txt")
+    (licenses / "LGPL-3.0.txt").write_bytes(
+        windows_lgpl((HERE / "LGPL-3.0.txt").read_bytes())
+    )
     shutil.copyfile(Path(sys.base_prefix) / "LICENSE.txt", licenses / "Python.txt")
     for package in ("numpy", "scipy", "pyqtgraph", "colorama", "pyinstaller"):
         dist = distribution(package)

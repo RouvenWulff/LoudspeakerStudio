@@ -52,6 +52,13 @@ ordinary assertion failures the remaining independent batch still runs once
 for diagnosis. Process errors stop the lane immediately. Neither failure
 produces a valid suite receipt.
 
+Use a disposable sibling of the Windows bootstrap for each guest checkout.
+Placing it below the bootstrap can cause nested pytest calls to inherit a
+different pyproject.toml. Never propagate the outer pytest base directory
+to children. The Windows bundler writes the audited LGPL notice with CRLF
+regardless of Git line ending settings. Verify its exact fingerprint along
+with all native dependencies. Never update the pin to mask a checkout issue.
+
 The host invokes a narrowly scoped batch file through the Parallels app.
 The guest checks the request, checks out a Git bundle, provisions an
 isolated environment, verifies installation paths and tests the native
