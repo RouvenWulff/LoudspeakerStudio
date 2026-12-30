@@ -1,5 +1,10 @@
 # Backlog
 
+## Audit I development branch
+
+A reference-only narrow spectral null can be crossed by an isobar in a normalized difference sonogram. The numerical cursor withholds the value. Reproduce with 199.99, 200 and 200.01 Hz bracketing the reference null, compare both operand orders and check the common band before any separate correction. Review late private-memory growth in repeated export and project cycles. See [calculation checks](../development/algorithmic-performance.md).
+
+
 ## Audit H acceptance gates
 
 Review the [hybrid workflow](../development/hybrid-release.md), native platform evidence and protected disposable installer environment before any replacement of the public publishing path. Keep future production promotion separate from dry runs.

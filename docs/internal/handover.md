@@ -1,5 +1,10 @@
 # Start a development session
 
+## Audit I development branch
+
+The local Audit I branch is for review only. Start from the [algorithmic checks](../development/algorithmic-performance.md) and preserve the original Audit H revision. No release, dependency, project format or Phase 8.6-B change is included.
+
+
 ## Audit H development branch
 
 Start with the [hybrid rehearsal](../development/hybrid-release.md). Preserve original release evidence and all local worktrees. Never treat a successful freeze or simulated draft as authorization. Alpha 12 remains public. Phase 8.6-B is deferred.

@@ -1,5 +1,10 @@
 # Current development status
 
+## Audit I development branch
+
+The Audit I candidate changes three-way summation, dense spatial processing, matrix storage, measurement handling and enclosure calculations. See [validation contracts](../development/algorithmic-performance.md). Native acceptance is separate from automated checks.
+
+
 ## Audit H candidate
 
 The hybrid orchestrator combines guarded Intel and Windows runs with a single native ARM job. Production science and project formats remain unchanged. The Mac candidate uses separately pinned Qt bindings and sources. Only an authenticated full set of receipts can complete a rehearsal. See the [operator guide](../development/hybrid-release.md). This branch does not enable public promotion.

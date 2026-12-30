@@ -1,5 +1,10 @@
 # LoudspeakerStudio project context
 
+## Audit I development branch
+
+The [algorithmic performance review](../development/algorithmic-performance.md) retains full resolution, logarithmic magnitude interpolation, independent solver checks and immutable result ownership. Keep direct amplitude rasterization and low-rank solution updates experimental.
+
+
 ## Release infrastructure decision
 
 Prefer [hybrid rehearsals](../development/hybrid-release.md) over repeated hosted checks of the same commit. Keep distinct evidence for actual test failures and unallocated machines. Preserve personal installations.
