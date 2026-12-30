@@ -37,6 +37,7 @@ _NUMBER = re.compile(
 _GROUP = re.compile(r"[1-9][0-9]{0,2}[.,][0-9]{3}")
 # Fixed-point ASCII only. At most 15 integer digits are exact as binary64,
 # and the shortest nonzero fraction is far above the subnormal range.
+_FIXED_COMMA = re.compile(r"[+-]?[0-9]{1,15}(?:,[0-9]{1,15})?")
 _FIXED = re.compile(r"[+-]?[0-9]{1,15}(?:\.[0-9]{1,15})?")
 _GROUP_LEAD = re.compile(r"[+-]?[1-9][0-9]{0,2}")
 _GROUP_TAIL = re.compile(r"[0-9]{3}")
@@ -85,8 +86,11 @@ def _number(filename: str, row: SourceRow, index: int, decimals: _Decimals) -> f
     token = row.fields[index]
     # The first decimal evidence, ambiguous separators, exponents, extreme
     # values and all malformed tokens still take the diagnostic path.
-    if decimals.settled and decimals.separator == "." and _FIXED.fullmatch(token):
-        return float(token)
+    if decimals.settled:
+        if decimals.separator == "." and _FIXED.fullmatch(token):
+            return float(token)
+        if decimals.separator == "," and _FIXED_COMMA.fullmatch(token):
+            return float(token.replace(",", ".", 1))
 
     def invalid(message: str) -> MeasurementImportError:
         return MeasurementImportError(

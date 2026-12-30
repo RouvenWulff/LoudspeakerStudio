@@ -31,7 +31,10 @@ def store(archive: Archive, index: int, record: Measurement) -> Object:
     row["sha256"] = archive.put_samples(
         f"samples/{index}.f64",
         sum(a.nbytes for a in arrays),
-        lambda: b"".join(array.astype("<f8", copy=False).tobytes() for array in arrays),
+        # Join the immutable planar channels directly into the archive payload.
+        lambda: b"".join(
+            memoryview(np.ascontiguousarray(array, dtype="<f8")) for array in arrays
+        ),
     )
     meta = record.metadata
     if meta is not None:

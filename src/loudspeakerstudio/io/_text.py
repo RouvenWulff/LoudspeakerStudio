@@ -172,6 +172,16 @@ def split_row(
         fields = tuple(
             _SPACES.split(trimmed) if "  " in trimmed else trimmed.split(" ")
         )
+    elif (
+        value
+        and '"' not in value
+        and "\r" not in value
+        and "\n" not in value
+        and len(value) <= csv.field_size_limit()
+    ):
+        # No quoting or embedded record boundary. A whole-row bound
+        # guarantees the CSV field limit even for a single field.
+        fields = tuple(map(str.strip, value.split(delimiter)))
     else:
         try:
             fields = tuple(

@@ -193,6 +193,12 @@ def _align(
     f = m.frequency_hz
     if hz[0] < f[0] or hz[-1] > f[-1]:
         raise ValueError("Acoustic extrapolation is not supported")
+    if np.array_equal(f, hz):
+        exact_phase = m.phase_deg
+        if exact_phase is None:
+            issues.append("missing_phase")
+            exact_phase = np.full(hz.shape, np.nan)
+        return m.spl_db, exact_phase, False
     right = np.searchsorted(f, hz)
     between = f[right] != hz
     level = m.spl_db[right]

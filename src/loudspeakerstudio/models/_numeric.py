@@ -22,6 +22,9 @@ def as_float64(name: str, data: Samples) -> NDArray[np.float64]:
         raise ValueError(f"{name} must contain real numbers")
     if not np.isfinite(values).all():
         raise ValueError(f"{name} must contain only finite numbers")
+    if type(data) is np.ndarray and values.dtype == np.float64:
+        # No conversion or mixed Python sequence to check in this case.
+        return values
     if values.dtype.kind in "iu":
         try:
             result = values.astype(np.float64, casting="same_value", copy=False)

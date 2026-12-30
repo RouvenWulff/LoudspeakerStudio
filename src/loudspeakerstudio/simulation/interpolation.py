@@ -19,14 +19,15 @@ def _log_distance(low: _Real, high: _Real) -> _Real:
     """Compute ln(high / low) for strictly ordered positive float64 pairs."""
     gap = high - low
     close = gap <= low
+    if close.all():
+        return np.log1p(gap / low)
     distance = np.empty_like(low)
     # Adjacent frequencies can have identical rounded absolute logarithms.
     distance[close] = np.log1p(gap[close] / low[close])
-    if not close.all():
-        # Split wide ratios into mantissa and exponent to avoid overflow.
-        a, exponent_a = np.frexp(low[~close])
-        b, exponent_b = np.frexp(high[~close])
-        distance[~close] = (exponent_b - exponent_a) * np.log(2.0) + np.log(b / a)
+    # Split wide ratios into mantissa and exponent to avoid overflow.
+    a, exponent_a = np.frexp(low[~close])
+    b, exponent_b = np.frexp(high[~close])
+    distance[~close] = (exponent_b - exponent_a) * np.log(2.0) + np.log(b / a)
     return distance
 
 
