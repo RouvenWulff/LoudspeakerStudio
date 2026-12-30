@@ -195,8 +195,15 @@ def tuple_cell(bounds: Bounds) -> Cell:
 
 def subtract(bounds: Bounds, cut: Bounds) -> list[Bounds]:
     """Peel disjoint slabs from a cuboid. Face contact removes no volume."""
-    if any(max(a, c) >= min(b, d) for (a, b), (c, d) in zip(bounds, cut, strict=True)):
-        return [bounds]
+    # Reject a separating axis before allocating slabs. Check empty
+    # spans too, even if they fall entirely inside the opposite interval.
+    if len(bounds) != 3 or len(cut) != 3:
+        raise ValueError("Expected three spans per cuboid.")
+    for axis in (0, 1, 2):
+        a, b = bounds[axis]
+        c, d = cut[axis]
+        if b <= c or d <= a or b <= a or d <= c:
+            return [bounds]
     left = list(bounds)
     slabs = []
     for i, (c, d) in enumerate(cut):
@@ -213,19 +220,39 @@ def subtract(bounds: Bounds, cut: Bounds) -> list[Bounds]:
 
 def connected(pieces: list[Bounds]) -> bool:
     """Only open faces connect air. An edge or corner is insufficient."""
-    todo = pieces[:1]
-    unseen = pieces[1:]
-    while todo and unseen:
-        item = todo.pop()
-        for other in unseen.copy():
-            spans = [
-                min(b, d) - max(a, c)
-                for (a, b), (c, d) in zip(item, other, strict=True)
-            ]
-            if min(spans) == 0 and spans.count(Decimal()) == 1:
-                todo.append(other)
-                unseen.remove(other)
-    return bool(pieces) and not unseen
+    if len(pieces) < 2:
+        return bool(pieces)
+
+    # Subtraction leaves positive-volume cuboids. Only opposite faces on
+    # the same plane can meet. Index their exact decimal coordinates.
+    faces: dict[tuple[int, int, Decimal], list[int]] = {}
+    for i, piece in enumerate(pieces):
+        if len(piece) != 3:
+            raise ValueError("Expected three spans per cuboid.")
+        for axis, span in enumerate(piece):
+            if span[0] >= span[1]:
+                return False
+            for side, coordinate in enumerate(span):
+                faces.setdefault((axis, side, coordinate), []).append(i)
+
+    reached = {0}
+    todo = [0]
+    while todo and len(reached) < len(pieces):
+        piece = pieces[todo.pop()]
+        for axis, span in enumerate(piece):
+            for side, coordinate in enumerate(span):
+                for i in faces.get((axis, 1 - side, coordinate), ()):
+                    if i in reached:
+                        continue
+                    other = pieces[i]
+                    if all(
+                        piece[j][0] < other[j][1] and other[j][0] < piece[j][1]
+                        for j in range(3)
+                        if j != axis
+                    ):
+                        reached.add(i)
+                        todo.append(i)
+    return len(reached) == len(pieces)
 
 
 @dataclass(frozen=True)

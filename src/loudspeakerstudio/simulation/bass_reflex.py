@@ -151,13 +151,21 @@ class Network:
             ]
         )
         slopes = self.evaluate(scan).slopes()
+
+        # The bracket checks and Brent iterations revisit scalar endpoints.
+        # Keep scalar rounding separate from the vector scan. Never share
+        # these values with a different network or a later marker search.
+        @lru_cache(maxsize=32)
+        def point(f: float) -> _State:
+            return self.evaluate(np.asarray(f))
+
         extra = [fb]
         extrema = []
         for j, values in enumerate(slopes):
             roots: list[float] = []
 
             def slope(f: float) -> float:
-                return float(self.evaluate(np.asarray(f)).slopes()[j])
+                return float(point(f).slopes()[j])
 
             for i in np.flatnonzero(np.signbit(values[:-1]) != np.signbit(values[1:])):
                 lo, hi = float(scan[i]), float(scan[i + 1])
@@ -178,7 +186,7 @@ class Network:
             level = 10 ** (-loss / 20)
 
             def error(f: float) -> float:
-                m = self.evaluate(np.asarray(f))
+                m = point(f)
                 return (tau * f) ** 2 * float(abs(m.total / m.determinant)) - level
 
             crossing = next(

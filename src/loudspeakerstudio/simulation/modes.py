@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from enum import StrEnum
 from fractions import Fraction
 from functools import lru_cache
-from itertools import product
 from math import cos, floor, fsum, hypot, isfinite, lcm, pi, prod, sqrt
 
 import numpy as np
@@ -73,20 +72,28 @@ def modes(
     num, den = factor.numerator, factor.denominator
     frequencies: dict[int, float] = {}
     result: list[Mode] = []
-    for i, j, k in product(*ranges):
-        order = (i, j, k)
-        key = _root(weights, order)
-        if not key:
-            continue
-        if key not in frequencies:
-            frequencies[key] = sqrt(key * num / den)
-        hz = frequencies[key]
-        if hz <= ceiling:
-            result.append(Mode(hz, order))
-            if len(result) > 4096:
-                raise ValueError(error)
-    # product() already visits the orders lexicographically. Stable sorting
-    # by frequency alone retains that tie-break for every repeated root.
+    xs, ys, zs = (
+        [weight * n * n for n in axis]
+        for weight, axis in zip(weights, ranges, strict=True)
+    )
+    for i, x in enumerate(xs):
+        for j, y in enumerate(ys):
+            xy = x + y
+            for k, z in enumerate(zs):
+                key = xy + z
+                if not key:
+                    continue
+                if key not in frequencies:
+                    frequencies[key] = sqrt(key * num / den)
+                hz = frequencies[key]
+                # For fixed i and j, frequency cannot decrease with k.
+                # Compare the same rounded root, including the boundary.
+                if hz > ceiling:
+                    break
+                result.append(Mode(hz, (i, j, k)))
+                if len(result) > 4096:
+                    raise ValueError(error)
+    # Stable sorting retains lexicographic order at repeated roots.
     result.sort(key=lambda mode: mode.hz)
     return tuple(result)
 

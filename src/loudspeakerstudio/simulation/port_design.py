@@ -19,6 +19,7 @@ from loudspeakerstudio.models.ports import (
 
 from .bass_reflex import Vent, network_for
 from .driver_parameters import BULK, resolve
+from .enclosure_grid import GRID
 from .voice_coil import select_coil
 
 ZERO_STROKE = "Xmax is zero. Check driver travel or choose a bore manually."
@@ -70,7 +71,13 @@ def operating_point(
     )
     # Check speed below Fb too, without letting sub-tuning unloading
     # dictate the available drive in the passband.
-    hz = np.unique(np.r_[np.geomspace(10, 1000, 1025), vent.fb_hz])
+    # Insert the actual tuning once, even below the usual 10 Hz lower end.
+    index = int(np.searchsorted(GRID, vent.fb_hz))
+    hz = (
+        GRID
+        if GRID[index] == vent.fb_hz
+        else np.concatenate((GRID[:index], [vent.fb_hz], GRID[index:]))
+    )
     band = hz >= vent.fb_hz
     state = model.evaluate(hz)
     gain = ws * sqrt(float(t.vas_m3) / BULK) * sqrt(de / coil.re)
