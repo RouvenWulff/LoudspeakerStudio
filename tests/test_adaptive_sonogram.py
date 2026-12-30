@@ -245,3 +245,66 @@ def test_drop_waiting_analysis_when_last_consumer_leaves(qtbot: QtBot) -> None:
     expected = reference[H, 10].acoustic
     assert current and current.total and expected and expected.total
     assert_array_equal(current.total.values, expected.total.values)
+
+
+def test_independent_planes_match_serial_and_reuse_samples() -> None:
+    fields = [
+        Sonogram({0: row(0, [v] * 3), 10: row(10, [60, 70, 80])}, 15) for v in (80, 90)
+    ]
+    first, second = fields
+    opts = Options()
+    size = (960, 721)
+    jobs: dict[Key, NDArray[np.uint8]] = {
+        (field, opts, size): palette(False) for field in fields
+    }
+    reference = {key: prepare({key: lut})[key] for key, lut in jobs.items()}
+    samples: Grids = {}
+    actual = prepare(jobs, samples)
+    assert list(actual) == list(jobs)
+    assert len(samples) == 2
+    assert samples[first, True, size].raw is not samples[second, True, size].raw
+    with patch.object(Sonogram, "levels", side_effect=AssertionError):
+        reused = prepare(jobs, samples)
+    for key in jobs:
+        assert_array_equal(actual[key].rgba, reference[key].rgba)
+        assert_array_equal(reused[key].rgba, reference[key].rgba)
+        assert_array_equal(actual[key].segments, reference[key].segments)
+    with patch(
+        "concurrent.futures.ThreadPoolExecutor.submit", side_effect=RuntimeError
+    ) as submit:
+        serial = prepare(jobs)
+        submit.assert_called_once()
+    for key in jobs:
+        assert_array_equal(serial[key].rgba, reference[key].rgba)
+
+
+def test_second_plane_failure_propagates_and_can_retry() -> None:
+    first = Sonogram({0: row(0, [80] * 3)}, 15)
+    second = Sonogram({0: row(0, [75] * 3)}, 15)
+    size = (960, 721)
+    keys: list[Key] = [(field, Options(), size) for field in (first, second)]
+    jobs = {key: palette(False) for key in keys}
+    samples: Grids = {}
+    with patch.object(second, "levels", side_effect=ValueError("Invalid plane")):
+        with pytest.raises(ValueError, match="Invalid plane"):
+            prepare(jobs, samples)
+    assert samples[first, True, size].raw is not None
+    assert samples[second, True, size].raw is None
+    result = prepare(jobs, samples)
+    assert list(result) == keys
+    assert samples[second, True, size].raw is not None
+
+
+def test_both_raster_errors_keep_first_and_report_second(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    first = Sonogram({0: row(0, [80] * 3)}, 15)
+    second = Sonogram({0: row(0, [75] * 3)}, 15)
+    keys: list[Key] = [(field, Options(), (960, 721)) for field in (first, second)]
+    with (
+        patch.object(first, "levels", side_effect=ValueError("Invalid first")),
+        patch.object(second, "levels", side_effect=ValueError("Invalid second")),
+        pytest.raises(ValueError, match="Invalid first"),
+    ):
+        prepare({key: palette(False) for key in keys})
+    assert "Invalid second" in caplog.text

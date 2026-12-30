@@ -321,3 +321,23 @@ def test_fractional_failed_direction_blocks_contours() -> None:
     assert not pixels.segments.size
     assert not pixels.rgba[182:].any()
     assert field.support(0.5, True) is None
+
+
+def test_displayed_pixels_survive_raster_release(qtbot: QtBot) -> None:
+    project = system([sample(d, d.angle_deg / 3) for d in FRONT[:7]])
+    w = show(qtbot, ProjectSession(project))
+    panel = plot(w)
+    drain(qtbot, w)
+    pixels = np.array(
+        [[[4, 17, 222, 255], [0, 0, 0, 0]], [[0, 0, 0, 0], [91, 23, 1, 255]]],
+        dtype=np.uint8,
+    )
+    panel.display_raster(Raster(pixels, np.empty((0, 2)), 1.0, 2.0))
+    shared = panel.image.pixmap()
+    pixels.fill(0)
+    del pixels
+    gc.collect()
+    image = shared.toImage()
+    assert image.pixelColor(0, 0).getRgb() == (4, 17, 222, 255)
+    assert image.pixelColor(1, 0).alpha() == 0
+    assert image.pixelColor(1, 1).getRgb() == (91, 23, 1, 255)

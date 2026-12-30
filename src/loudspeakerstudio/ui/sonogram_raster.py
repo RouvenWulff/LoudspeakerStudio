@@ -1,5 +1,7 @@
 """Bounded, geometry-aware image preparation. No Qt objects on the worker."""
 
+import logging
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from math import ceil, log10
 from typing import TYPE_CHECKING
@@ -209,6 +211,43 @@ def prepare(
     """Share resampling among compatible active views in this publication."""
     if samples is None:
         samples = {}
+    # Two independent, uncached planes dominate the large Retina layout.
+    # Never split compatible views, contour work or difference fields.
+    if len(jobs) == 2 and all(
+        type(field) is Sonogram
+        and options.interpolate
+        and not options.contours
+        and width * height >= 960 * 721
+        for field, options, (width, height) in jobs
+    ):
+        first, second = jobs
+        a = first[0], first[1].interpolate, first[2]
+        b = second[0], second[1].interpolate, second[2]
+        left = samples.setdefault(a, Samples())
+        right = samples.setdefault(b, Samples())
+        if left is not right and left.raw is None and right.raw is None:
+            # One writer per sample and no shared scratch dictionaries.
+            # Join before returning or propagating an error to the publisher.
+            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="raster") as pool:
+                try:
+                    pending = pool.submit(_prepare, {second: jobs[second]}, {b: right})
+                except RuntimeError:
+                    logging.warning(
+                        "No extra raster worker, rendering serially", exc_info=True
+                    )
+                else:
+                    try:
+                        result = _prepare({first: jobs[first]}, {a: left})
+                    except Exception:
+                        if (error := pending.exception()) is not None:
+                            logging.error("Second raster also failed", exc_info=error)
+                        raise
+                    result.update(pending.result())
+                    return result
+    return _prepare(jobs, samples)
+
+
+def _prepare(jobs: dict[Key, NDArray[np.uint8]], samples: Grids) -> dict[Key, Raster]:
     rasters = {}
     normalized: dict[GridKey, Real] = {}
     contours: dict[tuple[GridKey, bool], dict[int, Real]] = {}

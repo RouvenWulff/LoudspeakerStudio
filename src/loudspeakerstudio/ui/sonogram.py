@@ -332,7 +332,10 @@ class SonogramDiagram(SolvedDiagram):
         self.resolution = w, h
         dy = 360.0 / (h - 1)
         origin = -180.0
-        image = QImage(r.rgba.tobytes(), w, h, 4 * w, QImage.Format.Format_RGBA8888)
+        # Keep the contiguous array alive through the synchronous conversion.
+        # The pixmap owns the converted pixels after this call.
+        pixels = np.ascontiguousarray(r.rgba)
+        image = QImage(pixels.data, w, h, 4 * w, QImage.Format.Format_RGBA8888)
         self.image.setPixmap(QPixmap.fromImage(image))
         self.image.setTransform(
             QTransform(dx, 0, 0, dy, r.left - dx / 2, origin - dy / 2)
