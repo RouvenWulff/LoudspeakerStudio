@@ -140,10 +140,16 @@ def test_keyboard_and_grouped_limits(qtbot: QtBot) -> None:
     QTest.keyClick(b.title, Qt.Key.Key_Tab)
     assert b.curves.hasFocus()
     menu = b.curves.menu()
-    with qtbot.waitSignal(menu.aboutToShow):
+    # Qt 6.11 can close the popup inside keyClick, while 6.12 may return
+    # with it still open. Offscreen does not restore the active window.
+    with qtbot.waitSignal(menu.aboutToHide), qtbot.waitSignal(menu.aboutToShow):
         QTimer.singleShot(0, menu.close)
         QTest.keyClick(b.curves, Qt.Key.Key_Space)
+    assert not menu.isVisible()
+    w.activateWindow()
+    qtbot.waitUntil(w.isActiveWindow)
     b.curves.setFocus()
+    assert b.curves.hasFocus()
     QTest.keyClick(b.curves, Qt.Key.Key_Tab)
     minus, plus = p.controls.minus, p.controls.plus
     assert minus.hasFocus()

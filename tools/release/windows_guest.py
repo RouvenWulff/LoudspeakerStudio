@@ -303,8 +303,7 @@ def execute(work: Path, request: dict[str, Any], shared: Path) -> None:
             "\\n os._exit(78)')\n",
             encoding="ascii",
         )
-        # A temporary pytest child can otherwise discover a parent pyproject
-        # and attempt a write outside this campaign.
+        # Keep the pytest cache inside this private campaign.
         os.environ.update(
             QT_QPA_PLATFORM="offscreen",
             LSS_WINDOWS_ROOT=str(work),
@@ -450,7 +449,11 @@ def main() -> None:
         before = personal() if data["stage"] != "verify" else None
         original = dict(os.environ)
         try:
-            with tempfile.TemporaryDirectory(dir=dev) as directory:
+            # A nested pytest process must not discover the development
+            # checkout's pyproject, tools or plugins. Use a fresh sibling.
+            with tempfile.TemporaryDirectory(
+                dir=dev.parent, prefix="LSS-H-"
+            ) as directory:
                 try:
                     execute(Path(directory), data, shared)
                 finally:

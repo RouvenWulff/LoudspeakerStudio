@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import pytest
+from release import hybrid_tests as suite
 from release import hybrid_windows as host
 from release import windows_guard as guard
 from release import windows_guest as guest
@@ -77,3 +78,23 @@ def test_profile_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(PermissionError):
         guard.audit("sqlite3.connect", ((root / "test.db").as_uri() + "?bad",))
     assert other.read_text() == "unchanged"
+
+
+@pytest.mark.parametrize("number", [0, 1])
+def test_private_batch_temp_path(
+    tmp_path: Path, number: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("LSS_WINDOWS_ROOT", str(tmp_path))
+    result = tmp_path / "result"
+    batch = tmp_path / f"p{number}"
+    before = os.environ.get("PYTEST_ADDOPTS")
+    assert suite._temporary_args("windows", result, number) == [f"--basetemp={batch}"]
+    assert os.environ.get("PYTEST_ADDOPTS") == before
+    with pytest.raises(ValueError, match="Unsafe guest"):
+        suite._temporary_args("windows", tmp_path, number)
+    batch.mkdir()
+    existing = batch / "protected"
+    existing.write_bytes(b"retain")
+    with pytest.raises(ValueError, match="Unsafe guest"):
+        suite._temporary_args("windows", result, number)
+    assert existing.read_bytes() == b"retain"

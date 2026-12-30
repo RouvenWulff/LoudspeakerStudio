@@ -120,18 +120,6 @@ def _run_batches(lane: str, out: Path) -> list[Record]:
             "QT_QPA_PLATFORM": "offscreen",
             "PYTEST_DISABLE_PLUGIN_AUTOLOAD": "1",
         }
-        if lane == "windows":
-            # Stay under MAX_PATH without enabling a system-wide policy. pytest
-            # clears an existing basetemp, so only allow a fresh private path.
-            work = Path(env["LSS_WINDOWS_ROOT"])
-            base = work / f"p{number}"
-            require(
-                out == work / "result" and not os.path.lexists(base),
-                "Unsafe guest test directory",
-            )
-            env["PYTEST_ADDOPTS"] = (
-                env.get("PYTEST_ADDOPTS", "") + f' --basetemp="{base.as_posix()}"'
-            )
         result = subprocess.run(
             [sys.executable, "-m", __spec__.name, lane, str(out), str(number)],
             check=False,
@@ -178,6 +166,20 @@ def run(lane: str, out: Path) -> None:
     print("Verified", len(nodes), "distinct tests on", lane)
 
 
+def _temporary_args(lane: str, out: Path, number: int) -> list[str]:
+    """Short Windows paths for this process only, never for a nested pytest."""
+    if lane != "windows":
+        return []
+    work = Path(os.environ["LSS_WINDOWS_ROOT"])
+    base = work / f"p{number}"
+    # pytest clears an existing basetemp. Only use fresh private paths.
+    require(
+        out == work / "result" and not os.path.lexists(base),
+        "Unsafe guest test directory",
+    )
+    return [f"--basetemp={base}"]
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 3:
         run(sys.argv[1], Path(sys.argv[2]))
@@ -187,6 +189,7 @@ if __name__ == "__main__":
         start = time.monotonic()
         result = pytest.main(
             [
+                *_temporary_args(sys.argv[1], Path(sys.argv[2]), n),
                 "-p",
                 "pytestqt.plugin",
                 "-vv",
