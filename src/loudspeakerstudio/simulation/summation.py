@@ -108,6 +108,48 @@ class AcousticTotal:
         return np.frombuffer(self._phase, np.float64)
 
 
+def _two_sum(a: Real, b: Real) -> tuple[Real, Real]:
+    """Knuth TwoSum. Return the rounded sum and its exact residual."""
+    high = a + b
+    part = high - a
+    return high, (a - (high - part)) + (b - part)
+
+
+def _three_way(a: Complex, b: Complex, c: Complex) -> Complex:
+    """Bound expansion storage without changing the order of any sum."""
+    block = 2048
+    if a.size <= block:
+        return _three_way_block(a, b, c)
+    result = np.empty_like(a)
+    for start in range(0, a.size, block):
+        part = slice(start, start + block)
+        result[part] = _three_way_block(a[part], b[part], c[part])
+    return result
+
+
+def _three_way_block(a: Complex, b: Complex, c: Complex) -> Complex:
+    """Accumulate three finite paths as nonoverlapping binary64 partials.
+
+    Both Cartesian coordinates are independent. Insert c into the smaller
+    residual first, then into the high part, as in a streaming accurate sum.
+    The final rounding must include the low tail even at an exact midpoint.
+    """
+    high, low = _two_sum(a.view(np.float64), b.view(np.float64))
+    middle, tail = _two_sum(c.view(np.float64), low)
+    total, error = _two_sum(middle, high)
+    # With no middle residual, the tail alone determines the final rounding.
+    total = np.where(error == 0, total + tail, total)
+    # The tail can tip a tie toward the adjacent float only when it
+    # continues in the same direction as the rounding error. Twice the
+    # error reaches that neighbor exactly in the halfway case.
+    same_sign = ((error < 0) & (tail < 0)) | ((error > 0) & (tail > 0))
+    twice = error + error
+    neighbor = total + twice
+    result = np.where(same_sign & (neighbor - total == twice), neighbor, total)
+    # Like fsum, return positive zero after complete cancellation.
+    return (result + 0.0).view(np.complex128)
+
+
 def _total(responses: Sequence[AcousticResponse]) -> AcousticTotal:
     """Sum Cartesian components, preserving small residuals through cancellation."""
     first = responses[0]
@@ -119,19 +161,15 @@ def _total(responses: Sequence[AcousticResponse]) -> AcousticTotal:
             values = arrays[0]
         elif len(arrays) == 2:
             values = arrays[0] + arrays[1]
+        # Avoid the vector setup cost for very short recordings.
+        elif len(arrays) == 3 and hz.size >= 64:
+            try:
+                values = _three_way(*arrays)
+            except FloatingPointError:
+                # A trial neighbor can overflow even when the sum is finite.
+                values = _stream_sum(arrays)
         else:
-            values = np.empty(hz.shape, dtype=np.complex128)
-            for target, columns in (
-                (values.real, [a.real for a in arrays]),
-                (values.imag, [a.imag for a in arrays]),
-            ):
-                target[:] = np.fromiter(
-                    # Stream float64 samples without retaining Python lists.
-                    # Keep fsum and the original order, including at nulls.
-                    map(fsum, zip(*(memoryview(c) for c in columns), strict=True)),
-                    dtype=np.float64,
-                    count=hz.size,
-                )
+            values = _stream_sum(arrays)
         magnitude = np.abs(values)
         if not np.isfinite(magnitude).all():
             raise ValueError("Combined magnitude outside numerical range")
@@ -149,6 +187,22 @@ def _total(responses: Sequence[AcousticResponse]) -> AcousticTotal:
         level.tobytes(),
         phase.tobytes(),
     )
+
+
+def _stream_sum(arrays: Sequence[Complex]) -> Complex:
+    values = np.empty_like(arrays[0])
+    for target, columns in (
+        (values.real, [a.real for a in arrays]),
+        (values.imag, [a.imag for a in arrays]),
+    ):
+        target[:] = np.fromiter(
+            # Stream float64 samples without retaining Python lists.
+            # Keep fsum and the original order, including at nulls.
+            map(fsum, zip(*(memoryview(c) for c in columns), strict=True)),
+            dtype=np.float64,
+            count=values.size,
+        )
+    return values
 
 
 type Status = Literal["complete", "incomplete", "unavailable", "invalid"]

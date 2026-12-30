@@ -233,8 +233,13 @@ def _mean(levels: Real, weights: Real, *, correction: Real | None = None) -> Rea
     # Opposite binary64 extremes can give -inf in the subtraction. Even
     # the largest representable weight ratio cannot recover such a term.
     with np.errstate(over="ignore", under="ignore"):
-        offsets = (levels[:, active] - peak[active]) / db_per_neper
-        numerator = np.logaddexp.reduce(offsets + log_w[:, None], axis=0)
+        # Boolean column selection transposes the temporary storage.
+        # Keep frequencies contiguous when no silent column needs removal.
+        selected = levels if active.all() else levels[:, active]
+        offsets = selected - peak[active]
+        offsets /= db_per_neper
+        offsets += log_w[:, None]
+        numerator = np.logaddexp.reduce(offsets, axis=0)
         denominator = np.logaddexp.reduce(log_w)
         offset = db_per_neper * (numerator - denominator)
         if correction is not None:

@@ -144,10 +144,11 @@ def _phasors(
     if lost.any():
         raise ValueError(f"Impedance projection underflow at sample {np.argmax(lost)}")
 
-    quadrant = turns.astype(np.int8) % 4
-    odd = quadrant % 2 == 1
+    # The low two bits give the quadrant, including negative quarter turns.
+    quadrant = turns.astype(np.int8) & 3
+    odd = (quadrant & 1) != 0
     result = np.empty(degrees.shape, dtype=np.complex128)
     result.real = np.where(odd, -across, along)
     result.imag = np.where(odd, along, across)
-    result[quadrant >= 2] *= -1
+    np.multiply(result, -1, out=result, where=quadrant >= 2)
     return result

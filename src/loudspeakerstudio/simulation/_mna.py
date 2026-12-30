@@ -35,8 +35,8 @@ def _check(mask: NDArray[np.bool_], code: str, *, branch: bool = False) -> None:
 def _divide(a: Complex, scale: Real) -> Complex:
     """Divide by a positive real scale without forming its reciprocal."""
     out = np.empty_like(a)
-    out.real = a.real / scale
-    out.imag = a.imag / scale
+    np.divide(a.real, scale, out=out.real)
+    np.divide(a.imag, scale, out=out.imag)
     return out
 
 
@@ -65,7 +65,9 @@ def _equilibrate(
     envelope /= row[..., None]
     col = envelope.max(axis=1)
     _check(col == 0, "singular")
-    a = _divide(a, col[:, None, :])
+    # The normalized matrix is private to this solve.
+    a.real /= col[:, None, :]
+    a.imag /= col[:, None, :]
     envelope /= col[:, None, :]
 
     return a, b, row, col

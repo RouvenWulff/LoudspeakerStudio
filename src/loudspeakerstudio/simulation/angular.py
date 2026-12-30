@@ -147,10 +147,14 @@ def _magnitude(left: Real, right: Real, before: float, after: float) -> Real:
     active = np.isfinite(peak) & (left != right)
     total = log(before + after)
     with np.errstate(over="ignore", under="ignore"):
-        a = (left[active] - peak[active]) / scale + (log(after) - total)
-        b = (right[active] - peak[active]) / scale + (log(before) - total)
-        peak[active] += scale * np.logaddexp(a, b)
-    if not np.isfinite(peak[active]).all():
+        dense = bool(active.all())
+        top = peak if dense else peak[active]
+        a = ((left if dense else left[active]) - top) / scale + (log(after) - total)
+        b = ((right if dense else right[active]) - top) / scale + (log(before) - total)
+        top += scale * np.logaddexp(a, b, out=a)
+        if not dense:
+            peak[active] = top
+    if not np.isfinite(top).all():
         raise ValueError("Angular magnitude outside numerical range")
     return peak
 
@@ -181,7 +185,9 @@ def magnitude_rows(
         top = peak if dense else peak[active]
         x = ((left if dense else left[active]) - top) / scale + a[:, None]
         y = ((right if dense else right[active]) - top) / scale + b[:, None]
-        combined: Real = top + scale * np.logaddexp(x, y, out=x)
+        combined: Real = np.logaddexp(x, y, out=x)
+        combined *= scale
+        combined += top
     if not np.isfinite(combined).all():
         raise ValueError("Angular magnitude outside numerical range")
     if dense:

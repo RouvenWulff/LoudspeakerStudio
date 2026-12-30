@@ -119,15 +119,12 @@ def mismatch(records: Iterable[Conditions]) -> str:
         or len({c.distance for c in items if c.distance is not None}) > 1
     ):
         return "incompatible_distance"
-    if any(
-        len({v for v in column if v and v is not Setup.UNKNOWN}) > 1
-        for column in (
-            (c.reference for c in items),
-            (c.setup for c in items),
-            (c.axis for c in items),
-            (c.width for c in items),
-            (c.height for c in items),
-        )
+    if (
+        len({c.reference for c in items if c.reference}) > 1
+        or len({c.setup for c in items if c.setup is not Setup.UNKNOWN}) > 1
+        or len({c.axis for c in items if c.axis}) > 1
+        or len({c.width for c in items if c.width}) > 1
+        or len({c.height for c in items if c.height}) > 1
     ):
         return "incompatible_recordings"
     return ""

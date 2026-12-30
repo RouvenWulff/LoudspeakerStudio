@@ -174,7 +174,11 @@ class Sonogram:
         """Subtract only finite references. Preserve directional zeros."""
         with np.errstate(over="ignore"):
             difference = levels - np.where(np.isfinite(reference), reference, np.nan)
-        difference[np.isfinite(levels) & ~np.isfinite(difference)] = np.nan
+        # Missing references already produced NaN. Only an overflow can
+        # create a new infinity from a finite level.
+        infinite = np.isinf(difference)
+        if infinite.any():
+            difference[infinite & np.isfinite(levels)] = np.nan
         return difference
 
     def read(
