@@ -2,7 +2,7 @@
 
 ## Alpha 13 performance engineering
 
-The controller submits a single spatial pass for all visible consumers during wheel gestures. The first isolated preview uses the software renderer. Numerical and native acceptance remain open.
+The local candidate implements [live crossover plots](../development/live-chart-performance.md). Raster is the default. Native OpenGL curves have visible stroke differences. Performance targets for all six diagrams remain open.
 
 ## Audit I development branch
 

@@ -2,7 +2,7 @@
 
 ## Alpha 13 performance engineering
 
-Continue on feature/alpha13-performance-engineering from Audit I (6756555). Run guarded wheel tests and compare final spatial results with a fresh workspace. Keep manual sessions separate from the development interpreter. No release or Phase 8.6-B work.
+Continue on feature/alpha13-performance-engineering from Audit I (6756555). See [architecture and regression checks](../development/live-chart-performance.md). Preserve independent launch snapshots. No release or Phase 8.6-B work.
 
 ## Audit I development branch
 
