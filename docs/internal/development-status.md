@@ -1,5 +1,9 @@
 # Current development status
 
+## Alpha 13 performance engineering
+
+The controller submits a single spatial pass for all visible consumers during wheel gestures. The first isolated preview uses the software renderer. Numerical and native acceptance remain open.
+
 ## Audit I development branch
 
 The Audit I candidate changes three-way summation, dense spatial processing, matrix storage, measurement handling and enclosure calculations. See [validation contracts](../development/algorithmic-performance.md). The branch also changes gesture forwarding for transient enclosure fields. Native acceptance is separate from automated checks.

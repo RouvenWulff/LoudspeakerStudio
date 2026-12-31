@@ -283,3 +283,20 @@ def test_switch_source_within_one_gesture(qtbot: QtBot) -> None:
     assert s.project == before
     drain(qtbot, w)
     current(w)
+
+
+def test_spinorama_shares_interactive_sweep(qtbot: QtBot) -> None:
+    w = wired(qtbot)
+    w.diagrams.arrange(Arrangement.GRID)
+    drain(qtbot, w)
+    c = w.results
+    assert c.spin_menus and c.direction_menus
+    with patch.object(c.live, "submit", wraps=c.live.submit) as submit:
+        wheel(w.crossover.canvas.view.viewport())
+        # Both consumers must start together before another event turn.
+        submit.assert_called_once()
+        assert submit.call_args.args[-1] is None
+        drain(qtbot, w)
+        submit.assert_called_once()
+    assert c.snapshot and c.snapshot.quality
+    current(w)

@@ -525,9 +525,6 @@ class ResultsController:
         self._frame = QTimer(diagrams)
         self._frame.setSingleShot(True)
         self._frame.timeout.connect(self._advance)
-        self._aggregate = QTimer(diagrams)
-        self._aggregate.setSingleShot(True)
-        self._aggregate.timeout.connect(self._finish_spin)
         self.maps.after_display = self._pause_intermediate
         self.timer.timeout.connect(self._publish)
         diagrams.destroyed.connect(self.live.shutdown)
@@ -1061,7 +1058,6 @@ class ResultsController:
         )
         if (
             self._working
-            or self._aggregate.isActive()
             or (self.snapshot is not None and self.snapshot.planes is not None)
         ) and not self._blocked:
             for menu in targets:
@@ -1120,7 +1116,7 @@ class ResultsController:
     @property
     def busy(self) -> bool:
         """Include an unsubmitted final wheel state and pending Spinorama."""
-        return self._working or self.queued or self._aggregate.isActive()
+        return self._working or self.queued
 
     def _display_inputs(self) -> tuple[object, ...]:
         session = self.session
@@ -1164,7 +1160,6 @@ class ResultsController:
         self._wheel_origin = None
         self._turn.stop()
         self._frame.stop()
-        self._aggregate.stop()
         self.live.invalidate()
         self.live.release_cache()
         self._working = False
@@ -1217,12 +1212,7 @@ class ResultsController:
         self._wheel_origin = origin
         if not continuing or not self._turn.isActive():
             self._yield_frame = (
-                continuing
-                and wheeling
-                and (
-                    (self._working and self._planes is not None)
-                    or bool(self.maps.pending)
-                )
+                continuing and wheeling and (self._working or bool(self.maps.pending))
             )
             self._turn.start(0)
             if not self._yield_frame:
@@ -1236,10 +1226,10 @@ class ResultsController:
     def _finish_turn(self) -> None:
         if self._coalesced:
             if self._yield_frame:
-                # Give queued wheel steps and label paints a bounded slice.
+                # Yield one event turn to pending paints without adding a delay.
                 # No step restarts this deadline or waits for a worker.
                 self._yield_frame = False
-                self._turn.start(8)
+                self._turn.start(0)
                 return
             self._inputs = ()
             self.refresh(interactive=True)
@@ -1248,8 +1238,8 @@ class ResultsController:
         if not self.queued or self._coalesced or self.live.closed:
             return
         # Finish presenting the current directional frame, including its
-        # images. A slow aggregate alone never holds up a wheel frame.
-        if (self._working and self._planes is not None) or self.maps.pending:
+        # images. Primary curves already have the latest electrical result.
+        if self._working or self.maps.pending:
             self._frame.start(3)
             return
         self.queued = False
@@ -1273,14 +1263,6 @@ class ResultsController:
                 if panel.mode != "Reference":
                     panel.inspection.pause()
 
-    def _finish_spin(self) -> None:
-        if self.queued or not self.spin_menus:
-            return
-        if self._working or self.maps.pending:
-            self._aggregate.start(10)
-        else:
-            self._schedule()
-
     def flush(self) -> None:
         """Resolve the latest model before changing any presentation choices."""
         if self.queued:
@@ -1300,21 +1282,17 @@ class ResultsController:
         active = effective_project(p)
         key = self.model.spatial_identity(active)
         changed = key != self._inputs
+        # A visible Spinorama consumes both planes. Compute it from the
+        # same revision as the directional traces, even during a gesture.
         planes = (
             None
-            if self.spin_menus and not interactive
+            if self.spin_menus
             else frozenset(
                 [PLANES[self.workspace.kinds[pos]] for pos in self.direction_menus]
                 + [panel.plane for panel in self.maps.panels()]
             )
         )
         expanding = not changed and self._requested == self.preferences.spatial
-        if (
-            interactive
-            and self.spin_menus
-            and (not expanding or self._planes is not None)
-        ):
-            self._aggregate.start(75)
         if expanding and self.live.pending:
             # A waiting replacement has no results to preserve. Restrict it
             # to current demand, or withdraw it if its last consumer left.
@@ -1386,14 +1364,8 @@ class ResultsController:
         if planes is not None and not planes:
             self.angular = {}
             self._working = False
-            # A lone Spinorama waits for its existing aggregate timer.
-            # Keep its compatible generation across repeated wheel steps.
-            if self.spin_menus and interactive and not self._blocked:
-                for spin in self.spin_menus.values():
-                    spin.suspend(self._visual_generation)
-            else:
-                self._visual_generation = None
-                self._spinorama("No spatial data")
+            self._visual_generation = None
+            self._spinorama("No spatial data")
             self.live.release_cache()
             self.maps.suspend(False, "No spatial data")
             return
@@ -1485,8 +1457,6 @@ class ResultsController:
             if self._context and not self.snapshot.failure and not self.snapshot.problem
             else None
         )
-        if self._aggregate.isActive() and not self.queued:
-            self._aggregate.start(75)
         self._spinorama("No supported results")
         self.maps.publish(sweep, self.snapshot, self._blocked)
         for pos in self.direction_menus:
@@ -1523,7 +1493,6 @@ class ResultsController:
         self._wheel_origin = None
         self._turn.stop()
         self._frame.stop()
-        self._aggregate.stop()
         self.timer.stop()
         self.overlays.shutdown()
         self.live.shutdown()
@@ -1580,7 +1549,6 @@ class ResultsController:
             self._wheel_origin = None
             self._turn.stop()
             self._frame.stop()
-        self._aggregate.stop()
         p = self.session.project
         if self.model is not self.session.simulation:
             self.model = self.session.simulation
@@ -1605,7 +1573,7 @@ class ResultsController:
         # in-flight frame immediately, even during a sequence of wheel steps.
         if (
             interactive
-            and ((self._working and self._planes is not None) or self.maps.pending)
+            and (self._working or self.maps.pending)
             and self._context is not None
             and compatible_context(p, self.model, self.preferences.spatial)
             == self._context

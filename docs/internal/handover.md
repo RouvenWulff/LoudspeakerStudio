@@ -1,5 +1,9 @@
 # Start a development session
 
+## Alpha 13 performance engineering
+
+Continue on feature/alpha13-performance-engineering from Audit I (6756555). Run guarded wheel tests and compare final spatial results with a fresh workspace. Keep manual sessions separate from the development interpreter. No release or Phase 8.6-B work.
+
 ## Audit I development branch
 
 The local Audit I branch is for review only. Start from the [algorithmic checks](../development/algorithmic-performance.md) and preserve the original Audit H revision. Recheck transient cabinet editors and private memory separately. No release, dependency, project format or Phase 8.6-B change is included.
