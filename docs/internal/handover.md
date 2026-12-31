@@ -2,6 +2,7 @@
 
 ## Alpha 13 performance engineering
 
+Read the [Intel iMac setup and pending checks](alpha13-intel.md) first.
 Resume from `technical/alpha13-performance-engineering` on origin.
 The local implementation branch was `feature/alpha13-performance-engineering`.
 The accepted application commit `913da77` descends from Audit I `6756555`.
