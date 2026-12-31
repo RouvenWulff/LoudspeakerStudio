@@ -18,9 +18,9 @@ from .spatial import (
     Real,
     SpatialAverage,
     SpatialReference,
+    _average,
     _check_sources,
     _mean,
-    energetic_average,
 )
 
 _H = MeasurementPlane.HORIZONTAL
@@ -80,6 +80,21 @@ SOUND_POWER_WEIGHTS = tuple(
 )
 
 
+# Keep the requested order for diagnostics and the canonical reduction order
+# for summation. These fixed groups are independent of the measurement set.
+_WEIGHTS = {
+    name: tuple((d.key, w) for d, w in group)
+    for name, group in {
+        "On Axis": ON_AXIS_WEIGHTS,
+        "Listening Window": WINDOW_WEIGHTS,
+        "Sound Power": SOUND_POWER_WEIGHTS,
+        "Early Reflections": REFLECTION_WEIGHTS,
+        **GROUP_WEIGHTS,
+    }.items()
+}
+_ORDERED = {name: tuple(sorted(group)) for name, group in _WEIGHTS.items()}
+
+
 @dataclass(frozen=True, slots=True, eq=False)
 class Curve:
     """One result or its failure, retaining directional or derived evidence."""
@@ -133,6 +148,10 @@ def _difference(window: SpatialAverage, other: SpatialAverage) -> Real:
     # Separate peak differences from energy corrections. Otherwise a common
     # very large finite dB offset can erase the entire directivity index.
     def components(mean: SpatialAverage) -> tuple[Real, Real]:
+        if mean._peak is not None and mean._correction is not None:
+            return np.frombuffer(mean._peak, np.float64), np.frombuffer(
+                mean._correction, np.float64
+            )
         levels = np.stack([r.level_db for r, _ in mean.contributions])
         peak = levels.max(axis=0)
         if mean._correction is not None:
@@ -190,24 +209,22 @@ def spinorama(observations: Sequence[DirectionalResponse]) -> Spinorama:
             duplicates.add(key)
         by_key[key] = response
 
-    def evaluate(name: str, required: Sequence[tuple[Direction, float]]) -> Curve:
-        data = []
-        for d, _ in required:
-            if d.key in duplicates:
-                return Curve(name, reason=f"Multiple observations for {d.key}")
-            if d.key not in by_key:
-                return Curve(name, reason=f"Missing direction {d.key}")
-            data.append(by_key[d.key])
+    def evaluate(name: str) -> Curve:
+        for key, _ in _WEIGHTS[name]:
+            if key in duplicates:
+                return Curve(name, reason=f"Multiple observations for {key}")
+            if key not in by_key:
+                return Curve(name, reason=f"Missing direction {key}")
         try:
-            return Curve(name, average=energetic_average(required, data))
+            return Curve(name, average=_average(_ORDERED[name], by_key))
         except ValueError as error:
             return Curve(name, reason=str(error))
 
-    axis = evaluate("On Axis", ON_AXIS_WEIGHTS)
-    window = evaluate("Listening Window", WINDOW_WEIGHTS)
-    power = evaluate("Sound Power", SOUND_POWER_WEIGHTS)
-    groups = {name: evaluate(name, weights) for name, weights in GROUP_WEIGHTS.items()}
-    early = evaluate("Early Reflections", REFLECTION_WEIGHTS)
+    axis = evaluate("On Axis")
+    window = evaluate("Listening Window")
+    power = evaluate("Sound Power")
+    groups = {name: evaluate(name) for name in GROUP_WEIGHTS}
+    early = evaluate("Early Reflections")
     return Spinorama(
         axis,
         window,

@@ -1,7 +1,7 @@
 """Prepare original driver spectra before the existing filter and pressure sum."""
 
-from collections.abc import Mapping
-from dataclasses import replace
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, replace
 from typing import Literal
 from uuid import UUID
 
@@ -15,10 +15,17 @@ from loudspeakerstudio.models import (
     ProjectDriver,
 )
 
-from .acoustic import PreparedRecording, _filter, prepare_recording
+from .acoustic import (
+    AcousticResponse,
+    PreparedRecording,
+    _filter,
+    _filter_arrays,
+    _resolve,
+    prepare_recording,
+)
 from .angular import Observation, interpolate
 from .electrical import ElectricalResponse
-from .spatial import Direction, DirectionalResponse, SpatialReference
+from .spatial import Direction, DirectionalResponse, Real, SpatialReference
 from .summation import (
     FilteredPath,
     SummationDiagnostic,
@@ -120,15 +127,135 @@ def _between(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class _Rows:
+    items: tuple[PreparedRecording, ...]
+    levels: Real
+    phases: Real
+
+
 class Preparation:
     """One caller-owned cache. Never retain a filtered path or an electrical result."""
 
     def __init__(self) -> None:
         self._drives = _DriveCache()
+        self._rows: dict[UUID, _Rows] = {}
         self._aligned: dict[
             tuple[AcousticMeasurement, SummationReference, bytes], PreparedRecording
         ] = {}
         self._angles: dict[tuple[object, ...], PreparedRecording] = {}
+
+    def _align(
+        self, m: AcousticMeasurement, ref: SummationReference, grid: bytes, hz: Real
+    ) -> PreparedRecording:
+        k = m, ref, grid
+        if k not in self._aligned:
+            self._aligned[k] = prepare_recording(m, hz, ref.acoustic)
+        return self._aligned[k]
+
+    def _filter_rows(
+        self,
+        project: Project,
+        electrical: ElectricalResponse,
+        key: UUID,
+        items: tuple[PreparedRecording, ...],
+    ) -> list[AcousticResponse]:
+        first = items[0]
+        version = project.active_version.version_id
+        resolved = _resolve(project, version, electrical, key, first.measurement)
+        owned = resolved.driver.definition.acoustic_measurements
+        if any(item.measurement not in owned for item in items):
+            raise ValueError("Recording outside driver assignment")
+        rows = self._rows.get(key)
+        if rows is None or rows.items != items:
+            rows = _Rows(
+                items,
+                np.stack([np.frombuffer(item.level, np.float64) for item in items]),
+                np.stack(
+                    [np.frombuffer(item.wrapped_phase, np.float64) for item in items]
+                ),
+            )
+            self._rows[key] = rows
+        issues = list(first.issues)
+        level = rows.levels.copy()
+        values = _filter_arrays(
+            resolved, key, electrical, first.reference, level, rows.phases, issues
+        )
+        notes = tuple(issues)
+        return [
+            AcousticResponse(
+                project.project_id,
+                version,
+                key,
+                resolved.driver.driver_id,
+                item.measurement,
+                item.reference,
+                electrical.diagnostics,
+                notes,
+                item.hz,
+                level[i].tobytes(),
+                values[i].tobytes(),
+                item.interpolated,
+            )
+            for i, item in enumerate(items)
+        ]
+
+    def sum_exact(
+        self,
+        project: Project,
+        electrical: ElectricalResponse,
+        rows: Sequence[tuple[Direction, Mapping[UUID, Recordings], frozenset[UUID]]],
+        refs: Mapping[AcousticMeasurement, SummationReference],
+    ) -> list[SummationResult]:
+        """Batch aligned originals. An empty list requests scalar evaluation.
+
+        Preserve per-direction compatibility, drive and cancellation checks.
+        Bound the retained matrix to one block per component. Mixed evidence,
+        mirrored inputs and numerical failures take the diagnostic path.
+        """
+        hz = electrical.frequency_hz
+        if len(rows) < 4 or len(rows) * hz.size * len(electrical.drivers) > 300_000:
+            return []
+        if any(inputs.keys() != electrical.drivers.keys() for _, inputs, _ in rows):
+            return []
+        grid = hz.tobytes()
+        paths: list[dict[UUID, FilteredPath]] = [{} for _ in rows]
+        for key in electrical.drivers:
+            items = []
+            for direction, inputs, _ in rows:
+                group = inputs[key]
+                if len(group) != 1 or coordinate(group[0]).key != direction.key:
+                    return []
+                m = group[0]
+                try:
+                    items.append(self._align(m, refs[m], grid, hz))
+                except ValueError:
+                    return []
+            if any(
+                item.reference != items[0].reference or item.issues != items[0].issues
+                for item in items
+            ):
+                return []
+            try:
+                responses = self._filter_rows(project, electrical, key, tuple(items))
+            except ValueError:
+                return []
+            for path, response in zip(paths, responses, strict=True):
+                path[key] = response, refs[response.measurement]
+        return [
+            _sum(
+                project,
+                project.active_version.version_id,
+                electrical,
+                d.plane,
+                d.angle_deg,
+                refs,
+                distinct,
+                path,
+                drive_cache=self._drives,
+            )
+            for (d, _, distinct), path in zip(rows, paths, strict=True)
+        ]
 
     def _path(
         self,
@@ -149,12 +276,7 @@ class Preparation:
         aligned = []
         try:
             for m in records:
-                k = m, ref, grid
-                if k not in self._aligned:
-                    self._aligned[k] = prepare_recording(
-                        m, electrical.frequency_hz, ref.acoustic
-                    )
-                aligned.append(self._aligned[k])
+                aligned.append(self._align(m, ref, grid, electrical.frequency_hz))
             item = aligned[0]
             if len(records) > 1:
                 spec = tuple(aligned), directions, target, phase, gap

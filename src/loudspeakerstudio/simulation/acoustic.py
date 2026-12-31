@@ -312,14 +312,50 @@ def _filter(
     resolved = _resolve(project, version_id, electrical, component_id, measurement)
     if prepared.second is not None:
         _resolve(project, version_id, electrical, component_id, prepared.second)
-    settings = resolved.driver.settings
-    path = electrical.drivers[component_id]
     hz = electrical.frequency_hz
     if prepared.hz != hz.tobytes():
         raise ValueError("Prepared recording requires the same grid")
     issues = list(prepared.issues)
     level = np.frombuffer(prepared.level, np.float64).copy()
     phase = np.frombuffer(prepared.wrapped_phase, np.float64)
+    values = _filter_arrays(
+        resolved, component_id, electrical, reference, level, phase, issues
+    )
+    return AcousticResponse(
+        project.project_id,
+        version_id,
+        component_id,
+        resolved.driver.driver_id,
+        measurement,
+        reference,
+        electrical.diagnostics,
+        tuple(issues),
+        prepared.hz,
+        level.tobytes(),
+        values.tobytes(),
+        prepared.interpolated,
+        prepared.second,
+        prepared.angular,
+    )
+
+
+def _filter_arrays(
+    resolved: ResolvedDriver,
+    component_id: UUID,
+    electrical: ElectricalResponse,
+    reference: AcousticReference,
+    level: Real,
+    phase: Real,
+    issues: list[AcousticIssue],
+) -> Complex:
+    """Filter one or more aligned rows using identical binary64 operations.
+
+    Level is owned scratch space. Phase is the signed remainder of the
+    recording, before the electrical transfer and time offset.
+    """
+    settings = resolved.driver.settings
+    path = electrical.drivers[component_id]
+    hz = electrical.frequency_hz
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise"):
             level += float(settings.level_adjustment_db)
@@ -348,19 +384,4 @@ def _filter(
         raise ValueError(
             f"Acoustic numerical range exceeded for {component_id}"
         ) from error
-    return AcousticResponse(
-        project.project_id,
-        version_id,
-        component_id,
-        resolved.driver.driver_id,
-        measurement,
-        reference,
-        electrical.diagnostics,
-        tuple(issues),
-        prepared.hz,
-        level.tobytes(),
-        values.tobytes(),
-        prepared.interpolated,
-        prepared.second,
-        prepared.angular,
-    )
+    return values

@@ -195,10 +195,29 @@ def _bands(
     return result_bands
 
 
+type Plans = dict[PhysicalKey, tuple[Direction, Inputs, RangeHz, frozenset[UUID]]]
+type Supports = dict[PhysicalKey, dict[UUID, tuple[Direction, ...]]]
+
+
+@dataclass(frozen=True, slots=True)
+class _Layout:
+    """Read-only angular evidence and coverage, independent of circuit values."""
+
+    axes: dict[PhysicalKey, Direction]
+    targets: dict[PhysicalKey, Direction]
+    ambiguous: dict[PhysicalKey, list[UUID]]
+    supports: Supports
+    plans: Plans
+    failures: dict[PhysicalKey, SummationResult]
+    refs: dict[AcousticMeasurement, SummationReference]
+
+
 class SpatialCache:
     """Retain one workspace request and data-only preparation across circuit edits."""
 
     def __init__(self) -> None:
+        self._layout: _Layout | None = None
+        self._layout_key: tuple[object, ...] = ()
         self._data: tuple[object, ...] = ()
         self._key: tuple[object, ...] = ()
         self._prepared = Preparation()
@@ -266,6 +285,7 @@ class SpatialCache:
         data = (
             project.project_id,
             tuple(records.items()),
+            tuple((c.component_id, c.driver_id) for c in drivers),
             workspace.acoustic_context(project),
             tuple(owner.metadata.get(m) for series in records.values() for m in series),
             tuple(loads.items()),
@@ -298,9 +318,27 @@ class SpatialCache:
             and self._snapshot.planes == planes
         ):
             return self._snapshot
-        for component, series in records.items():
-            for m in series:
-                refs.update(owner._references({component: m}))
+        # No circuit values or electrical results in this key. Driver order,
+        # assignments, evidence, coverage consent and mirror policy all matter.
+        layout_key = (
+            data,
+            version.version_id,
+            choices,
+            allow,
+            planes,
+            tuple(
+                project.get_driver(c.driver_id).settings.horizontal_symmetry
+                for c in drivers
+                if c.driver_id
+            ),
+        )
+        layout = self._layout if self._layout_key == layout_key else None
+        if layout is None:
+            for component, series in records.items():
+                for m in series:
+                    refs.update(owner._references({component: m}))
+        else:
+            refs = layout.refs
         if data != self._data:
             self._prepared = Preparation()
             self._data = data
@@ -322,7 +360,9 @@ class SpatialCache:
         if self._snapshot and key[:-2] == self._key[:-2] and allow == self._key[-1]:
             run.electrical.update(self._snapshot.electrical)
             run.sums.update(self._sums)
-        self._snapshot = run.calculate(planes)
+        self._snapshot = run.calculate(planes, layout)
+        self._layout = run.layout
+        self._layout_key = layout_key
         self._sums = run.sums
         self._key = key
         return self._snapshot
@@ -369,7 +409,7 @@ class _Calculation:
         self.symmetry = Symmetry(
             horizontal=settings.horizontal and legacy, vertical=settings.vertical
         )
-        self.supports: dict[PhysicalKey, dict[UUID, tuple[Direction, ...]]] = {}
+        self.supports: Supports = {}
         self.estimation = (
             RearEstimation.E90_V1 if settings.estimate_rear else RearEstimation.DISABLED
         )
@@ -377,15 +417,25 @@ class _Calculation:
         self.errors: dict[RangeHz, NetworkError | ValueError] = {}
         self.sums: dict[tuple[PhysicalKey, RangeHz], SummationResult] = {}
         self.failures: dict[PhysicalKey, SummationResult] = {}
-        self.plans: dict[
-            PhysicalKey, tuple[Direction, Inputs, RangeHz, frozenset[UUID]]
-        ] = {}
-        self.coords = {m: coordinate(m) for m in refs}
+        self.plans: Plans = {}
+        self.layout: _Layout | None = None
+        self.problem = ""
+        self.failure: NetworkError | None = None
+
+    def _inventory(self, planes: frozenset[MeasurementPlane] | None) -> None:
+        from .simulation import elements
+
+        drivers = {
+            c.component_id: self.project.get_driver(c.driver_id)
+            for c in elements(self.project)
+            if c.driver_id
+        }
+        self.coords = {m: coordinate(m) for m in self.refs}
         self.specs = {
             key: driver.definition.specifications for key, driver in drivers.items()
         }
         self.axes, self.selected, self.ambiguous = _inventory(
-            records, self.specs, owner.metadata, self.coords
+            self.records, self.specs, self.owner.metadata, self.coords
         )
         for component, driver in drivers.items():
             for angle, record in horizontal_mirrors(driver).items():
@@ -398,8 +448,14 @@ class _Calculation:
             if (mirror := Direction(d.plane, -d.angle_deg)).key not in _GRID
         }
         self.targets = {**_GRID, **_FINE, **mirrors, **self.axes}
-        self.problem = ""
-        self.failure: NetworkError | None = None
+        if planes is not None:
+            # Resolve aliases and conflicts over the entire inventory before
+            # narrowing the work. Both planes need the forward and rear axes.
+            self.axes = {
+                k: d
+                for k, d in self.axes.items()
+                if k[0] == "axis" or d.plane in planes
+            }
 
     def _blocked(
         self, d: Direction, code: str, components: tuple[UUID, ...], detail: str = ""
@@ -668,16 +724,14 @@ class _Calculation:
     def calculate(
         self,
         planes: frozenset[MeasurementPlane] | None = None,
+        layout: _Layout | None = None,
     ) -> SpatialSnapshot:
         owner = self.owner
-        if planes is not None:
-            # Resolve aliases and conflicts over the entire inventory before
-            # narrowing the work. Both planes need the forward and rear axes.
-            self.axes = {
-                k: d
-                for k, d in self.axes.items()
-                if k[0] == "axis" or d.plane in planes
-            }
+        if layout is None:
+            self._inventory(planes)
+        else:
+            self.axes, self.targets = layout.axes, layout.targets
+            self.ambiguous = layout.ambiguous
         current = owner.current
         e = current.electrical
         if e is not None:
@@ -692,7 +746,21 @@ class _Calculation:
                     d, "invalid_response", tuple(self.records), self.problem
                 )
         else:
-            self._plan()
+            if layout is None:
+                self._plan()
+                layout = _Layout(
+                    self.axes,
+                    self.targets,
+                    self.ambiguous,
+                    self.supports,
+                    self.plans,
+                    self.failures,
+                    self.refs,
+                )
+            else:
+                self.plans, self.supports = layout.plans, layout.supports
+                self.failures = layout.failures
+            self.layout = layout
             if not self.axes:
                 self.problem = "No directional recordings"
         # Reuse the workspace sum only for the same approved original inputs.
@@ -712,6 +780,17 @@ class _Calculation:
                 ):
                     self.sums[key, available] = current_sum
         self._reuse_originals(owner)
+        if self.phase == "system" and e is not None:
+            band = float(e.frequency_hz[0]), float(e.frequency_hz[-1])
+            rows = [
+                (d, inputs, distinct)
+                for key, (d, inputs, available, distinct) in self.plans.items()
+                if available == band and (key, band) not in self.sums
+            ]
+            totals = self.prepared.sum_exact(self.project, e, rows, self.refs)
+            if totals:
+                for (d, _, _), total in zip(rows, totals, strict=True):
+                    self.sums[d.key, band] = total
         if planes is None:
             queries, quality, reports = self._aggregate()
         else:

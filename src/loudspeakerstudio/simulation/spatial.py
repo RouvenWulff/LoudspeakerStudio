@@ -34,16 +34,14 @@ class Direction:
 
     plane: MeasurementPlane
     angle_deg: float
+    key: PhysicalKey = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.plane, MeasurementPlane):
             raise TypeError("Expected a measurement plane")
         object.__setattr__(self, "angle_deg", finite_scalar("angle", self.angle_deg))
-
-    @property
-    def key(self) -> PhysicalKey:
-        """Identify exact full turns and the two shared axes without snapping."""
-        return physical(self.plane, self.angle_deg)
+        # Identify full turns and shared axes once, without snapping.
+        object.__setattr__(self, "key", physical(self.plane, self.angle_deg))
 
 
 @dataclass(frozen=True, slots=True)
@@ -206,6 +204,7 @@ class SpatialAverage:
     contributions: tuple[tuple[DirectionalResponse, float], ...]
     _db: bytes = field(repr=False)
     _correction: bytes | None = field(default=None, repr=False)
+    _peak: bytes | None = field(default=None, repr=False)
 
     @property
     def reference(self) -> SpatialReference:
@@ -220,10 +219,18 @@ class SpatialAverage:
         return np.frombuffer(self._db, np.float64)
 
 
-def _mean(levels: Real, weights: Real, *, correction: Real | None = None) -> Real:
+def _mean(
+    levels: Real,
+    weights: Real,
+    *,
+    correction: Real | None = None,
+    peak_out: Real | None = None,
+) -> Real:
     # Center before logarithmic weight addition. A tiny weight can still
     # dominate if it belongs to a loud direction. Never form w / sum(w).
     peak = levels.max(axis=0)
+    if peak_out is not None:
+        peak_out[:] = peak
     active = np.isfinite(peak)
     if not active.any():
         return peak
@@ -307,8 +314,16 @@ def energetic_average(
             raise ValueError(f"Unrequested observation for {key}")
         available[key] = response
 
+    return _average(sorted(weights.items()), available)
+
+
+def _average(
+    required: Sequence[tuple[PhysicalKey, float]],
+    available: dict[PhysicalKey, DirectionalResponse],
+) -> SpatialAverage:
+    """Reduce validated weights in canonical order, retaining the peak for DI."""
     selected: list[tuple[DirectionalResponse, float]] = []
-    for key, weight in sorted(weights.items()):
+    for key, weight in required:
         if not weight:
             continue
         if key not in available:
@@ -318,14 +333,19 @@ def energetic_average(
             first = selected[0][0]
             if response.reference != first.reference:
                 raise ValueError("Incompatible spatial references")
-            if not np.array_equal(response.frequency_hz, first.frequency_hz):
+            if response._hz != first._hz:
                 raise ValueError("A common frequency grid is required")
         selected.append((response, weight))
     _check_sources(selected)
     levels = np.stack([r.level_db for r, _ in selected])
     correction = np.zeros(levels.shape[1])
-    result = _mean(levels, np.array([w for _, w in selected]), correction=correction)
-    return SpatialAverage(tuple(selected), result.tobytes(), correction.tobytes())
+    peak = np.empty_like(correction)
+    result = _mean(
+        levels, np.array([w for _, w in selected]), correction=correction, peak_out=peak
+    )
+    return SpatialAverage(
+        tuple(selected), result.tobytes(), correction.tobytes(), peak.tobytes()
+    )
 
 
 def solid_angle_sr(
