@@ -324,3 +324,27 @@ def test_priority_turn_consumes_only_latest_step(qtbot: QtBot) -> None:
             assert refresh.call_count == 2
     drain(qtbot, w)
     current(w)
+
+
+def test_primary_burst_without_spatial_worker(qtbot: QtBot) -> None:
+    w = wired(qtbot)
+    w.diagrams.arrange(Arrangement.SINGLE)
+    drain(qtbot, w)
+    c = w.results
+    port = w.crossover.canvas.view.viewport()
+    with patch("loudspeakerstudio.ui.results.monotonic_ns", return_value=1_000_000):
+        wheel(port)
+        c._turn.stop()
+        with patch.object(c.model, "refresh", wraps=c.model.refresh) as refresh:
+            wheel(port)
+            assert c.queued and not c.live.future
+            c._turn.stop()
+            c._finish_turn()
+            assert c._turn.isActive() and c._turn.interval() == 3
+            wheel(port, -120)
+            refresh.assert_not_called()
+            c._turn.stop()
+            c._finish_turn()
+            refresh.assert_called_once_with(w.session.project)
+    drain(qtbot, w)
+    current(w)

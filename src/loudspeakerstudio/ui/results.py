@@ -541,6 +541,7 @@ class ResultsController:
         self._coalesced = False
         self._wheel_project: Project | None = None
         self._wheel_origin: tuple[int, bool] | None = None
+        self._last_input = 0
         self._yield_frame = False
         self._skipped_directional = False
         self._turn = _WheelTurn(diagrams)
@@ -1219,13 +1220,16 @@ class ResultsController:
         # Include every step, even one coalesced within this Qt turn or
         # waiting behind an in-flight directional or image frame.
         start = monotonic_ns()
+        elapsed = start - self._last_input
+        self._last_input = start
         self._wheel_project = self.session.project
         for indicator in self._indicators():
             indicator.restart(start)
         # Keep the first response of each gesture and input source immediate.
         # Both property fields and the viewport can coalesce within one turn.
-        # Only a continuing viewport gesture may yield a further turn to a
-        # pending directional or raster frame.
+        # Primary-only plots have no worker to pace them. At short intervals
+        # a solve per event can block the delivery of later wheel steps.
+        # Allow one bounded input slice, never restarted by subsequent edits.
         history = self.session.history
         wheeling = self.canvas is not None and self.canvas.view.wheeling
         origin = (
@@ -1237,7 +1241,13 @@ class ResultsController:
         self._wheel_origin = origin
         if not continuing or not self._turn.isActive():
             self._yield_frame = (
-                continuing and wheeling and (self._working or bool(self.maps.pending))
+                continuing
+                and wheeling
+                and (
+                    self._working
+                    or bool(self.maps.pending)
+                    or (self._planes == frozenset() and elapsed < 45_000_000)
+                )
             )
             self._turn.start(0)
             if not self._yield_frame:
@@ -1248,7 +1258,7 @@ class ResultsController:
         # Preempt an obsolete paint only when a second edit has already
         # overtaken the waiting solve. Preempting on every input can starve
         # delivery of subsequent wheel events under sustained load.
-        if self._coalesced:
+        if self._coalesced and self._planes != frozenset():
             self._turn.request()
         self.queued = self._coalesced = True
         self._pause_intermediate()
@@ -1264,10 +1274,10 @@ class ResultsController:
     def _finish_turn(self) -> None:
         if self._coalesced:
             if self._yield_frame:
-                # Yield one event turn to pending paints without adding a delay.
+                # A spatial worker already runs alongside the input turn.
                 # No step restarts this deadline or waits for a worker.
                 self._yield_frame = False
-                self._turn.start(0)
+                self._turn.start(3 if self._planes == frozenset() else 0)
                 return
             self._inputs = ()
             self.refresh(interactive=True)

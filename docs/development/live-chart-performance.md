@@ -35,9 +35,12 @@ original energy reduction order and the complex summation fallback.
 ## Interaction
 
 The model applies every relative edit. The GUI retains a pending refresh
-for the newest state. When another input overtakes that refresh, one posted
+for the newest state. When spatial plots are active and another input overtakes that refresh, one posted
 priority event lets the latest solve precede obsolete paints. A zero timer
-handles the ordinary case. A flush or shutdown cancels the queued work.
+handles the ordinary case. In a primary-only layout, consecutive viewport
+steps less than 45 ms apart can overrun redraw. After the first immediate
+edit, yield one event turn and allow a 3 ms input slice. Additional steps
+do not extend that deadline. A flush or shutdown cancels the queued work.
 Visible Spinorama, directional plots and sonograms share a spatial generation.
 The primary plots can advance while a compatible worker finishes. During a
 continuous gesture at most one successive superseded sweep is skipped.
