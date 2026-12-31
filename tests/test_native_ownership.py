@@ -73,6 +73,36 @@ def test_native_row_items_released_on_project_change(
         w.session.new_project()
 
 
+def test_rebuilt_driver_fields_forward_gesture_boundaries(
+    qtbot: QtBot, tmp_path: Path
+) -> None:
+    w = window(qtbot, tmp_path)
+    path = tmp_path / "fields.lss"
+    example(27).save(path)
+    assert w.session.open_project(path)
+    w.enclosure_button.click()
+    e = w.enclosure
+    for _ in range(3):
+        e._select_design(1)
+        panel = e.inputs
+        assert panel.driver_keys
+        field = panel.inputs[panel.driver_keys[0]]
+        retired = weakref.ref(field)
+        with patch.object(
+            w.session, "gesture_boundary", wraps=w.session.gesture_boundary
+        ) as notify:
+            for active in (True, False):
+                field.boundary.emit(active)
+                notify.assert_called_once_with(active)
+                assert w.session.history.continuous is active
+                notify.reset_mock()
+        e._select_design(4)
+        QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        assert not isValid(field)
+        del field
+        assert retired() is None
+
+
 def test_row_icon_matches_driver_and_scale(qtbot: QtBot) -> None:
     view = QListWidget()
     qtbot.addWidget(view)

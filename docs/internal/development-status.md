@@ -2,7 +2,7 @@
 
 ## Audit I development branch
 
-The Audit I candidate changes three-way summation, dense spatial processing, matrix storage, measurement handling and enclosure calculations. See [validation contracts](../development/algorithmic-performance.md). Native acceptance is separate from automated checks.
+The Audit I candidate changes three-way summation, dense spatial processing, matrix storage, measurement handling and enclosure calculations. See [validation contracts](../development/algorithmic-performance.md). The branch also changes gesture forwarding for transient enclosure fields. Native acceptance is separate from automated checks.
 
 
 ## Audit H candidate

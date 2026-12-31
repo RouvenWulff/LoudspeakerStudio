@@ -66,6 +66,17 @@ from the latency experiment.
   ambiguous, malformed, extreme and exponential tokens. Archive payloads
   retain the checked channel order and little-endian binary64 encoding.
 
+## Transient editor lifetime
+
+Repeated cabinet and project changes replace driver displacement editors.
+In the Intel macOS Qt 6.11.3 probe a direct connection to the gesture
+method of a non-QObject retained binding allocations after disposal.
+Use a callable owned by the connection, as for the other field callbacks.
+Exercise both gesture transitions on newly created fields and check
+deferred deletion. Compare traced allocations after many replacements
+separately from private process memory. Disposing the editor does not
+establish a plateau for the entire desktop process.
+
 ## Regressions
 
 Run the following inside the guarded development environment, followed

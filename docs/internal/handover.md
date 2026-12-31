@@ -2,7 +2,7 @@
 
 ## Audit I development branch
 
-The local Audit I branch is for review only. Start from the [algorithmic checks](../development/algorithmic-performance.md) and preserve the original Audit H revision. No release, dependency, project format or Phase 8.6-B change is included.
+The local Audit I branch is for review only. Start from the [algorithmic checks](../development/algorithmic-performance.md) and preserve the original Audit H revision. Recheck transient cabinet editors and private memory separately. No release, dependency, project format or Phase 8.6-B change is included.
 
 
 ## Audit H development branch

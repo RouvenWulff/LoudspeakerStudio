@@ -304,7 +304,9 @@ class CabinetInputs(QWidget):
         field.textEdited.connect(partial(self._typed, key))
         field.editingFinished.connect(partial(self._commit, key))
         field.stepped.connect(partial(self._step, key))
-        field.boundary.connect(self.session.gesture_boundary)
+        # A direct PySide connection to this non-QObject method retains
+        # bookkeeping for each rebuilt driver row. Use a field-owned callable.
+        field.boundary.connect(partial(self.session.gesture_boundary))
         field.history_changed.connect(self.history_changed)
 
     def _mode(self, index: int) -> None:
