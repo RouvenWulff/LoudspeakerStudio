@@ -265,3 +265,19 @@ def test_complete_zero_degree_plane_with_phase_has_priority() -> None:
     assert model.direction == (V, 0)
     assert result.acoustic and result.acoustic.total
     assert_allclose(result.acoustic.total.values, 10000, rtol=3e-12, atol=1e-12)
+
+
+def test_rewire_same_ids_after_value_change() -> None:
+    drive, load = source(), r("R", 8)
+    original = circuit(drive, load)
+    expected = {drive.component_id, load.component_id}
+    branches = driven_branches(original, drive.component_id)
+    assert branches == expected
+    branches.clear()
+    changed = replace(load, resistance_ohm=4)
+    assert driven_circuit(circuit(drive, changed)).components == (drive, changed)
+    disconnected = replace(changed, negative_node_id=B)
+    assert driven_branches(circuit(drive, disconnected), drive.component_id) == {
+        drive.component_id
+    }
+    assert driven_branches(original, drive.component_id) == expected

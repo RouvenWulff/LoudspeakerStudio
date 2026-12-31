@@ -1,6 +1,7 @@
 """Source-terminal paths in an ideal-wire, single-source passive network."""
 
 from dataclasses import replace
+from functools import lru_cache
 from uuid import UUID
 
 from loudspeakerstudio.models import ACVoltageSource, Circuit, Component, ComponentState
@@ -14,17 +15,27 @@ def driven_branches(circuit: Circuit, source: UUID) -> set[UUID]:
     Use edge IDs for parallel branches. The editor can contain arbitrarily
     long inactive tails before solver size checks, so avoid recursion.
     """
+    edges = tuple(
+        (part.component_id, part.positive_node_id, part.negative_node_id)
+        for part in circuit.components
+    )
+    return set(_connected(edges, source))
+
+
+@lru_cache(maxsize=8)
+def _connected(
+    terminals: tuple[tuple[UUID, UUID | None, UUID | None], ...], source: UUID
+) -> frozenset[UUID]:
+    """Reuse only connectivity. Values, loads and ground remain per solve."""
     graph: dict[UUID, list[tuple[UUID, UUID]]] = {}
-    for part in circuit.components:
-        p, n = part.positive_node_id, part.negative_node_id
+    for branch, p, n in terminals:
         if p is None or n is None:
             continue
-        graph.setdefault(p, []).append((n, part.component_id))
-        graph.setdefault(n, []).append((p, part.component_id))
-    drive = next(c for c in circuit.components if c.component_id == source)
-    root, start = drive.positive_node_id, drive.negative_node_id
+        graph.setdefault(p, []).append((n, branch))
+        graph.setdefault(n, []).append((p, branch))
+    root, start = next((p, n) for uid, p, n in terminals if uid == source)
     if root is None or start is None or root == start:
-        return {source}
+        return frozenset((source,))
     order = {root: 0, start: 1}
     low = order.copy()
     edges = [source]
@@ -50,7 +61,7 @@ def driven_branches(circuit: Circuit, source: UUID) -> set[UUID]:
                 if low[node] >= order[above]:
                     while edges.pop() != parent:
                         continue
-    return set(edges)
+    return frozenset(edges)
 
 
 def electrical_circuit(circuit: Circuit) -> Circuit:
@@ -84,7 +95,11 @@ def electrical_circuit(circuit: Circuit) -> Circuit:
         n = root(b) if b else None
         if p is not None and p == n and not isinstance(part, ACVoltageSource):
             continue
-        parts.append(replace(part, positive_node_id=p, negative_node_id=n))
+        parts.append(
+            part
+            if (p, n) == (a, b)
+            else replace(part, positive_node_id=p, negative_node_id=n)
+        )
     ground = circuit.ground_node_id
     return replace(
         circuit, components=parts, ground_node_id=root(ground) if ground else None
