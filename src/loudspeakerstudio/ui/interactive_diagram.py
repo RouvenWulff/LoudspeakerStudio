@@ -9,6 +9,7 @@ from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QHBoxLayout, QLabel
 
 from .appearance import Theme
+from .chart_renderer import install_viewport
 from .curve_highlight import Layer
 from .diagram_axes import (
     frequency_grid,
@@ -40,6 +41,9 @@ class InteractiveDiagram(Diagram):
         selectable: bool = False,
     ) -> None:
         super().__init__(title, unit, scale, selectable=selectable)
+        self.gpu_viewport = self.managed_plot and install_viewport(
+            self.plot, (self.frequency, self.ordinate, self.plot.getAxis("right"))
+        )
         self.primary_phase = unit == "°"
         self.defaults = DiagramView(
             (scale[0], scale[1]),

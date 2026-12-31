@@ -106,7 +106,9 @@ class Inspection(QObject):
         self.series: list[Series] = []
         self.overlay = Overlay(diagram)
         self.cache = PlotCache()
-        diagram.plot.setGraphicsEffect(self.cache)
+        # A graphics effect would redirect the GL viewport into a raster pixmap.
+        if not diagram.gpu_viewport:
+            diagram.plot.setGraphicsEffect(self.cache)
         # Solved plots own all data, style and view mutations. Their explicit
         # refresh already invalidates the cache before Qt delivers scene.changed.
         if not diagram.managed_plot:
@@ -297,7 +299,7 @@ class Inspection(QObject):
         if event.type() in (QEvent.Type.Resize, QEvent.Type.Show, QEvent.Type.Move):
             if event.type() == QEvent.Type.Show:
                 self.diagram.window().installEventFilter(self)
-                self.cache.setEnabled(True)
+                self.cache.setEnabled(not self.diagram.gpu_viewport)
             self._geometry_changed()
             self.overlay.setGeometry(self.diagram.plot.geometry())
             self.overlay.raise_()
