@@ -8,7 +8,7 @@ from time import monotonic_ns
 from uuid import UUID
 
 import numpy as np
-from PySide6.QtCore import QSettings, Qt, QTimer
+from PySide6.QtCore import QCoreApplication, QEvent, QSettings, Qt, QTimer, Signal
 from PySide6.QtGui import QAction, QActionGroup, QIcon, QPixmap
 from PySide6.QtWidgets import QDialog, QMenu, QMessageBox, QToolButton
 
@@ -489,6 +489,30 @@ class _Binding:
                 menu.clear()
 
 
+class _WheelTurn(QTimer):
+    """Let one pending solve replace stale pixels before Qt's next update."""
+
+    priority = Signal()
+    _posted = False
+    _request = QEvent.Type(QEvent.registerEventType())
+
+    def request(self) -> None:
+        if self._posted:
+            return
+        self._posted = True
+        QCoreApplication.postEvent(
+            self, QEvent(self._request), Qt.EventPriority.HighEventPriority.value
+        )
+
+    def customEvent(self, event: QEvent) -> None:
+        if event.type() == self._request:
+            self._posted = False
+            if self.isActive():
+                self.priority.emit()
+        else:
+            super().customEvent(event)
+
+
 class ResultsController:
     """No simulation inputs depend on plot visibility, theme or viewport."""
 
@@ -519,7 +543,8 @@ class ResultsController:
         self._wheel_origin: tuple[int, bool] | None = None
         self._yield_frame = False
         self._skipped_directional = False
-        self._turn = QTimer(diagrams)
+        self._turn = _WheelTurn(diagrams)
+        self._turn.priority.connect(self._prioritize)
         self._turn.setSingleShot(True)
         self._turn.timeout.connect(self._finish_turn)
         self._frame = QTimer(diagrams)
@@ -1220,8 +1245,21 @@ class ResultsController:
                 return
         # The editor already committed each relative step. Retain the newest
         # plot request, without extending its deadline on subsequent input.
+        # Preempt an obsolete paint only when a second edit has already
+        # overtaken the waiting solve. Preempting on every input can starve
+        # delivery of subsequent wheel events under sustained load.
+        if self._coalesced:
+            self._turn.request()
         self.queued = self._coalesced = True
         self._pause_intermediate()
+
+    def _prioritize(self) -> None:
+        # A cancelled turn has no inputs of its own. Always consume only the
+        # current model. A zero timer still bounds latency in nested loops.
+        if self._coalesced:
+            self._turn.stop()
+            self._yield_frame = False
+            self._finish_turn()
 
     def _finish_turn(self) -> None:
         if self._coalesced:

@@ -4,7 +4,7 @@ from dataclasses import replace
 from unittest.mock import patch
 
 import numpy as np
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QCoreApplication, Qt
 from PySide6.QtTest import QTest
 from pytestqt.qtbot import QtBot
 from test_component_properties import show, wheel
@@ -299,4 +299,28 @@ def test_spinorama_shares_interactive_sweep(qtbot: QtBot) -> None:
         drain(qtbot, w)
         submit.assert_called_once()
     assert c.snapshot and c.snapshot.quality
+    current(w)
+
+
+def test_priority_turn_consumes_only_latest_step(qtbot: QtBot) -> None:
+    w = wired(qtbot)
+    c = w.results
+    port = w.crossover.canvas.view.viewport()
+    with delayed() as started:
+        wheel(port)
+        assert started.wait(5)
+        with patch.object(c.model, "refresh", wraps=c.model.refresh) as refresh:
+            wheel(port)
+            wheel(port)
+            assert c.queued
+            QCoreApplication.sendPostedEvents(c._turn, c._turn._request.value)
+            refresh.assert_called_once_with(w.session.project)
+            assert not c._turn.isActive()
+            assert c.live.pending is None
+            # A completed flush cancels even a previously posted priority event.
+            wheel(port)
+            c.flush()
+            QCoreApplication.sendPostedEvents(c._turn, c._turn._request.value)
+            assert refresh.call_count == 2
+    drain(qtbot, w)
     current(w)
