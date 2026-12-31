@@ -11,15 +11,15 @@ from loudspeakerstudio.application.component_fields import FIELDS, tolerance_val
 from loudspeakerstudio.application.spatial import SpatialCache
 from loudspeakerstudio.application.tolerance import (
     SensitivityRow,
-    excessive,
     participants,
 )
 from loudspeakerstudio.application.tolerance_jobs import Experiment, Jobs, Outcome, Work
 from loudspeakerstudio.models import Capacitor, Inductor, Project, Resistor
 
 from .diagram_layout import Kind, Presentation
+from .diagram_view import Samples
 from .result_plots import Curve, SolvedDiagram
-from .tolerance_menu import DISPLAY, Options, ToleranceButton
+from .tolerance_menu import DISPLAY, Options
 from .update_indicator import UpdateIndicator
 
 if TYPE_CHECKING:
@@ -35,7 +35,7 @@ class ToleranceResults:
         store: QSettings,
     ) -> None:
         self.owner = owner
-        self.table = crossover.sensitivity if crossover else None
+        self.crossover = crossover
         self.store = store
         self.options = Options()
         self.key = ""
@@ -66,10 +66,10 @@ class ToleranceResults:
         self._highlight: dict[SolvedDiagram, UUID | None] = {}
         self.computing: set[SolvedDiagram] = set()
         self._partial: Outcome | None = None
+        self._retained: tuple[Project, object, Outcome] | None = None
         self._settings()
         owner.workspace.destroyed.connect(self.jobs.shutdown)
         if crossover:
-            crossover.sensitivity.requested.connect(self.refresh)
             crossover.canvas.selection.connect(self._selection_changed)
 
     def _settings(self) -> None:
@@ -80,15 +80,6 @@ class ToleranceResults:
             self.options = Options.load(self.store, key)
             self.key = key
 
-    def install(self, panel: SolvedDiagram) -> None:
-        button = ToleranceButton(lambda: self.options, self.configure, self.extent)
-        button.menu().aboutToShow.connect(panel.inspection.clear)
-        panel.selector.install_tolerances(button)
-
-    def extent(self) -> str:
-        n = len(participants(self.owner.session.project))
-        return excessive(n) or f"{n} components · {2**n:,} corners + nominal"
-
     def configure(self, options: Options) -> None:
         self.owner.flush()
         self.options = options
@@ -96,9 +87,7 @@ class ToleranceResults:
         self.refresh()
 
     def _selection_changed(self) -> None:
-        if self.owner.active and (
-            self.rank or (self.options.shown and self.options.selected)
-        ):
+        if self.owner.active and (self.rank or (self.options.selected)):
             self.selection_timer.start(0)
 
     @property
@@ -115,6 +104,7 @@ class ToleranceResults:
         self.invalidate()
         self.selection_timer.stop()
         self.project = self.sound = None
+        self._retained = None
         self.data = Outcome()
         self.curves = []
         self._partial = None
@@ -128,24 +118,43 @@ class ToleranceResults:
 
     def _demand(self) -> tuple[Experiment | None, bool]:
         owner = self.owner
-        rank = bool(self.table and self.table.enabled_for_analysis()) or any(
-            b.sensitivity for b in owner._active.values()
-        )
+        rank = any(b.sensitivity for b in owner._active.values())
         cfg = self.options
-        if not cfg.shown or not any(b.spl for b in owner._active.values()):
+        if not any(b.spl for b in owner._active.values()):
             return None, rank
+        selected = None
         if cfg.selected:
             if self._selected_part() is None:
                 self.band_issue = (
                     "Select an active R, L or C with a specified tolerance."
                 )
-                return None, rank
-            return Experiment(selected=self.selected), rank
-        if cfg.monte:
-            return Experiment(
-                samples=cfg.samples, seed=cfg.seed, normal=cfg.normal
-            ), rank
-        return Experiment(), rank
+            else:
+                selected = self.selected
+        if selected is None and not (cfg.monte or cfg.worst):
+            return None, rank
+        return Experiment(
+            selected=selected,
+            samples=cfg.samples if cfg.monte else 0,
+            seed=cfg.seed,
+            normal=cfg.normal,
+            worst=cfg.worst,
+        ), rank
+
+    def _choose(self, uid: UUID) -> None:
+        crossover = self.crossover
+        if (
+            not crossover
+            or not self.owner.active
+            or self.project is not self.owner.session.project
+        ):
+            return
+        canvas = crossover.canvas
+        if item := canvas.symbols.get(uid):
+            crossover.toggle.setChecked(True)
+            canvas.view.clear_selection()
+            item.setSelected(True)
+            canvas.view.setFocus()
+            self.selection_timer.start(0)
 
     def _selected_part(self) -> Resistor | Inductor | Capacitor | None:
         result = self.owner.model.current
@@ -167,6 +176,11 @@ class ToleranceResults:
         if not owner.active or self.jobs.closed:
             return
         self._settings()
+        if self._retained and (
+            self._retained[0] is not owner.session.project
+            or self._retained[1] is not owner.model.current.acoustic
+        ):
+            self._retained = None
         old_selection = self.selected
         if owner.canvas:
             view = owner.canvas.view
@@ -192,17 +206,13 @@ class ToleranceResults:
             )
             exp = None
         elif rank or exp:
-            count = len(participants(p))
-            if count == 0:
+            if not participants(p):
                 self.rank_issue = (
                     "Specify a positive tolerance on a connected component."
                 )
-                if exp and exp.selected is None:
+                if exp and (exp.samples or exp.worst):
                     self.band_issue = self.rank_issue
-                    exp = None
-            if exp == Experiment() and (warning := excessive(count)):
-                self.band_issue = warning
-                exp = None
+                    exp = Experiment(selected=exp.selected) if exp.selected else None
         rank = rank and not self.rank_issue
         changed = self.project is not p or self.sound is not sound
         display = self.options.display if exp and exp.samples else 95
@@ -217,22 +227,53 @@ class ToleranceResults:
                 self._render()
             return
         previous = self.project
+        if self._partial is not None:
+            self.data = self._partial
+            if self.preview:
+                self.data = replace(self.data, envelope=None)
         self.invalidate()
         self._partial = None
         self.error = ""
         self.preview = False
         if changed:
-            self.data = Outcome()
-        elif exp != self.experiment:
-            self.data = Outcome(rows=self.data.rows)
-        elif display != self.display:
-            self.data = replace(self.data, envelope=None)
+            self.data = self._retained[2] if self._retained else Outcome()
+            self._retained = None
+        else:
+            old = self.experiment
+            if exp is None:
+                self.data = Outcome(rows=self.data.rows, witnesses=self.data.witnesses)
+            else:
+                if not old or old.selected != exp.selected:
+                    self.data = replace(self.data, edges=None)
+                if not old or (exp.samples, exp.seed, exp.normal) != (
+                    old.samples,
+                    old.seed,
+                    old.normal,
+                ):
+                    self.data = replace(
+                        self.data, envelope=None, samples=None, refined=False
+                    )
+                if not exp.worst:
+                    self.data = replace(self.data, worst=None, refined=False)
+                if display != self.display:
+                    self.data = replace(self.data, envelope=None)
         if not rank:
             self.data = replace(self.data, rows=None)
         self.experiment, self.rank, self.display = exp, rank, display
         self.project = p if (rank or exp) else None
         self.sound = sound if self.project else None
-        if (exp and not self.data.envelope) or (rank and self.data.rows is None):
+        if not self.project and self.data.witnesses:
+            self._retained = (p, sound, Outcome(witnesses=self.data.witnesses))
+            self.data = Outcome()
+        need = exp and (
+            (exp.selected and not self.data.edges)
+            or (exp.samples and not self.data.envelope)
+            or (
+                exp.worst
+                and (not self.data.worst or (exp.samples and not self.data.refined))
+            )
+        )
+        if need or (rank and self.data.rows is None):
             if interactive and (not exp or exp.selected is None):
                 self.delay.start(160)
             else:
@@ -331,33 +372,31 @@ class ToleranceResults:
             status = (
                 "Extreme pressure ratio. Numerical precision may limit peak estimates."
             )
-        if self.table:
-            self.table.set_results(
-                ranking, status or ("Updating…" if waiting and not ranking else "")
-            )
-        if state.envelope:
-            self.curves = self._band(state)
-        else:
-            self.curves = []
+        self.curves = self._band(state)
         for panel in self.labels.keys() - set(self.owner.workspace.plots.values()):
             self.labels[panel].finish()
         for pos, binding in self.owner._active.items():
             if spl := binding.spl:
                 issue = self.error or self.band_issue
-                hint = issue if self.options.shown else ""
+                hint = issue if self.experiment or self.band_issue else ""
                 if self.curves and any(
                     not np.isfinite(c.magnitude).all() for c in self.curves
                 ):
                     hint = "Undefined levels at pressure nulls appear as gaps."
                 self._status(
                     spl.panel,
-                    hint or ("Updating…" if waiting and self.experiment else ""),
+                    "Updating…" if waiting and self.experiment else hint,
                 )
                 if spl.available:
                     spl._display()
             elif menu := binding.sensitivity:
                 prefs = Presentation(self.store, pos, Kind.SENSITIVITY)
                 key = prefs.prefix + self.key
+                if menu.panel not in self._selection and self.crossover:
+                    from .result_plots import SensitivityDiagram
+
+                    assert isinstance(menu.panel, SensitivityDiagram)
+                    menu.panel.component_clicked.connect(self._choose)
                 if self._selection.get(menu.panel) != key:
                     self._selection[menu.panel] = key
                     menu.hidden = set()
@@ -387,8 +426,6 @@ class ToleranceResults:
                     menu.panel.inspection.pause()
                     continue
                 menu.panel.inspection.paused = False
-                if ranking and not self.store.contains(key) and len(ranking) > 8:
-                    menu.hidden = {r.component_id for r in ranking[8:]}
                 if ranking:
                     if self.selected is not None and (
                         self._highlight.get(menu.panel) != self.selected
@@ -411,71 +448,95 @@ class ToleranceResults:
                 np.zeros_like(hz),
                 rank=r.rank,
                 path=r.component_id,
+                tolerance=True,
+                peak=r.peak,
+                peak_hz=r.frequency,
                 emphasis=self.selected == r.component_id,
             )
             for r in rows
         }
 
     def _band(self, state: Outcome) -> list[Curve]:
-        env = state.envelope
         sound = self.owner.model.current.acoustic
-        assert env and sound and sound.total
+        if not sound or not sound.total or not self.experiment:
+            return []
         hz = sound.total.frequency_hz
-        cfg = self.options
         phase = np.zeros_like(hz)
-        if cfg.selected:
-            part = self._selected_part()
-            if part is None:
-                return []
-            lo, hi, unit = tolerance_values(part)
-            tag = f"{part.reference} "
-            percent = float(part.tolerance_percent or 0)
-            names = (
-                f"{tag}−{percent:g}% · {lo} {unit}",
-                f"{tag}+{percent:g}% · {hi} {unit}",
-            )
-        elif cfg.monte:
-            title = "Preview · 24" if self.preview else f"MC {cfg.samples:,}"
-            if env.individuals:
-                return [
+        cfg = self.options
+        curves: list[Curve] = []
+
+        def pair(
+            low: Samples,
+            high: Samples,
+            names: tuple[str, str],
+            band: str = "",
+            title: str = "",
+        ) -> None:
+            for name, levels, rank in zip(names, (low, high), (3, 4), strict=True):
+                curves.append(
                     Curve(
-                        f"{title} · trial {i + 1}",
+                        name,
                         hz,
-                        row,
+                        levels,
                         phase,
-                        rank=4,
-                        origin=f"{title} · {len(env.individuals)} examples",
-                        faint=True,
+                        rank=rank,
+                        dashed=True,
                         tolerance=True,
+                        band=band,
+                        origin=title,
                     )
-                    for i, row in enumerate(env.individuals)
-                ]
-            label = f"{title} · {DISPLAY[cfg.display]}"
-            names = (label + " low", label + " high")
-        else:
-            names = ("Limit combinations · min", "Limit combinations · max")
-        return [
-            Curve(
-                label,
-                hz,
-                row,
-                phase,
-                rank=rank,
-                dashed=True,
-                tolerance=True,
-                band="range" if cfg.fill or not cfg.selected else "",
+                )
+
+        if state.worst and cfg.worst and (not cfg.monte or state.refined):
+            title = "Estimated Worst Case"
+            pair(
+                state.worst.lower,
+                state.worst.upper,
+                (title + " low", title + " high"),
+                "worst",
+                title,
             )
-            for label, row, rank in zip(
-                names, (env.lower, env.upper), (3, 4), strict=True
+        if cfg.monte and (env := state.envelope):
+            title = "Preview · 24" if self.preview else "Monte Carlo"
+            if env.individuals:
+                for i, row in enumerate(env.individuals):
+                    curves.append(
+                        Curve(
+                            f"{title} · trial {i + 1}",
+                            hz,
+                            row,
+                            phase,
+                            rank=4,
+                            origin=f"{title} · {len(env.individuals)} examples",
+                            faint=True,
+                            tolerance=True,
+                        )
+                    )
+            else:
+                title += f" · {DISPLAY[cfg.display]}"
+                pair(
+                    env.lower, env.upper, (title + " low", title + " high"), "mc", title
+                )
+        if state.edges and cfg.selected and (part := self._selected_part()):
+            lo, hi, unit = tolerance_values(part)
+            tag = part.reference
+            percent = float(part.tolerance_percent or 0)
+            pair(
+                state.edges.lower,
+                state.edges.upper,
+                (
+                    f"{tag} −{percent:g}% · {lo} {unit}",
+                    f"{tag} +{percent:g}% · {hi} {unit}",
+                ),
             )
-        ]
+        return curves
 
     def decorate(self, shown: list[Curve]) -> list[Curve]:
-        if not self.options.shown or not self.experiment:
+        if not self.experiment or self.project is not self.owner.session.project:
             return shown
         if None in self.owner.curves and not any(c.total for c in shown):
             shown = [*shown, self.owner.curves[None]]
-        if self.options.selected and self.curves and (part := self._selected_part()):
+        if self.experiment.selected and self.curves and (part := self._selected_part()):
             field = FIELDS[type(part)][0]
             text = field.display(getattr(part, field.key))
             title = f"{part.reference} nominal · {text} {field.unit}"

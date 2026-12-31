@@ -3,16 +3,19 @@
 from concurrent.futures import CancelledError
 from dataclasses import replace
 from math import erf, sqrt
+from unittest.mock import patch
 from uuid import UUID
 
 import numpy as np
 import pytest
 from numpy.testing import assert_allclose, assert_array_equal
+from numpy.typing import NDArray
 from test_active_network import measured, project, speaker
 from test_network import A, B, circuit, r, source
 
 from loudspeakerstudio.application.simulation import WorkspaceSimulation
 from loudspeakerstudio.application.tolerance import Analysis, excessive
+from loudspeakerstudio.simulation.passive_sweep import Sweep
 from loudspeakerstudio.simulation.tolerance import central, standardized
 
 
@@ -87,3 +90,25 @@ def test_cost_limit_and_cooperative_cancellation() -> None:
     a.cancelled = lambda: True
     with pytest.raises(CancelledError):
         a.monte_carlo(10000)
+
+
+def test_one_difficult_trial_does_not_change_other_solver_paths() -> None:
+    a = divider(3.0)
+    assert a._sweep
+    offsets = np.array([[[-0.2], [0.2], [0.9], [0.5]]])
+    expected = a._pressure(offsets)
+    original = Sweep.pressure
+
+    def difficult(plan: Sweep, x: NDArray[np.float64]) -> NDArray[np.complex128]:
+        if (x == 0.9).any():
+            raise FloatingPointError("ill-conditioned equivalent")
+        return original(plan, x)
+
+    with (
+        patch.object(Sweep, "pressure", difficult),
+        patch.object(a, "_compute", wraps=a._compute) as slow,
+    ):
+        got = a._pressure(offsets)
+        assert slow.call_count == 1
+    assert_array_equal(got[[0, 1, 3]], expected[[0, 1, 3]])
+    assert_allclose(got[2], expected[2], atol=2e-11, rtol=0)

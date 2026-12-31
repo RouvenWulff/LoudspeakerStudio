@@ -31,7 +31,7 @@ from .sonogram import SonogramDiagram
 PLOTS: dict[Kind, tuple[str, str, tuple[int, int, int], type[SolvedDiagram]]] = {
     Kind.SPL: ("SPL", "dB", SPL_SCALE, ResultDiagram),
     Kind.PHASE: ("Acoustic Phase", "°", (-180, 180, 45), TraceDiagram),
-    Kind.SENSITIVITY: ("Sensitivity Analysis", "dB", (0, 5, 1), SensitivityDiagram),
+    Kind.SENSITIVITY: ("Tolerance Analysis", "dB", (0, 5, 1), SensitivityDiagram),
     Kind.DELAY: ("Group Delay", "ms", (-2, 8, 1), DelayDiagram),
     Kind.IMPEDANCE: ("Impedance", "Ω", (0, 40, 5), ResultDiagram),
     Kind.SPINORAMA: ("Spinorama", "dB", SPL_SCALE, SpinoramaDiagram),

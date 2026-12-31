@@ -3,6 +3,7 @@
 from collections.abc import Callable, Mapping
 from concurrent.futures import CancelledError
 from dataclasses import dataclass, replace
+from functools import cached_property
 from itertools import product
 from uuid import UUID
 
@@ -14,9 +15,16 @@ from loudspeakerstudio.simulation import (
     electrical_response,
     interpolate_impedance,
 )
-from loudspeakerstudio.simulation.acoustic import PreparedRecording, prepare_recording
+from loudspeakerstudio.simulation.acoustic import (
+    PreparedRecording,
+    _filter,
+    prepare_recording,
+)
+from loudspeakerstudio.simulation.electrical import _driver
 from loudspeakerstudio.simulation.extension import splice
+from loudspeakerstudio.simulation.extrema import Extremes, estimate, include, observed
 from loudspeakerstudio.simulation.network import _solve
+from loudspeakerstudio.simulation.passive_sweep import Sweep, compile_sweep
 from loudspeakerstudio.simulation.summation import AcousticTotal, _sum
 from loudspeakerstudio.simulation.tolerance import (
     Complex,
@@ -25,9 +33,9 @@ from loudspeakerstudio.simulation.tolerance import (
     axis_null,
     central,
     endpoints,
-    principal,
     standardized,
     stationary,
+    varied_values,
 )
 
 from .extension import TerminalResponses
@@ -65,6 +73,9 @@ class Envelope:
 @dataclass(frozen=True)
 class SampleSet:
     levels: Real
+    offsets: Real
+    base: AcousticTotal
+    parts: tuple[Passive, ...]
 
     def display(self, coverage: int) -> Envelope:
         if coverage == 0:
@@ -77,9 +88,8 @@ class SampleSet:
 def _value(part: Passive, offset: float) -> float:
     if not -1 <= offset <= 1:
         raise ValueError("Invalid standardized offset.")
-    if abs(offset) == 1:
-        return endpoints(part)[int(offset > 0)]
-    return principal(part) * (1 + offset * (float(part.tolerance_percent or 0) / 100))
+    low, high = endpoints(part)
+    return float(varied_values(part, np.asarray([offset]), low, high)[0])
 
 
 def _vary(part: Passive, offset: float) -> Passive:
@@ -95,7 +105,7 @@ def _vary(part: Passive, offset: float) -> Passive:
 
 def _search_impedance(part: Passive, hz: Real, offset: Real) -> Complex:
     """Independent stationary proposals by bin. Never a Monte Carlo trajectory."""
-    value = principal(part) * (1 + offset * (float(part.tolerance_percent or 0) / 100))
+    value = varied_values(part, offset, *endpoints(part))
     if not np.isfinite(value).all() or np.any(value <= 0):
         raise ValueError("Unrepresentable component value.")
     if isinstance(part, Resistor):
@@ -163,6 +173,7 @@ class Analysis:
             or owner.detached(SpatialCache()).refresh(project).acoustic is not sound
         ):
             raise ValueError("Resolve the nominal acoustic sum first.")
+        self.electrical = result.electrical
         self.base = sound.total
         self.nominal = self.base.level_db
         self.hz = self.base.frequency_hz
@@ -202,13 +213,16 @@ class Analysis:
             else:
                 self.prepared[uid] = prepare_recording(record, self.hz, ref)
         self._edges: dict[UUID, tuple[AcousticTotal, AcousticTotal]] = {}
+        self.witnesses: Extremes | None = None
 
     def _check(self) -> None:
         if self.cancelled():
             raise CancelledError
 
     def _compute(
-        self, offsets: Mapping[UUID, float], search: tuple[UUID, Complex] | None = None
+        self,
+        offsets: Mapping[UUID, float],
+        search: Mapping[UUID, Complex] | None = None,
     ) -> AcousticTotal:
         self._check()
         project = self.project
@@ -272,6 +286,100 @@ class Analysis:
             self.progress(i + 1, 2 ** len(ids))
         return lower, upper
 
+    @cached_property
+    def _sweep(self) -> Sweep | None:
+        # Use the same acoustic path at unity transfer, even at a nominal
+        # transfer zero. Do not divide a filtered response by its transfer.
+        drive = self.electrical.input_voltage_v
+        try:
+            unit = replace(
+                self.electrical,
+                drivers={
+                    uid: _driver(uid, drive, drive, self.hz) for uid in self.loads
+                },
+            )
+            gains = {
+                uid: _filter(
+                    self.project, self.version.version_id, unit, uid, prepared
+                ).values
+                for uid, prepared in self.prepared.items()
+            }
+            plan = compile_sweep(
+                self.version.circuit,
+                self.hz,
+                self.parts,
+                {uid: load.impedance_ohm for uid, load in self.loads.items()},
+                gains,
+            )
+            if plan is not None:
+                nominal = plan.pressure(np.zeros((len(self.parts), 1, 1)))[0]
+                if np.allclose(nominal, self.base.values, rtol=2e-12, atol=0):
+                    return plan
+        except (ValueError, ArithmeticError):
+            # A unit transfer or intermediate equivalent can exceed the
+            # representable range even with a valid complete network.
+            return None
+        return None
+
+    @property
+    def batch_size(self) -> int:
+        # Conservative bound on simultaneous complex scratch arrays.
+        return max(
+            1,
+            min(
+                48,
+                16
+                * 1024**2
+                // (64 * len(self.version.circuit.components) * len(self.hz)),
+            ),
+        )
+
+    def _pressure(self, x: Real) -> Complex:
+        self._check()
+        if self._sweep is not None:
+            if x.shape[1] > self.batch_size:
+                return np.concatenate(
+                    [
+                        self._pressure(x[:, i : i + self.batch_size])
+                        for i in range(0, x.shape[1], self.batch_size)
+                    ]
+                )
+            try:
+                return self._sweep.pressure(x)
+            except FloatingPointError:
+                # Isolate a failing trajectory. Its neighbors must not
+                # change solver when the user requests more samples.
+                if x.shape[1] > 1:
+                    split = x.shape[1] // 2
+                    return np.concatenate(
+                        (self._pressure(x[:, :split]), self._pressure(x[:, split:]))
+                    )
+        values = np.empty((x.shape[1], len(self.hz)), dtype=np.complex128)
+        for i, row in enumerate(x.transpose(1, 0, 2)):
+            if row.shape[1] == 1:
+                values[i] = self._compute(
+                    {
+                        part.component_id: float(v[0])
+                        for part, v in zip(self.parts, row, strict=True)
+                    }
+                ).values
+            else:
+                values[i] = self._compute(
+                    {},
+                    {
+                        part.component_id: _search_impedance(part, self.hz, v)
+                        for part, v in zip(self.parts, row, strict=True)
+                    },
+                ).values
+        return values
+
+    def _levels(self, p: Complex) -> Real:
+        with np.errstate(divide="ignore", invalid="raise"):
+            db = 20 * np.log10(abs(p))
+        if self.base.absolute:
+            db -= 20 * np.log10(20e-6)
+        return db
+
     def monte_carlo(
         self,
         count: int = 1000,
@@ -284,19 +392,55 @@ class Analysis:
         if count * (self.hz.size + len(self.parts)) * 8 > 128 * 1024**2:
             raise ValueError("Sample matrix exceeds 128 MiB. Choose fewer samples.")
         self._check()
-        draws = {
-            p.component_id: standardized(seed, p.component_id, count, normal)
-            for p in self.parts
-        }
+        draws = np.empty((len(self.parts), count))
+        for index, part in enumerate(self.parts):
+            self._check()
+            draws[index] = standardized(seed, part.component_id, count, normal)
+        draws.flags.writeable = False
         self._check()
         levels = np.empty((count, self.hz.size))
-        for i in range(count):
-            levels[i] = self.trial({key: float(v[i]) for key, v in draws.items()})
-            if i == 23 and preview:
-                preview(SampleSet(levels[:24].copy()))
-            self.progress(i + 1, count)
+        start = 0
+        while start < count:
+            end = min(start + self.batch_size, 24 if start < 24 else count)
+            levels[start:end] = self._levels(self._pressure(draws[:, start:end, None]))
+            if end == 24 and preview:
+                preview(
+                    SampleSet(levels[:24].copy(), draws[:, :24], self.base, self.parts)
+                )
+            self.progress(end, count)
+            start = end
         levels.flags.writeable = False
-        return SampleSet(levels)
+        if len(self.parts) * self.hz.size <= 512_000:
+            self._check()
+            evidence = observed(levels, draws)
+            self.witnesses = (
+                include(self.witnesses, evidence) if self.witnesses else evidence
+            )
+        return SampleSet(levels, draws, self.base, self.parts)
+
+    def worst_case(self, samples: SampleSet | None = None) -> Extremes:
+        self._check()
+        if self.hz.size > 32768 or len(self.parts) * self.hz.size > 512_000:
+            raise ValueError("Too many component-frequency pairs for a bounded search.")
+        known = self.witnesses
+        if samples is not None:
+            if samples.base is not self.base or samples.parts != self.parts:
+                raise ValueError(
+                    "Samples require the same nominal result and tolerances."
+                )
+            current = observed(samples.levels, samples.offsets)
+            known = include(known, current) if known else current
+        fast = self._sweep is not None
+        return estimate(
+            len(self.parts),
+            self.nominal,
+            self._pressure,
+            self._levels,
+            self.batch_size if fast else 4,
+            4096 if fast else 64,
+            self.progress,
+            known,
+        )
 
     def sensitivity(self) -> tuple[SensitivityRow, ...]:
         rows = []
@@ -311,7 +455,7 @@ class Analysis:
                 self._include(deviation, self.trial({uid: x}))
             for offset in stationary(left.values, self.base.values, right.values):
                 impedance = _search_impedance(part, self.hz, offset)
-                self._include(deviation, self._compute({}, (uid, impedance)).level_db)
+                self._include(deviation, self._compute({}, {uid: impedance}).level_db)
             deviation[axis_null(left.values, self.base.values, right.values)] = np.nan
             deviation[~np.isfinite(deviation)] = np.nan
             peak = frequency = float("nan")

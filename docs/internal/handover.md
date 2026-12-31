@@ -2,13 +2,14 @@
 
 ## Active development
 
-Continue local tolerance acceptance on `feature/component-tolerance-analysis`
-from `develop` at `ece899d`. Use the [operating guide](../user-guide/component-tolerances.md)
-and [numerical notes](../development/component-tolerances.md). Check the
-three-way example with the sensitivity table open, the leading inductor
-selected and a 1,000-trial 95% band above the sensitivity plot. Compare
-the individual endpoint view with the interior resonance example. Keep
-the projects and profile isolated. Manual approval is pending.
+Continue local acceptance on `feature/component-tolerance-analysis`.
+The maintainer reviewed the first interface at `b67ce6a` and requested
+revisions. The [updated controls](../user-guide/component-tolerances.md)
+use the SPL Curves menu and the interactive Tolerance Analysis legend.
+Compare Monte Carlo with Estimated Worst Case on a private copy. Check
+selection in both directions and edit tolerances in Component Properties.
+See [calculation limits](../development/component-tolerances.md).
+The revised interface awaits manual approval.
 
 The accepted Intel
 baseline is `425a90a` on `technical/alpha13-performance-engineering`.

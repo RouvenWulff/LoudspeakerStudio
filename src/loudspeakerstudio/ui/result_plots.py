@@ -16,12 +16,20 @@ from PySide6.QtWidgets import QGraphicsPathItem
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
-from .curve_styles import REFERENCE, SPATIAL, angular, driver, themed
+from .curve_styles import (
+    COMPONENTS,
+    ENDPOINTS,
+    REFERENCE,
+    SPATIAL,
+    angular,
+    driver,
+    themed,
+)
 from .diagram_legend import PlotLegend, entry
 from .diagram_view import SPL_BOUNDS, DiagramView, Limits, Samples
 from .interactive_diagram import InteractiveDiagram
 from .spatial_details import AAEA
-from .tolerance_bands import band_path, tint
+from .tolerance_bands import band_color, band_path, tint
 from .update_indicator import UpdateIndicator
 
 if TYPE_CHECKING:
@@ -62,6 +70,8 @@ class Curve:
     faint: bool = False
     emphasis: bool = False
     tolerance: bool = False
+    peak: float = float("nan")
+    peak_hz: float = float("nan")
 
     @property
     def role(self) -> tuple[object, ...]:
@@ -69,8 +79,10 @@ class Curve:
 
     @property
     def long_dash(self) -> bool:
-        return self.slot == 1 and (
-            self.index or (self.angle is not None and self.angle < 0)
+        return (
+            self.band == "worst"
+            or self.slot == 1
+            and (self.index or (self.angle is not None and self.angle < 0))
         )
 
     @property
@@ -78,6 +90,11 @@ class Curve:
         style = Qt.PenStyle
         if self.slot:
             return (style.DashLine, style.DotLine, style.DashDotLine)[self.slot - 1]
+        if self.tolerance and self.path is not None:
+            cycle = self.rank // len(COMPONENTS)
+            return (style.SolidLine, style.DashLine, style.DashDotLine, style.DotLine)[
+                cycle % 4
+            ]
         return style.DashLine if self.dashed else style.SolidLine
 
     @property
@@ -121,10 +138,17 @@ class Curve:
             return comparison_color(self.slot, theme)
         if self.total:
             return themed(REFERENCE, theme)
-        color = driver(self.rank, theme)
         if self.faint:
+            color = band_color(theme, "mc")
             color.setAlpha(58 if theme == DARK else 46)
-        return color
+            return color
+        if self.band:
+            return band_color(theme, self.band)
+        if self.tolerance:
+            if self.path is not None:
+                return themed(COMPONENTS[self.rank % len(COMPONENTS)], theme)
+            return themed(ENDPOINTS[int(self.rank == 4)], theme)
+        return driver(self.rank, theme)
 
 
 class SolvedDiagram(InteractiveDiagram):
@@ -133,6 +157,7 @@ class SolvedDiagram(InteractiveDiagram):
     plot_legend: PlotLegend
     managed_plot = True
     view_changed = Signal(object)
+    component_clicked = Signal(object)
     axes: "AxisLinks | None" = None
     preferences: "Presentation"
     link_frequency: QAction
@@ -210,7 +235,7 @@ class SolvedDiagram(InteractiveDiagram):
         c = self.curves[index]
         owner = c.owner or self.active_label
         prefix = owner + " · " if owner else ""
-        if c.faint and c.origin:
+        if (c.faint or c.band) and c.origin:
             return prefix + c.origin
         if c.angle is None or not c.plane:
             return self.identification(index, c.name)
@@ -521,9 +546,11 @@ class ResultDiagram(SolvedDiagram):
             if c.band not in self.bands:
                 item = QGraphicsPathItem()
                 item.setPen(QPen(Qt.PenStyle.NoPen))
-                item.setBrush(tint(self.theme))
+                item.setBrush(tint(self.theme, c.band))
                 item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
                 self.plot.getPlotItem().addItem(item, ignoreBounds=True)
+                # The statistical band sits above the wider search envelope.
+                item.setZValue(-1 if c.band == "worst" else 0)
                 self.bands[c.band] = item
             used.add(c.band)
             self.bands[c.band].setPath(
@@ -550,8 +577,8 @@ class ResultDiagram(SolvedDiagram):
     def style_curves(self) -> None:
         super().style_curves()
         self._stroke_key = None
-        for item in self.bands.values():
-            item.setBrush(tint(self.theme))
+        for name, item in self.bands.items():
+            item.setBrush(tint(self.theme, name))
         if self._transition:
             self.set_transition(self._transition)
         self.presentation_changed.emit()
@@ -729,7 +756,7 @@ class SensitivityDiagram(TraceDiagram):
             button.setAccessibleName(hint)
             button.setToolTip(hint)
         self.selector.title.setToolTip(
-            "Sensitivity Analysis · Estimated |ΔSPL| across tolerance. "
+            "Tolerance Analysis · Estimated |ΔSPL| across tolerance. "
             "One component varies at a time. Choose diagram type."
         )
 

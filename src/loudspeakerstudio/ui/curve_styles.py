@@ -48,6 +48,19 @@ DRIVERS = (
     ("#BC3044", "#F27B82"),
     ("#827200", "#D9C85C"),
 )
+# The component list can be much longer than a driver list. Keep the
+# established first six inks, then separate cyan, berry, slate and brown
+# before repeating the palette with a different line style.
+COMPONENTS = (
+    *DRIVERS,
+    ("#007092", "#45D6EA"),
+    ("#AC1575", "#FF89CE"),
+    ("#475876", "#C4D0E6"),
+    ("#804619", "#DFA586"),
+)
+MONTE_CARLO = ("#0065C7", "#65B6FF")
+ESTIMATED_CASE = ("#C45400", "#FFAC4E")
+ENDPOINTS = (("#8A34B9", "#C895FF"), ("#00755C", "#56E1A6"))
 IMPEDANCE_RANK = 0
 
 

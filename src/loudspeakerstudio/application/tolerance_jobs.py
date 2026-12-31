@@ -7,6 +7,7 @@ from threading import Event
 from uuid import UUID
 
 from loudspeakerstudio.models import Project
+from loudspeakerstudio.simulation.extrema import Extremes, include
 
 from .simulation import WorkspaceSimulation
 from .tolerance import Analysis, Envelope, SampleSet, SensitivityRow
@@ -18,6 +19,7 @@ class Experiment:
     samples: int = 0
     seed: int = 0
     normal: bool = False
+    worst: bool = False
 
 
 @dataclass(frozen=True)
@@ -25,6 +27,10 @@ class Outcome:
     rows: tuple[SensitivityRow, ...] | None = None
     envelope: Envelope | None = None
     samples: SampleSet | None = None
+    edges: Envelope | None = None
+    worst: Extremes | None = None
+    refined: bool = False
+    witnesses: Extremes | None = None
 
 
 @dataclass
@@ -49,16 +55,17 @@ class Work:
             return update
 
         analysis = Analysis(self.project, self.owner, self.cancelled.is_set)
+        analysis.witnesses = state.witnesses
         exp = self.experiment
-        if exp and exp.selected is not None and not state.envelope:
-            state = replace(state, envelope=Envelope(*analysis.endpoints(exp.selected)))
+        if exp and exp.selected is not None and not state.edges:
+            state = replace(state, edges=Envelope(*analysis.endpoints(exp.selected)))
             self.partial = state
         if self.rank and state.rows is None:
-            analysis.progress = progress("Sensitivity")
+            analysis.progress = progress("Tolerance Analysis")
             state = replace(state, rows=analysis.sensitivity())
             self.partial = state
-        if exp and exp.selected is None:
-            if exp.samples:
+        if exp:
+            if exp.samples and state.envelope is None:
                 analysis.progress = progress("Monte Carlo")
 
                 def preview(samples: SampleSet) -> None:
@@ -72,11 +79,20 @@ class Work:
                 if self.cancelled.is_set():
                     raise CancelledError
                 state = replace(
-                    state, samples=draws, envelope=draws.display(self.display)
+                    state,
+                    samples=draws,
+                    envelope=draws.display(self.display),
+                    witnesses=analysis.witnesses,
                 )
-            elif not state.envelope:
-                analysis.progress = progress("Limit combinations")
-                state = replace(state, envelope=Envelope(*analysis.limits()))
+                self.partial = state
+            if exp.worst and (
+                state.worst is None or (exp.samples and not state.refined)
+            ):
+                analysis.progress = progress("Estimated Worst Case")
+                bounds = analysis.worst_case()
+                if state.worst is not None:
+                    bounds = include(state.worst, bounds)
+                state = replace(state, worst=bounds, refined=state.samples is not None)
         return state
 
 

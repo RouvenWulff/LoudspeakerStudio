@@ -31,6 +31,19 @@ def endpoints(part: Passive) -> tuple[float, float]:
     return float(value * (1 - radius)), float(value * (1 + radius))
 
 
+def varied_values(part: Passive, x: Real, low: float, high: float) -> Real:
+    """Map feasible offsets to physical values with scalar endpoint rounding."""
+    nominal = principal(part)
+    radius = float(part.tolerance_percent or 0) / 100
+    value = nominal * (1 + x * radius)
+    if radius > 0.99:
+        # Near -100%, forming 1 - h loses significant digits in float64.
+        value = np.where(x < 0, low + (1 + x) * (nominal - low), value)
+    # Protect against the last ulp of arithmetic on the physical value.
+    value = np.where(x == -1, low, np.where(x == 1, high, value))
+    return np.clip(value, low, high, out=value)
+
+
 def standardized(seed: int, component: UUID, size: int, normal: bool) -> Real:
     """One reproducible stream per component, independent of order and nominal."""
     rng = np.random.Generator(np.random.PCG64([seed, component.int]))

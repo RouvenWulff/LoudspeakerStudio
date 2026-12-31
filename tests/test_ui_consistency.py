@@ -394,7 +394,15 @@ def test_restore_each_menu_and_keep_sum(qtbot: QtBot) -> None:
                 assert [a.text() for a in modes if a.isChecked()] == ["Positive"]
             else:
                 assert not modes
-            actions = [a for a in menu.actions() if a.isCheckable() and a not in modes]
+            items = menu.actions()
+            if panel is ctrl.spl:
+                # Show All only controls the ordinary trace group.
+                divider = next(
+                    i for i, a in enumerate(items) if a.text() == "Component Tolerances"
+                )
+                assert not any(a.isChecked() for a in items[divider:])
+                items = items[:divider]
+            actions = [a for a in items if a.isCheckable() and a not in modes]
             assert len(actions) == len(panel.curves) > 1
             panel.inspection.inspect(3, sum(panel.state.magnitude) / 2)
             for action in actions:

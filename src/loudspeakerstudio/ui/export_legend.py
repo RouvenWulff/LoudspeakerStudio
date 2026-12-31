@@ -1,14 +1,15 @@
 """Plan legend geometry in final document coordinates, independently of live views."""
 
 from dataclasses import dataclass
+from math import sqrt
 
 import numpy as np
 from numpy.typing import NDArray
-from PySide6.QtCore import QLineF, QPointF, QRectF
+from PySide6.QtCore import QPointF, QRectF
 from PySide6.QtGui import QColor, QFontMetricsF, QPainter
 
 from .appearance import Theme
-from .diagram_legend import CORNERS, Entry
+from .diagram_legend import CORNERS, Entry, aligned
 from .diagram_view import Samples
 from .export_output import wrap
 
@@ -103,6 +104,7 @@ class Legend:
                 bg,
             )
         fm = QFontMetricsF(p.font())
+        fields = aligned(tuple(line.key for line in lines), fm)
         step = fm.height() + 2
         y = 4.0
         for i, line in enumerate(lines):
@@ -110,9 +112,11 @@ class Legend:
             if row and not col:
                 y += self.row_heights[row - 1]
             x = 6 + col * self.cell_width
-            p.setPen(line.key.pen())
-            p.drawLine(QLineF(x, y + step / 2, x + 26, y + step / 2))
+            line.key.sample(p, x, y + step / 2, 26)
             p.setPen(QColor(theme.text))
+            if fields and line.key.component and fields.width + 42 <= self.cell_width:
+                fields.draw(p, line.key.component, x + 31, y + fm.ascent(), fm)
+                continue
             for j, text in enumerate(self.labels[i]):
                 p.drawText(QPointF(x + 31, y + fm.ascent() + j * step), text)
         p.restore()
@@ -126,13 +130,23 @@ def placement(
     width: float,
     page_area: QRectF | None = None,
     reserved: tuple[QRectF, ...] = (),
+    *,
+    obstacles: tuple[Stroke, ...] = (),
+    max_fraction: float = 1,
 ) -> Legend:
     """Try natural-size arrangements first. Never move a forced corner."""
     inside = box.adjusted(6, 6, -6, -6)
-    labels = tuple(
-        wrap(line.key.text, max(135.0, inside.width() * 0.6), fm) for line in lines
-    )
-    cell = max(fm.horizontalAdvance(text) for block in labels for text in block) + 42
+    fields = aligned(tuple(line.key for line in lines), fm)
+    if fields and fields.width + 42 <= width - 14:
+        labels = tuple([line.key.text] for line in lines)
+        cell = fields.width + 42
+    else:
+        labels = tuple(
+            wrap(line.key.text, max(135.0, inside.width() * 0.6), fm) for line in lines
+        )
+        cell = (
+            max(fm.horizontalAdvance(text) for block in labels for text in block) + 42
+        )
     step = fm.height() + 2
     n = len(lines)
 
@@ -151,7 +165,10 @@ def placement(
                 labels,
                 outside=True,
             )
-        scale = min(1.0, inside.width() / w, inside.height() / h)
+        # A forced inside fallback for dense tolerance charts still needs
+        # to leave room for the response itself.
+        footprint = sqrt(inside.width() * inside.height() * max_fraction / (w * h))
+        scale = min(1.0, inside.width() / w, inside.height() / h, footprint)
         w *= scale
         h *= scale
         x = inside.left() + (inside.width() - w) * anchor[0]
@@ -167,7 +184,9 @@ def placement(
                     continue
                 if any(choice.rect.intersects(rect) for rect in reserved):
                     continue
-                if not any(line.crosses(choice.rect, box) for line in lines):
+                if not any(
+                    line.crosses(choice.rect, box) for line in (obstacles or lines)
+                ):
                     return choice
     elif position != OUTSIDE:
         anchor = CORNERS[position.removeprefix("Inside — ")]

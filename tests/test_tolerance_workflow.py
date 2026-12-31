@@ -2,9 +2,12 @@
 
 from dataclasses import replace
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
+import numpy as np
 from numpy.testing import assert_array_equal
+from numpy.typing import NDArray
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QMenu
@@ -19,7 +22,8 @@ from loudspeakerstudio.models import Inductor
 from loudspeakerstudio.ui.arrangements import Arrangement
 from loudspeakerstudio.ui.diagram_layout import Kind, Position
 from loudspeakerstudio.ui.graphics_dialog import GraphicsDialog
-from loudspeakerstudio.ui.tolerance_menu import Options, ToleranceButton
+from loudspeakerstudio.ui.result_plots import SensitivityDiagram
+from loudspeakerstudio.ui.tolerance_menu import Options
 
 
 def command(menu: QMenu, label: str) -> None:
@@ -32,24 +36,18 @@ def test_endpoint_menu_and_final_wheel_revision(qtbot: QtBot) -> None:
     t = w.results.tolerances
     s = w.session
     uid = next(iter(w.crossover.canvas.view.selected()))
-    assert not t.busy and not t.options.shown
+    assert not t.busy and t.options == Options()
     before = s.simulation.current.acoustic
     with patch.object(t.jobs, "request") as disabled:
         s.edit_component(uid, "tolerance_percent", "5")
         assert s.simulation.current.acoustic is before
         disabled.assert_not_called()
-    button = w.results.spl.findChild(ToleranceButton)
-    assert button
-    button.populate()
-    scope = next(a.menu() for a in button.menu().actions() if a.text() == "Scope")
-    assert isinstance(scope, QMenu)
-    command(scope, "Selected component")
-    button.populate()
-    assert "Distribution" not in [a.text() for a in button.menu().actions()]
-    command(button.menu(), "Show tolerances")
+    menu = w.results.spl_menus[Position.TOP_LEFT].button.menu()
+    menu.aboutToShow.emit()
+    command(menu, "Selected Component")
     drain(qtbot, w)
-    assert t.options.selected and t.options.shown
-    assert len(t.curves) == 2 and all(c.dashed and c.band for c in t.curves)
+    assert t.options.selected and not t.options.monte
+    assert len(t.curves) == 2 and all(c.dashed and not c.band for c in t.curves)
     assert "−5%" in t.curves[0].name and "+5%" in t.curves[1].name
     assert any(c.total and "nominal" in c.name for c in t.decorate([]))
     port = w.crossover.canvas.view.viewport()
@@ -77,7 +75,7 @@ def test_rank_and_monte_carlo_share_window_but_not_curve_visibility(
     s = w.session
     uid = next(iter(w.crossover.canvas.view.selected()))
     s.edit_component(uid, "tolerance_percent", "5")
-    t.configure(Options(shown=True, samples=100))
+    t.configure(Options(monte=True, samples=100))
     drain(qtbot, w)
     assert not t.error and t.data.samples and t.data.rows
     saved = t.data.samples
@@ -101,22 +99,22 @@ def test_rank_and_monte_carlo_share_window_but_not_curve_visibility(
     t.configure(replace(t.options, seed=89, samples=10000))
     assert t.busy
     wheel(w.crossover.canvas.view.viewport())
-    t.configure(replace(t.options, monte=False))
+    t.configure(replace(t.options, monte=False, worst=True))
     drain(qtbot, w)
-    expected = Analysis(s.project, s.simulation).limits()
-    assert not t.preview and not t.error and t.data.envelope and t.data.samples is None
-    assert_array_equal(t.data.envelope.lower, expected[0])
-    assert_array_equal(t.data.envelope.upper, expected[1])
+    expected = Analysis(s.project, s.simulation).worst_case()
+    assert not t.preview and not t.error and t.data.worst and t.data.samples is None
+    assert_array_equal(t.data.worst.lower, expected.lower)
+    assert_array_equal(t.data.worst.upper, expected.upper)
     assert not t.jobs.running and not t.jobs.pending
     keep = t.options
     original = s.project.active_version.version_id
     s.duplicate_version()
     drain(qtbot, w)
-    assert not t.options.shown
+    assert t.options == Options()
     s.activate_version(original)
     drain(qtbot, w)
     assert t.options == keep
-    assert t.data.envelope is not None
+    assert t.data.worst is not None
     s.new_project()
     w.close()
     assert t.jobs.closed
@@ -131,7 +129,7 @@ def test_analysis_follows_reopened_project_and_undo(
     t = w.results.tolerances
     uid = next(iter(w.crossover.canvas.view.selected()))
     s.edit_component(uid, "tolerance_percent", "5")
-    cfg = Options(shown=True, samples=100, seed=82)
+    cfg = Options(monte=True, samples=100, seed=82)
     t.configure(cfg)
     drain(qtbot, w)
     assert t.data.samples
@@ -152,7 +150,7 @@ def test_analysis_follows_reopened_project_and_undo(
     s.new_project()
     w.workspace.click()
     drain(qtbot, w)
-    assert not t.options.shown
+    assert t.options == Options()
     assert s.open_project(path)
     drain(qtbot, w)
     assert t.options == cfg and not s.modified
@@ -189,5 +187,105 @@ def test_copy_passive_uses_independent_identity_and_frozen_spec(qtbot: QtBot) ->
     assert new not in w.crossover.canvas.symbols
     s.redo()
     assert component(s.project.active_version, new) == copy
+    s.new_project()
+    w.close()
+
+
+def test_all_overlays_and_legend_selection(qtbot: QtBot) -> None:
+    w = wired(qtbot)
+    w.resize(1480, 1000)
+    w.diagrams.arrange(Arrangement.TWO)
+    w.diagrams.select(Position.TOP_RIGHT, Kind.SENSITIVITY)
+    t = w.results.tolerances
+    s = w.session
+    first = next(iter(w.crossover.canvas.view.selected()))
+    second = next(
+        c.component_id
+        for c in s.project.active_version.circuit.components
+        if c.reference == "C"
+    )
+    for uid in (first, second):
+        s.edit_component(uid, "tolerance_percent", "10")
+    cfg = Options(monte=True, worst=True, selected=True, samples=100)
+    t.configure(cfg)
+    drain(qtbot, w)
+    assert not t.error and t.data.samples and t.data.worst and t.data.edges
+    curves = t.curves
+    assert [c.band for c in curves] == ["worst", "worst", "mc", "mc", "", ""]
+    assert (curves[0].magnitude <= t.data.samples.levels.min(axis=0)).all()
+    assert (curves[1].magnitude >= t.data.samples.levels.max(axis=0)).all()
+    assert {i.text for i in w.results.spl.plot_legend.items if i.fill} == {
+        "Monte Carlo · 95%",
+        "Estimated Worst Case",
+    }
+    old = t.data
+    plot = w.diagrams.plots[Position.TOP_RIGHT]
+    assert isinstance(plot, SensitivityDiagram)
+    legend = plot.plot_legend
+    w.crossover.toggle.setChecked(False)
+    qtbot.waitUntil(lambda: len(legend.cells) == 2)
+    cell = next(
+        c
+        for c in legend.cells
+        if c.key.samples[0].component and c.key.samples[0].component.uid == second
+    )
+    QTest.mouseClick(legend, Qt.MouseButton.LeftButton, pos=cell.rect.center())
+    drain(qtbot, w)
+    assert w.crossover.canvas.view.selected() == {second}
+    assert w.crossover.properties.isVisible() and w.crossover.properties.owner == second
+    assert t.data.samples is old.samples and t.data.worst is old.worst
+    assert t.data.edges is not old.edges and t.curves[-1].name.startswith("C ")
+    assert [c.path for c in plot.curves if c.emphasis] == [second]
+    assert any(
+        i.component and i.component.uid == second and i.component.selected
+        for i in legend.items
+    )
+    t.configure(Options())
+    drain(qtbot, w)
+    assert not t.curves
+    t.configure(Options(worst=True))
+    drain(qtbot, w)
+    assert old.samples and t.data.worst
+    assert (t.data.worst.lower <= old.samples.levels.min(axis=0)).all()
+    assert (t.data.worst.upper >= old.samples.levels.max(axis=0)).all()
+    s.new_project()
+    w.close()
+
+
+def test_superseded_preview_cannot_become_final(qtbot: QtBot) -> None:
+    w = wired(qtbot)
+    w.diagrams.arrange(Arrangement.SINGLE)
+    s = w.session
+    t = w.results.tolerances
+    uid = next(iter(w.crossover.canvas.view.selected()))
+    s.edit_component(uid, "tolerance_percent", "5")
+    entered = Event()
+    release = Event()
+    original = Analysis._pressure
+
+    def pause(analysis: Analysis, x: NDArray[np.float64]) -> NDArray[np.complex128]:
+        if not entered.is_set() and t.jobs.running and t.jobs.running.partial:
+            entered.set()
+            assert release.wait(10)
+        return original(analysis, x)
+
+    with patch.object(Analysis, "_pressure", pause):
+        try:
+            t.configure(Options(monte=True, samples=100))
+            qtbot.waitUntil(lambda: entered.is_set() and t.preview)
+            assert w.results.busy and t.curves[0].origin.startswith("Preview")
+            t.configure(replace(t.options, selected=True))
+            assert w.results.busy and not t.data.envelope
+        finally:
+            release.set()
+        drain(qtbot, w)
+    assert t.data.samples and t.data.samples.levels.shape[0] == 100 and not t.preview
+    assert "Preview" not in t.curves[0].name
+    t.configure(Options(worst=True))
+    assert t.busy
+    t.configure(Options())
+    drain(qtbot, w)
+    qtbot.waitUntil(lambda: t.jobs.future is None)
+    assert not t.curves and not t.error
     s.new_project()
     w.close()

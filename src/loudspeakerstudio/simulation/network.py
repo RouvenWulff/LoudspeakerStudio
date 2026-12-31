@@ -289,9 +289,9 @@ def _solve(
     frequency_hz: Samples,
     driver_impedances: Mapping[UUID, ResolvedImpedance] | None,
     *,
-    trial: tuple[UUID, Complex] | None = None,
+    trial: Mapping[UUID, Complex] | None = None,
 ) -> NetworkResult:
-    """An internal single-branch search may test a different value at each Hz."""
+    """Trial searches may test different passive values at each frequency."""
     if not isinstance(circuit, Circuit):
         raise TypeError("Expected Circuit")
     original = circuit
@@ -336,19 +336,21 @@ def _solve(
     diagnostics: list[SimulationDiagnostic] = []
     z = _impedances(loads, grid, drivers, diagnostics)
     if trial is not None:
-        uid, impedance = trial
-        if (
-            impedance.shape != grid.shape
-            or not np.isfinite(impedance).all()
-            or np.any(impedance == 0)
-        ):
-            raise ValueError("Invalid trial branch impedance.")
-        for column, branch in enumerate(loads):
-            if branch.component_id == uid and not isinstance(branch, DriverElement):
-                z[:, column] = impedance
-                break
-        else:
-            raise ValueError("Trial branch is not an active passive component.")
+        columns = {
+            part.component_id: i
+            for i, part in enumerate(loads)
+            if not isinstance(part, DriverElement)
+        }
+        for uid, impedance in trial.items():
+            if (
+                impedance.shape != grid.shape
+                or not np.isfinite(impedance).all()
+                or np.any(impedance == 0)
+            ):
+                raise ValueError("Invalid trial branch impedance.")
+            if uid not in columns:
+                raise ValueError("Trial branch is not an active passive component.")
+            z[:, columns[uid]] = impedance
     ids = tuple(p.component_id for p in parts)
     v = np.empty((len(grid), len(nodes)), dtype=np.complex128)
     drops = np.empty((len(grid), len(parts)), dtype=np.complex128)

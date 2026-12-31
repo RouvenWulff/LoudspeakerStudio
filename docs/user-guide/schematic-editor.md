@@ -246,7 +246,7 @@ applies only to the nominal value and survives movement, rotation, wiring,
 version duplication and save/load. Tolerance edits mark the project
 modified while reusing nominal results. Defined tolerances show the
 minimum and maximum component values. Use the
-[tolerance and sensitivity controls](component-tolerances.md) to compare
+[component tolerance controls](component-tolerances.md) to compare
 calculated responses.
 
 With the drawing focused, copy a single selected R, L or C with Cmd+C

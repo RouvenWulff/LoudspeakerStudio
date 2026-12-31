@@ -1,22 +1,33 @@
 # Current development status
 
-## Component tolerances · local acceptance candidate
+## Component tolerances · revised local candidate
 
-The [Crossover controls](../user-guide/component-tolerances.md) include
-selected endpoints, all limit combinations up to 4,096 corners, independent
-Monte Carlo trials, estimated sensitivity, a linked editable ranking and
-graphics export. The feature branch starts at `ece899d`. Native visual
-acceptance remains with the maintainer. Project and release versions
-are unchanged.
+The maintainer reviewed the initial candidate at `b67ce6a` on a real
+project and requested interface changes. The [new design](../user-guide/component-tolerances.md)
+keeps Component Properties in place and combines three independent SPL
+overlays with a selectable, ranked Tolerance Analysis legend. Numerical
+extrema are estimates. Manual approval is pending. No release change.
 
-Intel macOS, Python 3.13.3 and Qt 6.12.1 passed 4,543 tests with warnings
-treated as errors. A focused 2× run passed 95 tests. Independent three-way
-reference calculations covered 512 corners and nominal at 958 frequencies
-with a maximum difference below 3.52 × 10⁻¹² dB. Historical numerical
-fixtures were unchanged. In a native raster check, 24 wheel steps took
-1.153 s without the analysis and 1.158 s with it. The complete 1,000-trial
-band followed after 21.715 s. This single paired observation characterizes
-the test case only.
+On the Intel iMac with Python 3.13.3 and Qt 6.12.1, the three-way study
+used 958 frequencies and 1,000 uniform trials at seed 1729. After the
+same 24 wheel edits the full 95% display followed after 0.695 s,
+previously 21.715 s. All 24 edits and 24 nominal updates were observed.
+The new paired input times were 1.178 s disabled and 1.132 s enabled.
+These individual timings cannot establish a speed advantage for input.
+Three calculation runs including preparation and percentiles had median
+0.411 s. An additional joint search with sample witnesses took 1.182 s.
+The corresponding twelve-part two-way measurements were 0.374 s and
+2.998 s. Independent replay on the two-way network agreed within
+1.71 × 10⁻¹³ dB at both extrema across the grid. The search extended
+the upper level by up to 0.0445 dB beyond all 4,096 corners.
+
+The integrated Intel macOS run passed 4,557 tests with warnings treated
+as errors. A separate 2× run passed 58 focused tests. Historical scientific
+comparisons, six targeted mutations, Ruff, formatting, strict mypy and
+dependency checks passed. The native software-rendered acceptance view
+showed twelve legend entries, two shaded ranges and the selected component
+in Properties. These automated observations do not constitute visual
+approval or cross-platform verification.
 
 ## Development baseline
 

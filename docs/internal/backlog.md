@@ -196,8 +196,9 @@ baseline and carry relevant fixes forward with regression cases.
   The initial templates and further guided workflows remain open.
   Retain [schematic copy, cut, paste and duplication](product-requirements.md#passive-crossover-editor)
   separately from copying rendered graphics.
-- Complete native acceptance of [SPL tolerance analysis](../user-guide/component-tolerances.md).
-  Keep guaranteed multi-component bounds, correlated manufacturing models,
+- Obtain manual acceptance of the revised [tolerance overlays and legend](../user-guide/component-tolerances.md).
+  Confirm readability on real circuits and response during edits.
+  Keep certified global bounds, correlated manufacturing models,
   phase and impedance envelopes separate. Single passive component copying
   is available. General group copy, cut and paste remain open.
 - Future [Phase Source](product-requirements.md#future-driver-phase-source)

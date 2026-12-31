@@ -72,6 +72,7 @@ from .spatial_details import (
     unavailable_reason,
 )
 from .submenus import add_submenu, clear_commands
+from .tolerance_menu import add_tolerances
 from .tolerance_results import ToleranceResults
 from .update_indicator import UPDATING, UpdateIndicator
 
@@ -236,7 +237,7 @@ def _entry(
     theme: Theme,
     checked: bool,
     toggle: Callable[[bool], None],
-) -> None:
+) -> QAction:
     color = QPixmap(16, 5 if curve.total else 3)
     color.fill(curve.color(theme))
     action = menu.addAction(QIcon(color), curve.name.replace("&", "&&"))
@@ -246,6 +247,7 @@ def _entry(
         action.setToolTip(curve.origin)
         menu.setToolTipsVisible(True)
     action.toggled.connect(toggle)
+    return action
 
 
 def _show_all[K](
@@ -288,7 +290,7 @@ class TraceMenu[K, P: SolvedDiagram]:
 
     def __init__(self, panel: P, flush: Callable[[], None] = lambda: None) -> None:
         self.flush = flush
-        self.decorate: Callable[[list[Curve]], list[Curve]] | None = None
+        self.tolerances: ToleranceResults | None = None
         self.panel = panel
         self.button = curves_button(f"Choose visible {panel.accessibleName()} curves")
         self.directions: QActionGroup | None = None
@@ -385,6 +387,8 @@ class TraceMenu[K, P: SolvedDiagram]:
             tuple(self._pending.items()),
             tuple(self.problems),
             frozenset(self.hidden),
+            self.tolerances.options if self.tolerances else None,
+            bool(self.tolerances and self.tolerances.experiment),
         )
         # Exceptional permission actions are appended after this callback.
         # Always rebuild those from the current circuit and measurement scope.
@@ -396,6 +400,9 @@ class TraceMenu[K, P: SolvedDiagram]:
             menu.addActions(self.directions.actions())
             menu.addSeparator()
         self._entries(menu)
+        if self.tolerances:
+            owner = self.tolerances
+            add_tolerances(menu, lambda: owner.options, owner.configure)
         self._menu_key = key
         self._action_count = len(menu.actions())
 
@@ -425,13 +432,21 @@ class TraceMenu[K, P: SolvedDiagram]:
                 if group != section:
                     menu.addSection(group)
                     section = group
-            _entry(
+            reference = bool(
+                curve.total and self.tolerances and self.tolerances.experiment
+            )
+            action = _entry(
                 menu,
                 curve,
                 self.panel.theme,
-                key not in self.hidden,
+                reference or key not in self.hidden,
                 partial(self._toggle, key),
             )
+            if reference:
+                # Preserve the user's ordinary visibility while overlays
+                # temporarily require the nominal response.
+                action.setEnabled(False)
+                action.setToolTip("Reference for the active tolerance overlays.")
         if self.details:
             if self.available:
                 menu.addSeparator()
@@ -468,7 +483,7 @@ class TraceMenu[K, P: SolvedDiagram]:
                 self.panel, self.group, di_only, self.available.values()
             )
         self.panel.display(
-            self.decorate(shown) if self.decorate else shown,
+            self.tolerances.decorate(shown) if self.tolerances else shown,
             message="Curves hidden" if self.available else self.empty,
             unit=self.unit,
         )
@@ -639,8 +654,7 @@ class ResultsController:
                 partial(self._spl_permissions, spl.button.menu())
             )
             panel.selector.install(spl.button)
-            spl.decorate = self.tolerances.decorate
-            self.tolerances.install(panel)
+            spl.tolerances = self.tolerances
             return
         if kind == Kind.SENSITIVITY:
             assert isinstance(panel, TraceDiagram)

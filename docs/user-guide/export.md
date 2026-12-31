@@ -70,7 +70,7 @@ or calculated data. They do not affect project history or recovery.
   The optional dot grid is omitted when dots would be less than three
   drawing units apart on the 1200-unit composition. Zoom, pan, selection
   and unfinished gestures do not enter the drawing.
-- **Single Diagram** offers SPL, Sensitivity Analysis, Acoustic Phase,
+- **Single Diagram** offers SPL, Tolerance Analysis, Acoustic Phase,
   Impedance, Group Delay,
   Spinorama, Horizontal and Vertical Directivity, and Horizontal and
   Vertical Sonograms in every layout. Visible plots keep their ranges

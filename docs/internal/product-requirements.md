@@ -615,13 +615,29 @@ Current nominal simulations must reuse results on tolerance-only edits.
 Offer Not specified, ±1%, ±2%, ±3% (L only), ±5%, ±10%, ±20% and Custom. Preserve
 explicit zero. Store the nominal percentage independently of DCR and ESR.
 
-**SPL analysis and display.** Use the [tolerance menu and ranking](../user-guide/component-tolerances.md)
-to compare a selected component or all active positive tolerances.
-Calculate limit combinations including nominal, independent Monte Carlo
-trials with an explicit distribution and estimated one-at-a-time
-sensitivity including interior candidates. Keep the nominal curve visible
-and distinguish component endpoints from pointwise statistics.
-Hold every other component fixed for the three selected-part responses.
+**SPL analysis and display.** Offer three independent overlays in the
+existing [Curves menu](../user-guide/component-tolerances.md). Start all
+three off and keep the solid nominal sum visible while in use.
+
+- Selected Component evaluates both component endpoints separately while
+  holding every other part nominal.
+- Monte Carlo uses independent, repeatable whole-sweep draws. Default to
+  1,000 uniform trials and the pointwise central 95% interval. Keep
+  observed sample extremes distinct from estimated joint extremes.
+- Estimated Worst Case searches the continuous joint intervals at every
+  sampled frequency. Retain feasible parameter witnesses, include known
+  samples and examine interior extrema. Require verified bounds and an
+  accuracy statement before making any guarantee.
+
+Use distinct paired dashed boundaries, one shaded legend key per joint
+range and visible shading in both themes. Support combined display and
+graphics export. Keep preliminary results out of final exports.
+
+Offer Tolerance Analysis in every diagram position. Estimate the maximum
+absolute SPL change per component with the others held nominal. Rank
+legend entries by finite peak, show its frequency and synchronize clicks
+and highlighting with the schematic. Keep every relevant component
+available. Edit tolerances only through Component Properties.
 
 | Selected component value | Frequency response line |
 | --- | --- |
@@ -634,7 +650,7 @@ can lower the sound pressure level (SPL).
 Neither endpoint is a guaranteed upper or lower bound on the response. Future
 statistical or numerical analyses must distinguish estimates from proven bounds.
 
-Allow shading between the endpoint curves, including where they cross.
+Use distinct labels for the selected endpoints, including where they cross.
 Further analysis of phase, impedance and guaranteed multi-component
 bounds remains outside the present SPL implementation.
 

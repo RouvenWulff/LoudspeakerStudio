@@ -106,7 +106,9 @@ def test_phase_sum_angles_and_visibility(qtbot: QtBot, theme: Theme) -> None:
         > ctrl.spl.layers[0][0].opts["pen"].widthF()
     )
     ctrl._legend()
-    actions = [a for a in ctrl.legend.menu().actions() if a.isCheckable()]
+    items = ctrl.legend.menu().actions()
+    divider = next(i for i, a in enumerate(items) if a.text() == "Component Tolerances")
+    actions = [a for a in items[:divider] if a.isCheckable()]
     assert [a.isChecked() for a in actions] == [True] * 3 and actions[
         -1
     ].text() == "Sum"

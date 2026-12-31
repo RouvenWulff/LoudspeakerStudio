@@ -20,7 +20,7 @@ from PySide6.QtGui import (
 
 from .appearance import Theme
 from .diagram_axes import frequency_grid, frequency_labels, linear_grid, ticks
-from .diagram_legend import Entry, entry
+from .diagram_legend import Entry, entry, legend_indices
 from .diagram_view import DiagramView, Limits, Samples
 from .export_extrema import Annotation, Peak, annotate, extrema
 from .export_legend import AUTO, Legend, Stroke, placement
@@ -48,6 +48,7 @@ class Trace:
     faint: bool = False
     emphasis: bool = False
     tolerance: bool = False
+    nominal: bool = False
 
 
 @dataclass(frozen=True)
@@ -178,6 +179,7 @@ def capture(
                     faint=c.faint,
                     emphasis=c.emphasis,
                     tolerance=c.tolerance,
+                    nominal=c.total and not c.slot,
                 )
             )
             if isinstance(panel, SpinoramaDiagram) and c.index and not state.di_only:
@@ -242,16 +244,9 @@ def project(trace: Trace, state: DiagramView, box: QRectF) -> Stroke:
     return Stroke(trace.key, x, y, edges, dots)
 
 
-def legend_strokes(chart: Chart, strokes: tuple[Stroke, ...]) -> tuple[Stroke, ...]:
-    """The individual sample family shares one key."""
-    example = next((t for t in chart.traces if t.faint), None)
-    if example is None:
-        return strokes
-    return tuple(
-        s
-        for t, s in zip(chart.traces, strokes, strict=True)
-        if not t.faint or t is example
-    )
+def legend_strokes(strokes: tuple[Stroke, ...]) -> tuple[Stroke, ...]:
+    indices = legend_indices(tuple(s.key for s in strokes))
+    return tuple(strokes[i] for i in indices)
 
 
 def plan_chart(
@@ -337,13 +332,14 @@ def plan_chart(
     trivial = len(strokes) == 1 and chart.traces[0].redundant
     if strokes and position and (position != AUTO or always or not trivial):
         key = placement(
-            legend_strokes(chart, strokes),
+            legend_strokes(strokes),
             box,
             fm,
             position,
             width,
             target if fixed else None,
             tuple(area for annotation in annotations for area in annotation.reserved()),
+            obstacles=strokes,
         )
         if (
             key.outside
@@ -354,7 +350,12 @@ def plan_chart(
             )
         ):
             key = placement(
-                legend_strokes(chart, strokes), box, fm, "Inside — Top Right", width
+                legend_strokes(strokes),
+                box,
+                fm,
+                "Inside — Top Right",
+                width,
+                max_fraction=0.45,
             )
         if not key.outside and position != AUTO:
             annotations = marks(key.rect)
@@ -516,16 +517,19 @@ def paint_chart(
         p.save()
         p.setClipRect(box)
         bands: dict[str, Stroke] = {}
-        for trace, stroke in zip(chart.traces, plan.strokes, strict=True):
+        pairs = list(zip(chart.traces, plan.strokes, strict=True))
+        for trace, stroke in sorted(pairs, key=lambda pair: pair[0].band != "worst"):
             if trace.band:
                 if trace.band in bands:
                     first = bands.pop(trace.band)
-                    p.fillPath(band_path(first.x, first.y, stroke.y), tint(theme))
+                    p.fillPath(
+                        band_path(first.x, first.y, stroke.y), tint(theme, trace.band)
+                    )
                 else:
                     bands[trace.band] = stroke
         order = sorted(
-            zip(chart.traces, plan.strokes, strict=True),
-            key=lambda pair: (pair[0].emphasis, not pair[0].faint),
+            pairs,
+            key=lambda pair: (pair[0].emphasis, pair[0].nominal, not pair[0].faint),
         )
         for _, stroke in order:
             p.setPen(stroke.key.pen())
@@ -536,7 +540,7 @@ def paint_chart(
         for annotation in plan.annotations:
             annotation.draw(p, theme)
         if plan.legend:
-            plan.legend.draw(p, theme, legend_strokes(chart, plan.strokes))
+            plan.legend.draw(p, theme, legend_strokes(plan.strokes))
         elif not chart.traces and not chart.raster:
             label(p, box, chart.message)
     finally:

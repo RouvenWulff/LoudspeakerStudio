@@ -25,18 +25,98 @@ The project, nominal cache and measurements remain unchanged. The solver
 rejects invalid impedances and unresolved networks.
 
 The single-part comparison includes the existing nominal solve and two
-fresh endpoint solves. All-part limit combinations accumulate pointwise
-extrema over the nominal result and every vertex of the independent
-interval box. At most 4,096 corners are allowed. A search over multiple
-continuous parameters would need control of resonances and cancellation
-across the entire box. Neither a finite sampling mesh nor a local
-optimizer supplies that guarantee. There is no global worst-case claim.
+fresh endpoint solves. The one-component influence plot also uses the
+general solver. Both retain the original nominal cache. No angular sweep,
+impedance plot, sonogram or other unrelated result is requested for a
+tolerance trial.
 
-## Estimated one-component sensitivity
+## Pressure-only batches
+
+For series/parallel networks, [compile the topology](../../src/loudspeakerstudio/simulation/passive_sweep.py)
+once per snapshot. Remove the ideal source and reduce two-terminal
+subnetworks in series or parallel. Each edge stores its impedance Z and
+complex pressure P for a unit source-relative transfer at its terminals.
+For each driver obtain P with the existing prepared recording and
+acoustic filter at unity voltage transfer, including drive calibration,
+time, gain and polarity. This remains defined at a zero of the nominal
+electrical response. Passive edges have no acoustic contribution.
+
+For oriented edges a and b let sₐ and sᵦ be the signs aligning their
+transfer directions to the merged terminals. Kirchhoff's voltage and
+current laws give the following identities.
+
+| Connection | Impedance | Pressure per unit transfer |
+| --- | --- | --- |
+| Series | Zₐ + Zᵦ | (sₐ Pₐ Zₐ + sᵦ Pᵦ Zᵦ) / (Zₐ + Zᵦ) |
+| Parallel | Zₐ Zᵦ / (Zₐ + Zᵦ) | sₐ Pₐ + sᵦ Pᵦ |
+
+The final edge is oriented relative to the source. These identities
+apply at every frequency for every trial. They avoid constructing a
+project, solving for unrelated quantities and redoing acoustic preparation
+for each sample. A numerical eligibility check compares the complex
+nominal pressure to the full solver at a relative tolerance of 2 × 10⁻¹²
+and zero absolute tolerance.
+
+Bridges without such a reduction, extreme scales, very wide tolerance
+intervals and circuits above 64 components use the general checked solver.
+A floating-point failure or substantial cancellation in an intermediate
+sum causes batch subdivision and ultimately a general solve for the
+affected trajectory. The cancellation trigger compares the sum's complex
+one-norm with 2 × 10⁻⁵ times the first operand's one-norm. This is a
+dispatch heuristic, not a bound on error. Physical endpoints are rounded
+consistently in both solvers. Very near 100% tolerance the lower half of
+the interval is evaluated from its lower endpoint to avoid subtracting
+almost equal numbers.
+
+## Estimated Worst Case
+
+For each frequency seek the minimum and maximum of the coherent sum's
+magnitude over the Cartesian product of continuous component intervals.
+The logarithm preserves their order for positive pressure magnitudes.
+[The search](../../src/loudspeakerstudio/simulation/extrema.py) retains
+both levels and complete normalized component vectors as witnesses.
+
+1. Include the nominal circuit. Enumerate all corners up to 4,096 for
+   reduced networks or 64 for general solves. Above the applicable
+   budget, use that many deterministic vertex proposals including both
+   opposite uniform corners. The previous all-corners method remains
+   available internally for small reference comparisons.
+2. Add both endpoints of each individual axis and independent randomized
+   strata per coordinate. The interior design uses seed 81471 and
+   min(budget, max(32, 16 n)) points for n components. Retain the best
+   interior or axis and vertex proposals in each direction per frequency.
+3. Include the realizing vectors of empirical minima and maxima of
+   completed Monte Carlo samples for the current snapshot. These
+   observations enter the objective and supply additional starting points
+   before optimization. A new search can improve them. No plot operation
+   adjusts the numerical bounds.
+4. Refine several paths in parallel per frequency. Use the best vertex,
+   best interior or axis point, nominal and available sample witnesses.
+   Also start from the opposite vertex optimum in multi-part circuits.
+   Hold other coordinates at their current joint values. For each new
+   coordinate evaluate −1, 0, +1 and the interior stationary proposals
+   derived below. Accept an update only from a new circuit evaluation
+   that improves the requested objective. Reverse traversal order between
+   sweeps. Retain the best feasible values across every path.
+5. Stop after an unchanged sweep or six sweeps, with one sweep for a
+   single component. Progress reflects a work budget. Neither condition
+   certifies convergence. The search rejects more than 32,768 frequencies
+   or 512,000 component-frequency pairs to bound working arrays.
+
+This approach uses the exact single-coordinate structure to find interior
+resonances without a dense multidimensional grid. It cannot rule out a
+better solution in another region or along a joint direction. A certified
+method would require validated enclosures, rounding control and global
+subdivision, including near singularities and cancellations. For comparison,
+[analog circuit sizing with affine arithmetic](https://websrv.cecs.uci.edu/~papers/compendium94-03/papers/2002/iccad02/pdffiles/07c_1.pdf)
+uses formal enclosures and branch-and-bound. This implementation supplies
+feasible numerical estimates only. It makes no claim between grid points.
+
+## Estimated one-component influence
 
 At each sampled frequency the target is the maximum of
 |20 log10(|P(t)| / |P(0)|)| for a single varied component. All other
-parts stay nominal. The table then selects the greatest finite grid value
+parts stay nominal. The plot legend reports the greatest finite grid value
 and its frequency. No division by the tolerance is applied.
 
 At a fixed frequency, only one passive branch changes. In a linear nodal
@@ -73,8 +153,7 @@ The implementation scales the coefficients and pairs the larger-magnitude
 quadratic numerator with the root product to reduce cancellation. It
 also handles a linear derivative. Interior proposals are checked by fresh
 network solves, with a vector of branch impedances to test different
-candidates at different frequencies. Only this stationary-point search
-uses per-frequency component values. Endpoints and ±0.5 control points
+candidates at different frequencies. Only the extrema searches use per-frequency component values. Endpoints and ±0.5 control points
 are always evaluated. A flat or ill-conditioned fit, a nearly repeated
 root or finite grid spacing can limit the estimate.
 
@@ -109,10 +188,11 @@ is (N − 1) p with linear interpolation between adjacent observations.
 Interpolation involving undefined levels may leave gaps. Min/Max uses
 the observed sample alone.
 
-One worker processes one trial at a time with at most one waiting
-replacement. The UI cancels superseded work and checks the project and
-nominal identities before publication. Continuous input defers all-part
-work for 160 ms. A preview uses the first 24 samples. Display changes
+One worker processes bounded batches with at most one waiting
+replacement. The batch limit is 48 trials, reduced by grid and circuit
+size with a 16 MiB scratch estimate. The UI cancels superseded work and checks the project and
+nominal identities before publication. Continuous input defers joint work for 160 ms when no
+selected endpoint needs immediate calculation. A preview uses the first 24 samples. Display changes
 can reuse the completed matrix. Draws and levels have a combined 128 MiB
 allocation guard per experiment. Quantiles process 64 frequency columns
 at a time. This guard excludes the solver, UI, temporary work buffers
@@ -120,6 +200,13 @@ and other program memory. Graphics export waits for final results.
 
 ## Verification
 
+- [Joint reference cases](../../tests/test_worst_reference.py) include a
+  10 Ω / 10 Ω divider, fixed losses, a moving series resonance, a rejection
+  notch, a coherently opposed pair with delay, a dense grid comparison,
+  feasible witness replay and the upper tolerance limit. The unloaded
+  divider has ratio R₂ / (R₁ + R₂). Joint ±10% gives 0.45 to 0.55,
+  or −6.935749724 to −5.192746210 dB. Equal scaling always gives 0.5,
+  or −6.020599913 dB.
 - [Independent circuits](../../tests/test_tolerance_reference.py) exercise
   series networks, a loaded bridge, complex summation, fixed losses,
   cancellation, interior resonance and invalidation of nominal inputs.

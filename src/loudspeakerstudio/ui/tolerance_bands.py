@@ -5,13 +5,20 @@ import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6.QtGui import QColor, QPainterPath
 
 from .appearance import DARK, Theme
-from .curve_styles import driver
+from .curve_styles import ESTIMATED_CASE, MONTE_CARLO, themed
 from .diagram_view import Samples
 
 
-def tint(theme: Theme) -> QColor:
-    color = driver(0, theme)
-    color.setAlpha(58 if theme == DARK else 42)
+def band_color(theme: Theme, band: str) -> QColor:
+    return themed(ESTIMATED_CASE if band == "worst" else MONTE_CARLO, theme)
+
+
+def tint(theme: Theme, band: str) -> QColor:
+    color = band_color(theme, band)
+    if band == "worst":
+        color.setAlpha(67 if theme == DARK else 57)
+    else:
+        color.setAlpha(111 if theme == DARK else 96)
     return color
 
 

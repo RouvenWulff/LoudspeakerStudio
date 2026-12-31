@@ -3,8 +3,19 @@
 from dataclasses import dataclass
 from math import ceil, isfinite
 from typing import TYPE_CHECKING
+from uuid import UUID
 
-from PySide6.QtCore import QEvent, QObject, QPoint, QRect, QSize, Qt
+from PySide6.QtCore import (
+    QEvent,
+    QLineF,
+    QObject,
+    QPoint,
+    QPointF,
+    QRect,
+    QRectF,
+    QSize,
+    Qt,
+)
 from PySide6.QtGui import (
     QActionGroup,
     QColor,
@@ -23,7 +34,9 @@ from PySide6.QtWidgets import QListWidget, QListWidgetItem, QWidget, QWidgetActi
 
 from .appearance import Theme
 from .export_output import wrap
+from .inspection_overlay import number
 from .submenus import add_submenu
+from .tolerance_bands import tint
 
 if TYPE_CHECKING:
     from .diagram_layout import Presentation
@@ -38,6 +51,42 @@ CORNERS = {
 
 
 @dataclass(frozen=True)
+class ComponentLabel:
+    uid: UUID
+    title: str
+    peak: float
+    level: str
+    frequency: str
+    selected: bool
+
+
+@dataclass(frozen=True)
+class Columns:
+    name: float
+    level: float
+    frequency: float
+
+    @property
+    def width(self) -> float:
+        return self.name + self.level + self.frequency + 20
+
+    def draw(
+        self, p: QPainter, row: ComponentLabel, x: float, y: float, fm: QFontMetricsF
+    ) -> None:
+        p.drawText(QPointF(x, y), row.title)
+        p.drawText(
+            QPointF(
+                x + self.name + 10 + self.level - fm.horizontalAdvance(row.level), y
+            ),
+            row.level,
+        )
+        p.drawText(
+            QPointF(x + self.width - fm.horizontalAdvance(row.frequency), y),
+            row.frequency,
+        )
+
+
+@dataclass(frozen=True)
 class Entry:
     text: str
     color: QColor
@@ -45,6 +94,18 @@ class Entry:
     width: float
     long_dash: bool = False
     phase_overlay: bool = False
+    family: str = ""
+    fill: QColor | None = None
+    component: ComponentLabel | None = None
+
+    def sample(self, p: QPainter, x: float, y: float, length: float) -> None:
+        p.setPen(self.pen())
+        if self.fill is None:
+            p.drawLine(QLineF(x, y, x + length, y))
+            return
+        p.fillRect(QRectF(x, y - 4, length, 8), self.fill)
+        for offset in (-4, 4):
+            p.drawLine(QLineF(x, y + offset, x + length, y + offset))
 
     def pen(self) -> QPen:
         pen = QPen(self.color, self.width, self.style)
@@ -53,6 +114,37 @@ class Entry:
         if self.style != Qt.PenStyle.SolidLine and not self.phase_overlay:
             pen.setCapStyle(Qt.PenCapStyle.FlatCap)
         return pen
+
+
+def aligned(items: tuple[Entry, ...], fm: QFontMetricsF) -> Columns | None:
+    rows = [item.component for item in items if item.component]
+    if not rows or len(rows) != len(items):
+        return None
+    return Columns(
+        max(fm.horizontalAdvance(r.title) for r in rows),
+        max(fm.horizontalAdvance(r.level) for r in rows),
+        max(fm.horizontalAdvance(r.frequency) for r in rows),
+    )
+
+
+def legend_indices(items: tuple[Entry, ...]) -> list[int]:
+    """Keep distinct cursor traces but one sample for each envelope or family."""
+    seen = set()
+    indices = []
+    for i, item in enumerate(items):
+        if item.family:
+            if item.family in seen:
+                continue
+            seen.add(item.family)
+        indices.append(i)
+    if indices and items[indices[0]].component:
+
+        def magnitude(i: int) -> float:
+            component = items[i].component
+            return component.peak if component and isfinite(component.peak) else -1
+
+        indices.sort(key=magnitude, reverse=True)
+    return indices
 
 
 def entry(curve: "Curve", title: str, theme: Theme, phase: bool = False) -> Entry:
@@ -64,12 +156,29 @@ def entry(curve: "Curve", title: str, theme: Theme, phase: bool = False) -> Entr
             1.3,
             phase_overlay=True,
         )
+    component = None
+    if title and curve.tolerance and curve.path is not None:
+        level = (
+            number(curve.peak, significant=3) + " dB" if isfinite(curve.peak) else "—"
+        )
+        frequency = (
+            number(curve.peak_hz / 1000, significant=4) + " kHz"
+            if isfinite(curve.peak_hz)
+            else "—"
+        )
+        component = ComponentLabel(
+            curve.path, title, curve.peak, level, frequency, curve.emphasis
+        )
+        title = f"{title}  {level}  {frequency}"
     return Entry(
         title,
         curve.color(theme),
         curve.pen_style,
         curve.width(theme),
         curve.long_dash,
+        family="individual" if curve.faint else curve.band,
+        fill=tint(theme, curve.band) if curve.band else None,
+        component=component,
     )
 
 
@@ -155,6 +264,27 @@ def arrange(keys: list[Key], area: QRect, fm: QFontMetricsF, step: int) -> list[
     return cells
 
 
+def ranked_cells(
+    keys: list[Key], area: QRect, columns: Columns, step: int
+) -> list[Cell]:
+    """Keep the peak and frequency aligned, with a bounded plot footprint."""
+    w = ceil(columns.width) + 37
+    for cols in range(1, min(len(keys), (area.width() - 4) // w) + 1):
+        h = 6 + step * ceil(len(keys) / cols)
+        if (
+            h > area.height()
+            or h * (4 + cols * w) > area.width() * area.height() * 0.45
+        ):
+            continue
+        return [
+            Cell(
+                key, [key.text], QRect(3 + i % cols * w, 3 + i // cols * step, w, step)
+            )
+            for i, key in enumerate(keys)
+        ]
+    return []
+
+
 class PlotLegend(QWidget):
     def __init__(
         self,
@@ -181,8 +311,10 @@ class PlotLegend(QWidget):
         except ValueError:
             self.anchor = (0.0, 0.0)
         self.items: tuple[Entry, ...] = ()
+        self.columns: Columns | None = None
         self._signature: object = None
         self.drag: QPoint | None = None
+        self._pressed: UUID | None = None
         self.cells: list[Cell] = []
         self.sources: list[Key] = []
         self.moved = False
@@ -210,13 +342,19 @@ class PlotLegend(QWidget):
         self.listing.setAccessibleName("All Curves")
         self.listing.setIconSize(QSize(32, 16))
         self.listing.setTextElideMode(Qt.TextElideMode.ElideNone)
+        self.listing.itemClicked.connect(self._activate)
+        self.listing.itemActivated.connect(self._activate)
         listing_action = QWidgetAction(self.details)
         listing_action.setDefaultWidget(self.listing)
         self.details.addAction(listing_action)
         self.details.aboutToShow.connect(self._details)
         self.menu.aboutToShow.connect(self.check)
         self.setCursor(Qt.CursorShape.SizeAllCursor)
-        self.setAccessibleDescription("Click for all curves · Drag to move")
+        self.setAccessibleDescription(
+            "Click a component to select it · Drag to move · Legend menu for all curves"
+            if panel.state.sensitivity
+            else "Click for all curves · Drag to move"
+        )
         self.setMouseTracking(True)
         self.hide()
         panel.plot.installEventFilter(self)
@@ -239,9 +377,17 @@ class PlotLegend(QWidget):
             image = QPixmap(32, 16)
             image.fill(Qt.GlobalColor.transparent)
             with QPainter(image) as p:
-                p.setPen(item.pen())
-                p.drawLine(1, 8, 31, 8)
-            QListWidgetItem(QIcon(image), item.text, self.listing)
+                item.sample(p, 1, 8, 30)
+            row = QListWidgetItem(QIcon(image), item.text, self.listing)
+            if item.component and item.component.selected:
+                self.listing.setCurrentItem(row)
+
+    def _activate(self, item: QListWidgetItem) -> None:
+        i = self.listing.row(item)
+        if self.details.isVisible() and 0 <= i < len(self.items):
+            if component := self.items[i].component:
+                self.details.hide()
+                self.panel.component_clicked.emit(component.uid)
 
     def check(self) -> None:
         self.show_action.setChecked(self.mode == "show")
@@ -283,7 +429,8 @@ class PlotLegend(QWidget):
             p.theme,
             p.active_label,
             tuple(
-                (c.style, c.owner, name, left, right) for c, name, left, right in lines
+                (c.style, c.owner, name, left, right, c.path, c.peak, c.peak_hz)
+                for c, name, left, right in lines
             ),
         )
         if self._signature == signature:
@@ -301,10 +448,9 @@ class PlotLegend(QWidget):
             for phase, show in ((False, left), (True, right))
             if show
         ]
-        if analysis:
-            example = next((c for c, _ in visible if c.faint), None)
-            visible = [(c, item) for c, item in visible if not c.faint or c is example]
         self.items = tuple(item for _, item in visible)
+        if analysis:
+            self.items = tuple(self.items[i] for i in legend_indices(self.items))
         self.sources = (
             sources(visible, p.active_label)
             if self.has_overlay and self.group_sources and not analysis
@@ -347,13 +493,19 @@ class PlotLegend(QWidget):
             if self.mode == "auto" and self.sources
             else [Key(i.text, (i,)) for i in self.items]
         )
-        self.cells = arrange(keys, area, fm, self.step)
+        self.columns = aligned(self.items, fm)
+        self.cells = (
+            ranked_cells(keys, area, self.columns, self.step)
+            if self.columns
+            else arrange(keys, area, fm, self.step)
+        )
         if self.cells:
             width = max(c.rect.right() for c in self.cells) + 2
             height = self.cells[-1].rect.bottom() + 4
         else:
             height = self.step + 6
-            self.summary = f"{len(self.items)} curves ▸"
+            noun = "components" if self.columns else "curves"
+            self.summary = f"{len(self.items)} {noun} ▸"
             if fm.horizontalAdvance(self.summary) + 12 > area.width():
                 self.summary = "▸"
             width = ceil(fm.horizontalAdvance(self.summary)) + 12
@@ -397,16 +549,25 @@ class PlotLegend(QWidget):
         painter.drawRoundedRect(self.rect().adjusted(0, 0, -1, -1), 3, 3)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
         painter.setPen(QColor(theme.text))
+        fm = QFontMetricsF(self.font())
         if not self.cells:
             painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.summary)
         for cell in self.cells:
             x, y = cell.rect.x() + 2, cell.rect.y()
             samples = cell.key.samples
+            component = samples[0].component
+            if component and component.selected:
+                highlight = QColor(samples[0].color)
+                highlight.setAlpha(63)
+                painter.fillRect(cell.rect, highlight)
+                painter.fillRect(cell.rect.left(), y, 2, self.step, samples[0].color)
             for j, item in enumerate(samples):
                 mid = y + self.step // 2 + 4 * j - 2 * (len(samples) - 1)
-                painter.setPen(item.pen())
-                painter.drawLine(x, mid, x + 23, mid)
+                item.sample(painter, x, mid, 23)
             painter.setPen(QColor(theme.text))
+            if component and self.columns:
+                self.columns.draw(painter, component, x + 29, y + 1 + fm.ascent(), fm)
+                continue
             for text in cell.lines:
                 painter.drawText(x + 29, y + 1 + self.fontMetrics().ascent(), text)
                 y += self.step
@@ -425,9 +586,18 @@ class PlotLegend(QWidget):
             return
         if event.button() == Qt.MouseButton.LeftButton:
             self.drag = event.position().toPoint()
+            self._pressed = self._component_at(self.drag)
             self.moved = False
             self.panel.inspection.clear()
         event.accept()
+
+    def _component_at(self, point: QPoint) -> UUID | None:
+        for cell in self.cells:
+            if cell.rect.contains(point) and (
+                component := cell.key.samples[0].component
+            ):
+                return component.uid
+        return None
 
     def mouseMoveEvent(self, event: QMouseEvent) -> None:
         if self.drag is not None:
@@ -451,6 +621,9 @@ class PlotLegend(QWidget):
             self.drag = None
             if self.moved:
                 self.place(self.anchor)
+            elif self._pressed:
+                if self._pressed == self._component_at(event.position().toPoint()):
+                    self.panel.component_clicked.emit(self._pressed)
             elif self.items:
                 self.details.popup(self.mapToGlobal(self.rect().bottomLeft()))
         event.accept()

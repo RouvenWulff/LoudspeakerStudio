@@ -34,7 +34,7 @@ An unspecified loss retains its assumed-zero diagnostic. Explicit zero
 has the same nominal impedance without that assumption. Tolerance-only
 changes retain the nominal electrical arrays and acoustic results.
 [Component tolerances](component-tolerances.md) explains the independent
-SPL overlay, Sensitivity Analysis plot and editable ranking.
+SPL overlays and selectable Tolerance Analysis legend.
 Per-symbol inversion changes the sign of that pressure contribution
 before summation. The measured load and original recordings stay intact.
 Reusing a definition requires the existing independent-radiator checks.

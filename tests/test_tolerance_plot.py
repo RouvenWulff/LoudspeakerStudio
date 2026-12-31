@@ -2,11 +2,14 @@
 
 from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
+from uuid import UUID
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QPointF, QSettings, Qt
+from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSettings, Qt
 from PySide6.QtGui import QImage
+from PySide6.QtTest import QTest
 from pytestqt.qtbot import QtBot
 from test_export import pages
 from test_live_spatial import toleranced
@@ -15,7 +18,8 @@ from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
 from loudspeakerstudio.ui.curve_styles import driver
 from loudspeakerstudio.ui.diagram_layout import Kind, Position
 from loudspeakerstudio.ui.diagram_workspace import DiagramWorkspace
-from loudspeakerstudio.ui.export_chart import capture
+from loudspeakerstudio.ui.export_chart import capture, plan_chart
+from loudspeakerstudio.ui.export_legend import AUTO
 from loudspeakerstudio.ui.graphics_export import Composition, Graphic
 from loudspeakerstudio.ui.inspection_overlay import number
 from loudspeakerstudio.ui.result_plots import Curve, SensitivityDiagram
@@ -48,18 +52,59 @@ def test_screen_and_export(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
     hz = np.geomspace(20.0, 20_000.0, 33)
     nominal = np.full_like(hz, 82.0)
     a = Curve("Nominal", hz, nominal, nominal, total=True)
-    b = Curve("Lm minus", hz, nominal - 7, nominal, dashed=True, band="limits")
-    c = replace(b, name="Lm plus", rank=1, magnitude=nominal + 7)
+    b = Curve(
+        "MC low",
+        hz,
+        nominal - 7,
+        nominal,
+        dashed=True,
+        band="mc",
+        tolerance=True,
+        origin="Monte Carlo · 95%",
+    )
+    c = replace(b, name="MC high", rank=1, magnitude=nominal + 7)
+    low = replace(
+        b,
+        name="Worst low",
+        band="worst",
+        origin="Estimated Worst Case",
+        magnitude=nominal - 10,
+    )
+    high = replace(low, name="Worst high", magnitude=nominal + 10)
+    minus = replace(
+        b, name="Lm minus", rank=3, band="", origin="", magnitude=nominal - 2
+    )
+    plus = replace(minus, name="Lm plus", rank=4, magnitude=nominal + 2)
     faint = [
         Curve(
             f"Draw {i}", hz, nominal + i, nominal, faint=True, origin="MC · 3 examples"
         )
         for i in range(1, 4)
     ]
-    panel.display([a, b, c, *faint], "dB SPL")
-    assert panel.bands["limits"].brush().color() == tint(theme)
-    assert panel.plot_legend.isVisible() and len(panel.plot_legend.items) == 4
-    assert panel.bands["limits"].path().contains(QPointF(3, 81.0))
+    panel.display([a, b, c, *faint, low, high, minus, plus], "dB SPL")
+    assert panel.bands["mc"].brush().color() == tint(theme, "mc")
+    assert panel.bands["worst"].brush().color() == tint(theme, "worst")
+    assert panel.bands["mc"].zValue() > panel.bands["worst"].zValue()
+    assert 60 < tint(theme, "mc").alpha() < 150
+    assert panel.plot_legend.isVisible() and len(panel.plot_legend.items) == 6
+    keys = [key for key in panel.plot_legend.items if key.fill]
+    assert [key.text for key in keys] == [b.origin, low.origin]
+    assert keys[0].pen().dashPattern() != keys[1].pen().dashPattern()
+    assert b.color(theme) == c.color(theme) and low.color(theme) == high.color(theme)
+    assert len({curve.color(theme).name() for curve in (a, b, low, minus, plus)}) == 5
+    assert panel.bands["mc"].path().contains(QPointF(3, 81.0))
+    assert panel.identification(1, "") == "MC low"
+    assert panel.identification(2, "") == "MC high"
+    # Inspect the actual raster away from lines and grid points. The inner
+    # interval must remain blue even where both translucent ranges overlap.
+    qtbot.waitUntil(lambda: not panel.inspection.cache.image.isNull())
+    frame = panel.inspection.cache.image.toImage()
+    for level, sign in ((86.18, 1), (90.68, -1)):
+        pixel = (
+            panel.view.mapViewToScene(QPointF(3.276, level)) * frame.devicePixelRatio()
+        )
+        color = frame.pixelColor(pixel.toPoint())
+        assert sign * (color.blue() - color.red()) > 18, (level, color.getRgb())
     left = panel.layers[1][0]
     assert left.opts["pen"].style() == Qt.PenStyle.DashLine
     assert panel.layers[3][0].opts["pen"].color().alpha() < 100
@@ -70,6 +115,8 @@ def test_screen_and_export(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
     )
     pdf = pages(art.encode(True))[0]
     assert "Lm minus" in pdf and "Lm plus" in pdf and pdf.count("3 examples") == 1
+    assert pdf.count("Monte Carlo") == 1 and pdf.count("Estimated Worst Case") == 1
+    assert "MC low" not in pdf and "Worst high" not in pdf
     assert panel.identification(3, "Draw 1") == "Draw 1" and "Draw" not in pdf
     image = QImage.fromData(art.encode(False))
     assert not image.isNull()
@@ -94,6 +141,10 @@ def test_screen_and_export(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
         magnitude=np.linspace(0, 320, hz.size),
         rank=1,
         band="",
+        origin="",
+        path=UUID(int=1),
+        peak=320,
+        peak_hz=20000,
         emphasis=True,
         dashed=False,
     )
@@ -118,6 +169,100 @@ def test_screen_and_export(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
     plot.inspection.inspect(3, 0.00012345)
     text = plot.inspection.overlay.text
     assert "Lm" in text and number(0.00012345, significant=5) + " dB" in text
-    sensitivity = capture(plot, "Sensitivity Analysis", theme, {0})
+    sensitivity = capture(plot, "Tolerance Analysis", theme, {0})
     assert "Estimated |ΔSPL|" in sensitivity.title
     assert sensitivity.traces[0].emphasis
+
+
+@pytest.mark.parametrize("theme", [LIGHT, DARK])
+def test_ranked_component_legend(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
+    pos = Position.TOP_LEFT
+    d = DiagramWorkspace(
+        QSettings(str(tmp_path / "analysis.ini"), QSettings.Format.IniFormat),
+        single=pos,
+    )
+    qtbot.addWidget(d)
+    d.resize(950, 480)
+    d.select(pos, Kind.SENSITIVITY)
+    d.show()
+    d.apply_theme(theme)
+    plot = d.plots[pos]
+    assert isinstance(plot, SensitivityDiagram)
+    hz = np.geomspace(20, 20000, 45)
+    curves = [
+        Curve(
+            f"R{i + 1} ±10%",
+            hz,
+            np.linspace(0, 0.12 * (i + 1), len(hz)),
+            np.zeros_like(hz),
+            path=UUID(int=i + 1),
+            tolerance=True,
+            rank=i,
+            emphasis=i == 9,
+            peak=0.12 * (i + 1),
+            peak_hz=20000,
+        )
+        for i in range(10)
+    ]
+    plot.fit_levels(curves)
+    plot.display(curves, "", "dB")
+    legend = plot.plot_legend
+    qtbot.waitUntil(legend.isVisible)
+    assert len(legend.cells) == 10
+    assert len({i.color.name() for i in legend.items}) == 10
+    first = legend.items[0].component
+    assert first and first.selected and first.title == "R10 ±10%"
+    assert (
+        first.frequency == "20 kHz"
+        and first.level == number(1.2, significant=3) + " dB"
+    )
+    assert legend.columns
+    assert legend.items[0].color == plot.layers[9][0].opts["pen"].color()
+    assert all(legend.rect().contains(cell.rect) for cell in legend.cells)
+    clicks: list[UUID] = []
+    plot.component_clicked.connect(clicks.append)
+    left = Qt.MouseButton.LeftButton
+    where = legend.cells[1].rect.center()
+    QTest.mouseClick(legend, left, pos=where)
+    assert clicks == [UUID(int=9)] and not legend.details.isVisible()
+    QTest.mousePress(legend, left, pos=where)
+    QTest.mouseMove(legend, where + QPoint(65, 35))
+    QTest.mouseRelease(legend, left, pos=where)
+    assert clicks == [UUID(int=9)] and legend.anchor != (0, 0)
+    with patch.object(legend, "bounds", return_value=QRect(0, 0, 940, legend.step * 7)):
+        legend.fit()
+        assert len(legend.cells) == 10 and len({c.rect.x() for c in legend.cells}) == 2
+    with patch.object(legend, "bounds", return_value=QRect(0, 0, 185, 90)):
+        legend.fit()
+        assert not legend.cells and legend.isVisible()
+        QTest.mouseClick(legend, left)
+        qtbot.waitUntil(legend.details.isVisible)
+        listing = legend.listing
+        assert listing.count() == 10 and listing.currentRow() == 0
+        QTest.mouseClick(
+            listing.viewport(),
+            left,
+            pos=listing.visualItemRect(listing.item(2)).center(),
+        )
+        assert clicks[-1] == UUID(int=8)
+    legend.fit()
+    chart = capture(plot, "Tolerance Analysis", theme, {0})
+    compact = plan_chart(chart, QRectF(0, 0, 400, 165), AUTO, False, True)
+    assert compact.legend and not compact.legend.outside
+    bounds = compact.legend.rect
+    assert compact.box.contains(bounds)
+    assert (
+        bounds.width() * bounds.height()
+        <= 0.45 * compact.box.width() * compact.box.height()
+    )
+    art = Composition(
+        Graphic(theme, (chart,), width=960, transparent=True), toleranced(1), None
+    )
+    pdf = pages(art.encode(True))[0]
+    assert "R10" in pdf and "R1 " in pdf and pdf.count("kHz") == 10
+    assert not QImage.fromData(art.encode(False)).isNull()
+    changed = [replace(c, peak=c.peak / 2, peak_hz=1550) for c in curves]
+    plot.display(changed, "", "dB")
+    updated = legend.items[0].component
+    assert updated and updated.peak == 0.6
+    assert updated.frequency == number(1.55, significant=4) + " kHz"

@@ -1,31 +1,28 @@
-"""Component endpoint presentation and editable sensitivity ranking."""
+"""Component endpoint presentation and Curves overlay controls."""
 
+import json
+from dataclasses import replace
 from pathlib import Path
-from uuid import UUID
 
 import numpy as np
 import pytest
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QEvent, QSettings, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QTableWidgetItem
+from PySide6.QtWidgets import QApplication, QMenu, QToolButton
 from pytestqt.qtbot import QtBot
 from test_component_properties import enter, show
 from test_results_workspace import confirm
+from test_wheel_frames import drain, wired
 from test_wiring import routed_network
-from test_wiring_ui import KEY, LEFT
 
 from loudspeakerstudio import models as m
 from loudspeakerstudio.application.component_fields import component, tolerance_values
 from loudspeakerstudio.application.schematic import Tool
 from loudspeakerstudio.application.session import ProjectSession
-from loudspeakerstudio.application.tolerance import SensitivityRow
-from loudspeakerstudio.ui.appearance import DARK, LIGHT, Theme
-from loudspeakerstudio.ui.crossover import CrossoverWorkspace
-from loudspeakerstudio.ui.curve_styles import driver
-from loudspeakerstudio.ui.diagram_layout import Kind, Position
-from loudspeakerstudio.ui.numeric_edit import NumericDraft
-from loudspeakerstudio.ui.sensitivity_table import SensitivityTable
+from loudspeakerstudio.ui.diagram_layout import Kind, Position, assignment
+from loudspeakerstudio.ui.diagram_workspace import DiagramWorkspace
+from loudspeakerstudio.ui.tolerance_menu import Options, add_tolerances
 
 
 @pytest.mark.parametrize(
@@ -69,236 +66,223 @@ def test_endpoint_updates_and_switching(qtbot: QtBot) -> None:
     assert props.limits.isVisible()
     assert props.limits.text().replace(",", ".") == "0.33 – 0.33 mH"
     before = left.splitter.sizes()
-    requests = []
-    panel = left.sensitivity
-    panel.requested.connect(lambda: requests.append(panel.enabled_for_analysis()))
-    left.sensitivity_tab.click()
-    QApplication.processEvents()
-    assert panel.isVisible() and not left.properties.isVisible()
-    assert left.splitter.sizes() == before
     left.toggle.click()
-    assert not panel.isVisible() and not left.properties_area.isVisible()
-    left.sensitivity_tab.click()
-    assert panel.isVisible() and not left.properties_area.isVisible()
-    left.properties_tab.click()
-    assert left.properties.isVisible() and not panel.isVisible()
-    assert requests == [True, False, True, False]
-
-
-def _cell(panel: SensitivityTable, row: int, col: int) -> QTableWidgetItem:
-    item = panel.table.item(row, col)
-    assert item is not None
-    return item
-
-
-def _workspace(
-    qtbot: QtBot, tmp_path: Path, theme: Theme = DARK
-) -> tuple[CrossoverWorkspace, ProjectSession, UUID, UUID]:
-    session = ProjectSession()
-    coil = session.place_symbol(Tool.L, (10, 6))
-    cap = session.place_symbol(Tool.C, (24, 6))
-    session.edit_component(cap, "tolerance_percent", "5")
-    session.place_symbol(Tool.R, (38, 6))
-    action = QAction("Component Properties")
-    action.setCheckable(True)
-    action.setChecked(True)
-    store = QSettings(str(tmp_path / "table.ini"), QSettings.Format.IniFormat)
-    left = CrossoverWorkspace([], action, session, store)
-    action.setParent(left)
-    qtbot.addWidget(left)
-    left.canvas.display(session.project)
-    left.apply_theme(theme)
-    left.resize(490, 730)
-    left.show_sensitivity()
-    left.show()
-    left.restore_split()
+    assert not left.properties_area.isVisible()
+    left.toggle.click()
     QApplication.processEvents()
-    return left, session, coil, cap
+    assert left.properties.isVisible()
+    assert left.splitter.sizes() == before
+    assert props.limits.text().replace(",", ".") == "0.33 – 0.33 mH"
 
 
-def _result(s: ProjectSession, uid: UUID, rank: int, peak: float) -> SensitivityRow:
-    part = component(s.project.active_version, uid)
-    assert isinstance(part, (m.Inductor, m.Capacitor))
-    return SensitivityRow(
-        uid,
-        part.reference,
-        float(part.tolerance_percent or 0),
-        rank,
-        np.array([0.0, peak]),
-        peak,
-        2400.0,
-    )
-
-
-@pytest.mark.parametrize("theme", [LIGHT, DARK])
-def test_rank_color_order_and_selection(
-    qtbot: QtBot, tmp_path: Path, theme: Theme
+def test_custom_tolerance_edits_use_properties_and_refresh_analysis(
+    qtbot: QtBot,
 ) -> None:
-    left, s, coil, cap = _workspace(qtbot, tmp_path, theme)
-    panel = left.sensitivity
-    panel.set_results((_result(s, coil, 0, 0.5), _result(s, cap, 1, 1)), "")
-    table = panel.table
-    QApplication.processEvents()
-    assert table.rowCount() == 3
-    assert (
-        _cell(panel, 0, 0).text() == component(s.project.active_version, cap).reference
-    )
-    assert _cell(panel, 1, 2).text() == "0.5 dB"
-    assert _cell(panel, 0, 3).text() == "2.4 kHz"
-    assert _cell(panel, 2, 1).text() == "Not specified"
-    assert _cell(panel, 2, 2).text() == "—"
-    image = table.viewport().grab().toImage()
-    scale = image.devicePixelRatio()
-    for i, rank in enumerate((1, 0)):
-        rect = table.visualItemRect(_cell(panel, i, 2))
-        color = image.pixelColor(
-            round((rect.left() + 8) * scale), round((rect.bottom() - 3) * scale)
-        )
-        assert color == driver(rank, theme)
-    QTest.mouseClick(
-        table.viewport(), LEFT, pos=table.visualItemRect(_cell(panel, 1, 0)).center()
-    )
-    assert left.canvas.view.selected() == {coil}
-    left.canvas.view.clear_selection()
-    left.canvas.symbols[cap].setSelected(True)
-    assert table.currentRow() == 0
-    assert table.item(0, 0) in table.selectedItems()
-    panel.set_results((_result(s, coil, 0, 1.25), _result(s, cap, 1, 1)), "")
-    assert table.currentRow() == 1 and left.canvas.view.selected() == {cap}
-
-
-def _editor(panel: SensitivityTable, row: int) -> NumericDraft:
-    table = panel.table
-    table.setCurrentCell(row, 1)
-    table.setFocus()
-    QTest.keyClick(table, KEY.Key_F2)
-    QApplication.processEvents()
-    return next(e for e in table.findChildren(NumericDraft) if e.isVisible())
-
-
-def test_custom_edit_deferred_sort_undo_and_version(
-    qtbot: QtBot, tmp_path: Path
-) -> None:
-    left, s, coil, cap = _workspace(qtbot, tmp_path)
-    panel = left.sensitivity
-    panel.set_results((_result(s, coil, 0, 3), _result(s, cap, 1, 1)), "")
-    before = component(s.project.active_version, coil)
-    assert isinstance(before, m.Inductor)
-    editor = _editor(panel, 0)
-    enter(editor, "1,25", confirm=False)
-    panel.set_results((_result(s, coil, 0, 0.5), _result(s, cap, 1, 1)), "")
-    assert _cell(panel, 0, 0).text() == before.reference
-    assert editor.isVisible() and editor.text() == "1,25"
-    panel.finish()
-    QApplication.processEvents()
-    after = component(s.project.active_version, coil)
-    assert isinstance(after, m.Inductor) and after.tolerance_percent == 1.25
-    assert after.dcr_ohm == before.dcr_ohm
-    assert _cell(panel, 1, 0).text() == before.reference
-    s.undo()
-    assert component(s.project.active_version, coil) == before
-    s.redo()
-    assert component(s.project.active_version, coil) == after
-    editor = _editor(panel, 1)
-    enter(editor, "98", confirm=False)
-    s.duplicate_version()
-    new = s.project
-    panel.set_results((), "No calculation")
-    panel.finish()
-    assert s.project is new
-
-
-def test_preset_edit_and_invalid_input(qtbot: QtBot, tmp_path: Path) -> None:
-    left, s, coil, _ = _workspace(qtbot, tmp_path)
-    panel = left.sensitivity
-    table = panel.table
-    rect = table.visualItemRect(_cell(panel, 0, 1))
-    QTest.mouseClick(table.viewport(), LEFT, pos=rect.center())
-    assert panel.menu.isVisible()
-    actions = {a.text(): a for a in panel.menu.actions()}
-    assert "±3%" in actions
-    panel.menu.setActiveAction(actions["±1%"])
-    QTest.keyClick(panel.menu, KEY.Key_Return)
-    QApplication.processEvents()
-    part = component(s.project.active_version, coil)
-    assert isinstance(part, m.Inductor) and part.tolerance_percent == 1
-    assert left.canvas.view.selected() == {coil}
-    editor = _editor(panel, 0)
-    before = s.project
-    with qtbot.waitSignal(left.canvas.view.rejected):
-        enter(editor, "100")
-        QApplication.processEvents()
-    assert s.project is before
-
-
-def test_custom_menu_zero_and_unset(qtbot: QtBot, tmp_path: Path) -> None:
-    left, session, _, _ = _workspace(qtbot, tmp_path)
-    left.resize(280, 540)
-    panel = left.sensitivity
-    panel.set_results((), "No calculation available for the incomplete circuit.")
-    table = panel.table
-    QApplication.processEvents()
-    assert left.width() == 280
-    item = _cell(panel, 2, 1)
-    table.scrollToItem(item)
-    QTest.mouseClick(table.viewport(), LEFT, pos=table.visualItemRect(item).center())
-    QApplication.processEvents()
-    assert panel.menu.isVisible()
-    assert table.currentRow() == 2
-    assert "±3%" not in [a.text() for a in panel.menu.actions()]
-    custom = panel.menu.actions()[-1]
-    assert custom.data() is None
-    panel.menu.setActiveAction(custom)
-    with qtbot.waitSignal(panel.menu.triggered, timeout=1000):
-        QTest.keyClick(panel.menu, KEY.Key_Return)
-    qtbot.waitUntil(
-        lambda: any(e.isVisible() for e in table.findChildren(NumericDraft)),
-        timeout=1500,
-    )
-    editor = next(e for e in table.findChildren(NumericDraft) if e.isVisible())
-    enter(editor, "0")
-    qtbot.waitUntil(lambda: _cell(panel, 2, 1).text() == "±0%")
-    (uid,) = left.canvas.view.selected()
-    part = component(session.project.active_version, uid)
-    assert isinstance(part, m.Resistor) and part.tolerance_percent == 0
-    enter(_editor(panel, 2), "")
-    qtbot.waitUntil(lambda: _cell(panel, 2, 1).text() == "Not specified")
-    part = component(session.project.active_version, uid)
-    assert isinstance(part, m.Resistor) and part.tolerance_percent is None
-
-
-def test_table_schedules_without_plot_and_highlights_curve(qtbot: QtBot) -> None:
     session, _ = routed_network(2)
     window = show(qtbot, session)
     confirm(window)
     left = window.crossover
-    panel = left.sensitivity
     coil = next(
         p
         for p in session.project.active_version.circuit.components
         if isinstance(p, m.Inductor)
     )
-    session.edit_component(coil.component_id, "tolerance_percent", "5")
-    left.show_sensitivity()
-    qtbot.waitUntil(lambda: not window.results.busy, timeout=10000)
-    assert _cell(panel, 0, 0).text() == coil.reference
-    assert _cell(panel, 0, 1).text() == "±5%"
-    peak = _cell(panel, 0, 2).text()
-    assert peak.endswith(" dB")
-    nominal = window.results.model.current.acoustic
-    enter(_editor(panel, 0), "1")
-    QApplication.processEvents()
-    qtbot.waitUntil(lambda: not window.results.busy, timeout=10000)
-    assert window.results.model.current.acoustic is nominal
-    assert _cell(panel, 0, 1).text() == "±1%"
-    assert _cell(panel, 0, 2).text() != peak
-    assert _cell(panel, 0, 2).text().endswith(" dB")
+    uid = coil.component_id
+    left.canvas.symbols[uid].setSelected(True)
+    props = left.properties
+    assert props.tolerance.findText("±3%") >= 0
+    props.tolerance.activated.emit(props.tolerance.findText("±5%"))
+    before = component(session.project.active_version, uid)
+    assert isinstance(before, m.Inductor) and before.tolerance_percent == 5
     window.diagrams.select(Position.TOP_LEFT, Kind.SENSITIVITY)
     plot = window.diagrams.plots[Position.TOP_LEFT]
-    qtbot.waitUntil(
-        lambda: any(c.path == coil.component_id and c.emphasis for c in plot.curves),
-        timeout=10000,
-    )
+    qtbot.waitUntil(lambda: not window.results.busy, timeout=10000)
+    first = next(c for c in plot.curves if c.path == uid)
+    assert first.emphasis
+    nominal = window.results.model.current.acoustic
+    props.tolerance.activated.emit(props.tolerance.count() - 1)
+    enter(props.custom, "1,25", confirm=False)
+    assert component(session.project.active_version, uid) == before
+    props.finish()
+    qtbot.waitUntil(lambda: not window.results.busy, timeout=10000)
+    after = component(session.project.active_version, uid)
+    assert isinstance(after, m.Inductor) and after.tolerance_percent == 1.25
+    assert after.dcr_ohm == before.dcr_ohm
+    assert window.results.model.current.acoustic is nominal
+    second = next(c for c in plot.curves if c.path == uid)
+    assert "±1.25%" in second.name and second.emphasis
+    assert np.nanmax(second.magnitude) < np.nanmax(first.magnitude)
+    enter(props.custom, "100")
+    assert component(session.project.active_version, uid) == after
     left.canvas.view.clear_selection()
     qtbot.waitUntil(lambda: not any(c.emphasis for c in plot.curves))
-    assert panel.table.currentRow() == -1
+    session.undo()
+    assert component(session.project.active_version, uid) == before
+    session.redo()
+    assert component(session.project.active_version, uid) == after
+
+
+def test_independent_toggles_and_conditional_settings(qtbot: QtBot) -> None:
+    state = Options()
+
+    def apply(options: Options) -> None:
+        nonlocal state
+        state = options
+
+    menu = QMenu()
+    qtbot.addWidget(menu)
+    add_tolerances(menu, lambda: state, apply)
+    switches = [a for a in menu.actions() if a.isCheckable()]
+    assert [a.text() for a in switches] == [
+        "Selected Component",
+        "Monte Carlo",
+        "Estimated Worst Case",
+    ]
+    assert not any(a.menu() for a in menu.actions())
+    assert all(not a.isChecked() and a.toolTip() for a in switches)
+    for switch in switches:
+        switch.trigger()
+    assert state == Options(selected=True, monte=True, worst=True)
+    enabled = QMenu()
+    qtbot.addWidget(enabled)
+    add_tolerances(enabled, lambda: state, apply)
+    settings = next(a.menu() for a in enabled.actions() if "1,000 samples" in a.text())
+    assert isinstance(settings, QMenu)
+    items = {a.text(): a for a in settings.actions()}
+    assert [a.text() for a in items.values() if a.isChecked()] == [
+        "1,000",
+        "Uniform",
+        "95%",
+    ]
+    assert all(label in items for label in ("100", "500", "1,000", "5,000", "10,000"))
+    items["95%"].trigger()
+    assert items["95%"].isChecked()
+    for name in ("500", "Truncated normal", "Sample Min/Max"):
+        items[name].trigger()
+    assert [a.text() for a in items.values() if a.isChecked()] == [
+        "500",
+        "Truncated normal",
+        "Sample Min/Max",
+    ]
+    assert state == Options(
+        selected=True, monte=True, worst=True, samples=500, normal=True, display=100
+    )
+    for label, display in [("50%", 50), ("95%", 95), ("Individual curves", 0)]:
+        items[label].trigger()
+        assert state.display == display
+    previous = state
+    items["New sample"].trigger()
+    assert state.seed != previous.seed
+    assert state == replace(previous, seed=state.seed)
+    switches[1].trigger()
+    assert not state.monte and state.selected and state.worst
+
+
+def test_legacy_choices_preserve_parameters_without_starting_search(
+    tmp_path: Path,
+) -> None:
+    store = QSettings(str(tmp_path / "choices.ini"), QSettings.Format.IniFormat)
+    key = "diagrams/tolerances/p/v"
+    saved = Options(samples=5000, normal=True, display=50, seed=99)
+    for shown, selected, monte in [
+        (True, True, True),
+        (True, False, True),
+        (True, False, False),
+        (False, True, False),
+    ]:
+        old = json.dumps(
+            dict(
+                shown=shown,
+                selected=selected,
+                monte=monte,
+                fill=True,
+                samples=5000,
+                normal=True,
+                display=50,
+                seed=99,
+            )
+        )
+        store.setValue(key, old)
+        assert Options.load(store, key) == replace(
+            saved, selected=shown and selected, monte=shown and not selected and monte
+        )
+        assert store.value(key) == old
+    for invalid in (
+        "[]",
+        "{",
+        '{"monte":1}',
+        '{"worst":true,"samples":999}',
+        '{"shown":"yes","monte":true}',
+    ):
+        store.setValue(key, invalid)
+        assert Options.load(store, key) == Options()
+    combined = replace(saved, selected=True, monte=True, worst=True)
+    combined.save(store, key)
+    assert Options.load(store, key) == combined
+    assert set(json.loads(str(store.value(key)))) == {
+        "selected",
+        "worst",
+        "monte",
+        "samples",
+        "seed",
+        "display",
+        "normal",
+    }
+
+
+def test_spl_curves_preserve_hidden_sum_and_refresh_settings(qtbot: QtBot) -> None:
+    window = wired(qtbot)
+    owner = window.results
+    panel = owner.spl
+    assert not panel.findChild(QToolButton, "tolerancePicker")
+    control = owner.tolerances
+    owner_menu = owner.legend.menu()
+    uid = next(iter(window.crossover.canvas.view.selected()))
+    window.session.edit_component(uid, "tolerance_percent", "5")
+    control.configure(Options(samples=100))
+
+    def commands() -> dict[str, QAction]:
+        owner_menu.aboutToShow.emit()
+        return {a.text(): a for a in owner_menu.actions()}
+
+    commands()["Sum"].trigger()
+    assert not any(c.total for c in panel.curves)
+    owner_menu.popup(panel.mapToGlobal(panel.rect().center()))
+    selected = next(a for a in owner_menu.actions() if a.text() == "Selected Component")
+    owner_menu.setActiveAction(selected)
+    QTest.keyClick(owner_menu, Qt.Key.Key_Return)
+    drain(qtbot, window)
+    assert control.options.selected
+    reference = commands()["Sum"]
+    assert reference.isChecked() and not reference.isEnabled()
+    assert any(c.total for c in panel.curves)
+    commands()["Monte Carlo"].trigger()
+    drain(qtbot, window)
+    assert control.options.monte and control.options.selected
+    settings = commands()["Monte Carlo · 100 samples"].menu()
+    assert isinstance(settings, QMenu)
+    next(a for a in settings.actions() if a.text() == "50%").trigger()
+    drain(qtbot, window)
+    assert control.options.display == 50
+    commands()["Monte Carlo"].trigger()
+    commands()["Selected Component"].trigger()
+    drain(qtbot, window)
+    final = commands()
+    assert final["Sum"].isEnabled() and not final["Sum"].isChecked()
+    assert not any(c.total for c in panel.curves)
+    assert "Monte Carlo · 100 samples" not in final
+    QApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+    assert not owner_menu.findChildren(QMenu)
+
+
+def test_old_analysis_assignment_keeps_position(qtbot: QtBot, tmp_path: Path) -> None:
+    store = QSettings(str(tmp_path / "position.ini"), QSettings.Format.IniFormat)
+    key = assignment(Position.TOP_LEFT)
+    store.setValue(key, "sensitivity")
+    workspace = DiagramWorkspace(store)
+    qtbot.addWidget(workspace)
+    plot = workspace.plots[Position.TOP_LEFT]
+    assert plot.accessibleName() == "Tolerance Analysis"
+    assert workspace.kinds[Position.TOP_LEFT] == Kind.SENSITIVITY
+    assert store.value(key) == "sensitivity"
+    assert not plot.findChild(QToolButton, "tolerancePicker")
