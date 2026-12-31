@@ -305,7 +305,7 @@ LoudspeakerStudio is an offline-first desktop application.
 ### Release validation
 
 Use the [hybrid release procedure](docs/development/hybrid-release.md)
-on the Audit H branch. Preserve all scientific, technical, licensing,
+on `develop`. Preserve all scientific, technical, licensing,
 native and installation gates. Use a single native Apple Silicon allocation
 for tests and packaging. Run Intel and Windows workloads in isolated
 environments on the host and guest. Do not duplicate the old push matrix
@@ -340,9 +340,20 @@ verification records. Permanent cleanup requires separate explicit approval.
 - Start each session by reading the [session handover](docs/internal/handover.md)
   and [current status](docs/internal/development-status.md)
   and checking `git status --short --branch` before editing files.
-- On a clean local `main`, run `git pull --ff-only origin main` before editing.
-  Re-read any updated instructions and handover notes. Never pull `main` into
-  another branch as part of session setup.
+- Use `develop` for new work. Confirm the repository, upstream and branch
+  explicitly because a default clone opens `main`. On clean `develop` tracking
+  `origin/develop` run `git pull --ff-only origin develop` before editing.
+  Re-read updated instructions. Do not edit or pull the release branch
+  during development setup. Never pull a different branch into a worktree.
+- Keep one persistent development checkout per active machine. Follow the
+  [workspace and recovery rules](docs/development/workspace.md) for private
+  research, temporary worktrees, reproducibility and closeout. Keep unique
+  data and release evidence independent of GitHub. Verify recovery before
+  removal and require explicit authorization for permanent cleanup.
+- At milestones and before changing machines, document the verified SHA,
+  local delta, outstanding validation and recovery point. Propose a reviewed
+  commit and synchronization. Only commit and push when explicitly authorized.
+  Review inactive branches, worktrees, environments and builds monthly.
 - With local changes, skip the pull and report the unsynchronized state.
   Never discard, overwrite or silently stash local changes. Stop and report
   unexpected divergence or merge conflicts.

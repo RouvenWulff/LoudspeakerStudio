@@ -2,10 +2,11 @@
 
 ## Before further feature work
 
-[Alpha 11](development-status.md#alpha-11-published) completes Audit E1 and E2.
-Review [E3–E6](backlog.md#remaining-audit-work) and the integrated Audit F
-and G results before deciding on Alpha 12. Keep the possible background update
-check separate. Physical baffle validation and phase controls
+Alpha 12 is published. The [Alpha 13 raster baseline](development-status.md#alpha-13-performance-engineering)
+is accepted for development on Intel and Apple Silicon. Keep synchronous
+wheel updates visible in the [backlog](backlog.md). Review remaining
+[E3–E6 work](backlog.md#remaining-audit-work) separately. Keep the possible
+background update check separate. Physical baffle validation and phase controls
 remain open. Phase 8.6-B needs a new decision.
 
 [Alpha 10](development-status.md#alpha-10-published) shipped the driver-based

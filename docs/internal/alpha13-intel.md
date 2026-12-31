@@ -6,6 +6,9 @@ the default. OpenGL is experimental because curve edges differ.
 The steps below describe the original transfer. See the [current status](development-status.md#alpha-13-performance-engineering)
 for the accepted Intel correction and separate validation results.
 
+For ongoing development use the [current setup](../development/workspace.md).
+Preserve the following procedure as historical transfer evidence.
+
 ## Restore from GitHub
 
 Use a new directory. Preserve the existing Audit I checkout. The signed-off

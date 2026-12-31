@@ -1,6 +1,8 @@
 # Development environment
 
-For native Windows development on a configured Mac read the local .vscode/LOCAL.md. Keep all machine configuration outside Git.
+Start with the [workspace guide](workspace.md). For native Windows
+development on a configured Mac, consult the private VM instructions
+maintained outside the checkout. Keep machine configuration outside Git.
 See [maintenance notes](../development/maintenance-832e.md).
 
 ## Technology Stack
@@ -141,7 +143,7 @@ returns complex driver voltage ratios and complete system input impedance.
 ## Continuous integration
 
 The [CI workflow](../../.github/workflows/ci.yml) keeps the complete
-pull-request matrix for main. On the Audit H branch use a manual dispatch
+pull-request matrix for main. On `develop` use an authorized manual dispatch
 with the exact SHA for the single native Apple Silicon job. See the
 [hybrid procedure](hybrid-release.md). There is no automatic main push
 matrix in this candidate. The following table describes PR checks on

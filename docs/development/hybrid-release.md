@@ -1,6 +1,6 @@
 # Hybrid desktop rehearsal
 
-Use this route on the technical branch. Do not start the historical six-job
+Use this route on `develop` for an authorized rehearsal. Do not start the historical six-job
 main push and the legacy publication workflow as well. PRs to main still run
 all platform partitions. A manual CI dispatch selects a single read-only
 Apple Silicon job. The only other GitHub dependency for routine work is

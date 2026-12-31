@@ -22,6 +22,9 @@ A synthetic example is welcome.
 
 ## Set up a checkout
 
+Start new work from `develop`. See the [workspace guide](docs/development/workspace.md)
+for the release boundary, interpreter selection and temporary checkouts.
+
 Use CPython 3.13 and a local virtual environment. From the repository root
 on macOS or Linux run
 

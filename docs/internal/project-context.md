@@ -1,5 +1,11 @@
 # LoudspeakerStudio project context
 
+## Development and release ownership
+
+Use [one active checkout](../development/workspace.md) on `develop`.
+Keep the published line on `main` and treat historical transfer paths as
+private evidence. A development push never grants publication approval.
+
 ## Alpha 13 rendering decision
 
 The product owner accepted the optimized Qt raster path for interactive

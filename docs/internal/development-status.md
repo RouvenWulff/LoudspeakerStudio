@@ -1,5 +1,11 @@
 # Current development status
 
+## Development baseline
+
+`develop` continues the accepted Intel revision `425a90a` without a squash.
+The public release line remains Alpha 12. The version and packaging
+requirements are unchanged. See [workspace recovery](../development/workspace.md).
+
 ## Alpha 13 performance engineering
 
 The product owner accepted the optimized software renderer at `913da77`

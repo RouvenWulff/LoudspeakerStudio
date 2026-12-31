@@ -1,5 +1,14 @@
 # Start a development session
 
+## Active development
+
+Open the single development checkout on `develop`. The accepted Intel
+baseline is `425a90a` on `technical/alpha13-performance-engineering`.
+The default GitHub branch `main` remains at the published Alpha 12.
+Follow the [workspace rules](../development/workspace.md) before resuming.
+Check both local changes and the active interpreter. The earlier transfer
+and branch-specific instructions below document their respective stages.
+
 ## Alpha 13 performance engineering
 
 The [Intel restore procedure](alpha13-intel.md) reproduces the original
@@ -16,7 +25,8 @@ renderer. Keep raster rendering as the default and OpenGL experimental.
 
 See the [validation summary](development-status.md#alpha-13-performance-engineering)
 and [architecture and regression checks](../development/live-chart-performance.md).
-Use a fresh local environment and preserve independent launch snapshots.
+Rebuild local environments at their destination. Preserve the reference
+manifests, launch recipes and the independent recovery evidence.
 The published version is unchanged. Release work and Phase 8.6-B remain deferred.
 
 ## Audit I development branch
@@ -300,8 +310,8 @@ driver data and passive crossover design. This directory is public. Never
 store private projects, credentials, personal paths or unpublished data here.
 
 1. Read [AGENTS.md](../../AGENTS.md), the [current status](development-status.md)
-   and the current request. Inspect `git status --short --branch`. On clean
-   `main` use `git pull --ff-only origin main`, then reread changed instructions.
+   and the current request. Inspect `git status --short --branch`. Follow the current
+   [session procedure](../../AGENTS.md#multi-computer-sessions-and-handover).
    Preserve local edits, report divergence and never silently stash work.
 2. Alpha 9 uses `0.1.0a9`. Confirm the publication state, commit and assets
    against [GitHub Releases](https://github.com/RouvenWulff/LoudspeakerStudio/releases)

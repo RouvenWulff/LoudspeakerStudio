@@ -1,8 +1,8 @@
 # Local distribution directory
 
-## Audit H rehearsal storage
+## Rehearsal storage
 
-Use [private campaign storage](hybrid-release.md) for all Audit H results. Never index a rehearsal under the public version or move Latest Build.
+Use [private campaign storage](hybrid-release.md) for hybrid results on `develop`. Never index a rehearsal under the public version or move Latest Build.
 
 Keep `LoudspeakerStudio-Distribution` beside the checkout, outside Git.
 Use Finder to open `00 - Latest Build` for the latest verified acceptance
