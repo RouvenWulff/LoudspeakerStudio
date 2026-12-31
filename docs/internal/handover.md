@@ -2,7 +2,16 @@
 
 ## Alpha 13 performance engineering
 
-Continue on feature/alpha13-performance-engineering from Audit I (6756555). See [architecture and regression checks](../development/live-chart-performance.md). Preserve independent launch snapshots. No release or Phase 8.6-B work.
+Resume from `technical/alpha13-performance-engineering` on origin.
+The local implementation branch was `feature/alpha13-performance-engineering`.
+The accepted application commit `913da77` descends from Audit I `6756555`.
+The product owner completed manual acceptance of the optimized software
+renderer. Keep raster rendering as the default and OpenGL experimental.
+
+See the [validation summary](development-status.md#alpha-13-performance-engineering)
+and [architecture and regression checks](../development/live-chart-performance.md).
+Use a fresh local environment and preserve independent launch snapshots.
+The published version is unchanged. Release work and Phase 8.6-B remain deferred.
 
 ## Audit I development branch
 
@@ -58,8 +67,8 @@ and all numerical tolerances. Use disposable libraries and project copies.
 
 The next separately authorized work is Audit E3 through E6 for 14
 [remaining findings](backlog.md#remaining-audit-work), followed by Audit F
-for integrated validation. Phase 8.6-B and any assessment of Blood require
-separate decisions. Earlier handover entries below are historical.
+for integrated validation. Phase 8.6-B requires a
+separate decision. Earlier handover entries below are historical.
 
 ## Alpha 10 release handover
 

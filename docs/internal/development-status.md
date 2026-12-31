@@ -2,7 +2,18 @@
 
 ## Alpha 13 performance engineering
 
-The local candidate implements [live crossover plots](../development/live-chart-performance.md). Raster is the default. Native OpenGL curves have visible stroke differences. Performance targets for all six diagrams remain open.
+Manual product acceptance is complete for the optimized software renderer
+at `913da77`. The [live crossover plots](../development/live-chart-performance.md)
+share spatial preparation, update Spinorama during wheel gestures and
+respect reference nulls in difference contours. OpenGL remains experimental
+because curve edges differ visibly. Six-panel latency remains an open
+performance target.
+
+On Apple Silicon with Qt 6.12.1, 4,497 tests passed and eight extended
+precision cases were skipped. The separate HiDPI run passed 161 tests.
+The two-hour raster endurance run used the earlier snapshot `354851d`.
+The later changes covered sonogram layer boundaries and wheel scheduling
+in layouts without spatial plots. No version or release change was made.
 
 ## Audit I development branch
 

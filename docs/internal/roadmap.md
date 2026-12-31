@@ -5,8 +5,8 @@
 [Alpha 11](development-status.md#alpha-11-published) completes Audit E1 and E2.
 Review [E3–E6](backlog.md#remaining-audit-work) and the integrated Audit F
 and G results before deciding on Alpha 12. Keep the possible background update
-check separate. Physical baffle validation, phase controls and an independent
-Blood technology assessment remain open. Phase 8.6-B needs a new decision.
+check separate. Physical baffle validation and phase controls
+remain open. Phase 8.6-B needs a new decision.
 
 [Alpha 10](development-status.md#alpha-10-published) shipped the driver-based
 Simulation workflow and separate Cabinet Designer and Resonances pages.

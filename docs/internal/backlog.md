@@ -2,7 +2,11 @@
 
 ## Audit I development branch
 
-A reference-only narrow spectral null can be crossed by an isobar in a normalized difference sonogram. The numerical cursor withholds the value. Reproduce with 199.99, 200 and 200.01 Hz bracketing the reference null, compare both operand orders and check the common band before any separate correction. Review late private-memory growth in repeated export and project cycles. See [calculation checks](../development/algorithmic-performance.md).
+The [Alpha 13 implementation](../development/live-chart-performance.md)
+resolved the reference-only null in difference contours. Keep both operand
+orders and restricted common bands covered. Track six-panel latency with
+both directivity plots and group delay. Review late private-memory growth
+in repeated export and project cycles separately.
 
 
 ## Audit H acceptance gates
@@ -39,7 +43,6 @@ A performance target alone does not justify a new solver or GPU backend.
 - For Alpha 12, consider an optional automatic background check for GitHub
   releases. Alpha 11 only checks on manual request. No background requests
   or automatic installation were introduced.
-- Keep Blood for a later independent technology assessment.
 
 Use the [roadmap](roadmap.md) for order. Inclusion here does not
 schedule work. Read the [requirements](product-requirements.md) before

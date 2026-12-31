@@ -1,5 +1,12 @@
 # LoudspeakerStudio project context
 
+## Alpha 13 rendering decision
+
+The product owner accepted the optimized Qt raster path for interactive
+plots. Preserve it as the default. Keep the optional OpenGL viewport
+experimental pending visual parity and sustained input checks.
+See [live chart performance](../development/live-chart-performance.md).
+
 ## Audit I development branch
 
 The [algorithmic performance review](../development/algorithmic-performance.md) retains full resolution, logarithmic magnitude interpolation, independent solver checks and immutable result ownership. Keep direct amplitude rasterization and low-rank solution updates experimental.
