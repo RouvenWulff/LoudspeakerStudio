@@ -348,3 +348,33 @@ def test_primary_burst_without_spatial_worker(qtbot: QtBot) -> None:
             refresh.assert_called_once_with(w.session.project)
     drain(qtbot, w)
     current(w)
+
+
+def test_spatial_input_slice_cannot_be_preempted_or_restarted(qtbot: QtBot) -> None:
+    w = wired(qtbot)
+    c = w.results
+    port = w.crossover.canvas.view.viewport()
+    with delayed() as started:
+        wheel(port)
+        assert started.wait(5)
+        c._turn.stop()
+        c._finish_turn()
+        with patch.object(c.model, "refresh", wraps=c.model.refresh) as refresh:
+            wheel(port)
+            # A request queued in the initial turn can arrive after its expiry.
+            wheel(port)
+            c._turn.stop()
+            c._finish_turn()
+            assert c._turn.isActive()
+            deadline = c._turn.timerId()
+            QCoreApplication.sendPostedEvents(c._turn, c._turn._request.value)
+            wheel(port, -120)
+            QCoreApplication.sendPostedEvents(c._turn, c._turn._request.value)
+            refresh.assert_not_called()
+            assert c._turn.timerId() == deadline and c._turn.interval() == 8
+            c._turn.stop()
+            c._finish_turn()
+            refresh.assert_called_once_with(w.session.project)
+            assert not c._turn.isActive()
+    drain(qtbot, w)
+    current(w)

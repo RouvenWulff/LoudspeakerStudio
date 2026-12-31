@@ -35,9 +35,12 @@ original energy reduction order and the complex summation fallback.
 ## Interaction
 
 The model applies every relative edit. The GUI retains a pending refresh
-for the newest state. When spatial plots are active and another input overtakes that refresh, one posted
-priority event lets the latest solve precede obsolete paints. A zero timer
-handles the ordinary case. In a primary-only layout, consecutive viewport
+for the newest state. A zero timer handles the initial turn. While spatial
+plots are active, a second input overtaking the pending refresh in that
+turn can prioritize the latest solve ahead of obsolete paints. If the
+turn yields while a spatial or raster worker is busy, the next 8 ms
+collect further edits. Even an earlier priority event arriving late cannot
+shorten or restart that interval. In a primary-only layout, consecutive viewport
 steps less than 45 ms apart can overrun redraw. After the first immediate
 edit, yield one event turn and allow a 3 ms input slice. Additional steps
 do not extend that deadline. A flush or shutdown cancels the queued work.

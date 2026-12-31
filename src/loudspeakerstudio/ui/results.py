@@ -497,7 +497,7 @@ class _WheelTurn(QTimer):
     _request = QEvent.Type(QEvent.registerEventType())
 
     def request(self) -> None:
-        if self._posted:
+        if self._posted or self.interval() > 0:
             return
         self._posted = True
         QCoreApplication.postEvent(
@@ -507,7 +507,9 @@ class _WheelTurn(QTimer):
     def customEvent(self, event: QEvent) -> None:
         if event.type() == self._request:
             self._posted = False
-            if self.isActive():
+            # The initial turn may already have yielded to the input timer.
+            # A late priority event must not cut that bounded slice short.
+            if self.isActive() and self.interval() == 0:
                 self.priority.emit()
         else:
             super().customEvent(event)
@@ -1274,10 +1276,11 @@ class ResultsController:
     def _finish_turn(self) -> None:
         if self._coalesced:
             if self._yield_frame:
-                # A spatial worker already runs alongside the input turn.
+                # Give continuing spatial gestures the original 8 ms to
+                # collect wheel steps while the worker is preparing a frame.
                 # No step restarts this deadline or waits for a worker.
                 self._yield_frame = False
-                self._turn.start(3 if self._planes == frozenset() else 0)
+                self._turn.start(3 if self._planes == frozenset() else 8)
                 return
             self._inputs = ()
             self.refresh(interactive=True)

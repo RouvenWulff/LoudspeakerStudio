@@ -2,8 +2,19 @@
 
 ## Alpha 13 performance engineering
 
-Manual product acceptance is complete for the optimized software renderer
-at `913da77`. The [live crossover plots](../development/live-chart-performance.md)
+The product owner accepted the optimized software renderer at `913da77`
+on Apple Silicon. The Intel candidate adds a bounded spatial input slice
+after transfer `728ce20`. The first step remains immediate. A posted
+priority request cannot cut short the subsequent 8 ms slice. The earlier
+native Intel run on macOS 15.5 with PySide6 6.12.1 passed all 4,506 tests,
+including the eight extended precision cases skipped on Apple Silicon.
+
+The product owner separately accepted the corrected raster application
+on Intel for continued development. The subjective improvement over
+Audit I was marginal. Synchronous wheel updates across all charts remain
+an open requirement. This acceptance does not authorize publication.
+
+The [live crossover plots](../development/live-chart-performance.md)
 share spatial preparation, update Spinorama during wheel gestures and
 respect reference nulls in difference contours. OpenGL remains experimental
 because curve edges differ visibly. Six-panel latency remains an open

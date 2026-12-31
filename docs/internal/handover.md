@@ -2,8 +2,13 @@
 
 ## Alpha 13 performance engineering
 
-Read the [Intel iMac setup and pending checks](alpha13-intel.md) first.
-Resume from `technical/alpha13-performance-engineering` on origin.
+The [Intel restore procedure](alpha13-intel.md) reproduces the original
+transfer. The product owner completed manual acceptance on native Intel
+macOS 15.5 with Qt 6.12.1 and the wheel scheduling fix above `728ce20`.
+Performance is acceptable for continued development. The perceived gain
+over Audit I was marginal. Synchronous updates across all displayed
+plots during wheel edits remain [open](backlog.md).
+The accepted Intel work is on `technical/alpha13-performance-engineering`.
 The local implementation branch was `feature/alpha13-performance-engineering`.
 The accepted application commit `913da77` descends from Audit I `6756555`.
 The product owner completed manual acceptance of the optimized software

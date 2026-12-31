@@ -4,7 +4,10 @@
 
 The product owner accepted the optimized Qt raster path for interactive
 plots. Preserve it as the default. Keep the optional OpenGL viewport
-experimental pending visual parity and sustained input checks.
+experimental pending visual parity and sustained input checks. Preserve
+each wheel edit even if the display combines intermediate frames. Limit
+priority handling to the initial event turn so a queued request cannot
+interrupt the subsequent bounded input interval.
 See [live chart performance](../development/live-chart-performance.md).
 
 ## Audit I development branch

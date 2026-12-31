@@ -4,8 +4,12 @@
 
 The [Alpha 13 implementation](../development/live-chart-performance.md)
 resolved the reference-only null in difference contours. Keep both operand
-orders and restricted common bands covered. Track six-panel latency with
-both directivity plots and group delay. Review late private-memory growth
+orders and restricted common bands covered. Keep synchronous updates of all visible plots during mouse-wheel edits
+open after Intel acceptance. Verify intermediate frames and the final
+state against the latest edit. Track six-panel latency with
+both directivity plots and group delay. Record delivery backlog and
+time from the scheduled final input alongside time from actual delivery.
+Keep direct and queued event measurements separate. Review late private-memory growth
 in repeated export and project cycles separately.
 
 

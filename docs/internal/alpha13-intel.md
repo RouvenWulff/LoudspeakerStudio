@@ -2,8 +2,9 @@
 
 Continue development on native x86_64 macOS 15.5. The product owner
 accepted the optimized software renderer on the MacBook. Raster remains
-the default. OpenGL is experimental because curve edges differ. Intel
-validation is pending. See [results](development-status.md#alpha-13-performance-engineering).
+the default. OpenGL is experimental because curve edges differ.
+The steps below describe the original transfer. See the [current status](development-status.md#alpha-13-performance-engineering)
+for the accepted Intel correction and separate validation results.
 
 ## Restore from GitHub
 
@@ -80,7 +81,7 @@ Missing OpenGL widgets or a failed context probe leave raster active.
 Verify the actual viewport before reporting GPU results. Quit and use the
 explicit raster command to return to the accepted path.
 
-## Pending Intel checks
+## Intel validation protocol
 
 * Verify the native environment, source path, Qt libraries and Cocoa
   startup above. Confirm isolated settings and project paths in child
