@@ -178,6 +178,10 @@ class Sonogram:
             max(r.frequency_hz[-1] for r in self.rows.values()),
         )
 
+    def source_fields(self) -> tuple["Sonogram", ...]:
+        """Return each original field with its own angular support and nulls."""
+        return (self,)
+
     @property
     def _coverage(self) -> _Coverage:
         return _Coverage(self.angles, frozenset(self.rows), self.max_gap)
@@ -283,6 +287,9 @@ class Difference(Sonogram):
         )
         if self.band[0] >= self.band[1]:
             raise ValueError("No common frequency span")
+
+    def source_fields(self) -> tuple[Sonogram, ...]:
+        return self.current.source_fields() + self.reference.source_fields()
 
     def support(self, angle: float, interpolate: bool) -> Support | None:
         a = self.current.support(angle, interpolate)

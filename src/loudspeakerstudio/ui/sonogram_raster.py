@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 from numpy.typing import NDArray
 
-from loudspeakerstudio.simulation.sonogram import Difference, Sonogram
+from loudspeakerstudio.simulation.sonogram import Sonogram
 
 if TYPE_CHECKING:
     from loudspeakerstudio.simulation.spatial import Real
@@ -194,12 +194,6 @@ def _axes(band: tuple[float, float], size: Size) -> tuple["Real", "Real"]:
     return hz, angles
 
 
-def _sources(field: Sonogram) -> tuple[Sonogram, ...]:
-    if isinstance(field, Difference):
-        return _sources(field.current) + _sources(field.reference)
-    return (field,)
-
-
 def _null_breaks(
     field: Sonogram, options: Options, angles: "Real", hz: "Real"
 ) -> list[tuple[slice, NDArray[np.intp]]]:
@@ -344,7 +338,7 @@ def _prepare(
                 gaps = sorted(
                     {
                         a
-                        for source in _sources(field)
+                        for source in field.source_fields()
                         for a in source.angles
                         if a not in source.rows
                     }
@@ -365,7 +359,7 @@ def _prepare(
                 row_offset=start,
                 breaks=[
                     br
-                    for source in _sources(field)
+                    for source in field.source_fields()
                     for br in _null_breaks(source, o, angles, hz)
                 ],
                 reuse=contours.setdefault((grid, o.normalized), {}),
