@@ -244,7 +244,18 @@ or **Custom**. Enter a percentage from 0 inclusive to 100 exclusive with
 positive finite representable endpoints. Zero is explicit. The tolerance
 applies only to the nominal value and survives movement, rotation, wiring,
 version duplication and save/load. Tolerance edits mark the project
-modified while reusing nominal results. No envelopes are calculated.
+modified while reusing nominal results. Defined tolerances show the
+minimum and maximum component values. Use the
+[tolerance and sensitivity controls](component-tolerances.md) to compare
+calculated responses.
+
+With the drawing focused, copy a single selected R, L or C with Cmd+C
+(Ctrl+C on Windows or Linux). Cmd+V or Ctrl+V starts the usual placement
+preview. Click to place or press Escape to cancel. The in-window copy
+retains the specification, losses, links, adjustment mode, state and
+tolerance as they were when copied. The new symbol has its own identity
+and designation. Connections follow placement, independently of the
+original wiring. This does not use the system clipboard.
 
 ### Coil settings
 
@@ -283,7 +294,7 @@ This matters especially for low loads and cores of a different construction.
 
 The editable ±3% default is for inductance. Actual resistance spread
 and estimation error are separate. Check the supplier's specifications.
-No tolerance spread is simulated.
+Inductance trials keep the nominal DC resistance fixed.
 
 - **? Ω** means a stored legacy estimate is missing. Enter a manual value
   or change the specification. The active branch cannot be calculated yet.

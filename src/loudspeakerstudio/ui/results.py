@@ -72,6 +72,7 @@ from .spatial_details import (
     unavailable_reason,
 )
 from .submenus import add_submenu, clear_commands
+from .tolerance_results import ToleranceResults
 from .update_indicator import UPDATING, UpdateIndicator
 
 PLANES = {
@@ -287,6 +288,7 @@ class TraceMenu[K, P: SolvedDiagram]:
 
     def __init__(self, panel: P, flush: Callable[[], None] = lambda: None) -> None:
         self.flush = flush
+        self.decorate: Callable[[list[Curve]], list[Curve]] | None = None
         self.panel = panel
         self.button = curves_button(f"Choose visible {panel.accessibleName()} curves")
         self.directions: QActionGroup | None = None
@@ -466,7 +468,7 @@ class TraceMenu[K, P: SolvedDiagram]:
                 self.panel, self.group, di_only, self.available.values()
             )
         self.panel.display(
-            shown,
+            self.decorate(shown) if self.decorate else shown,
             message="Curves hidden" if self.available else self.empty,
             unit=self.unit,
         )
@@ -476,6 +478,7 @@ class TraceMenu[K, P: SolvedDiagram]:
 class _Binding:
     """Controls are wired once. Only active bindings receive publications."""
 
+    sensitivity: TraceMenu[UUID, TraceDiagram] | None = None
     transition: TransitionOverlay | None = None
     spl: TraceMenu[UUID | None, ResultDiagram] | None = None
     phase: TraceMenu[UUID | None, TraceDiagram] | None = None
@@ -484,7 +487,7 @@ class _Binding:
     side: Side | None = None
 
     def clear(self) -> None:
-        for menu in (self.spl, self.phase, self.spin, self.angles):
+        for menu in (self.spl, self.phase, self.spin, self.angles, self.sensitivity):
             if menu:
                 menu.clear()
 
@@ -585,6 +588,7 @@ class ResultsController:
             legacy = settings.value("diagrams/impedanceExtrema", True)
             measured.setChecked(settings.value(key, legacy) in (True, "true"))
             measured.toggled.connect(lambda checked: settings.setValue(key, checked))
+        self.tolerances = ToleranceResults(self, crossover, settings)
         for pos in diagrams.plots:
             self._bind(pos)
         self.overlays = Overlays(self)
@@ -635,6 +639,14 @@ class ResultsController:
                 partial(self._spl_permissions, spl.button.menu())
             )
             panel.selector.install(spl.button)
+            spl.decorate = self.tolerances.decorate
+            self.tolerances.install(panel)
+            return
+        if kind == Kind.SENSITIVITY:
+            assert isinstance(panel, TraceDiagram)
+            ranking = TraceMenu[UUID, TraceDiagram](panel, self.flush)
+            binding.sensitivity = ranking
+            panel.selector.install(ranking.button)
             return
         assert isinstance(panel, TraceDiagram)
         if kind == Kind.PHASE:
@@ -732,6 +744,7 @@ class ResultsController:
                 self._directional(pos)
             else:
                 self._ordinary(pos)
+        self.tolerances.refresh()
         self.overlays.refresh()
 
     def _ordinary(self, pos: Position) -> None:
@@ -1144,7 +1157,7 @@ class ResultsController:
     @property
     def busy(self) -> bool:
         """Include an unsubmitted final wheel state and pending Spinorama."""
-        return self._working or self.queued
+        return self._working or self.queued or self.tolerances.busy
 
     def _display_inputs(self) -> tuple[object, ...]:
         session = self.session
@@ -1177,7 +1190,10 @@ class ResultsController:
         if active:
             if previous is None or previous != self._display_inputs():
                 self.refresh()
+            else:
+                self.tolerances.refresh()
             return
+        self.tolerances.suspend()
         if retain and not (
             self.busy or self.live.pending or self.maps.busy or self.overlays.running
         ):
@@ -1225,6 +1241,8 @@ class ResultsController:
         elapsed = start - self._last_input
         self._last_input = start
         self._wheel_project = self.session.project
+        if self.tolerances.busy:
+            self.tolerances.invalidate()
         for indicator in self._indicators():
             indicator.restart(start)
         # Keep the first response of each gesture and input source immediate.
@@ -1545,6 +1563,7 @@ class ResultsController:
         self._turn.stop()
         self._frame.stop()
         self.timer.stop()
+        self.tolerances.shutdown()
         self.overlays.shutdown()
         self.live.shutdown()
         self.maps.suspend(False, "No data")
@@ -1653,6 +1672,7 @@ class ResultsController:
                 hint.setText(diagnostic)
                 hint.setVisible(bool(diagnostic))
         if self._shown == key:
+            self.tolerances.refresh(interactive=interactive)
             return
         message = [diagnostic or feedback(result)]
         if version.circuit.components and version.layout is None:
@@ -1697,4 +1717,5 @@ class ResultsController:
                 self.curves[None] = summed
         for pos in self._active:
             self._ordinary(pos)
+        self.tolerances.refresh(interactive=interactive)
         self._delays()

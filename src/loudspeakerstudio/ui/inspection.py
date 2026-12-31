@@ -541,7 +541,11 @@ class Inspection(QObject):
                 lines.append(number(value) + "°")
             else:
                 value, unit = d.tip_value(reading.index, value, f)
-                shown = number(value, significant=5) if d.state.delay else number(value)
+                shown = (
+                    number(value, significant=5)
+                    if d.state.delay or d.state.sensitivity
+                    else number(value)
+                )
                 lines.append(f"{shown} {unit}")
         if reading.phase is not None:
             lines.append(number(reading.phase) + "°")

@@ -615,17 +615,13 @@ Current nominal simulations must reuse results on tolerance-only edits.
 Offer Not specified, ±1%, ±2%, ±3% (L only), ±5%, ±10%, ±20% and Custom. Preserve
 explicit zero. Store the nominal percentage independently of DCR and ESR.
 
-**Future analysis and display.** Give calculated envelopes an
-independent visibility control, dashed boundaries and subtle shading
-between them. Draw them only when supported by a scientific calculation.
-Plan simultaneous variation of multiple components, justified worst-case
-analysis and Monte Carlo simulation with explicit distribution and
-correlation assumptions. Evaluate acoustic response, phase and system
-impedance. Setting all components to their respective minima or maxima
-does not guarantee worst-case bounds.
-
-As a separate future comparison, offer a frequency response overlay for one selected component. Hold every
-other component value fixed for all three simulations.
+**SPL analysis and display.** Use the [tolerance menu and ranking](../user-guide/component-tolerances.md)
+to compare a selected component or all active positive tolerances.
+Calculate limit combinations including nominal, independent Monte Carlo
+trials with an explicit distribution and estimated one-at-a-time
+sensitivity including interior candidates. Keep the nominal curve visible
+and distinguish component endpoints from pointwise statistics.
+Hold every other component fixed for the three selected-part responses.
 
 | Selected component value | Frequency response line |
 | --- | --- |
@@ -638,8 +634,9 @@ can lower the sound pressure level (SPL).
 Neither endpoint is a guaranteed upper or lower bound on the response. Future
 statistical or numerical analyses must distinguish estimates from proven bounds.
 
-**Proposal.** Optional shading between the endpoint curves could help compare
-them, provided it does not suggest guaranteed bounds.
+Allow shading between the endpoint curves, including where they cross.
+Further analysis of phase, impedance and guaranteed multi-component
+bounds remains outside the present SPL implementation.
 
 ## Crossover versions
 
@@ -904,8 +901,8 @@ estimation. The following scope includes future diagram work.
 Integrate and validate the science and complete native acceptance at
 each applicable stage.
 
-Retain the future worst-case and Monte Carlo analyses and display of
-scientifically calculated tolerance envelopes.
+Keep [tolerance analysis](#component-tolerances) independent of nominal
+display preferences and of future guaranteed bounds.
 
 ### Phase 7.6-B verification
 
@@ -1473,7 +1470,7 @@ PDF only. Offer independent Light and Dark rendering, an optional
 schematic grid, transparent PNG where appropriate, optional project and
 version identification, component values and diagram legends. Provide
 resolution and paper settings. Preserve the complete drawing independently
-of viewport, zoom and selection. Allow all nine diagram types and
+of viewport, zoom and selection. Allow all ten diagram types and
 independent version export without changing the workspace. Keep
 [output preferences](../user-guide/export.md#remembered-settings) local and independent
 for each dialog. Remember the whole graphic aspect ratio per content
@@ -1543,7 +1540,7 @@ Keep measured impedance and directional analysis unchanged.
 - Combining measurements taken on different driver reference axes, merging
   near-field and far-field measurements and SPL tracing tools.
 - Active crossovers, DSP and automatic crossover optimization.
-- Multi-component worst-case and Monte Carlo tolerance analysis.
+- Guaranteed multi-component extrema and correlated tolerance models.
 
 ### Bass-reflex port end corrections
 

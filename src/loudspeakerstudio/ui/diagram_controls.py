@@ -105,7 +105,9 @@ class AxisDialog(QDialog):
         rows = [
             ("Frequency (Hz)", state.frequency),
             (
-                "Delay (ms)"
+                "Absolute ΔSPL (dB)"
+                if state.sensitivity
+                else "Delay (ms)"
                 if state.delay
                 else "Angle (°)"
                 if state.angular

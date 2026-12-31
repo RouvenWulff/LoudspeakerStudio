@@ -393,6 +393,7 @@ class ProjectSession:
         direct: bool = False,
         driver_id: UUID | None = None,
         create_driver: bool = False,
+        template: schematic.Passive | None = None,
     ) -> UUID:
         """Publish placement, optional driver creation and assignment together."""
         project = self.project
@@ -411,6 +412,7 @@ class ProjectSession:
             angle,
             series=series,
             direct=direct,
+            template=template,
         )
         if create_driver:
             driver = self._empty_driver()

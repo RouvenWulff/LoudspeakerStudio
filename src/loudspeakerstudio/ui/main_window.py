@@ -1012,6 +1012,7 @@ class MainWindow(QMainWindow):
         self.enclosure.finish()
         self.drivers.editor.finish()
         self.crossover.properties.finish()
+        self.crossover.sensitivity.finish()
 
     def _review_assignments(self) -> None:
         issues = self.session.project.assignment_conflicts

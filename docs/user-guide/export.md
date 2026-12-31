@@ -70,7 +70,8 @@ or calculated data. They do not affect project history or recovery.
   The optional dot grid is omitted when dots would be less than three
   drawing units apart on the 1200-unit composition. Zoom, pan, selection
   and unfinished gestures do not enter the drawing.
-- **Single Diagram** offers SPL, Acoustic Phase, Impedance, Group Delay,
+- **Single Diagram** offers SPL, Sensitivity Analysis, Acoustic Phase,
+  Impedance, Group Delay,
   Spinorama, Horizontal and Vertical Directivity, and Horizontal and
   Vertical Sonograms in every layout. Visible plots keep their ranges
   and selections. Only duplicates carry positions such as Top or Bottom
@@ -94,6 +95,10 @@ sonograms. Wait for the selected preview before exporting. Missing inputs
 leave the type selectable with a diagnostic. A comparison curve alone
 cannot replace missing primary data. Check partial layouts for
 unavailable plots.
+
+[Tolerance bands and sensitivity curves](component-tolerances.md) use the
+same visible lines, shading and legend choices in PNG and PDF. The dialog
+waits for the final calculation. A Monte Carlo preview cannot be exported.
 
 Curve samples, phase gaps, projected DI, units, axes and selections come
 from the individual plots. Grid labels adapt to output size. Control

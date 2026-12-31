@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication, QToolButton
 from pytestqt.qtbot import QtBot
 from test_component_properties import show
 from test_curve_highlight import move, point
-from test_live_spatial import AA, BOTH, EST, FRONT, H, fixture
+from test_live_spatial import AA, BOTH, EST, FRONT, H, fixture, toleranced
 from test_native_corrections import settle
 from test_sonogram_ui import drain as drain_sonograms
 from test_spatial_workspace import contents, ready
@@ -54,7 +54,7 @@ def flush() -> None:
 def test_all_positions_and_identical_plots(
     qtbot: QtBot, kind: Kind, tmp_path: Path
 ) -> None:
-    s = ProjectSession(fixture(2, FRONT))
+    s = ProjectSession(toleranced(2) if kind == Kind.SENSITIVITY else fixture(2, FRONT))
     p = s.project
     w = show(qtbot, s)
     d = w.diagrams
@@ -75,6 +75,8 @@ def test_all_positions_and_identical_plots(
             previous = d.plots.copy()
             d.select(pos, kind)
             panel = d.plots[pos]
+            if kind == Kind.SENSITIVITY:
+                qtbot.waitUntil(lambda: not c.tolerances.busy)
             assert panel.accessibleName() == PLOTS[kind][0]
             assert all(d.plots[k] is old for k, old in previous.items() if k != pos)
             cell = d.grid.itemAtPosition(*divmod(i, 2))

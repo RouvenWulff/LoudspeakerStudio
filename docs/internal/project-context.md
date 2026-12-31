@@ -6,6 +6,15 @@ Use [one active checkout](../development/workspace.md) on `develop`.
 Keep the published line on `main` and treat historical transfer paths as
 private evidence. A development push never grants publication approval.
 
+## Component tolerance decision
+
+Use the [nominal network and coherent sum](../development/component-tolerances.md)
+for every trial. Vary only the primary R, L or C specification. Keep
+losses and prepared measurements fixed. Report pointwise statistics and
+numerical peak estimates explicitly. Local analysis preferences and seed
+are scoped by project and crossover version. Store no trial results in
+project files.
+
 ## Alpha 13 rendering decision
 
 The product owner accepted the optimized Qt raster path for interactive

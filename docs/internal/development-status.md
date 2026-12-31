@@ -1,5 +1,23 @@
 # Current development status
 
+## Component tolerances · local acceptance candidate
+
+The [Crossover controls](../user-guide/component-tolerances.md) include
+selected endpoints, all limit combinations up to 4,096 corners, independent
+Monte Carlo trials, estimated sensitivity, a linked editable ranking and
+graphics export. The feature branch starts at `ece899d`. Native visual
+acceptance remains with the maintainer. Project and release versions
+are unchanged.
+
+Intel macOS, Python 3.13.3 and Qt 6.12.1 passed 4,543 tests with warnings
+treated as errors. A focused 2× run passed 95 tests. Independent three-way
+reference calculations covered 512 corners and nominal at 958 frequencies
+with a maximum difference below 3.52 × 10⁻¹² dB. Historical numerical
+fixtures were unchanged. In a native raster check, 24 wheel steps took
+1.153 s without the analysis and 1.158 s with it. The complete 1,000-trial
+band followed after 21.715 s. This single paired observation characterizes
+the test case only.
+
 ## Development baseline
 
 `develop` continues the accepted Intel revision `425a90a` without a squash.

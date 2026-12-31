@@ -186,6 +186,7 @@ class InteractiveDiagram(Diagram):
             state,
             angular=self.defaults.angular,
             delay=self.defaults.delay,
+            sensitivity=self.defaults.sensitivity,
             impedance=self.defaults.impedance,
             wrapped_phase=self.defaults.wrapped_phase,
             step=self.defaults.step,

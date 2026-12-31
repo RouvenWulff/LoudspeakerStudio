@@ -196,9 +196,10 @@ baseline and carry relevant fixes forward with regression cases.
   The initial templates and further guided workflows remain open.
   Retain [schematic copy, cut, paste and duplication](product-requirements.md#passive-crossover-editor)
   separately from copying rendered graphics.
-- Preserve [tolerance overlays](product-requirements.md#component-tolerances)
-  for nominal and varied values. Scientifically justified envelopes,
-  multi-component worst-case and Monte Carlo analysis remain deferred.
+- Complete native acceptance of [SPL tolerance analysis](../user-guide/component-tolerances.md).
+  Keep guaranteed multi-component bounds, correlated manufacturing models,
+  phase and impedance envelopes separate. Single passive component copying
+  is available. General group copy, cut and paste remain open.
 - Future [Phase Source](product-requirements.md#future-driver-phase-source)
   selection is per driver instance and version. Keep measured phase preferred
   and default. Require explicit selection for minimum-phase reconstruction

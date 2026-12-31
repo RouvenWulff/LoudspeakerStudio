@@ -16,7 +16,7 @@ from test_component_properties import show
 from test_diagram_workspace import flush
 from test_error_presentation import unreliable
 from test_live_presentation import delayed
-from test_live_spatial import FRONT, changed, fixture
+from test_live_spatial import FRONT, changed, fixture, toleranced
 from test_measurement_cursor import move
 from test_sonogram_ui import drain, plot
 
@@ -341,7 +341,8 @@ def test_hidden_choices_and_shared_ranges(qtbot: QtBot) -> None:
 
 
 def test_reuse_all_shells_and_shared_results(qtbot: QtBot) -> None:
-    w = window(qtbot)
+    w = show(qtbot, ProjectSession(toleranced(2)))
+    drain(qtbot, w)
     d, c = w.diagrams, w.results
     initial = w.session.project, c.model.current, c.snapshot
     with (
@@ -378,7 +379,7 @@ def test_reuse_all_shells_and_shared_results(qtbot: QtBot) -> None:
             d.arrange(Arrangement.GRID)
             drain(qtbot, w)
             assert d.plots == saved
-        assert len(d._shells) == len(c._bound) == 54
+        assert len(d._shells) == len(c._bound) == 60
         assert initial == (w.session.project, c.model.current, c.snapshot)
         for call in (solve, add, submit, refresh):
             call.assert_not_called()

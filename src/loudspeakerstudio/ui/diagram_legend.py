@@ -289,7 +289,10 @@ class PlotLegend(QWidget):
         if self._signature == signature:
             return
         self._signature = signature
-        self.has_overlay = any(
+        analysis = p.state.sensitivity or any(
+            c.band or c.faint or c.tolerance for c, *_ in lines
+        )
+        self.has_overlay = analysis or any(
             c.slot and (left or right) for c, _, left, right in lines
         )
         visible = [
@@ -298,10 +301,13 @@ class PlotLegend(QWidget):
             for phase, show in ((False, left), (True, right))
             if show
         ]
+        if analysis:
+            example = next((c for c, _ in visible if c.faint), None)
+            visible = [(c, item) for c, item in visible if not c.faint or c is example]
         self.items = tuple(item for _, item in visible)
         self.sources = (
             sources(visible, p.active_label)
-            if self.has_overlay and self.group_sources
+            if self.has_overlay and self.group_sources and not analysis
             else []
         )
         self.details.hide()
@@ -338,7 +344,7 @@ class PlotLegend(QWidget):
         self.step = max(14, ceil(fm.height()) + 2)
         keys = (
             self.sources
-            if self.mode == "auto" and self.group_sources
+            if self.mode == "auto" and self.sources
             else [Key(i.text, (i,)) for i in self.items]
         )
         self.cells = arrange(keys, area, fm, self.step)

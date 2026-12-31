@@ -166,7 +166,9 @@ class DelayDiagram(ResultDiagram):
     def release_results(self) -> None:
         self.dismiss_details()
         self._menu_key = None
-        self.menu.clear()
+        # A standalone workspace can switch types before controller binding.
+        if self.selector.curves:
+            self.menu.clear()
         self.labels.clear()
         self.unavailable.clear()
         self.reports.clear()

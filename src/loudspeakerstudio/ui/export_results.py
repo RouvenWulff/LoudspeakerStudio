@@ -182,6 +182,8 @@ class ExportResults:
         controller.overlays.reference = session.reference
         controller.overlays.settings = overlays.settings
         controller.ranks = self.shell.results.ranks.copy()
+        if self.version == live.project.active_version.version_id:
+            controller.tolerances.selected = self.shell.results.tolerances.selected
         controller.refresh()
         return controller
 

@@ -15,7 +15,8 @@ for keyboard access and local preferences.
 
 | Diagram | Curves | Reference and range |
 | --- | --- | --- |
-| SPL | Sum and drivers | dB SPL or dB rel. |
+| SPL | Sum, drivers and separate [Tolerances](component-tolerances.md) menu | dB SPL or dB rel. |
+| Sensitivity Analysis | Components at their specified tolerances | Estimated absolute SPL change in dB |
 | Acoustic Phase | Sum and drivers | Degrees, bounded phase |
 | Impedance | Options in plot menu | Ω, separate phase scale and extrema options |
 | Spinorama | Grouped results, details and unavailable reasons | Acoustic levels and DI, or DI (dB) alone |

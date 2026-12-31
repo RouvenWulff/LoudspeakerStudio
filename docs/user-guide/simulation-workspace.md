@@ -33,6 +33,8 @@ network clears unavailable curves and displays the existing diagnostic.
 An unspecified loss retains its assumed-zero diagnostic. Explicit zero
 has the same nominal impedance without that assumption. Tolerance-only
 changes retain the nominal electrical arrays and acoustic results.
+[Component tolerances](component-tolerances.md) explains the independent
+SPL overlay, Sensitivity Analysis plot and editable ranking.
 Per-symbol inversion changes the sign of that pressure contribution
 before summation. The measured load and original recordings stay intact.
 Reusing a definition requires the existing independent-radiator checks.
@@ -392,7 +394,7 @@ Spinorama, sonograms and the configurable workspace. Retain the 7.3-A.2
 
 Impedance can display electrical phase. Keep this distinct from Acoustic
 Phase. Filter Transfer with magnitude and optional filter phase is a
-separate design requirement outside the current nine plot types.
+separate design requirement outside the current ten plot types.
 The [sonogram cursor](../science/sonograms.md) reads frequency and direction from
 the plot and evaluates the level from valid system data.
 
@@ -542,7 +544,7 @@ to participate. These choices also start on. Turning off a global switch
 pauses that link across Crossover and keeps individual checkmarks.
 
 - Edit the two frequency limits in **Axis Settings…** for a logarithmic
-  overview or detail. All nine types share the same bounds in Hz when
+  overview or detail. All ten types share the same bounds in Hz when
   linked. There is no separate wheel zoom or horizontal pan gesture on
   these plots. Data gaps and the limits of each recording remain intact.
 - Move the acoustic range with the wheel. Shift + wheel, the existing

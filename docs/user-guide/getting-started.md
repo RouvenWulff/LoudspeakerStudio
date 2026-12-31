@@ -176,7 +176,7 @@ Automatic identifies visible comparisons and references. Choose Always
 Show for individual curves. Click a legend for the complete list.
 Use [Export Graphics or Export Bill of Materials](export.md) in File
 for printable designs, PNG diagrams or a CSV shopping list. Export any
-of the nine diagram types for an existing crossover version without
+of the ten diagram types for an existing crossover version without
 changing your workspace. Set the aspect ratio separately for drawings,
 single diagrams and layouts. Single diagrams start at 3:2. Each dialog
 remembers its own output settings.

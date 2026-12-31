@@ -2,7 +2,15 @@
 
 ## Active development
 
-Open the single development checkout on `develop`. The accepted Intel
+Continue local tolerance acceptance on `feature/component-tolerance-analysis`
+from `develop` at `ece899d`. Use the [operating guide](../user-guide/component-tolerances.md)
+and [numerical notes](../development/component-tolerances.md). Check the
+three-way example with the sensitivity table open, the leading inductor
+selected and a 1,000-trial 95% band above the sensitivity plot. Compare
+the individual endpoint view with the interior resonance example. Keep
+the projects and profile isolated. Manual approval is pending.
+
+The accepted Intel
 baseline is `425a90a` on `technical/alpha13-performance-engineering`.
 The default GitHub branch `main` remains at the published Alpha 12.
 Follow the [workspace rules](../development/workspace.md) before resuming.

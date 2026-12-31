@@ -35,13 +35,28 @@ def toggle_angle(kind: type[m.Component] | None, angle: int) -> int:
     return (angle + step) % 360
 
 
-def proposed_part(tool: Tool, circuit: m.Circuit) -> m.Component:
+type Passive = m.Resistor | m.Inductor | m.Capacitor
+
+
+def proposed_part(
+    tool: Tool, circuit: m.Circuit, template: Passive | None = None
+) -> m.Component:
     """Build the same initial reference and value for preview and insertion."""
     used = {c.reference.strip().casefold() for c in circuit.components}
     n = 1
     while f"{tool.name}{n}".casefold() in used:
         n += 1
     ref = f"{tool.name}{n}"
+    if template is not None:
+        if type(template) is not tool.value:
+            raise ValueError("Placement type differs from copied component.")
+        return replace(
+            template,
+            reference=ref,
+            component_id=uuid4(),
+            positive_node_id=None,
+            negative_node_id=None,
+        )
     if tool is Tool.R:
         return m.Resistor(reference=ref, resistance_ohm=1)
     if tool is Tool.L:
@@ -61,6 +76,7 @@ def insert(
     *,
     series: bool = False,
     direct: bool = False,
+    template: Passive | None = None,
 ) -> tuple[m.CrossoverVersion, UUID]:
     """Allocate identities on confirmation. Series insertion is opt-in."""
     if not isinstance(tool, Tool):
@@ -81,7 +97,7 @@ def insert(
             layout, grounds=(*layout.grounds, Placement(owner, point, angle))
         )
     else:
-        part = proposed_part(tool, c)
+        part = proposed_part(tool, c, template)
         owner = part.component_id
         c = replace(c, components=(*c.components, part))
         layout = replace(layout, parts=(*layout.parts, Placement(owner, point, angle)))

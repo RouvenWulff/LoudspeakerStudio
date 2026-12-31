@@ -60,6 +60,11 @@ def test_control_geometry_in_every_cell(qtbot: QtBot, large: bool) -> None:
                     assert p.frequency.labels[-1][1] == "20k"
                     assert p.frequency.height() < 2 * p.metrics.height()
                     assert p.view.height() > p.plot.height() - 3 * p.metrics.height()
+                    if kind == Kind.SENSITIVITY:
+                        assert not p.curves and "tolerance" in p.empty.text().lower()
+                        assert p.empty.isVisible() and p.rect().contains(
+                            p.empty.geometry()
+                        )
                     assert PLOTS[kind][0] in title.accessibleName()
                     assert PLOTS[kind][0] in title.toolTip()
                     assert (
@@ -71,9 +76,12 @@ def test_control_geometry_in_every_cell(qtbot: QtBot, large: bool) -> None:
                     ] == [kind.value]
                     fixed = isinstance(p, SonogramDiagram)
                     assert bool(bar.curves) == (kind != Kind.IMPEDANCE and not fixed)
-                    unit = {Kind.PHASE: "°", Kind.IMPEDANCE: "Ω", Kind.DELAY: "ms"}.get(
-                        kind, "dB re 0°" if fixed else "dB rel."
-                    )
+                    unit = {
+                        Kind.PHASE: "°",
+                        Kind.IMPEDANCE: "Ω",
+                        Kind.DELAY: "ms",
+                        Kind.SENSITIVITY: "dB",
+                    }.get(kind, "dB re 0°" if fixed else "dB rel.")
                     assert p.unit.text() == unit
                     assert p.unit.width() >= p.unit.fontMetrics().horizontalAdvance(
                         unit
@@ -88,6 +96,19 @@ def test_control_geometry_in_every_cell(qtbot: QtBot, large: bool) -> None:
                         gap = title.x()
                         assert gap in (3, 6)
                         button = bar.curves.geometry()
+                        if kind == Kind.SPL:
+                            t = bar.tolerances
+                            assert t and t.text() in ("Tolerances", "Tol.", "±")
+                            assert t.accessibleName() == "Tolerances"
+                            assert t.height() == bar.curves.height()
+                            assert t.x() == button.right() + 1 + gap
+                            assert (
+                                t.width()
+                                >= t.fontMetrics().horizontalAdvance(t.text()) + 14
+                            )
+                            button = button.united(t.geometry())
+                        else:
+                            assert not bar.tolerances
                         left = title.geometry().right() + 1 + gap
                         right = p.unit.x() - gap - button.width()
                         assert left <= button.left() <= right
@@ -100,6 +121,8 @@ def test_control_geometry_in_every_cell(qtbot: QtBot, large: bool) -> None:
                         else:
                             assert button.left() == (left if ideal < left else right)
                         row.append(bar.curves)
+                        if bar.tolerances:
+                            row.append(bar.tolerances)
                     row.append(p.unit)
                     minus, plus = p.controls.minus, p.controls.plus
                     if isinstance(p, SonogramDiagram):
@@ -117,7 +140,7 @@ def test_control_geometry_in_every_cell(qtbot: QtBot, large: bool) -> None:
                         assert rect.center().y() == bar.rect().center().y()
                         if i:
                             assert rect.left() > row[i - 1].geometry().right()
-                            if control is bar.curves:
+                            if control in (bar.curves, bar.tolerances):
                                 assert rect.height() == max(
                                     22, bar.fontMetrics().height() + 6
                                 )
@@ -151,6 +174,8 @@ def test_keyboard_and_grouped_limits(qtbot: QtBot) -> None:
     b.curves.setFocus()
     assert b.curves.hasFocus()
     QTest.keyClick(b.curves, Qt.Key.Key_Tab)
+    assert b.tolerances and b.tolerances.hasFocus()
+    QTest.keyClick(b.tolerances, Qt.Key.Key_Tab)
     minus, plus = p.controls.minus, p.controls.plus
     assert minus.hasFocus()
     original = p.state

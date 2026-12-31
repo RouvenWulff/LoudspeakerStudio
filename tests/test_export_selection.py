@@ -11,7 +11,7 @@ from pytestqt.qtbot import QtBot
 from test_comparison import wait
 from test_component_properties import show
 from test_export import pages
-from test_live_spatial import FRONT, fixture
+from test_live_spatial import FRONT, fixture, toleranced
 
 from loudspeakerstudio.application.session import ProjectSession
 from loudspeakerstudio.application.simulation import WorkspaceSimulation
@@ -42,7 +42,7 @@ def ready(qtbot: QtBot, d: GraphicsDialog) -> Composition:
 
 @pytest.mark.parametrize("layout", [Arrangement.ONE_TWO, Arrangement.SINGLE, None])
 def test_registry(qtbot: QtBot, layout: Arrangement | None) -> None:
-    s = ProjectSession(fixture(1, FRONT))
+    s = ProjectSession(toleranced(1))
     w = show(qtbot, s)
     if layout is None:
         w.diagrams.toggle_maximum(Position.MIDDLE_LEFT)
@@ -53,7 +53,7 @@ def test_registry(qtbot: QtBot, layout: Arrangement | None) -> None:
     d = GraphicsDialog(w)
     d.open()
     d.content.setCurrentIndex(1)
-    assert d.diagram.count() == 9
+    assert d.diagram.count() == 10
     for i, kind in enumerate(PLOTS):
         assert d.diagram.itemText(i) == PLOTS[kind][0]
         d.diagram.setCurrentIndex(i)
@@ -67,7 +67,7 @@ def test_registry(qtbot: QtBot, layout: Arrangement | None) -> None:
 
 
 def versions() -> ProjectSession:
-    s = ProjectSession(fixture(1, FRONT))
+    s = ProjectSession(toleranced(1))
     s.duplicate_version()
     part = next(
         x

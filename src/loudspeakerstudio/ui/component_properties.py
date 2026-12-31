@@ -30,7 +30,6 @@ from .numeric_edit import NumericDraft, NumericEdit
 from .schematic import SchematicCanvas
 
 _PREFERENCE = "schematic/preferredSeries"
-_PRESETS = (1, 2, 5, 10, 20)
 
 
 def _display(field: NumericField, part: m.Component) -> str:
@@ -100,19 +99,23 @@ class ComponentProperties(QWidget):
             combo.activated.connect(partial(self._construction, combo, key))
         self.loss = self._numeric("Series resistance", 4)
         self.loss.setPlaceholderText("Unset")
-        self.presets: tuple[int, ...] = _PRESETS
+        self.presets: tuple[int, ...] = fields.PRESETS
         self.tolerance = Choice("Tolerance")
         self.tolerance.addItems(
-            ["Not specified", *[f"±{n}%" for n in _PRESETS], "Custom"]
+            ["Not specified", *[f"±{n}%" for n in self.presets], "Custom"]
         )
         self._row(self.tolerance, "Tolerance", 5, 3)
+        self.limits = QLabel()
+        self.limits.setTextFormat(Qt.TextFormat.PlainText)
+        self.limits.setAccessibleName("Minimum and maximum component values")
+        self.grid.addWidget(self.limits, 7, 1, 1, 4)
         self.dcr_link = self._link("DC resistance", "dcr_link", 4)
         self.tolerance_link = self._link("Inductance tolerance", "tolerance_link", 5)
         self._icons = (symbol("unlinked", DARK), symbol("linked", DARK))
         self.tolerance.activated.connect(self._tolerance)
         self.state = Choice("Component State")
         self.state.addItems([s.value for s in m.ComponentState])
-        self._row(self.state, "Component State", 7)
+        self._row(self.state, "Component State", 8)
         self.state.activated.connect(
             lambda i: self._apply(
                 lambda uid: self.session.set_component_state(
@@ -122,11 +125,11 @@ class ComponentProperties(QWidget):
         )
         self.original = QLabel()
         self.original.setTextFormat(Qt.TextFormat.PlainText)
-        self._row(self.original, "Reference Value", 8)
+        self._row(self.original, "Reference Value", 9)
         self.extension = ExtensionEditor(session)
         self.extension.rejected.connect(canvas.view.rejected.emit)
-        self.grid.addWidget(self.extension, 9, 0, 1, 5)
-        self.grid.setRowStretch(10, 1)
+        self.grid.addWidget(self.extension, 10, 0, 1, 5)
+        self.grid.setRowStretch(11, 1)
         self.custom = NumericDraft()
         self._install(self.custom, "Custom", 6)
         self.units = {
@@ -170,7 +173,7 @@ class ComponentProperties(QWidget):
         return button
 
     def _show_coil(self, part: m.Inductor | None) -> None:
-        presets = (1, 2, 3, 5, 10, 20) if part else _PRESETS
+        presets = fields.COIL_PRESETS if part else fields.PRESETS
         if self.presets != presets:
             self.presets = presets
             self.tolerance.clear()
@@ -381,6 +384,15 @@ class ComponentProperties(QWidget):
         self.plus.setVisible(passive)
         self.extension.bind(part if isinstance(part, m.DriverElement) else None)
         self._show_coil(part if isinstance(part, m.Inductor) else None)
+        if isinstance(part, fields.PASSIVES) and part.tolerance_percent is not None:
+            low, high, unit = fields.tolerance_values(part)
+            text = f"{low} – {high} {unit}"
+            if QLocale.system().decimalPoint() == ",":
+                text = text.replace(".", ",")
+            self.limits.setText(text)
+            self.limits.show()
+        else:
+            self.limits.hide()
         if isinstance(part, m.Inductor):
             visible.extend((self.coil_type, self.wire))
         if part is not None:

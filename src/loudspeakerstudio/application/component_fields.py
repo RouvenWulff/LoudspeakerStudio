@@ -7,6 +7,7 @@ from typing import Any
 from uuid import UUID
 
 from loudspeakerstudio import models as m
+from loudspeakerstudio.simulation.tolerance import endpoints
 
 from . import coils
 from .driver_fields import NumericField
@@ -49,6 +50,8 @@ INCREMENTS = {
     "voltage_rms_v": (Decimal("0.1"), Decimal("1")),
 }
 PASSIVES = (m.Resistor, m.Inductor, m.Capacitor)
+PRESETS = (1, 2, 5, 10, 20)
+COIL_PRESETS = (1, 2, 3, 5, 10, 20)
 TOLERANCE = NumericField("tolerance_percent", "Tolerance", "%")
 FIELDS: dict[type[m.Component], tuple[NumericField, ...]] = {
     m.Resistor: (NumericField("resistance_ohm", "Resistance", "Ω", optional=False),),
@@ -64,6 +67,24 @@ FIELDS: dict[type[m.Component], tuple[NumericField, ...]] = {
         NumericField("voltage_rms_v", "Voltage", "V RMS", optional=False),
     ),
 }
+
+
+def tolerance_values(
+    part: m.Resistor | m.Inductor | m.Capacitor,
+) -> tuple[str, str, str]:
+    """Compact endpoint labels in the same engineering unit as the editor."""
+    field = FIELDS[type(part)][0]
+    low, high = endpoints(part)
+    a, b = field.display(low), field.display(high)
+
+    def compact(text: str) -> str:
+        value = Decimal(format(Decimal(text), ".9g")).normalize()
+        return format(value, "f") if -5 <= value.adjusted() <= 9 else str(value)
+
+    first, last = compact(a), compact(b)
+    if first == last and low != high:
+        return a, b, field.unit
+    return first, last, field.unit
 
 
 def adjusted_text(

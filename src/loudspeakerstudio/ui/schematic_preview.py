@@ -176,7 +176,9 @@ class Preview:
             if self.view.moving:
                 part = component_fields.component(version, self.view.moving)
             elif self.view.tool and kind is not m.DriverElement:
-                part = proposed_part(self.view.tool, version.circuit)
+                part = proposed_part(
+                    self.view.tool, version.circuit, self.view.template
+                )
             else:
                 part = None
             if part is not None:

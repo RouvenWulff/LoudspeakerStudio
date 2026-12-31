@@ -24,6 +24,7 @@ from PySide6.QtGui import (
     QFocusEvent,
     QIcon,
     QKeyEvent,
+    QKeySequence,
     QMouseEvent,
     QNativeGestureEvent,
     QPainter,
@@ -48,6 +49,7 @@ from PySide6.QtWidgets import (
 from loudspeakerstudio import models as m
 from loudspeakerstudio.application import component_fields, wiring
 from loudspeakerstudio.application.schematic import (
+    Passive,
     Tool,
     default_angle,
     series_slot,
@@ -367,6 +369,8 @@ class EditorView(SchematicView):
         self.wheeling = False
         self.series = "E12"
         self.tool: Tool | None = None
+        self._copied: Passive | None = None
+        self.template: Passive | None = None
         self.from_drag = False
         self.angle = 0
         self.manual_angle = False
@@ -440,6 +444,7 @@ class EditorView(SchematicView):
         self.via = ()
         self.before_waypoint = None
         self.tool = None
+        self.template = None
         self.from_drag = False
         self.angle = 0
         self.manual_angle = False
@@ -626,6 +631,7 @@ class EditorView(SchematicView):
                 direct=direct,
                 driver_id=driver_id,
                 create_driver=create,
+                template=self.template,
             )
         except ValueError as exc:
             self.rejected.emit(str(exc))
@@ -846,6 +852,34 @@ class EditorView(SchematicView):
             self.viewport().update()
             return
         if self.hasFocus() and not event.isAutoRepeat():
+            if self.session and not (
+                self._drag
+                or self._space
+                or self.moving
+                or self.start
+                or self.marquee is not None
+            ):
+                if event.matches(QKeySequence.StandardKey.Copy):
+                    selected = self.selected()
+                    circuit = self.session.project.active_version.circuit
+                    self._copied = (
+                        next(
+                            (
+                                c
+                                for c in circuit.components
+                                if isinstance(c, component_fields.PASSIVES)
+                                and c.component_id in selected
+                            ),
+                            None,
+                        )
+                        if len(selected) == 1 and not self.wires
+                        else None
+                    )
+                    return
+                if event.matches(QKeySequence.StandardKey.Paste) and self._copied:
+                    self.begin(Tool(type(self._copied)))
+                    self.template = self._copied
+                    return
             if (
                 key == Qt.Key.Key_F
                 and event.modifiers() == Qt.KeyboardModifier.NoModifier

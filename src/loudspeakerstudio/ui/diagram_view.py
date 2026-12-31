@@ -47,6 +47,7 @@ class DiagramView:
     di_only: bool = False
     angular: bool = False
     delay: bool = False
+    sensitivity: bool = False
 
     def __post_init__(self) -> None:
         if not 0 < self.frequency[0] < self.frequency[1] < float("inf"):
@@ -78,6 +79,8 @@ class DiagramView:
     @property
     def vertical_limits(self) -> Limits:
         """Permitted primary display range, independent of data and secondary phase."""
+        if self.sensitivity:
+            return 0, _GRAPHICS_MAX
         if self.delay:
             return -_GRAPHICS_MAX, _GRAPHICS_MAX
         if self.wrapped_phase or self.angular:
@@ -107,8 +110,8 @@ class DiagramView:
             return None
         low, high = self.ordinate
         delta: float = self.step * steps
-        if self.delay:
-            # One major division, including sub-millisecond close-ups.
+        if self.delay or self.sensitivity:
+            # One major division, including close-ups below 1 ms or 1 dB.
             base = 10.0 ** floor(log10((high - low) / 10))
             delta = steps * next(
                 n * base for n in (1, 2, 5, 10, 20) if n * base >= (high - low) / 10

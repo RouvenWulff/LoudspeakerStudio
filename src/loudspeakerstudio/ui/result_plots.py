@@ -12,6 +12,7 @@ import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6.QtCore import QRectF, Qt, Signal
 from PySide6.QtGui import QAction, QBrush, QColor, QImage, QPainter, QPen, QTransform
+from PySide6.QtWidgets import QGraphicsPathItem
 
 from .appearance import DARK, Theme
 from .curve_highlight import Layer
@@ -20,6 +21,7 @@ from .diagram_legend import PlotLegend, entry
 from .diagram_view import SPL_BOUNDS, DiagramView, Limits, Samples
 from .interactive_diagram import InteractiveDiagram
 from .spatial_details import AAEA
+from .tolerance_bands import band_path, tint
 from .update_indicator import UpdateIndicator
 
 if TYPE_CHECKING:
@@ -56,6 +58,10 @@ class Curve:
     path: UUID | None = None
     comparable: bool = True
     level_unit: str = ""
+    band: str = ""
+    faint: bool = False
+    emphasis: bool = False
+    tolerance: bool = False
 
     @property
     def role(self) -> tuple[object, ...]:
@@ -75,7 +81,12 @@ class Curve:
         return style.DashLine if self.dashed else style.SolidLine
 
     @property
-    def style(self) -> tuple[int, bool, float | None, bool, str, bool, int]:
+    def style(
+        self,
+    ) -> (
+        tuple[int, bool, float | None, bool, str, bool, int]
+        | tuple[int, bool, float | None, bool, str, bool, int, str, bool, bool, bool]
+    ):
         return (
             self.rank,
             self.total,
@@ -84,9 +95,17 @@ class Curve:
             self.metric,
             self.index,
             self.slot,
+            self.band,
+            self.faint,
+            self.emphasis,
+            self.tolerance,
         )
 
     def width(self, theme: Theme) -> float:
+        if self.emphasis:
+            return 2.6
+        if self.faint:
+            return 0.9
         if self.total:
             return 1.8
         if self.angle is not None:
@@ -102,7 +121,10 @@ class Curve:
             return comparison_color(self.slot, theme)
         if self.total:
             return themed(REFERENCE, theme)
-        return driver(self.rank, theme)
+        color = driver(self.rank, theme)
+        if self.faint:
+            color.setAlpha(58 if theme == DARK else 46)
+        return color
 
 
 class SolvedDiagram(InteractiveDiagram):
@@ -146,6 +168,7 @@ class SolvedDiagram(InteractiveDiagram):
         self.column_span = 1
         self.selector.title.choices.aboutToShow.connect(self.inspection.clear)
         self.message = "No data"
+        self.bands: dict[str, QGraphicsPathItem] = {}
         self.curves: list[Curve] = []
         self.primary: list[Curve] = []
         self.extra: list[Curve] = []
@@ -183,12 +206,14 @@ class SolvedDiagram(InteractiveDiagram):
         return prefix + (c.metric or name)
 
     def legend_name(self, index: int) -> str:
-        """A Directivity title already identifies the plane. Tips still need it."""
+        """Keep individual trial numbers and the directivity plane in tips."""
         c = self.curves[index]
-        if c.angle is None or not c.plane:
-            return self.identification(index, c.name)
         owner = c.owner or self.active_label
         prefix = owner + " · " if owner else ""
+        if c.faint and c.origin:
+            return prefix + c.origin
+        if c.angle is None or not c.plane:
+            return self.identification(index, c.name)
         angle = str(abs(float(c.angle))).removesuffix(".0")
         sign = "+" if c.angle > 0 else "−" if c.angle < 0 else ""
         suffix = {
@@ -302,6 +327,18 @@ class SolvedDiagram(InteractiveDiagram):
         self._draw(curves + extra if extra else curves, unit, message)
 
     def refresh_curves(self) -> None:
+        # A zoom can show the interior of a band even with both edges
+        # outside. Keep its two legend and export traces together.
+        fills: set[str] = set()
+        if self.bands:
+            x0, x1 = self.state.log_frequency
+            y0, y1 = self.state.ordinate
+            area = QRectF(x0, y0, x1 - x0, y1 - y0)
+            fills = {
+                name
+                for name, item in self.bands.items()
+                if item.path().intersects(area)
+            }
         visible = False
         finite = False
         for c, (left, right) in zip(self.curves, self.layers, strict=True):
@@ -324,7 +361,8 @@ class SolvedDiagram(InteractiveDiagram):
                     & (values <= bounds[1])
                 )
                 show = enabled and (
-                    bool(inside.any())
+                    c.band in fills
+                    or bool(inside.any())
                     or _crosses_view(
                         c.hz,
                         values,
@@ -347,6 +385,8 @@ class SolvedDiagram(InteractiveDiagram):
             if self.primary_phase
             else "∞ Ω"
             if self.state.impedance
+            else "Undefined |ΔSPL|"
+            if self.state.sensitivity
             else "−∞ dB"
         )
         if hasattr(self, "plot_legend"):
@@ -376,7 +416,7 @@ class SolvedDiagram(InteractiveDiagram):
                     pen.setWidthF(key.width * ratio)
                     item.setPen(pen)
                     item.setSymbolBrush(key.color)
-            left.setZValue(3 if c.total else 1)
+            left.setZValue(4 if c.emphasis else 3 if c.total else 0.5 if c.faint else 1)
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
@@ -466,7 +506,35 @@ class ResultDiagram(SolvedDiagram):
 
     presentation_changed = Signal()
 
+    def _fill(self, curves: list[Curve]) -> None:
+        first: dict[str, Curve] = {}
+        used = set()
+        for c in curves:
+            if not c.band:
+                continue
+            if c.band not in first:
+                first[c.band] = c
+                continue
+            other = first.pop(c.band)
+            if not np.array_equal(other.hz, c.hz):
+                raise ValueError("Tolerance edges must share the same grid")
+            if c.band not in self.bands:
+                item = QGraphicsPathItem()
+                item.setPen(QPen(Qt.PenStyle.NoPen))
+                item.setBrush(tint(self.theme))
+                item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+                self.plot.getPlotItem().addItem(item, ignoreBounds=True)
+                self.bands[c.band] = item
+            used.add(c.band)
+            self.bands[c.band].setPath(
+                band_path(np.log10(c.hz), other.magnitude, c.magnitude)
+            )
+        for name in self.bands.keys() - used:
+            self.plot.removeItem(self.bands.pop(name))
+
     def _draw(self, curves: list[Curve], unit: str, message: str) -> None:
+        if self.bands or any(c.band for c in curves):
+            self._fill(curves)
         super()._draw(curves, unit, message)
         self.presentation_changed.emit()
 
@@ -482,6 +550,8 @@ class ResultDiagram(SolvedDiagram):
     def style_curves(self) -> None:
         super().style_curves()
         self._stroke_key = None
+        for item in self.bands.values():
+            item.setBrush(tint(self.theme))
         if self._transition:
             self.set_transition(self._transition)
         self.presentation_changed.emit()
@@ -642,6 +712,43 @@ class TraceDiagram(SolvedDiagram):
             self.pending.finish()
             self.inspection.paused = False
         self._render(curves, unit, message)
+
+
+class SensitivityDiagram(TraceDiagram):
+    """Single-part excursions measured from the nominal coherent sum."""
+
+    def __init__(self, title: str, unit: str, scale: tuple[int, int, int]) -> None:
+        super().__init__(title, unit, scale)
+        self.defaults = self.state = replace(self.state, sensitivity=True)
+        self.empty.setWordWrap(True)
+        for button, verb in (
+            (self.controls.minus, "Decrease"),
+            (self.controls.plus, "Increase"),
+        ):
+            hint = f"{verb} upper deviation limit by one scale step"
+            button.setAccessibleName(hint)
+            button.setToolTip(hint)
+        self.selector.title.setToolTip(
+            "Sensitivity Analysis · Estimated |ΔSPL| across tolerance. "
+            "One component varies at a time. Choose diagram type."
+        )
+
+    def fit_levels(self, curves: list[Curve], *, absolute: bool = False) -> None:
+        peaks = [
+            float(v.max())
+            for c in curves
+            if (v := c.magnitude[np.isfinite(c.magnitude)]).size
+        ]
+        peak = max(peaks, default=0.0)
+        if peak > 0:
+            limit = max(1e-12, peak * 1.06)
+            step = 10.0 ** floor(log10(limit / 5))
+            top = ceil(limit / step) * step
+        else:
+            top = 1.0
+        self.defaults = replace(self.defaults, magnitude=(0, top))
+        if self.automatic:
+            self.state = replace(self.state, magnitude=self.defaults.magnitude)
 
 
 class SpinoramaDiagram(TraceDiagram):

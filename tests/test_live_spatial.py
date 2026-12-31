@@ -130,6 +130,18 @@ def fixture(n: int, directions: Sequence[Direction] = ALL) -> Project:
     )
 
 
+def toleranced(n: int) -> Project:
+    """Retain the spatial fixture's nominal response for the analysis registry."""
+    project = fixture(n, FRONT)
+    return edit(
+        project,
+        *(
+            replace(c, tolerance_percent=3) if isinstance(c, Inductor) else c
+            for c in project.active_version.circuit.components
+        ),
+    )
+
+
 def edit(p: Project, *parts: Component) -> Project:
     v = p.active_version
     return p.set_circuit(v.version_id, replace(v.circuit, components=parts))

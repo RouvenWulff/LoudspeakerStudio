@@ -108,6 +108,7 @@ class DiagramTitle(DropdownButton):
             "Acoustic Phase": ("Phase",),
             "Spinorama": ("Spin.",),
             "Group Delay": ("Delay", "GD"),
+            "Sensitivity Analysis": ("Sensitivity", "Sens.", "Δ"),
             "Impedance": ("Imp.",),
         }
         fm = self.fontMetrics()
@@ -200,6 +201,7 @@ class SelectorBar(DiagramHeader):
 
     def __init__(self, title: str, unit: str) -> None:
         super().__init__()
+        self.tolerances: QToolButton | None = None
         self.title = DiagramTitle(title, self)
         self.unit = QLabel(unit, self)
         self.unit.setAlignment(
@@ -227,8 +229,26 @@ class SelectorBar(DiagramHeader):
         self.install_action(curves)
         self.arrange()
 
+    def install_tolerances(self, button: QToolButton) -> None:
+        """Share the Curves row, including narrow layouts and keyboard order."""
+        assert self.curves
+        self.tolerances = button
+        button.setParent(self)
+        button.setObjectName("tolerancePicker")
+        button.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        button.setCursor(Qt.CursorShape.PointingHandCursor)
+        button.setAccessibleName("Tolerances")
+        QWidget.setTabOrder(self.curves, button)
+        if self.scale:
+            QWidget.setTabOrder(button, self.scale[0])
+        self._measure()
+        button.show()
+
     def _measure(self) -> None:
         fm = self.fontMetrics()
+        if self.tolerances and self.curves:
+            self.tolerances.setFont(self.curves.font())
+            self.tolerances.setFixedHeight(self.curves.height())
         self._text_width = fm.horizontalAdvance("Curves")
         # A reference change must not move controls during live updates.
         units: tuple[str, ...]
@@ -284,12 +304,38 @@ class SelectorBar(DiagramHeader):
         curves = self.curves
         if curves:
             width = max(curves.sizeHint().width(), self._text_width + padding)
-            end -= width + gap
+            extra = 0
+            if tolerance := self.tolerances:
+                space = (
+                    end
+                    - margin
+                    - self.title.fontMetrics().horizontalAdvance("SPL")
+                    - 17
+                    - width
+                    - 2 * gap
+                )
+                for text in ("Tolerances", "Tol.", "±"):
+                    tolerance.setText(text)
+                    extra = max(
+                        tolerance.sizeHint().width(),
+                        tolerance.fontMetrics().horizontalAdvance(text) + 16,
+                    )
+                    if extra <= space:
+                        break
+                extra += gap
+            end -= width + gap + extra
         self.title.fit(margin, max(0, end - margin))
         if curves:
-            ideal = (self.width() - width) // 2
+            ideal = (self.width() - width - extra) // 2
             start = self.title.geometry().right() + 1 + gap
-            x = min(right - gap - width, max(ideal, start))
+            x = min(right - gap - width - extra, max(ideal, start))
+            if self.tolerances:
+                self.tolerances.setGeometry(
+                    x + width + gap,
+                    (self.height() - self.tolerances.height()) // 2,
+                    extra - gap,
+                    self.tolerances.height(),
+                )
             curves.setGeometry(
                 x, (self.height() - curves.height()) // 2, width, curves.height()
             )

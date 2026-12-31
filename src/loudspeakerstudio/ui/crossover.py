@@ -32,6 +32,7 @@ from .appearance import (
 from .component_properties import ComponentProperties
 from .dropdown import Dropdown
 from .schematic import SchematicCanvas
+from .sensitivity_table import SensitivityTable
 
 _PANEL_HEIGHT = "schematic/propertiesHeight"
 _MIN_PROPERTIES_HEIGHT = 96
@@ -105,13 +106,30 @@ class CrossoverWorkspace(QWidget):
         panel_layout = QVBoxLayout(self.panel)
         panel_layout.setContentsMargins(0, 0, 0, 0)
         panel_layout.setSpacing(0)
-        self.toggle = QPushButton(properties_action.text())
+        tabs = QHBoxLayout()
+        tabs.setSpacing(0)
+        self.toggle = QPushButton()
+        self.toggle.setAccessibleName(properties_action.text())
+        self.toggle.setFixedWidth(header_height())
         self.toggle.setCheckable(True)
         self.toggle.setFont(title_font())
         self.toggle.setFixedHeight(header_height())
         self.toggle.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.toggle.toggled.connect(properties_action.setChecked)
-        panel_layout.addWidget(self.toggle)
+        tabs.addWidget(self.toggle)
+        self.properties_tab = QPushButton("Properties")
+        self.sensitivity_tab = QPushButton("Sensitivity")
+        for page in (self.properties_tab, self.sensitivity_tab):
+            page.setCheckable(True)
+            page.setAutoExclusive(True)
+            page.setFont(title_font())
+            page.setFixedHeight(header_height())
+            page.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+            tabs.addWidget(page, 1)
+        self.properties_tab.setChecked(True)
+        self.properties_tab.clicked.connect(self.show_properties)
+        self.sensitivity_tab.clicked.connect(self.show_sensitivity)
+        panel_layout.addLayout(tabs)
         self.properties_area = QScrollArea()
         # A click on a step button must not shift focus to its scroll area
         # and commit an unfinished field before the button handles the click.
@@ -122,6 +140,8 @@ class CrossoverWorkspace(QWidget):
         self.properties = ComponentProperties(self.canvas, session, settings)
         self.properties_area.setWidget(self.properties)
         panel_layout.addWidget(self.properties_area, 1)
+        self.sensitivity = SensitivityTable(self.canvas, session)
+        panel_layout.addWidget(self.sensitivity, 1)
         self.splitter.addWidget(self.panel)
         self.splitter.setStretchFactor(0, 1)
         self.splitter.setStretchFactor(1, 0)
@@ -158,7 +178,29 @@ class CrossoverWorkspace(QWidget):
         """Explicit layout reset also forgets the user's manual height."""
         self.settings.remove(_PANEL_HEIGHT)
         self._height = None
+        self.show_properties()
         self.restore_split()
+
+    def show_sensitivity(self) -> None:
+        self.sensitivity_tab.setChecked(True)
+        self._switch_page()
+
+    def show_properties(self) -> None:
+        self.properties_tab.setChecked(True)
+        self._switch_page()
+
+    def _switch_page(self) -> None:
+        if self.toggle.isChecked():
+            self._sync_page()
+        else:
+            self.toggle.setChecked(True)
+
+    def _sync_page(self) -> None:
+        expanded = self.toggle.isChecked()
+        analysis = expanded and self.sensitivity_tab.isChecked()
+        self.properties_area.setVisible(expanded and not analysis)
+        self.sensitivity.setVisible(analysis)
+        self.sensitivity.activate(analysis)
 
     def _show_properties(self, visible: bool) -> None:
         self.toggle.setChecked(visible)
@@ -176,12 +218,12 @@ class CrossoverWorkspace(QWidget):
         if visible:
             self.panel.setMaximumHeight(self._expanded_maximum)
             self.panel.setMinimumHeight(_MIN_PROPERTIES_HEIGHT)
-            self.properties_area.show()
+            self._sync_page()
             self.restore_split()
         else:
             if self.panel.isVisible() and self._height is None:
                 self._height = self.splitter.sizes()[1]
-            self.properties_area.hide()
+            self._sync_page()
             self.panel.setFixedHeight(self.toggle.height())
             self.splitter.setSizes([self.splitter.height(), self.toggle.height()])
 
@@ -220,14 +262,21 @@ class CrossoverWorkspace(QWidget):
         self.toggle.setIcon(
             symbol("down" if self.toggle.isChecked() else "right", theme)
         )
-        self.toggle.setStyleSheet(
-            f"QPushButton {{text-align: left; background: {theme.header};"
-            f"color: {theme.text}; padding-left: 6px; border: 1px solid transparent;"
+        style = (
+            f"QPushButton {{background: {theme.header};"
+            f"color: {theme.text}; border: 1px solid transparent;"
             f"border-bottom-color: {theme.border};}}"
             f"QPushButton:hover {{background: {theme.hover};}}"
             f"QPushButton:pressed {{background: {theme.border};}}"
             f"QPushButton:focus {{border-color: {theme.accent};}}"
             f"QPushButton:focus:hover {{border-color: {theme.accent_hover};}}"
         )
+        self.toggle.setStyleSheet(style)
+        for page in (self.properties_tab, self.sensitivity_tab):
+            page.setStyleSheet(
+                style
+                + f"QPushButton:checked {{border-bottom: 2px solid {theme.accent};}}"
+            )
+        self.sensitivity.apply_theme(theme)
         self.canvas.apply_theme(theme)
         self.properties.apply_theme(theme)
