@@ -5,6 +5,7 @@ from __future__ import annotations
 from bisect import bisect_left
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
+from functools import lru_cache
 from math import log
 from typing import Literal
 
@@ -159,8 +160,19 @@ def _magnitude(left: Real, right: Real, before: float, after: float) -> Real:
     return peak
 
 
+@lru_cache(maxsize=64)
+def _log_weights(distances: tuple[tuple[float, float], ...]) -> tuple[Real, Real]:
+    weights = []
+    for before, after in distances:
+        total = log(before + after)
+        weights.append((log(after) - total, log(before) - total))
+    a, b = np.asarray(weights).T
+    a.flags.writeable = b.flags.writeable = False
+    return a, b
+
+
 def magnitude_rows(
-    left: Real, right: Real, distances: list[tuple[float, float]]
+    left: Real, right: Real, distances: Sequence[tuple[float, float]]
 ) -> Real:
     """Apply the same linear-amplitude interpolation to a shared bracket.
 
@@ -175,11 +187,7 @@ def magnitude_rows(
     dense = bool(active.all())
     if not active.any():
         return np.broadcast_to(peak, (len(distances), len(peak))).copy()
-    weights = []
-    for before, after in distances:
-        total = log(before + after)
-        weights.append((log(after) - total, log(before) - total))
-    a, b = np.asarray(weights).T
+    a, b = _log_weights(tuple(distances))
     with np.errstate(over="ignore", under="ignore"):
         # No gather and scatter for fully populated, nonconstant brackets.
         top = peak if dense else peak[active]

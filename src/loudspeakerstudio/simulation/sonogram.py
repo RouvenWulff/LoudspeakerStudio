@@ -3,6 +3,7 @@
 from bisect import bisect_left
 from collections.abc import Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from math import isfinite
 from types import MappingProxyType
 
@@ -23,17 +24,28 @@ class Support:
     mirrored: bool
 
 
+@lru_cache(maxsize=16)
+def _regular_grid(frequencies: bytes) -> Real | None:
+    """Share the immutable input log grid and its spacing check across rows."""
+    logs = np.log10(np.frombuffer(frequencies, np.float64))
+    # An interval smaller than sqrt(eps) on the log scale can lose more
+    # than half the significant digits in its length.
+    if not np.all(np.diff(logs) > np.sqrt(np.finfo(float).eps)):
+        return None
+    logs.flags.writeable = False
+    return logs
+
+
 def _at(spectrum: DirectionalResponse, hz: Real, log_hz: Real | None = None) -> Real:
     """Match Directivity's log-frequency dB segments. Break at true nulls."""
     x = spectrum.frequency_hz
     y = spectrum.level_db
     if np.array_equal(x, hz):
         return y
-    logs = np.log10(x)
-    # Keep the original fast path and arithmetic on regular grids.
-    # An interval smaller than sqrt(eps) on the log scale can lose more
-    # than half the significant digits in its length.
-    if np.all(np.isfinite(y)) and np.all(np.diff(logs) > np.sqrt(np.finfo(float).eps)):
+    # Do not keep arbitrarily large recordings alive between edits.
+    grid = _regular_grid if x.size <= 8192 else _regular_grid.__wrapped__
+    logs = grid(spectrum._hz)
+    if logs is not None and np.isfinite(y).all():
         if log_hz is None:
             log_hz = np.log10(hz)
         levels = np.interp(log_hz, logs, y, left=np.nan, right=np.nan)
@@ -58,6 +70,80 @@ def _at(spectrum: DirectionalResponse, hz: Real, log_hz: Real | None = None) -> 
         value = (b / (a + b)) * y[i - 1] + (a / (a + b)) * y[i]
         levels[np.flatnonzero(between)[finite]] = np.where(same, y[i], value)
     return levels
+
+
+type _Batch = tuple[float, float, slice | list[int], tuple[tuple[float, float], ...]]
+
+
+@dataclass(frozen=True, slots=True)
+class _Coverage:
+    """Geometry only. Cache no measurements, responses or owners across edits."""
+
+    knots: tuple[float, ...]
+    available: frozenset[float]
+    max_gap: float
+
+    def bounds(self, angle: float, interpolate: bool) -> tuple[float, float] | None:
+        """Never span an invalid direction, missing axis or unsupported gap."""
+        if not -180 <= angle <= 180:
+            return None
+        i = bisect_left(self.knots, angle)
+        if angle in self.available:
+            lo = hi = angle
+        elif i == 0 or i == len(self.knots):
+            return None
+        else:
+            lo, hi = self.knots[i - 1 : i + 1]
+            if interpolate:
+                if hi - lo > self.max_gap:
+                    return None
+            else:
+                nearest = lo if angle - lo <= hi - angle else hi
+                if abs(nearest - angle) > self.max_gap / 2:
+                    return None
+                lo = hi = nearest
+        if lo not in self.available or hi not in self.available:
+            return None
+        return lo, hi
+
+    def batches(self, angles: Real, interpolate: bool) -> tuple[_Batch, ...]:
+        if (
+            64 <= angles.size <= 2048
+            and angles.dtype == np.float64
+            and len(self.knots) <= 512
+        ):
+            return self._cached_batches(angles.tobytes(), interpolate)
+        return self._batches(angles, interpolate)
+
+    @lru_cache(maxsize=8)
+    def _cached_batches(self, queries: bytes, interpolate: bool) -> tuple[_Batch, ...]:
+        return self._batches(np.frombuffer(queries, np.float64), interpolate)
+
+    def _batches(self, angles: Real, interpolate: bool) -> tuple[_Batch, ...]:
+        brackets: dict[tuple[float, float], list[int]] = {}
+        for i, x in enumerate(angles):
+            pair = self.bounds(float(x), interpolate)
+            if pair is not None:
+                brackets.setdefault(pair, []).append(i)
+        result: list[_Batch] = []
+        for (lo, hi), indices in brackets.items():
+            # Bound temporary arrays even for a very dense angle grid.
+            for start in range(0, len(indices), 32):
+                batch = indices[start : start + 32]
+                distances = (
+                    ()
+                    if lo == hi
+                    else tuple(
+                        (float(angles[i]) - lo, hi - float(angles[i])) for i in batch
+                    )
+                )
+                target = (
+                    slice(batch[0], batch[-1] + 1)
+                    if batch[-1] - batch[0] + 1 == len(batch)
+                    else batch
+                )
+                result.append((lo, hi, target, distances))
+        return tuple(result)
 
 
 class Sonogram:
@@ -92,28 +178,12 @@ class Sonogram:
             max(r.frequency_hz[-1] for r in self.rows.values()),
         )
 
+    @property
+    def _coverage(self) -> _Coverage:
+        return _Coverage(self.angles, frozenset(self.rows), self.max_gap)
+
     def _bounds(self, angle: float, interpolate: bool) -> tuple[float, float] | None:
-        """Never span an invalid direction, missing axis or unsupported gap."""
-        if not -180 <= angle <= 180:
-            return None
-        i = bisect_left(self.angles, angle)
-        if angle in self.rows:
-            lo = hi = angle
-        elif i == 0 or i == len(self.angles):
-            return None
-        else:
-            lo, hi = self.angles[i - 1 : i + 1]
-            if interpolate:
-                if hi - lo > self.max_gap:
-                    return None
-            else:
-                nearest = lo if angle - lo <= hi - angle else hi
-                if abs(nearest - angle) > self.max_gap / 2:
-                    return None
-                lo = hi = nearest
-        if lo not in self.rows or hi not in self.rows:
-            return None
-        return lo, hi
+        return self._coverage.bounds(angle, interpolate)
 
     def support(self, angle: float, interpolate: bool) -> Support | None:
         """Include provenance on demand for inspection and discrete contours."""
@@ -148,24 +218,10 @@ class Sonogram:
                 aligned[a] = _at(self.rows[a], hz, log_hz)
             return aligned[a]
 
-        brackets: dict[tuple[float, float], list[int]] = {}
-        for i, x in enumerate(angles):
-            a = float(x)
-            pair = self._bounds(a, interpolate)
-            if pair is None:
-                continue
-            lo, hi = pair
+        for lo, hi, batch, distances in self._coverage.batches(angles, interpolate):
             if lo == hi:
-                out[i] = row(lo)
+                out[batch] = row(lo)
             else:
-                brackets.setdefault((lo, hi), []).append(i)
-        for (lo, hi), indices in brackets.items():
-            # Bound temporary arrays even for a very dense angle grid.
-            for start in range(0, len(indices), 32):
-                batch = indices[start : start + 32]
-                distances = [
-                    (float(angles[i]) - lo, hi - float(angles[i])) for i in batch
-                ]
                 out[batch] = magnitude_rows(row(lo), row(hi), distances)
         return self.normalize(out, row(0)) if normalized else out
 

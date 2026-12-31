@@ -3,13 +3,14 @@
 import logging
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
+from functools import lru_cache
 from math import ceil, log10
 from typing import TYPE_CHECKING
 
 import numpy as np
 from numpy.typing import NDArray
 
-from loudspeakerstudio.simulation.sonogram import Sonogram
+from loudspeakerstudio.simulation.sonogram import Difference, Sonogram
 
 if TYPE_CHECKING:
     from loudspeakerstudio.simulation.spatial import Real
@@ -79,6 +80,7 @@ def isobars(
     z: "Real",
     levels: range,
     *,
+    row_offset: int = 0,
     bands: "Real | None" = None,
     breaks: list[tuple[slice, NDArray[np.intp]]] | None = None,
     reuse: "dict[int, Real] | None" = None,
@@ -94,8 +96,12 @@ def isobars(
             else np.empty((0, 2))
         )
     a, b, c, d = z[:-1, :-1], z[:-1, 1:], z[1:, 1:], z[1:, :-1]
-    low = np.minimum(np.minimum(a, b), np.minimum(c, d))
-    high = np.maximum(np.maximum(a, b), np.maximum(c, d))
+    # Adjacent cells share a horizontal edge.
+    edges = np.minimum(z[:, :-1], z[:, 1:])
+    low = np.minimum(edges[:-1], edges[1:])
+    np.maximum(z[:, :-1], z[:, 1:], out=edges)
+    high = np.maximum(edges[:-1], edges[1:])
+    del edges
     valid = np.isfinite(low) & np.isfinite(high)
     if bands is not None:
         valid &= (bands[:-1] == bands[1:])[:, None]
@@ -124,7 +130,7 @@ def isobars(
         t = (level - start) / (corners[cell, (edge + 1) % 4] - start)
         dx = np.choose(edge, (t, 1.0, 1 - t, 0.0))
         dy = np.choose(edge, (0.0, t, 1.0, 1 - t))
-        reuse[level] = np.column_stack((x[cell] + dx, y[cell] + dy))
+        reuse[level] = np.column_stack((x[cell] + dx, y[cell] + row_offset + dy))
     return np.concatenate([reuse[level] for level in levels])
 
 
@@ -177,8 +183,24 @@ type GridKey = tuple[Sonogram, bool, Size]
 type Grids = dict[GridKey, Samples]
 
 
+@lru_cache(maxsize=12)
+def _axes(band: tuple[float, float], size: Size) -> tuple["Real", "Real"]:
+    """Keep only display coordinates across edits, never a project or a field."""
+    width, height = size
+    hz = np.geomspace(*band, width)
+    angles = np.linspace(-180.0, 180.0, height)
+    hz.flags.writeable = angles.flags.writeable = False
+    return hz, angles
+
+
+def _sources(field: Sonogram) -> tuple[Sonogram, ...]:
+    if isinstance(field, Difference):
+        return _sources(field.current) + _sources(field.reference)
+    return (field,)
+
+
 def _null_breaks(
-    field: Sonogram, options: Options, angles: "Real", width: int
+    field: Sonogram, options: Options, angles: "Real", hz: "Real"
 ) -> list[tuple[slice, NDArray[np.intp]]]:
     """Break contours even if a narrow spectral null falls between columns."""
     breaks = []
@@ -191,8 +213,11 @@ def _null_breaks(
             continue
         # A null invalidates the adjacent frequency intervals. At the
         # reference angle this also affects every normalized direction.
-        hz = np.geomspace(*field.band, width)
-        columns = np.unique(np.searchsorted(hz, nulls).clip(1, width - 1) - 1)
+        # A difference can have a narrower band than either operand.
+        nulls = nulls[(nulls >= hz[0]) & (nulls <= hz[-1])]
+        if not nulls.size:
+            continue
+        columns = np.unique(np.searchsorted(hz, nulls).clip(1, hz.size - 1) - 1)
         rows = slice(None)
         if angle != 0 or not options.normalized:
             lo = field.angles[max(0, i - 1)]
@@ -254,21 +279,27 @@ def _prepare(jobs: dict[Key, NDArray[np.uint8]], samples: Grids) -> dict[Key, Ra
     for key, palette in jobs.items():
         field, o, size = key
         width, height = size
-        angles = np.linspace(-180.0, 180.0, height)
         left, right = map(log10, field.band)
         if left >= right:
             raise ValueError("No frequency span")
+        hz, angles = _axes(field.band, size)
         grid = field, o.interpolate, size
         cache = samples.setdefault(grid, Samples())
         if cache.raw is None:
-            hz = np.geomspace(*field.band, width)
             cache.raw = field.levels(
                 hz, angles, normalized=False, interpolate=o.interpolate
             )
-        z = cache.raw
+        # Outside the signed extent every row is missing. Keep the full
+        # sample grid and output dimensions but skip empty rows in all
+        # downstream passes. Add the integer offset before interpolating
+        # contour vertices to preserve their original binary64 coordinates.
+        start = int(np.searchsorted(angles, field.angles[0]))
+        stop = int(np.searchsorted(angles, field.angles[-1], side="right"))
+        angles = angles[start:stop]
+        z = cache.raw[start:stop]
         if o.normalized:
             if grid not in normalized:
-                normalized[grid] = field.normalize(z, z[height // 2])
+                normalized[grid] = field.normalize(z, cache.raw[height // 2])
             z = normalized[grid]
         paths = np.empty((0, 2))
         if o.contours:
@@ -279,7 +310,14 @@ def _prepare(jobs: dict[Key, NDArray[np.uint8]], samples: Grids) -> dict[Key, Ra
             bands = None
             if o.interpolate:
                 # A failed sub-degree direction may lie between two finite rows.
-                gaps = [a for a in field.angles if a not in field.rows]
+                gaps = sorted(
+                    {
+                        a
+                        for source in _sources(field)
+                        for a in source.angles
+                        if a not in source.rows
+                    }
+                )
                 if gaps:
                     bands = np.searchsorted(gaps, angles).astype(float)
             else:
@@ -293,8 +331,23 @@ def _prepare(jobs: dict[Key, NDArray[np.uint8]], samples: Grids) -> dict[Key, Ra
                 z,
                 levels,
                 bands=bands,
-                breaks=_null_breaks(field, o, angles, width),
+                row_offset=start,
+                breaks=[
+                    br
+                    for source in _sources(field)
+                    for br in _null_breaks(source, o, angles, hz)
+                ],
                 reuse=contours.setdefault((grid, o.normalized), {}),
             )
-        rasters[key] = Raster(colors(z, o, palette), paths, left, right)
+        if start or stop < height or z.size > 512 * 1024:
+            # At maximum resolution each full float64 scratch plane would
+            # cost almost 16 MiB. Keep color scratch local to a strip.
+            rgba = np.zeros((height, width, 4), dtype=np.uint8)
+            strip = 64 if z.size > 512 * 1024 else max(1, len(z))
+            for i in range(0, len(z), strip):
+                tile = colors(z[i:i+strip], o, palette)
+                rgba[start+i:start+i+len(tile)] = tile
+        else:
+            rgba = colors(z, o, palette)
+        rasters[key] = Raster(rgba, paths, left, right)
     return rasters
