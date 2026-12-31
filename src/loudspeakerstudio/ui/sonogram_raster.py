@@ -1,6 +1,7 @@
 """Bounded, geometry-aware image preparation. No Qt objects on the worker."""
 
 import logging
+from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
@@ -230,6 +231,35 @@ def _null_breaks(
     return breaks
 
 
+def _pair[T](first: Callable[[], T], second: Callable[[], T]) -> tuple[T, T]:
+    """Run at most one helper. Join even on failure before publishing either half."""
+    with ThreadPoolExecutor(max_workers=1, thread_name_prefix="raster") as pool:
+        try:
+            pending = pool.submit(second)
+        except RuntimeError:
+            logging.warning("No extra raster worker, rendering serially", exc_info=True)
+            return first(), second()
+        try:
+            result = first()
+        except Exception:
+            if (error := pending.exception()) is not None:
+                logging.error("Second raster also failed", exc_info=error)
+            raise
+        return result, pending.result()
+
+
+def _split_levels(field: Sonogram, hz: "Real", angles: "Real") -> "Real":
+    # The axis is always a knot, including when reserved as unavailable.
+    # Splitting there never divides an interpolation bracket. Keep the
+    # original angle coordinates and normalize only after reassembly.
+    middle = int(np.searchsorted(angles, 0.0))
+    left, right = _pair(
+        lambda: field.levels(hz, angles[:middle], normalized=False, interpolate=True),
+        lambda: field.levels(hz, angles[middle:], normalized=False, interpolate=True),
+    )
+    return np.concatenate((left, right))
+
+
 def prepare(
     jobs: dict[Key, NDArray[np.uint8]], samples: Grids | None = None
 ) -> dict[Key, Raster]:
@@ -242,7 +272,7 @@ def prepare(
         type(field) is Sonogram
         and options.interpolate
         and not options.contours
-        and width * height >= 960 * 721
+        and width * height >= 960 * 361
         for field, options, (width, height) in jobs
     ):
         first, second = jobs
@@ -252,27 +282,18 @@ def prepare(
         right = samples.setdefault(b, Samples())
         if left is not right and left.raw is None and right.raw is None:
             # One writer per sample and no shared scratch dictionaries.
-            # Join before returning or propagating an error to the publisher.
-            with ThreadPoolExecutor(max_workers=1, thread_name_prefix="raster") as pool:
-                try:
-                    pending = pool.submit(_prepare, {second: jobs[second]}, {b: right})
-                except RuntimeError:
-                    logging.warning(
-                        "No extra raster worker, rendering serially", exc_info=True
-                    )
-                else:
-                    try:
-                        result = _prepare({first: jobs[first]}, {a: left})
-                    except Exception:
-                        if (error := pending.exception()) is not None:
-                            logging.error("Second raster also failed", exc_info=error)
-                        raise
-                    result.update(pending.result())
-                    return result
-    return _prepare(jobs, samples)
+            result, other = _pair(
+                lambda: _prepare({first: jobs[first]}, {a: left}),
+                lambda: _prepare({second: jobs[second]}, {b: right}),
+            )
+            result.update(other)
+            return result
+    return _prepare(jobs, samples, split=len(jobs) == 1)
 
 
-def _prepare(jobs: dict[Key, NDArray[np.uint8]], samples: Grids) -> dict[Key, Raster]:
+def _prepare(
+    jobs: dict[Key, NDArray[np.uint8]], samples: Grids, *, split: bool = False
+) -> dict[Key, Raster]:
     rasters = {}
     normalized: dict[GridKey, Real] = {}
     contours: dict[tuple[GridKey, bool], dict[int, Real]] = {}
@@ -286,9 +307,19 @@ def _prepare(jobs: dict[Key, NDArray[np.uint8]], samples: Grids) -> dict[Key, Ra
         grid = field, o.interpolate, size
         cache = samples.setdefault(grid, Samples())
         if cache.raw is None:
-            cache.raw = field.levels(
-                hz, angles, normalized=False, interpolate=o.interpolate
-            )
+            if (
+                split
+                and type(field) is Sonogram
+                and o.interpolate
+                and width * height >= 960 * 361
+                and field.angles[0] <= -90
+                and field.angles[-1] >= 90
+            ):
+                cache.raw = _split_levels(field, hz, angles)
+            else:
+                cache.raw = field.levels(
+                    hz, angles, normalized=False, interpolate=o.interpolate
+                )
         # Outside the signed extent every row is missing. Keep the full
         # sample grid and output dimensions but skip empty rows in all
         # downstream passes. Add the integer offset before interpolating
@@ -345,8 +376,8 @@ def _prepare(jobs: dict[Key, NDArray[np.uint8]], samples: Grids) -> dict[Key, Ra
             rgba = np.zeros((height, width, 4), dtype=np.uint8)
             strip = 64 if z.size > 512 * 1024 else max(1, len(z))
             for i in range(0, len(z), strip):
-                tile = colors(z[i:i+strip], o, palette)
-                rgba[start+i:start+i+len(tile)] = tile
+                tile = colors(z[i : i + strip], o, palette)
+                rgba[start + i : start + i + len(tile)] = tile
         else:
             rgba = colors(z, o, palette)
         rasters[key] = Raster(rgba, paths, left, right)

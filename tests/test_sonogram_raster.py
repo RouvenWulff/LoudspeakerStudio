@@ -5,7 +5,14 @@ import pytest
 from test_sonogram import row
 
 from loudspeakerstudio.simulation.sonogram import Difference, Sonogram
-from loudspeakerstudio.ui.sonogram_raster import BASE, Options, colors, isobars, prepare
+from loudspeakerstudio.ui.sonogram_raster import (
+    BASE,
+    Grids,
+    Options,
+    colors,
+    isobars,
+    prepare,
+)
 
 PALETTE = np.zeros((256, 4), dtype=np.uint8)
 PALETTE[:, 0] = np.arange(256)
@@ -89,3 +96,83 @@ def test_log_domain_rounding_at_color_and_contour_boundaries(
         isobars(actual, range(-6, -5)).tobytes()
         == isobars(expected, range(-6, -5)).tobytes()
     )
+
+
+def test_changed_availability_gap_and_grid_keep_scalar_results() -> None:
+    hz = np.geomspace(100.0, 1000.0, 53)
+    # Force non-contiguous batches as well as a repeated angle.
+    angles = np.tile([5.0, 7.0, 2.0, 1.0, 9.0, 7.0, 0.0, 10.0], 10)
+    for gap, middle in [(5.0, 75.0), (4.0, 75.0), (5.0, None), (5.0, 71.0)]:
+        spectrum = None if middle is None else row(5.0, [middle, 76.0], [102.0, 980.0])
+        field = Sonogram({**sweep(70.0).rows, 5.0: spectrum}, gap)
+        for interpolation in (True, False):
+            dense = field.levels(hz, angles, normalized=True, interpolate=interpolation)
+            scalar = np.vstack(
+                [
+                    field.levels(
+                        hz, np.array([a]), normalized=True, interpolate=interpolation
+                    )
+                    for a in angles
+                ]
+            )
+            np.testing.assert_array_equal(dense, scalar)
+
+
+@pytest.mark.parametrize("with_axis", [True, False])
+def test_split_plane_preserves_full_grid_and_contours(with_axis: bool) -> None:
+
+    field = Sonogram(
+        {
+            float(a): row(a, [78.0 + a / 10, 85.0, 72.0 - a / 10])
+            for a in range(-90, 91, 10)
+            if a or with_axis
+        },
+        10,
+    )
+    width, height = BASE
+    hz = np.geomspace(*field.band, width)
+    angles = np.linspace(-180.0, 180.0, height)
+    expected = field.levels(hz, angles, normalized=False, interpolate=True)
+    options = Options(normalized=False, contours=True)
+    grids: Grids = {}
+    key = field, options, BASE
+    actual = prepare({key: PALETTE}, grids)[key]
+    raw = grids[field, True, BASE].raw
+    assert raw is not None
+    assert raw.tobytes() == expected.tobytes()
+    assert actual.rgba.tobytes() == colors(expected, options, PALETTE).tobytes()
+    assert actual.segments.tobytes() == isobars(expected, range(72, 101, 6)).tobytes()
+
+
+def test_reference_only_knot_masks_its_own_angular_support() -> None:
+    current = sweep(70.0)
+    hz = [100.0, 199.99, 200.0, 200.01, 1000.0]
+
+    def ref(level: float) -> Sonogram:
+        middle = row(5.0, [80.0, 80.0, level, 80.0, 80.0], hz)
+        return Sonogram({**sweep(80.0).rows, 5.0: middle}, 10)
+
+    assert crossings(Difference(current, ref(80.0)), 289) == 2
+    assert crossings(Difference(current, ref(-np.inf)), 289) == 0
+
+
+def test_two_wide_planes_use_only_one_helper() -> None:
+    from concurrent.futures import ThreadPoolExecutor
+    from unittest.mock import patch
+
+    a, b = [
+        Sonogram(
+            {
+                float(i): row(i, [level, level + i / 10, level])
+                for i in range(-90, 91, 10)
+            },
+            10,
+        )
+        for level in [70.0, 80.0]
+    ]
+    with patch(
+        "loudspeakerstudio.ui.sonogram_raster.ThreadPoolExecutor",
+        wraps=ThreadPoolExecutor,
+    ) as pool:
+        prepare({(a, Options(), BASE): PALETTE, (b, Options(), BASE): PALETTE})
+        pool.assert_called_once_with(max_workers=1, thread_name_prefix="raster")
