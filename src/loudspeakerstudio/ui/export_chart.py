@@ -28,7 +28,7 @@ from .measurement_plots import MeasurementDiagram
 from .result_plots import SolvedDiagram, SpinoramaDiagram, _samples
 from .sonogram import SonogramDiagram, palette
 from .sonogram_raster import Key, Options, Raster, resolution
-from .tolerance_bands import band_path, tint
+from .tolerance_bands import BAND_Z, band_path
 
 if TYPE_CHECKING:
     from loudspeakerstudio.simulation.sonogram import Sonogram
@@ -516,26 +516,29 @@ def paint_chart(
             vertical(bounds, linear_grid(bounds, state.step)[0], True, False)
         p.save()
         p.setClipRect(box)
-        bands: dict[str, Stroke] = {}
-        pairs = list(zip(chart.traces, plan.strokes, strict=True))
-        for trace, stroke in sorted(pairs, key=lambda pair: pair[0].band != "worst"):
-            if trace.band:
-                if trace.band in bands:
-                    first = bands.pop(trace.band)
-                    p.fillPath(
-                        band_path(first.x, first.y, stroke.y), tint(theme, trace.band)
-                    )
-                else:
-                    bands[trace.band] = stroke
-        order = sorted(
-            pairs,
-            key=lambda pair: (pair[0].emphasis, pair[0].nominal, not pair[0].faint),
-        )
-        for _, stroke in order:
+
+        def draw_stroke(stroke: Stroke) -> None:
             p.setPen(stroke.key.pen())
             p.drawPath(pg.arrayToQPath(stroke.x, stroke.y, connect=stroke.edges))
             for i in stroke.dots:
                 p.drawEllipse(QPointF(stroke.x[i], stroke.y[i]), 1.8, 1.8)
+
+        pairs = list(zip(chart.traces, plan.strokes, strict=True))
+        for band in BAND_Z:
+            edges = [s for t, s in pairs if t.band == band]
+            if len(edges) == 2:
+                first, second = edges
+                fill = first.key.fill
+                if fill is not None:
+                    p.fillPath(band_path(first.x, first.y, second.y), fill)
+            for edge in edges:
+                draw_stroke(edge)
+        order = sorted(
+            (pair for pair in pairs if not pair[0].band),
+            key=lambda pair: (pair[0].emphasis, pair[0].nominal, not pair[0].faint),
+        )
+        for _, stroke in order:
+            draw_stroke(stroke)
         p.restore()
         for annotation in plan.annotations:
             annotation.draw(p, theme)

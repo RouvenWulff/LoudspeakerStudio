@@ -19,6 +19,7 @@ from .curve_highlight import Layer
 from .curve_styles import (
     COMPONENTS,
     ENDPOINTS,
+    INDIVIDUAL_TRIALS,
     REFERENCE,
     SPATIAL,
     angular,
@@ -29,7 +30,7 @@ from .diagram_legend import PlotLegend, entry
 from .diagram_view import SPL_BOUNDS, DiagramView, Limits, Samples
 from .interactive_diagram import InteractiveDiagram
 from .spatial_details import AAEA
-from .tolerance_bands import band_color, band_path, tint
+from .tolerance_bands import BAND_Z, band_color, band_path, tint
 from .update_indicator import UpdateIndicator
 
 if TYPE_CHECKING:
@@ -72,6 +73,7 @@ class Curve:
     tolerance: bool = False
     peak: float = float("nan")
     peak_hz: float = float("nan")
+    coverage: int = 95
 
     @property
     def role(self) -> tuple[object, ...]:
@@ -139,7 +141,7 @@ class Curve:
         if self.total:
             return themed(REFERENCE, theme)
         if self.faint:
-            color = band_color(theme, "mc")
+            color = themed(INDIVIDUAL_TRIALS, theme)
             color.setAlpha(58 if theme == DARK else 46)
             return color
         if self.band:
@@ -441,7 +443,12 @@ class SolvedDiagram(InteractiveDiagram):
                     pen.setWidthF(key.width * ratio)
                     item.setPen(pen)
                     item.setSymbolBrush(key.color)
-            left.setZValue(4 if c.emphasis else 3 if c.total else 0.5 if c.faint else 1)
+            if c.band:
+                left.setZValue(BAND_Z[c.band] + 1)
+            else:
+                left.setZValue(
+                    4 if c.emphasis else 3 if c.total else 0.5 if c.faint else 1
+                )
 
     def apply_theme(self, theme: Theme) -> None:
         self.theme = theme
@@ -546,13 +553,12 @@ class ResultDiagram(SolvedDiagram):
             if c.band not in self.bands:
                 item = QGraphicsPathItem()
                 item.setPen(QPen(Qt.PenStyle.NoPen))
-                item.setBrush(tint(self.theme, c.band))
                 item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
                 self.plot.getPlotItem().addItem(item, ignoreBounds=True)
-                # The statistical band sits above the wider search envelope.
-                item.setZValue(-1 if c.band == "worst" else 0)
+                item.setZValue(BAND_Z[c.band])
                 self.bands[c.band] = item
             used.add(c.band)
+            self.bands[c.band].setBrush(tint(self.theme, c.band, c.coverage))
             self.bands[c.band].setPath(
                 band_path(np.log10(c.hz), other.magnitude, c.magnitude)
             )
@@ -577,8 +583,10 @@ class ResultDiagram(SolvedDiagram):
     def style_curves(self) -> None:
         super().style_curves()
         self._stroke_key = None
-        for name, item in self.bands.items():
-            item.setBrush(tint(self.theme, name))
+        if self.bands:
+            for c in self.curves:
+                if c.band in self.bands:
+                    self.bands[c.band].setBrush(tint(self.theme, c.band, c.coverage))
         if self._transition:
             self.set_transition(self._transition)
         self.presentation_changed.emit()

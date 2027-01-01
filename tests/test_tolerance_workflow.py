@@ -23,6 +23,7 @@ from loudspeakerstudio.ui.arrangements import Arrangement
 from loudspeakerstudio.ui.diagram_layout import Kind, Position
 from loudspeakerstudio.ui.graphics_dialog import GraphicsDialog
 from loudspeakerstudio.ui.result_plots import SensitivityDiagram
+from loudspeakerstudio.ui.tolerance_bands import tint
 from loudspeakerstudio.ui.tolerance_menu import Options
 
 
@@ -88,6 +89,11 @@ def test_rank_and_monte_carlo_share_window_but_not_curve_visibility(
             drain(qtbot, w)
             assert t.data.samples is saved
             assert len(t.curves) == (24 if display == 0 else 2)
+            if display:
+                plot = w.results.spl
+                fill = plot.bands["mc"].brush().color()
+                assert fill == tint(plot.theme, "mc", display)
+                assert any(key.fill == fill for key in plot.plot_legend.items)
     assert s.simulation.current.acoustic
     dialog = GraphicsDialog(w)
     dialog.open()

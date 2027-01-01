@@ -483,6 +483,7 @@ class ToleranceResults:
                         dashed=True,
                         tolerance=True,
                         band=band,
+                        coverage=cfg.display if band == "mc" else 95,
                         origin=title,
                     )
                 )

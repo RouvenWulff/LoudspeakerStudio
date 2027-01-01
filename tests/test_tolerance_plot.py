@@ -8,7 +8,7 @@ from uuid import UUID
 import numpy as np
 import pytest
 from PySide6.QtCore import QPoint, QPointF, QRect, QRectF, QSettings, Qt
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
 from pytestqt.qtbot import QtBot
 from test_export import pages
@@ -85,30 +85,45 @@ def test_screen_and_export(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
     assert panel.bands["mc"].brush().color() == tint(theme, "mc")
     assert panel.bands["worst"].brush().color() == tint(theme, "worst")
     assert panel.bands["mc"].zValue() > panel.bands["worst"].zValue()
-    assert 60 < tint(theme, "mc").alpha() < 150
+    assert tint(theme, "mc").alpha() == (64 if theme == DARK else 51)
+    assert tint(theme, "worst").alpha() == (26 if theme == DARK else 20)
     assert panel.plot_legend.isVisible() and len(panel.plot_legend.items) == 6
     keys = [key for key in panel.plot_legend.items if key.fill]
     assert [key.text for key in keys] == [b.origin, low.origin]
-    assert keys[0].pen().dashPattern() != keys[1].pen().dashPattern()
+    assert keys[0].pen().dashPattern() == [4, 2]
+    assert keys[1].pen().dashPattern() == [8, 3]
+    for key, index in zip(keys, (1, 6), strict=True):
+        pen = panel.layers[index][0].opts["pen"]
+        assert key.color == pen.color() and key.color.isValid()
+        assert key.color.red() == key.color.green() == key.color.blue()
+        assert key.fill == panel.bands[key.family].brush().color()
+        assert key.pen().dashPattern() == pen.dashPattern()
     assert b.color(theme) == c.color(theme) and low.color(theme) == high.color(theme)
     assert len({curve.color(theme).name() for curve in (a, b, low, minus, plus)}) == 5
     assert panel.bands["mc"].path().contains(QPointF(3, 81.0))
     assert panel.identification(1, "") == "MC low"
     assert panel.identification(2, "") == "MC high"
-    # Inspect the actual raster away from lines and grid points. The inner
-    # interval must remain blue even where both translucent ranges overlap.
+    # Check source-over composition on the real canvas, away from grid lines.
     qtbot.waitUntil(lambda: not panel.inspection.cache.image.isNull())
     frame = panel.inspection.cache.image.toImage()
-    for level, sign in ((86.18, 1), (90.68, -1)):
+    canvas = QColor(theme.canvas)
+    expected: list[float] = [canvas.red(), canvas.green(), canvas.blue()]
+    for level, band in ((90.68, "worst"), (86.18, "mc")):
+        fill = tint(theme, band)
+        expected = [v + (fill.red() - v) * fill.alphaF() for v in expected]
         pixel = (
             panel.view.mapViewToScene(QPointF(3.276, level)) * frame.devicePixelRatio()
         )
         color = frame.pixelColor(pixel.toPoint())
-        assert sign * (color.blue() - color.red()) > 18, (level, color.getRgb())
+        actual = [color.red(), color.green(), color.blue()]
+        assert actual == pytest.approx(expected, abs=2, rel=0)
     left = panel.layers[1][0]
     assert left.opts["pen"].style() == Qt.PenStyle.DashLine
     assert panel.layers[3][0].opts["pen"].color().alpha() < 100
     chart = capture(panel, "SPL", theme, {0})
+    for trace in chart.traces:
+        if trace.band:
+            assert trace.key in keys
     project = toleranced(1)
     art = Composition(
         Graphic(theme, (chart,), width=960, transparent=True), project, None
@@ -123,6 +138,27 @@ def test_screen_and_export(qtbot: QtBot, tmp_path: Path, theme: Theme) -> None:
     no_fill = replace(chart, traces=tuple(replace(t, band="") for t in chart.traces))
     other = Composition(replace(art.options, charts=(no_fill,)), project, None)
     assert image != QImage.fromData(other.encode(False))
+    # Force overlapping driver and band strokes in different input orders.
+    woofer = Curve("Woofer", hz, b.magnitude, nominal)
+    panel.display([a, woofer, b, c, low, high], "dB SPL")
+    layers = [left.zValue() for left, _ in panel.layers]
+    assert (
+        panel.bands["worst"].zValue()
+        < layers[4]
+        < panel.bands["mc"].zValue()
+        < layers[2]
+        < layers[1]
+        < layers[0]
+    )
+    assert panel.layers[1][0].opts["pen"].color() == driver(0, theme)
+    assert panel.layers[0][0].opts["pen"].style() == Qt.PenStyle.SolidLine
+    overlap = capture(panel, "SPL", theme, {0})
+    options = Graphic(theme, (overlap,), width=960, legend=False)
+    reverse = replace(overlap, traces=overlap.traces[::-1])
+    reversed_options = replace(options, charts=(reverse,))
+    assert QImage.fromData(
+        Composition(options, project, None).encode(False)
+    ) == QImage.fromData(Composition(reversed_options, project, None).encode(False))
     panel.display([a, b, c], "dB SPL")
     panel.apply_view(replace(panel.state, magnitude=(84, 86)))
     assert not panel.empty.text()

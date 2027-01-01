@@ -21,8 +21,8 @@ sum visibility returns when you turn the overlays off.
 | Option | What to look for |
 | --- | --- |
 | Selected Component | Two dashed traces labeled with the actual lower and upper component values |
-| Monte Carlo | Blue shading and a paired legend entry for the selected statistical range |
-| Estimated Worst Case | Warm shading and dashed boundaries for the largest and smallest levels found |
+| Monte Carlo | Stronger gray shading with short dashes for the selected statistical range |
+| Estimated Worst Case | Lighter shading with long dashes for the largest and smallest levels found |
 
 The selected-part comparison changes only that component. A higher
 capacitance can lower SPL. Follow the value labels when the lines cross.

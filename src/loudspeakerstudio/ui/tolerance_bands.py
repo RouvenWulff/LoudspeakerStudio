@@ -5,20 +5,34 @@ import pyqtgraph as pg  # type: ignore[import-untyped]
 from PySide6.QtGui import QColor, QPainterPath
 
 from .appearance import DARK, Theme
-from .curve_styles import ESTIMATED_CASE, MONTE_CARLO, themed
+from .curve_styles import REFERENCE, themed
 from .diagram_view import Samples
+
+# Back to front, above the grid (-10). Each boundary sits one step above
+# its own fill and below the next layer.
+BAND_Z = {"worst": -4, "mc": -2}
 
 
 def band_color(theme: Theme, band: str) -> QColor:
-    return themed(ESTIMATED_CASE if band == "worst" else MONTE_CARLO, theme)
+    """Keep the sum's lightness contrast without inheriting its slight hue."""
+    canvas = QColor(theme.canvas).lightness()
+    nominal = themed(REFERENCE, theme).lightness()
+    contrast = 0.62 if band == "worst" else 0.82
+    gray = round(canvas + contrast * (nominal - canvas))
+    return QColor(gray, gray, gray)
 
 
-def tint(theme: Theme, band: str) -> QColor:
+def tint(theme: Theme, band: str, coverage: int = 95) -> QColor:
     color = band_color(theme, band)
     if band == "worst":
-        color.setAlpha(67 if theme == DARK else 57)
+        opacity = 0.10 if theme == DARK else 0.08
     else:
-        color.setAlpha(111 if theme == DARK else 96)
+        # Source-over gives 32.5% (dark) or 26.4% (light) at 95% coverage
+        # where both bands overlap. Give narrower intervals more weight.
+        opacity = (0.25 if theme == DARK else 0.20) + {50: 0.04, 100: -0.04}.get(
+            coverage, 0.0
+        )
+    color.setAlpha(round(255 * opacity))
     return color
 
 

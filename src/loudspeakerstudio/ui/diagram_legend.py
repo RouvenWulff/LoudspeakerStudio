@@ -177,7 +177,7 @@ def entry(curve: "Curve", title: str, theme: Theme, phase: bool = False) -> Entr
         curve.width(theme),
         curve.long_dash,
         family="individual" if curve.faint else curve.band,
-        fill=tint(theme, curve.band) if curve.band else None,
+        fill=tint(theme, curve.band, curve.coverage) if curve.band else None,
         component=component,
     )
 
