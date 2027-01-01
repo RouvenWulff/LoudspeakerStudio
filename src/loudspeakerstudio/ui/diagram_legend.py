@@ -310,7 +310,6 @@ class PlotLegend(QWidget):
 
         self.panel = panel
         self.analysis = panel if isinstance(panel, SensitivityDiagram) else None
-        self._hover: UUID | None = None
         self.group_sources = group_sources
         self.store = prefs.store
         self.key = prefs.prefix + "legend/"
@@ -359,11 +358,6 @@ class PlotLegend(QWidget):
         self.listing.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.listing.itemClicked.connect(self._activate)
         self.listing.itemActivated.connect(self._activate)
-        self._list_view = self.listing.viewport()
-        if self.analysis:
-            self.listing.setMouseTracking(True)
-            self._list_view.installEventFilter(self)
-            self.details.aboutToHide.connect(lambda: self._preview(None))
         listing_action = QWidgetAction(self.details)
         listing_action.setDefaultWidget(self.listing)
         self.details.addAction(listing_action)
@@ -375,7 +369,6 @@ class PlotLegend(QWidget):
             if panel.state.sensitivity
             else "Click for all curves · Drag to move"
         )
-        self.setMouseTracking(True)
         self.hide()
         panel.plot.installEventFilter(self)
         panel.plot.viewport().installEventFilter(self)
@@ -399,6 +392,8 @@ class PlotLegend(QWidget):
             with QPainter(image) as p:
                 item.sample(p, 1, 8, 30)
             row = QListWidgetItem(QIcon(image), item.text, self.listing)
+            if item.component:
+                row.setData(Qt.ItemDataRole.UserRole, item.component.uid)
             if item.component and item.component.selected:
                 font = self.listing.font()
                 font.setBold(True)
@@ -406,11 +401,10 @@ class PlotLegend(QWidget):
                 self.listing.setCurrentItem(row)
 
     def _activate(self, item: QListWidgetItem) -> None:
-        i = self.listing.row(item)
-        if self.details.isVisible() and 0 <= i < len(self.items):
-            if component := self.items[i].component:
-                self.details.hide()
-                self.panel.component_clicked.emit(component.uid)
+        uid = item.data(Qt.ItemDataRole.UserRole)
+        if self.details.isVisible() and isinstance(uid, UUID):
+            self.details.hide()
+            self.panel.component_clicked.emit(uid)
 
     def check(self) -> None:
         self.show_action.setChecked(self.mode == "show")
@@ -527,8 +521,7 @@ class PlotLegend(QWidget):
             if self.mode == "auto" and self.sources
             else [Key(i.text, (i,)) for i in self.items]
         )
-        # Reserve bold metrics for every component, so the legend and its
-        # hit targets stay stationary as the pointer moves between rows.
+        # Reserve bold metrics so selection changes keep hit targets stationary.
         self.bold = QFont(font)
         self.bold.setBold(True)
         self.columns = aligned(self.items, QFontMetricsF(self.bold))
@@ -569,10 +562,9 @@ class PlotLegend(QWidget):
             and self.mode == "auto"
             and self.drag is None
             and not self.store.contains(self.key + "position")
-            and (uid := self.analysis.persistent_focus)
+            and (uid := self.analysis.focus)
         ):
-            # Respect a user position. Only move the default corner for a
-            # permanent selection, never in response to a transient hover.
+            # Respect a user position. Only move the default corner.
             curve = next(c for c in self.analysis.curves if c.path == uid)
             overlay = self.analysis.inspection.overlay
             if overlay.in_view(curve.peak_hz, curve.peak):
@@ -584,14 +576,6 @@ class PlotLegend(QWidget):
         self.move(left, top)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if watched is self._list_view:
-            if event.type() == QEvent.Type.MouseMove and isinstance(event, QMouseEvent):
-                index = self.listing.indexAt(event.position().toPoint()).row()
-                item = self.items[index] if 0 <= index < len(self.items) else None
-                self._preview(item.component.uid if item and item.component else None)
-            elif event.type() == QEvent.Type.Leave:
-                self._preview(None)
-            return False
         if event.type() == QEvent.Type.Hide:
             self.hide()
         elif event.type() in (
@@ -642,21 +626,9 @@ class PlotLegend(QWidget):
 
     def enterEvent(self, event: QEnterEvent) -> None:
         self.panel.inspection.clear()
-        if self.analysis and self.drag is None:
-            self._preview(self._component_at(event.position().toPoint()))
         super().enterEvent(event)
 
-    def _preview(self, uid: UUID | None) -> None:
-        if self.analysis and uid != self._hover and isValid(self.panel.view):
-            self._hover = uid
-            self.analysis.preview_component(uid)
-
-    def leaveEvent(self, event: QEvent) -> None:
-        self._preview(None)
-        super().leaveEvent(event)
-
     def hideEvent(self, event: QHideEvent) -> None:
-        self._preview(None)
         super().hideEvent(event)
         if self.analysis and isValid(self.panel.view):
             self.analysis.refresh_peak()
@@ -669,7 +641,6 @@ class PlotLegend(QWidget):
         if self.panel.controls.eventFilter(self.panel.plot.viewport(), event):
             return
         if event.button() == Qt.MouseButton.LeftButton:
-            self._preview(None)
             self.drag = event.position().toPoint()
             self._pressed = self._component_at(self.drag)
             self.moved = False
@@ -699,8 +670,6 @@ class PlotLegend(QWidget):
             self._position(area)
             if self.analysis:
                 self.analysis.refresh_peak()
-        elif self.analysis:
-            self._preview(self._component_at(event.position().toPoint()))
         event.accept()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:
@@ -718,7 +687,10 @@ class PlotLegend(QWidget):
         event.accept()
 
     def mouseDoubleClickEvent(self, event: QMouseEvent) -> None:
-        event.accept()
+        if self.analysis and event.button() == Qt.MouseButton.LeftButton:
+            self.mousePressEvent(event)
+        else:
+            event.accept()
 
     def contextMenuEvent(self, event: QContextMenuEvent) -> None:
         self.panel.controls.eventFilter(self.panel.plot.viewport(), event)

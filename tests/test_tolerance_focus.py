@@ -9,6 +9,7 @@ import pytest
 from PySide6.QtCore import QPointF, QRectF, QSettings
 from PySide6.QtGui import QImage
 from pytestqt.qtbot import QtBot
+from test_curve_highlight import move, point
 from test_export import pages
 from test_live_spatial import toleranced
 
@@ -70,7 +71,7 @@ def test_focus_and_export_ignore_transient_preview(
     selected = p.curves[1]
     overlay = p.inspection.overlay
     qtbot.waitUntil(lambda: bool(overlay.labels))
-    assert p.focus == p.persistent_focus == selected.path
+    assert p.focus == selected.path
     assert p.shade.isVisible()
     ink = selected.color(theme)
     ink.setAlpha(31)
@@ -105,11 +106,15 @@ def test_focus_and_export_ignore_transient_preview(
 
     before = export()
     assert not before.isNull()
-    p.preview_component(p.curves[2].path)
-    assert p.focus == p.curves[2].path and p.persistent_focus == selected.path
-    assert overlay.annotations[0].series == p.curves[2].name
+    info = p.inspection
+    info.enable(False)
+    move(p, point(p, 3, 0.0007))
+    assert overlay.highlight.current is p.traces[2]
+    assert p.focus == selected.path
+    assert overlay.annotations[0].series == selected.name
     assert export() == before
-    p.preview_component(None)
+    info.clear()
+    assert overlay.highlight.current is None
     assert p.focus == selected.path
     assert overlay.annotations[0].series == selected.name
 

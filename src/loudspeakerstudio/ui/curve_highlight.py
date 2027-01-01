@@ -119,7 +119,15 @@ class CurveHighlight:
         )
         return rect
 
-    def pick(self, point: QPointF) -> pg.PlotDataItem | None:
+    def contains(self, point: QPointF) -> bool:
+        return self._bounds().contains(point)
+
+    def pick(
+        self, point: QPointF, *, preferred: pg.PlotDataItem | None = None
+    ) -> pg.PlotDataItem | None:
+        # A press clears the overlay. Keep the same subpixel tie-break on release.
+        if preferred is None:
+            preferred = self.current
         bounds = self._bounds()
         if not bounds.contains(point):
             return None
@@ -135,15 +143,7 @@ class CurveHighlight:
                         item, self._transform(item), bounds
                     )
                 candidate = self._segments[item].distance2(point.x(), point.y())
-                # Only preview a component when it is the sole trace inside
-                # the pick radius. Do not alternate near a crossover or zero.
-                if (
-                    self.diagram.state.sensitivity
-                    and best is not None
-                    and candidate <= _RADIUS**2
-                ):
-                    return None
-                if item is self.current:
+                if item is preferred:
                     current = candidate
                 # Stable series order, then primary before secondary on exact ties.
                 if candidate < distance or (best is None and candidate == distance):
@@ -154,18 +154,12 @@ class CurveHighlight:
             and current <= _RADIUS**2
             and current**0.5 < distance**0.5 + 0.5
         ):
-            return self.current
+            return preferred
         return best
 
     def paint(self, painter: QPainter) -> None:
         item = self.current
         if item is None or not item.isVisible():
-            return
-        if (
-            self.diagram.state.sensitivity
-            and not self.diagram.inspection.cursor.isChecked()
-        ):
-            # The preview already draws a full-width focused stroke.
             return
         bounds = self._bounds()
         rect = bounds.toAlignedRect()

@@ -139,7 +139,7 @@ def capture(
         title += "  ·  Estimated |ΔSPL|"
     lines = []
     di = None
-    focus = panel.persistent_focus if isinstance(panel, SensitivityDiagram) else None
+    focus = panel.focus if isinstance(panel, SensitivityDiagram) else None
     for i, (c, (left, right)) in enumerate(
         zip(panel.curves, panel.layers, strict=True)
     ):

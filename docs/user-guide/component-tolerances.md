@@ -88,18 +88,21 @@ by the tolerance percentage.
 
 The legend lists the visible components in descending order of estimated
 peak change. Each row gives the designation, tolerance, peak in dB and
-frequency in kHz. Click a row to select its symbol and open **Component
-Properties**. Edit the tolerance there. Selecting a visible component
+frequency in kHz. Click a row or a curve to select its symbol and open
+**Component Properties**. Edit the tolerance there. Selecting a visible component
 emphasizes its curve and legend row and shades the area down to zero.
-Other curves keep their colors at reduced opacity. Clearing the selection
-or hiding its trace restores equal emphasis.
+Other curves keep their colors at reduced opacity. Click the selected
+row or curve again, or click empty plot space, to clear the highlight
+while keeping the symbol selected. Click a symbol in the schematic to
+highlight its visible curve again. Hiding the selected trace restores
+equal emphasis.
 
 The dot marks the greatest calculated deviation on the entire sampled
 grid. Zooming past that point hides it. In tight spaces the dot can
-remain visible without a label. Hover over a legend row to preview a
-component. With the measurement cursor off you can also pause over a
-single unambiguous curve. Moving away restores the selection. PNG and
-PDF exports use the permanent selection and its visible peak.
+remain visible without a label. Hovering over a curve briefly emphasizes
+its line. The legend, fill and peak stay with the selection. Moving over
+the legend leaves the selection unchanged. PNG and PDF exports use the
+permanent selection and its visible peak.
 
 Drag the legend to reposition it. A compact
 count opens the list when there is too little space. Use **Curves** to

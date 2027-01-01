@@ -7,8 +7,23 @@ project and requested interface changes. The [new design](../user-guide/componen
 keeps Component Properties in place and combines three independent SPL
 overlays with a selectable, ranked Tolerance Analysis legend. Numerical
 extrema are estimates. The maintainer accepted the neutral SPL bands at
-`96b152f`. Manual review of component focus and independent analysis
-reuse is pending. No release change.
+`96b152f` and the visual design at `7d7d77f`. Manual review of the
+revised interaction is pending. No release change.
+
+The chart uses the shared screen-space picker and hover stroke. Only
+explicit selection changes the fill, peak and legend row. Component IDs
+keep focus independent of row order, repeated schematic notifications
+and worker completion. A click on empty plot space or on the active
+trace or row clears focus while retaining the schematic selection.
+
+On Intel macOS with Qt 6.12.1, 531 affected and neighboring tests
+passed, plus 91 focused checks at 2× and 40 private chart and export
+cases. Native Cocoa checks covered all twelve traces in both themes.
+The interaction counters recorded no additional simulation, sampling,
+search or ranking calls. The selected-component test required only
+one missing endpoint pair and reused both pairs on subsequent clicks.
+
+### Cache and visual candidate through `7d7d77f`
 
 The former combined request cancelled compatible work and required
 another search when sampling followed an existing estimate. Completed

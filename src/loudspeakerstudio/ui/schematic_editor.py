@@ -354,6 +354,7 @@ class EditorView(SchematicView):
     """Keep transient artwork outside the project and even outside scene items."""
 
     active = Signal(str)
+    symbol_clicked = Signal(object)
     rejected = Signal(str)
 
     def __init__(self, canvas: "SchematicCanvas") -> None:
@@ -987,8 +988,7 @@ class EditorView(SchematicView):
                 hit.setSelected(not hit.isSelected())
                 return
             if not hit.isSelected():
-                self.clear_selection()
-                hit.setSelected(True)
+                self.canvas.select_symbol(uid)
             if right:
                 self._menu(uid, self.pointer)
             else:
@@ -1134,6 +1134,8 @@ class EditorView(SchematicView):
         self.pointer = event.position().toPoint()
         if event.button() == Qt.MouseButton.LeftButton and self._drag is None:
             if self.moving:
+                if not self.dragging and self.moving in self.canvas.symbols:
+                    self.symbol_clicked.emit(self.moving)
                 self._finish_move()
             elif self.marquee is not None:
                 rect = self.rectangle()

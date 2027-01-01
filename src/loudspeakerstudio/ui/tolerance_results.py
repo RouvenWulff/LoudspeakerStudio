@@ -48,6 +48,7 @@ class ToleranceResults:
         self.options = Options()
         self.key = ""
         self.selected: UUID | None = None
+        self.focus: UUID | None = None
         self.jobs = Jobs()
         self.labels: dict[SolvedDiagram, UpdateIndicator] = {}
         self.timer = QTimer(owner.workspace)
@@ -56,9 +57,6 @@ class ToleranceResults:
         self.delay = QTimer(owner.workspace)
         self.delay.setSingleShot(True)
         self.delay.timeout.connect(self._submit)
-        self.selection_timer = QTimer(owner.workspace)
-        self.selection_timer.setSingleShot(True)
-        self.selection_timer.timeout.connect(self.refresh)
         self.project: Project | None = None
         self.sound: object | None = None
         self.data = Outcome()
@@ -79,6 +77,7 @@ class ToleranceResults:
         owner.workspace.destroyed.connect(self.jobs.shutdown)
         if crossover:
             crossover.canvas.selection.connect(self._selection_changed)
+            crossover.canvas.view.symbol_clicked.connect(self._symbol_clicked)
 
     def _settings(self) -> None:
         project = self.owner.session.project
@@ -87,6 +86,7 @@ class ToleranceResults:
         if key != self.key:
             self.options = Options.load(self.store, key)
             self.key = key
+            self.focus = self.selected
 
     def configure(self, options: Options) -> None:
         self.owner.flush()
@@ -94,15 +94,46 @@ class ToleranceResults:
         options.save(self.store, self.key)
         self.refresh()
 
+    def _read_selection(self) -> bool:
+        if not self.owner.canvas:
+            return False
+        view = self.owner.canvas.view
+        chosen = view.selected()
+        uid = next(iter(chosen)) if len(chosen) == 1 and not view.wires else None
+        if uid == self.selected:
+            # Property edits and worker publications are not selection gestures.
+            return False
+        self.selected = self.focus = uid
+        return True
+
     def _selection_changed(self) -> None:
-        if self.owner.active and (self.rank or (self.options.selected)):
-            self.selection_timer.start(0)
+        if not self.owner.active or self.jobs.closed or not self._read_selection():
+            return
+        if self.project is not self.owner.session.project:
+            return
+        if self.options.selected:
+            self.refresh()
+        else:
+            self._display_focus()
+
+    def _symbol_clicked(self, uid: UUID) -> None:
+        if self.owner.active and uid == self.selected and self.focus is None:
+            self.focus = uid
+            self._display_focus()
+
+    def _display_focus(self) -> None:
+        for binding in self.owner._active.values():
+            menu = binding.sensitivity
+            if menu and menu.available and not menu.panel.inspection.paused:
+                menu.available = {
+                    uid: replace(curve, emphasis=uid == self.focus)
+                    for uid, curve in menu.available.items()
+                }
+                menu._display()
 
     @property
     def busy(self) -> bool:
-        return (
-            self.delay.isActive() or self.jobs.busy or self.selection_timer.isActive()
-        )
+        return self.delay.isActive() or self.jobs.busy
 
     def invalidate(self) -> None:
         self.delay.stop()
@@ -111,7 +142,6 @@ class ToleranceResults:
     def suspend(self) -> None:
         self._collect()
         self.invalidate()
-        self.selection_timer.stop()
         if self.project and self.sound:
             self._retained = (self.project, self.sound, self.data)
         self.project = self.sound = None
@@ -153,7 +183,7 @@ class ToleranceResults:
             worst=cfg.worst,
         ), rank
 
-    def _choose(self, uid: UUID) -> None:
+    def _choose(self, uid: UUID | None) -> None:
         crossover = self.crossover
         if (
             not crossover
@@ -162,12 +192,18 @@ class ToleranceResults:
         ):
             return
         canvas = crossover.canvas
-        if item := canvas.symbols.get(uid):
+        if uid is None or uid == self.focus:
+            if self.focus is not None:
+                self.focus = None
+                self._display_focus()
+            return
+        if uid in canvas.symbols:
             crossover.toggle.setChecked(True)
-            canvas.view.clear_selection()
-            item.setSelected(True)
+            if uid == self.selected:
+                self._symbol_clicked(uid)
+            else:
+                canvas.select_symbol(uid)
             canvas.view.setFocus()
-            self.selection_timer.start(0)
 
     def _selected_part(self) -> Resistor | Inductor | Capacitor | None:
         result = self.owner.model.current
@@ -192,12 +228,7 @@ class ToleranceResults:
         if self._retained:
             self.project, self.sound, self.data = self._retained
             self._retained = None
-        if owner.canvas:
-            view = owner.canvas.view
-            chosen = view.selected()
-            self.selected = (
-                next(iter(chosen)) if len(chosen) == 1 and not view.wires else None
-            )
+        self._read_selection()
         self.band_issue = self.rank_issue = ""
         exp, rank = self._demand()
         if not (
@@ -496,7 +527,7 @@ class ToleranceResults:
                 tolerance=True,
                 peak=r.peak,
                 peak_hz=r.frequency,
-                emphasis=self.selected == r.component_id,
+                emphasis=self.focus == r.component_id,
             )
             for r in rows
         }

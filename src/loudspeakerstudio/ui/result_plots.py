@@ -10,8 +10,17 @@ from uuid import UUID
 
 import numpy as np
 import pyqtgraph as pg  # type: ignore[import-untyped]
-from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QAction, QBrush, QColor, QImage, QPainter, QPen, QTransform
+from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import (
+    QAction,
+    QBrush,
+    QColor,
+    QImage,
+    QMouseEvent,
+    QPainter,
+    QPen,
+    QTransform,
+)
 from PySide6.QtWidgets import QGraphicsPathItem
 
 from .appearance import DARK, Theme
@@ -773,7 +782,8 @@ class SensitivityDiagram(TraceDiagram):
     def __init__(self, title: str, unit: str, scale: tuple[int, int, int]) -> None:
         super().__init__(title, unit, scale)
         self.defaults = self.state = replace(self.state, sensitivity=True)
-        self._hover: UUID | None = None
+        self._press: tuple[QPointF, UUID | None] | None = None
+        self.plot.viewport().installEventFilter(self)
         self._styled_focus: UUID | None = None
         self.shade = QGraphicsPathItem()
         self.shade.setPen(QPen(Qt.PenStyle.NoPen))
@@ -794,7 +804,7 @@ class SensitivityDiagram(TraceDiagram):
         )
 
     @property
-    def persistent_focus(self) -> UUID | None:
+    def focus(self) -> UUID | None:
         return next(
             (
                 c.path
@@ -804,23 +814,64 @@ class SensitivityDiagram(TraceDiagram):
             None,
         )
 
-    @property
-    def focus(self) -> UUID | None:
-        if self._hover is not None and any(
-            c.path == self._hover and line.isVisible()
-            for c, (line, _) in zip(self.curves, self.layers, strict=True)
-        ):
-            return self._hover
-        return self.persistent_focus
+    def _component_at(self, point: QPointF, pressed: UUID | None = None) -> UUID | None:
+        preferred = next(
+            (
+                item
+                for curve, (item, _) in zip(self.curves, self.layers, strict=True)
+                if pressed and curve.path == pressed
+            ),
+            None,
+        )
+        hit = self.inspection.overlay.highlight.pick(point, preferred=preferred)
+        return next(
+            (
+                curve.path
+                for curve, (item, _) in zip(self.curves, self.layers, strict=True)
+                if item is hit
+            ),
+            None,
+        )
 
-    def preview_component(self, uid: UUID | None) -> None:
-        if uid == self._hover:
-            return
-        self._hover = uid
-        if self.focus != self._styled_focus:
-            self.style_curves()
-            self.inspection.cache.invalidate()
-            self.plot_legend.sync()
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        # Keep the regular cursor, zoom and context menu handlers in charge.
+        # Pick before Inspection clears its current hit on button press.
+        kind = event.type()
+        if kind in (
+            QEvent.Type.Hide,
+            QEvent.Type.Leave,
+            QEvent.Type.ContextMenu,
+            QEvent.Type.Wheel,
+            QEvent.Type.WindowDeactivate,
+        ):
+            self._press = None
+        if not isinstance(event, QMouseEvent):
+            return False
+        point = event.position()
+        if self._press and (point - self._press[0]).manhattanLength() >= 4:
+            self._press = None
+        if kind in (
+            QEvent.Type.MouseButtonPress,
+            QEvent.Type.MouseButtonDblClick,
+            QEvent.Type.MouseButtonRelease,
+        ):
+            pressed, self._press = self._press, None
+            if (
+                event.button() == Qt.MouseButton.LeftButton
+                and event.modifiers() == Qt.KeyboardModifier.NoModifier
+                and not self.inspection.paused
+                and self.inspection.overlay.highlight.contains(point)
+            ):
+                uid = self._component_at(point, pressed[1] if pressed else None)
+                if kind != QEvent.Type.MouseButtonRelease:
+                    self._press = (point, uid)
+                elif pressed and uid == pressed[1]:
+                    self.inspection.clear()
+                    self.component_clicked.emit(uid)
+        return False
+
+    def _unchanged_samples(self, old: Curve, new: Curve) -> bool:
+        return old.hz is new.hz and old.magnitude is new.magnitude
 
     def _styled(self) -> Iterable[Curve]:
         focus = self.focus

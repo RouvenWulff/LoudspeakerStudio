@@ -6,9 +6,10 @@ Continue local acceptance on `feature/component-tolerance-analysis`.
 The maintainer reviewed the first interface at `b67ce6a` and requested
 revisions. The [updated controls](../user-guide/component-tolerances.md)
 use the SPL Curves menu and the interactive Tolerance Analysis legend.
-The maintainer accepted the neutral SPL bands at `96b152f`. Review the
-component highlight, maximum label, hover and export on a private copy.
-Check both activation orders and toggling a completed analysis. See
+The maintainer accepted the neutral SPL bands at `96b152f` and the
+visual design at `7d7d77f`. Review direct curve clicks, legend clicks
+and clearing the chart highlight while retaining schematic selection.
+Hover should only emphasize a trace. Use a private project copy. See
 [calculation limits](../development/component-tolerances.md) for the
 effect of sampling before or after a search. Final approval is pending.
 

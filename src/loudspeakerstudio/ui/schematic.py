@@ -123,6 +123,15 @@ class SchematicCanvas(QWidget):
             QPen(QColor(ink), 2.5 if selected else 1.8 if hovered else _WIRE_WIDTH)
         )
 
+    def select_symbol(self, uid: UUID) -> None:
+        """Publish a single selection without transient empty properties."""
+        self.view.wires.clear()
+        with QSignalBlocker(self.view.scene()):
+            self.view.scene().clearSelection()
+            self.symbols[uid].setSelected(True)
+        self._selection()
+        self.view.viewport().update()
+
     def _selection(self) -> None:
         for uid in self.lines:
             self.style_wire(uid)
