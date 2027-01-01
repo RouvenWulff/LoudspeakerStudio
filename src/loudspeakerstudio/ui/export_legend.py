@@ -103,22 +103,37 @@ class Legend:
                 ),
                 bg,
             )
-        fm = QFontMetricsF(p.font())
-        fields = aligned(tuple(line.key for line in lines), fm)
-        step = fm.height() + 2
+        font = p.font()
+        fm = QFontMetricsF(font)
+        bold = p.font()
+        bold.setBold(True)
+        strong = QFontMetricsF(bold)
+        fields = aligned(tuple(line.key for line in lines), strong)
+        step = (strong if fields else fm).height() + 2
         y = 4.0
         for i, line in enumerate(lines):
             row, col = divmod(i, self.columns)
             if row and not col:
                 y += self.row_heights[row - 1]
             x = 6 + col * self.cell_width
+            component = line.key.component
+            selected = component and component.selected
+            if selected:
+                line.key.highlight(
+                    p, QRectF(x - 4, y, self.cell_width, self.row_heights[row])
+                )
+                p.setFont(bold)
             line.key.sample(p, x, y + step / 2, 26)
             p.setPen(QColor(theme.text))
-            if fields and line.key.component and fields.width + 42 <= self.cell_width:
-                fields.draw(p, line.key.component, x + 31, y + fm.ascent(), fm)
-                continue
-            for j, text in enumerate(self.labels[i]):
-                p.drawText(QPointF(x + 31, y + fm.ascent() + j * step), text)
+            if fields and component and fields.width + 42 <= self.cell_width:
+                fields.draw(
+                    p, component, x + 31, y + fm.ascent(), strong if selected else fm
+                )
+            else:
+                for j, text in enumerate(self.labels[i]):
+                    p.drawText(QPointF(x + 31, y + fm.ascent() + j * step), text)
+            if selected:
+                p.setFont(font)
         p.restore()
 
 

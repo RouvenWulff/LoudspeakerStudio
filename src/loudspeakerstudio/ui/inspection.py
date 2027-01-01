@@ -115,6 +115,7 @@ class Inspection(QObject):
             diagram.plot.scene().changed.connect(self.cache.invalidate)
         self._pixel: QPointF | None = None
         self._pending: QPointF | None = None
+        self._previewing = False
         self._turn = QTimer(self)
         self._turn.setSingleShot(True)
         self._turn.timeout.connect(self._flush)
@@ -179,6 +180,7 @@ class Inspection(QObject):
         for panel in self.group:
             panel.anchor = None
             panel._dwell.stop()
+            panel._end_preview()
             panel.overlay.clear_cursor()
 
     def pointer(self) -> tuple["Inspection", QPointF] | None:
@@ -196,6 +198,7 @@ class Inspection(QObject):
         """Withdraw numeric readings while leaving the underlying plot intact."""
         self.paused = True
         self._dwell.stop()
+        self._end_preview()
         self._turn.stop()
         self._pending = self._pixel = None
         self.selection = self.anchor = None
@@ -206,6 +209,7 @@ class Inspection(QObject):
 
     def _invalidate_hover(self) -> None:
         self._dwell.stop()
+        self._end_preview()
         if not self.cursor.isChecked():
             self.overlay.clear_cursor()
 
@@ -363,6 +367,14 @@ class Inspection(QObject):
             self.series, self.overlay.highlight.layers, strict=True
         ):
             if current is left or current is right:
+                if self.diagram.state.sensitivity:
+                    from .result_plots import SensitivityDiagram
+
+                    assert isinstance(self.diagram, SensitivityDiagram)
+                    self._previewing = True
+                    self.diagram.preview_component(
+                        self.diagram.curves[series.index].path
+                    )
                 label = self.diagram.identification(series.index, series.name)
                 if right is not None and right.isVisible():
                     label += " · Phase" if current is right else " · Magnitude"
@@ -370,6 +382,14 @@ class Inspection(QObject):
                     None, None, (point.x(), point.y()), label, series.color, current
                 )
                 return
+
+    def _end_preview(self) -> None:
+        if self._previewing:
+            from .result_plots import SensitivityDiagram
+
+            self._previewing = False
+            assert isinstance(self.diagram, SensitivityDiagram)
+            self.diagram.preview_component(None)
 
     def _hover(self, point: QPointF) -> None:
         overlay = self.overlay
@@ -389,11 +409,15 @@ class Inspection(QObject):
                 )
             return
         self._dwell.stop()
+        self._end_preview()
         overlay.set_cursor(None, None, item=item)
-        if item is not None and any(
-            other is not None and other is not item and other.isVisible()
-            for pair in overlay.highlight.layers
-            for other in pair
+        if item is not None and (
+            self.diagram.state.sensitivity
+            or any(
+                other is not None and other is not item and other.isVisible()
+                for pair in overlay.highlight.layers
+                for other in pair
+            )
         ):
             self._dwell.start()
 

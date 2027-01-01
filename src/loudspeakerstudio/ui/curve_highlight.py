@@ -135,6 +135,14 @@ class CurveHighlight:
                         item, self._transform(item), bounds
                     )
                 candidate = self._segments[item].distance2(point.x(), point.y())
+                # Only preview a component when it is the sole trace inside
+                # the pick radius. Do not alternate near a crossover or zero.
+                if (
+                    self.diagram.state.sensitivity
+                    and best is not None
+                    and candidate <= _RADIUS**2
+                ):
+                    return None
                 if item is self.current:
                     current = candidate
                 # Stable series order, then primary before secondary on exact ties.
@@ -152,6 +160,12 @@ class CurveHighlight:
     def paint(self, painter: QPainter) -> None:
         item = self.current
         if item is None or not item.isVisible():
+            return
+        if (
+            self.diagram.state.sensitivity
+            and not self.diagram.inspection.cursor.isChecked()
+        ):
+            # The preview already draws a full-width focused stroke.
             return
         bounds = self._bounds()
         rect = bounds.toAlignedRect()

@@ -59,7 +59,9 @@ Each frequency has its own search over the allowed continuous component
 intervals. The search starts from combinations of boundaries, interior
 points and available sample extremes. It varies one coordinate at a time
 with the others at their current joint values. It includes valid Monte
-Carlo observations in the search. Turn the option off to cancel it.
+Carlo observations in the search. Later trials can expand the estimate
+at individual frequencies without repeating the search. This means
+the order in which you run the analyses can affect the estimate.
 
 The result is an **estimate**. It can miss a narrower resonance, a deeper
 cancellation or a better combination of simultaneous changes. Each point
@@ -87,8 +89,19 @@ by the tolerance percentage.
 The legend lists the visible components in descending order of estimated
 peak change. Each row gives the designation, tolerance, peak in dB and
 frequency in kHz. Click a row to select its symbol and open **Component
-Properties**. Edit the tolerance there. Selecting a symbol highlights
-its curve and legend entry. Drag the legend to reposition it. A compact
+Properties**. Edit the tolerance there. Selecting a visible component
+emphasizes its curve and legend row and shades the area down to zero.
+Other curves keep their colors at reduced opacity. Clearing the selection
+or hiding its trace restores equal emphasis.
+
+The dot marks the greatest calculated deviation on the entire sampled
+grid. Zooming past that point hides it. In tight spaces the dot can
+remain visible without a label. Hover over a legend row to preview a
+component. With the measurement cursor off you can also pause over a
+single unambiguous curve. Moving away restores the selection. PNG and
+PDF exports use the permanent selection and its visible peak.
+
+Drag the legend to reposition it. A compact
 count opens the list when there is too little space. Use **Curves** to
 choose from all participating components.
 
@@ -102,6 +115,11 @@ then cover finite frequencies only. Roundoff can dominate deep nulls.
 
 The nominal result takes priority. A progress indicator and the
 **Preview** legend identify work in progress. The preview uses 24 trials.
+You can switch analyses on and off independently. Compatible calculations
+finish first and completed results remain available for the current model.
+Turning a calculation off stops its unfinished work. Changing the sample
+count, distribution or seed replaces the sample without restarting an
+existing worst-case search.
 [Export Graphics](export.md) waits for final results before preparing
 PNG or PDF output.
 

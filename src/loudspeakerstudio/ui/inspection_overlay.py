@@ -30,6 +30,7 @@ from PySide6.QtWidgets import QWidget
 
 from .appearance import DARK
 from .curve_highlight import CurveHighlight
+from .tolerance_peak import caption, label_rect
 
 if TYPE_CHECKING:
     from .interactive_diagram import InteractiveDiagram
@@ -290,6 +291,7 @@ class Overlay(QWidget):
     def _layout_labels(
         self,
         bounds: QRectF,
+        font: QFont,
         metrics: QFontMetrics,
         positions: list[QPointF | None],
         marks: list[Annotation],
@@ -360,6 +362,12 @@ class Overlay(QWidget):
                 return bool(
                     mask[q.top() : q.bottom() + 1, q.left() : q.right() + 1].any()
                 )
+
+            if self.diagram.state.sensitivity and (point := positions[0]) is not None:
+                text = marks[0].text
+                rect = label_rect(point, bounds, text, font, legend, blocked_area)
+                self.labels = [(text, rect, point)]
+                return
 
             width = (
                 max(
@@ -586,7 +594,7 @@ class Overlay(QWidget):
                     dot(pos, mark.color)
                 positions.append(pos)
             if positions:
-                self._layout_labels(bounds, metrics, positions, marks, legend)
+                self._layout_labels(bounds, font, metrics, positions, marks, legend)
             for (_, rect, pos), mark in zip(self.labels, marks, strict=True):
                 color = mark.color
                 if rect.isEmpty():
@@ -602,7 +610,9 @@ class Overlay(QWidget):
                     painter.drawLine(pos, end)
                 occupied.append(rect.adjusted(-3, -3, 3, 3))
             for (text, rect, _), mark in zip(self.labels, marks, strict=True):
-                if not rect.isEmpty():
+                if state.sensitivity:
+                    caption(painter, rect, text, mark.color, self.theme)
+                elif not rect.isEmpty():
                     self._draw(painter, text, rect, mark.color)
             if cursor_dot is not None and self.dot:
                 dot(cursor_dot, self.dot[1])

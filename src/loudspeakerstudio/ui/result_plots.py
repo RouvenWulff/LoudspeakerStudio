@@ -28,9 +28,11 @@ from .curve_styles import (
 )
 from .diagram_legend import PlotLegend, entry
 from .diagram_view import SPL_BOUNDS, DiagramView, Limits, Samples
+from .inspection_overlay import Annotation
 from .interactive_diagram import InteractiveDiagram
 from .spatial_details import AAEA
 from .tolerance_bands import BAND_Z, band_color, band_path, tint
+from .tolerance_peak import wash
 from .update_indicator import UpdateIndicator
 
 if TYPE_CHECKING:
@@ -74,6 +76,14 @@ class Curve:
     peak: float = float("nan")
     peak_hz: float = float("nan")
     coverage: int = 95
+    subdued: bool = False
+
+    def focused(self, uid: UUID | None) -> "Curve":
+        """Style a visible component without changing its persistent selection."""
+        selected = uid is not None and uid == self.path
+        return replace(
+            self, emphasis=selected, subdued=uid is not None and not selected
+        )
 
     @property
     def role(self) -> tuple[object, ...]:
@@ -122,7 +132,9 @@ class Curve:
 
     def width(self, theme: Theme) -> float:
         if self.emphasis:
-            return 2.6
+            return 2.5
+        if self.subdued:
+            return 1.0
         if self.faint:
             return 0.9
         if self.total:
@@ -148,7 +160,10 @@ class Curve:
             return band_color(theme, self.band)
         if self.tolerance:
             if self.path is not None:
-                return themed(COMPONENTS[self.rank % len(COMPONENTS)], theme)
+                ink = themed(COMPONENTS[self.rank % len(COMPONENTS)], theme)
+                if self.subdued:
+                    ink.setAlpha(102)
+                return ink
             return themed(ENDPOINTS[int(self.rank == 4)], theme)
         return driver(self.rank, theme)
 
@@ -431,9 +446,12 @@ class SolvedDiagram(InteractiveDiagram):
             )
         )
 
+    def _styled(self) -> Iterable[Curve]:
+        return self.curves
+
     def style_curves(self) -> None:
         ratio = self.devicePixelRatioF()
-        for c, (left, right) in zip(self.curves, self.layers, strict=True):
+        for c, (left, right) in zip(self._styled(), self.layers, strict=True):
             for item, phase in ((left, False), (right, True)):
                 if item is not None:
                     key = entry(c, "", self.theme, phase)
@@ -755,6 +773,13 @@ class SensitivityDiagram(TraceDiagram):
     def __init__(self, title: str, unit: str, scale: tuple[int, int, int]) -> None:
         super().__init__(title, unit, scale)
         self.defaults = self.state = replace(self.state, sensitivity=True)
+        self._hover: UUID | None = None
+        self._styled_focus: UUID | None = None
+        self.shade = QGraphicsPathItem()
+        self.shade.setPen(QPen(Qt.PenStyle.NoPen))
+        self.shade.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        self.plot.getPlotItem().addItem(self.shade, ignoreBounds=True)
+        self.shade.hide()
         self.empty.setWordWrap(True)
         for button, verb in (
             (self.controls.minus, "Decrease"),
@@ -767,6 +792,95 @@ class SensitivityDiagram(TraceDiagram):
             "Tolerance Analysis · Estimated |ΔSPL| across tolerance. "
             "One component varies at a time. Choose diagram type."
         )
+
+    @property
+    def persistent_focus(self) -> UUID | None:
+        return next(
+            (
+                c.path
+                for c, (line, _) in zip(self.curves, self.layers, strict=True)
+                if c.emphasis and line.isVisible()
+            ),
+            None,
+        )
+
+    @property
+    def focus(self) -> UUID | None:
+        if self._hover is not None and any(
+            c.path == self._hover and line.isVisible()
+            for c, (line, _) in zip(self.curves, self.layers, strict=True)
+        ):
+            return self._hover
+        return self.persistent_focus
+
+    def preview_component(self, uid: UUID | None) -> None:
+        if uid == self._hover:
+            return
+        self._hover = uid
+        if self.focus != self._styled_focus:
+            self.style_curves()
+            self.inspection.cache.invalidate()
+            self.plot_legend.sync()
+
+    def _styled(self) -> Iterable[Curve]:
+        focus = self.focus
+        return (c.focused(focus) for c in self.curves)
+
+    def refresh_curves(self) -> None:
+        super().refresh_curves()
+        # A zoom can hide the entire selection even if the data did not change.
+        if self.focus != self._styled_focus:
+            self.style_curves()
+        else:
+            self._focus_overlay()
+
+    def style_curves(self) -> None:
+        super().style_curves()
+        self._styled_focus = self.focus
+        for line, _ in self.layers:
+            self.inspection.overlay.highlight.restyled(line)
+        self._focus_overlay()
+
+    def _focus_overlay(self) -> None:
+        uid = self.focus
+        self.shade.hide()
+        if uid is not None:
+            curve = next(c for c in self.curves if c.path == uid)
+            self.shade.setBrush(wash(curve.color(self.theme)))
+            self.shade.setPath(
+                band_path(np.log10(curve.hz), curve.magnitude, np.zeros_like(curve.hz))
+            )
+            self.shade.show()
+        self.refresh_peak()
+
+    def peak_marker(self, c: Curve, theme: Theme) -> Annotation | None:
+        """Only the calculated global peak may be marked, even on a zoom."""
+        if not self.inspection.overlay.in_view(c.peak_hz, c.peak):
+            return None
+        key = entry(c, c.name, theme)
+        label = key.component
+        if not label:
+            return None
+        title = " ".join(label.title.split()).replace(" ±", " · ±")
+        return Annotation(
+            f"{title}\n{label.level} · {label.frequency}",
+            c.peak_hz,
+            c.peak,
+            key.color,
+            series=c.name,
+        )
+
+    def refresh_peak(self) -> None:
+        uid = self.focus
+        overlay = self.inspection.overlay
+        overlay.annotations = [
+            marker
+            for c in self.curves
+            if uid is not None
+            and c.path == uid
+            and (marker := self.peak_marker(c, self.theme))
+        ]
+        overlay.invalidate_labels()
 
     def fit_levels(self, curves: list[Curve], *, absolute: bool = False) -> None:
         peaks = [

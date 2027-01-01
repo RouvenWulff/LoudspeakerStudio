@@ -6,7 +6,36 @@ The maintainer reviewed the initial candidate at `b67ce6a` on a real
 project and requested interface changes. The [new design](../user-guide/component-tolerances.md)
 keeps Component Properties in place and combines three independent SPL
 overlays with a selectable, ranked Tolerance Analysis legend. Numerical
-extrema are estimates. Manual approval is pending. No release change.
+extrema are estimates. The maintainer accepted the neutral SPL bands at
+`96b152f`. Manual review of component focus and independent analysis
+reuse is pending. No release change.
+
+The former combined request cancelled compatible work and required
+another search when sampling followed an existing estimate. Completed
+trials now update any improved extrema together with their realizing
+vectors. The [invalidation checks](../../tests/test_tolerance_invalidation.py)
+compare reused data and fresh solves and exercise delayed publication.
+Selection previews leave stored settings, project history and export
+selection unchanged. See the [focus tests](../../tests/test_tolerance_focus.py)
+and [interaction checks](../../tests/test_tolerance_hover.py).
+
+During deferred chart deletion the legend could receive a layout event
+after Qt destroyed its ViewBox. It now checks the native view lifetime
+before fitting or updating a preview on hide. The original 75-test
+sequence and a separate regression for delayed layout events passed.
+An external interrupt during an earlier run coincided with a separate
+native crash in Qt style handling. Alpha 10 also observed crashes during
+interrupts, in a different Qt call. A shared cause is unconfirmed.
+
+The uninterrupted Intel macOS run passed 4,580 tests with warnings
+treated as errors. Another 89 checks passed at 2×. All 40 private
+two-way chart cases passed across themes, scales, sizes and selections,
+including PNG and PDF. Each scale used one draw set and one search.
+Historical scientific comparisons, Ruff, formatting, strict mypy and
+dependency checks passed. All 18 protected destinations matched the
+verified baseline after the isolated run.
+
+### Earlier candidate measurements
 
 On the Intel iMac with Python 3.13.3 and Qt 6.12.1, the three-way study
 used 958 frequencies and 1,000 uniform trials at seed 1729. After the

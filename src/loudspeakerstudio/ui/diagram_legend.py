@@ -1,7 +1,7 @@
 """Live legend above the cached plot, independent of layout and simulation."""
 
 from dataclasses import dataclass
-from math import ceil, isfinite
+from math import ceil, isfinite, log10
 from typing import TYPE_CHECKING
 from uuid import UUID
 
@@ -21,7 +21,9 @@ from PySide6.QtGui import (
     QColor,
     QContextMenuEvent,
     QEnterEvent,
+    QFont,
     QFontMetricsF,
+    QHideEvent,
     QIcon,
     QMouseEvent,
     QPainter,
@@ -31,6 +33,7 @@ from PySide6.QtGui import (
     QWheelEvent,
 )
 from PySide6.QtWidgets import QListWidget, QListWidgetItem, QWidget, QWidgetAction
+from shiboken6.Shiboken import isValid
 
 from .appearance import Theme
 from .export_output import wrap
@@ -97,6 +100,13 @@ class Entry:
     family: str = ""
     fill: QColor | None = None
     component: ComponentLabel | None = None
+
+    def highlight(self, p: QPainter, rect: QRectF) -> None:
+        """Use the same selected row treatment on screen and in the export."""
+        tint_color = QColor(self.color)
+        tint_color.setAlpha(48)
+        p.fillRect(rect, tint_color)
+        p.fillRect(QRectF(rect.x(), rect.y(), 2, rect.height()), self.color)
 
     def sample(self, p: QPainter, x: float, y: float, length: float) -> None:
         p.setPen(self.pen())
@@ -296,7 +306,11 @@ class PlotLegend(QWidget):
         # PlotCache captures the entire plot subtree. Like the inspection
         # overlay, stay outside it so moving the widget exposes cached pixels.
         super().__init__(panel)
+        from .result_plots import SensitivityDiagram
+
         self.panel = panel
+        self.analysis = panel if isinstance(panel, SensitivityDiagram) else None
+        self._hover: UUID | None = None
         self.group_sources = group_sources
         self.store = prefs.store
         self.key = prefs.prefix + "legend/"
@@ -313,6 +327,7 @@ class PlotLegend(QWidget):
         self.items: tuple[Entry, ...] = ()
         self.columns: Columns | None = None
         self._signature: object = None
+        self._focus: UUID | None = None
         self.drag: QPoint | None = None
         self._pressed: UUID | None = None
         self.cells: list[Cell] = []
@@ -344,6 +359,11 @@ class PlotLegend(QWidget):
         self.listing.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.listing.itemClicked.connect(self._activate)
         self.listing.itemActivated.connect(self._activate)
+        self._list_view = self.listing.viewport()
+        if self.analysis:
+            self.listing.setMouseTracking(True)
+            self._list_view.installEventFilter(self)
+            self.details.aboutToHide.connect(lambda: self._preview(None))
         listing_action = QWidgetAction(self.details)
         listing_action.setDefaultWidget(self.listing)
         self.details.addAction(listing_action)
@@ -380,6 +400,9 @@ class PlotLegend(QWidget):
                 item.sample(p, 1, 8, 30)
             row = QListWidgetItem(QIcon(image), item.text, self.listing)
             if item.component and item.component.selected:
+                font = self.listing.font()
+                font.setBold(True)
+                row.setFont(font)
                 self.listing.setCurrentItem(row)
 
     def _activate(self, item: QListWidgetItem) -> None:
@@ -416,6 +439,7 @@ class PlotLegend(QWidget):
 
     def sync(self) -> None:
         p = self.panel
+        focus = self.analysis.focus if self.analysis else None
         lines = [
             (
                 c,
@@ -433,9 +457,14 @@ class PlotLegend(QWidget):
                 for c, name, left, right in lines
             ),
         )
-        if self._signature == signature:
+        changed = self._signature != signature
+        if not changed and self._focus == focus:
+            if self.analysis and self.isVisible() and self.drag is None:
+                # Zoom can move the peak without changing the visible series.
+                self._position(self.bounds())
             return
         self._signature = signature
+        self._focus = focus
         analysis = p.state.sensitivity or any(
             c.band or c.faint or c.tolerance for c, *_ in lines
         )
@@ -443,7 +472,7 @@ class PlotLegend(QWidget):
             c.slot and (left or right) for c, _, left, right in lines
         )
         visible = [
-            (c, entry(c, name, p.theme, phase))
+            (c, entry(c.focused(focus) if self.analysis else c, name, p.theme, phase))
             for c, name, left, right in lines
             for phase, show in ((False, left), (True, right))
             if show
@@ -456,7 +485,8 @@ class PlotLegend(QWidget):
             if self.has_overlay and self.group_sources and not analysis
             else []
         )
-        self.details.hide()
+        if changed:
+            self.details.hide()
         self.details.setEnabled(bool(self.items))
         self.setAccessibleName("\n".join(i.text for i in self.items))
         self.fit()
@@ -473,6 +503,10 @@ class PlotLegend(QWidget):
         return bounds.translated(p.plot.viewport().mapTo(p, QPoint()))
 
     def fit(self) -> None:
+        # The legend lives outside the plot subtree. During deferred deletion
+        # the viewport can still send layout events after its ViewBox is gone.
+        if not isValid(self.panel.view):
+            return
         area = self.bounds()
         if not self.items or not self.visible_by_choice():
             self.hide()
@@ -493,7 +527,11 @@ class PlotLegend(QWidget):
             if self.mode == "auto" and self.sources
             else [Key(i.text, (i,)) for i in self.items]
         )
-        self.columns = aligned(self.items, fm)
+        # Reserve bold metrics for every component, so the legend and its
+        # hit targets stay stationary as the pointer moves between rows.
+        self.bold = QFont(font)
+        self.bold.setBold(True)
+        self.columns = aligned(self.items, QFontMetricsF(self.bold))
         self.cells = (
             ranked_cells(keys, area, self.columns, self.step)
             if self.columns
@@ -517,17 +555,43 @@ class PlotLegend(QWidget):
         self.show()
         self.raise_()
         self.update()
+        if self.analysis:
+            self.analysis.refresh_peak()
 
     def _position(self, area: QRect) -> None:
         # QWidget.move schedules damage for both uncovered and occupied
         # regions. Reuse the measured cells throughout a drag.
         x, y = self.anchor
-        self.move(
-            area.x() + round(x * (area.width() - self.width())),
-            area.y() + round(y * (area.height() - self.height())),
-        )
+        left = area.x() + round(x * (area.width() - self.width()))
+        top = area.y() + round(y * (area.height() - self.height()))
+        if (
+            self.analysis
+            and self.mode == "auto"
+            and self.drag is None
+            and not self.store.contains(self.key + "position")
+            and (uid := self.analysis.persistent_focus)
+        ):
+            # Respect a user position. Only move the default corner for a
+            # permanent selection, never in response to a transient hover.
+            curve = next(c for c in self.analysis.curves if c.path == uid)
+            overlay = self.analysis.inspection.overlay
+            if overlay.in_view(curve.peak_hz, curve.peak):
+                peak = overlay.point(log10(curve.peak_hz), curve.peak).toPoint()
+                point = overlay.mapTo(self.panel, peak)
+                rect = QRect(QPoint(left, top), self.size()).adjusted(-6, -6, 6, 6)
+                if rect.contains(point):
+                    left = area.right() - self.width() + 1
+        self.move(left, top)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if watched is self._list_view:
+            if event.type() == QEvent.Type.MouseMove and isinstance(event, QMouseEvent):
+                index = self.listing.indexAt(event.position().toPoint()).row()
+                item = self.items[index] if 0 <= index < len(self.items) else None
+                self._preview(item.component.uid if item and item.component else None)
+            elif event.type() == QEvent.Type.Leave:
+                self._preview(None)
+            return False
         if event.type() == QEvent.Type.Hide:
             self.hide()
         elif event.type() in (
@@ -557,16 +621,19 @@ class PlotLegend(QWidget):
             samples = cell.key.samples
             component = samples[0].component
             if component and component.selected:
-                highlight = QColor(samples[0].color)
-                highlight.setAlpha(63)
-                painter.fillRect(cell.rect, highlight)
-                painter.fillRect(cell.rect.left(), y, 2, self.step, samples[0].color)
+                samples[0].highlight(painter, QRectF(cell.rect))
+                painter.setFont(self.bold)
             for j, item in enumerate(samples):
                 mid = y + self.step // 2 + 4 * j - 2 * (len(samples) - 1)
                 item.sample(painter, x, mid, 23)
             painter.setPen(QColor(theme.text))
             if component and self.columns:
-                self.columns.draw(painter, component, x + 29, y + 1 + fm.ascent(), fm)
+                metrics = QFontMetricsF(self.bold) if component.selected else fm
+                self.columns.draw(
+                    painter, component, x + 29, y + 1 + fm.ascent(), metrics
+                )
+                if component.selected:
+                    painter.setFont(self.font())
                 continue
             for text in cell.lines:
                 painter.drawText(x + 29, y + 1 + self.fontMetrics().ascent(), text)
@@ -575,7 +642,24 @@ class PlotLegend(QWidget):
 
     def enterEvent(self, event: QEnterEvent) -> None:
         self.panel.inspection.clear()
+        if self.analysis and self.drag is None:
+            self._preview(self._component_at(event.position().toPoint()))
         super().enterEvent(event)
+
+    def _preview(self, uid: UUID | None) -> None:
+        if self.analysis and uid != self._hover and isValid(self.panel.view):
+            self._hover = uid
+            self.analysis.preview_component(uid)
+
+    def leaveEvent(self, event: QEvent) -> None:
+        self._preview(None)
+        super().leaveEvent(event)
+
+    def hideEvent(self, event: QHideEvent) -> None:
+        self._preview(None)
+        super().hideEvent(event)
+        if self.analysis and isValid(self.panel.view):
+            self.analysis.refresh_peak()
 
     def wheelEvent(self, event: QWheelEvent) -> None:
         # Keep the same trackpad gesture accumulator as the underlying view.
@@ -585,6 +669,7 @@ class PlotLegend(QWidget):
         if self.panel.controls.eventFilter(self.panel.plot.viewport(), event):
             return
         if event.button() == Qt.MouseButton.LeftButton:
+            self._preview(None)
             self.drag = event.position().toPoint()
             self._pressed = self._component_at(self.drag)
             self.moved = False
@@ -612,6 +697,10 @@ class PlotLegend(QWidget):
             area = self.bounds()
             self.anchor = relative_position(delta, area, self.width(), self.height())
             self._position(area)
+            if self.analysis:
+                self.analysis.refresh_peak()
+        elif self.analysis:
+            self._preview(self._component_at(event.position().toPoint()))
         event.accept()
 
     def mouseReleaseEvent(self, event: QMouseEvent) -> None:

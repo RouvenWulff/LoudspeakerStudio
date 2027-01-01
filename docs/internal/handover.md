@@ -6,10 +6,11 @@ Continue local acceptance on `feature/component-tolerance-analysis`.
 The maintainer reviewed the first interface at `b67ce6a` and requested
 revisions. The [updated controls](../user-guide/component-tolerances.md)
 use the SPL Curves menu and the interactive Tolerance Analysis legend.
-Compare Monte Carlo with Estimated Worst Case on a private copy. Check
-selection in both directions and edit tolerances in Component Properties.
-See [calculation limits](../development/component-tolerances.md).
-The revised interface awaits manual approval.
+The maintainer accepted the neutral SPL bands at `96b152f`. Review the
+component highlight, maximum label, hover and export on a private copy.
+Check both activation orders and toggling a completed analysis. See
+[calculation limits](../development/component-tolerances.md) for the
+effect of sampling before or after a search. Final approval is pending.
 
 The accepted Intel
 baseline is `425a90a` on `technical/alpha13-performance-engineering`.

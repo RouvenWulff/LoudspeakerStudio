@@ -295,7 +295,9 @@ def test_ranked_component_legend(qtbot: QtBot, tmp_path: Path, theme: Theme) -> 
         Graphic(theme, (chart,), width=960, transparent=True), toleranced(1), None
     )
     pdf = pages(art.encode(True))[0]
-    assert "R10" in pdf and "R1 " in pdf and pdf.count("kHz") == 10
+    # Ten legend entries and the selected component's separate peak label.
+    assert "R10 · ±10%" in pdf and "R1 " in pdf and pdf.count("kHz") == 11
+    assert pdf.count("R10") == 2
     assert not QImage.fromData(art.encode(False)).isNull()
     changed = [replace(c, peak=c.peak / 2, peak_hz=1550) for c in curves]
     plot.display(changed, "", "dB")

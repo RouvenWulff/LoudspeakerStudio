@@ -10,6 +10,7 @@ from .appearance import Theme
 from .diagram_view import DiagramView, Samples
 from .export_legend import Stroke
 from .inspection_overlay import extrema_indices, frequency, number
+from .tolerance_peak import caption
 
 
 @dataclass(frozen=True)
@@ -62,6 +63,7 @@ class Annotation:
     point: QPointF
     rect: QRectF
     ink: QColor
+    component: bool = False
 
     def endpoint(self) -> QPointF:
         r = self.rect
@@ -77,6 +79,18 @@ class Annotation:
 
     def draw(self, p: QPainter, theme: Theme) -> None:
         p.save()
+        if self.component:
+            if not self.rect.isEmpty():
+                leader = QColor(self.ink)
+                leader.setAlpha(155)
+                p.setPen(QPen(leader, 1))
+                p.drawLine(self.point, self.endpoint())
+            p.setPen(QPen(QColor(theme.canvas), 1.2))
+            p.setBrush(self.ink)
+            p.drawEllipse(self.point, 3.8, 3.8)
+            caption(p, self.rect, self.peak.text, self.ink, theme)
+            p.restore()
+            return
         p.setPen(QPen(self.ink, 1))
         p.drawLine(self.point, self.endpoint())
         p.setBrush(self.ink)

@@ -25,10 +25,11 @@ from .diagram_view import DiagramView, Limits, Samples
 from .export_extrema import Annotation, Peak, annotate, extrema
 from .export_legend import AUTO, Legend, Stroke, placement
 from .measurement_plots import MeasurementDiagram
-from .result_plots import SolvedDiagram, SpinoramaDiagram, _samples
+from .result_plots import SensitivityDiagram, SolvedDiagram, SpinoramaDiagram, _samples
 from .sonogram import SonogramDiagram, palette
 from .sonogram_raster import Key, Options, Raster, resolution
 from .tolerance_bands import BAND_Z, band_path
+from .tolerance_peak import label_rect, wash
 
 if TYPE_CHECKING:
     from loudspeakerstudio.simulation.sonogram import Sonogram
@@ -138,6 +139,7 @@ def capture(
         title += "  ·  Estimated |ΔSPL|"
     lines = []
     di = None
+    focus = panel.persistent_focus if isinstance(panel, SensitivityDiagram) else None
     for i, (c, (left, right)) in enumerate(
         zip(panel.curves, panel.layers, strict=True)
     ):
@@ -146,7 +148,13 @@ def capture(
         name = panel.legend_name(i)
         if left.isVisible():
             markers = []
-            for mark in panel.inspection.overlay.annotations:
+            annotations = panel.inspection.overlay.annotations
+            if isinstance(panel, SensitivityDiagram):
+                # Export the persistent selection even during a transient preview.
+                c = c.focused(focus)
+                marker = panel.peak_marker(c, theme) if c.emphasis else None
+                annotations = [marker] if marker else []
+            for mark in annotations:
                 if mark.value is None or mark.series != c.name:
                     continue
                 if mark.hz is None:
@@ -283,6 +291,20 @@ def plan_chart(
                 for line, s in zip(chart.traces, strokes, strict=True)
                 for m in line.markers
             ]
+            if group and chart.state.sensitivity:
+                peak, stroke = group[0]
+                point = QPointF(stroke.x[peak.index], stroke.y[peak.index])
+                rect = label_rect(
+                    point,
+                    box,
+                    peak.text,
+                    font,
+                    obstacle or QRectF(),
+                    lambda r: any(s.crosses(r, box) for s in strokes),
+                )
+                return (
+                    Annotation(peak, point, rect, stroke.key.color, component=True),
+                )
             if group and all(
                 len(m.text.splitlines()) == 2 and "Hz" in m.text for m, _ in group
             ):
@@ -330,11 +352,16 @@ def plan_chart(
     annotations = marks()
     key = None
     trivial = len(strokes) == 1 and chart.traces[0].redundant
+    legend_fm = fm
+    if chart.state.sensitivity:
+        bold = QFont(font)
+        bold.setBold(True)
+        legend_fm = QFontMetricsF(bold)
     if strokes and position and (position != AUTO or always or not trivial):
         key = placement(
             legend_strokes(strokes),
             box,
-            fm,
+            legend_fm,
             position,
             width,
             target if fixed else None,
@@ -349,15 +376,22 @@ def plan_chart(
                 or any(t.band or t.faint or t.tolerance for t in chart.traces)
             )
         ):
+            corner = "Inside — Top Right"
+            if (
+                chart.state.sensitivity
+                and annotations
+                and annotations[0].point.x() > box.center().x()
+            ):
+                corner = "Inside — Top Left"
             key = placement(
                 legend_strokes(strokes),
                 box,
-                fm,
-                "Inside — Top Right",
+                legend_fm,
+                corner,
                 width,
                 max_fraction=0.45,
             )
-        if not key.outside and position != AUTO:
+        if not key.outside and (position != AUTO or chart.state.sensitivity):
             annotations = marks(key.rect)
         if key.outside:
             if fixed:
@@ -524,6 +558,14 @@ def paint_chart(
                 p.drawEllipse(QPointF(stroke.x[i], stroke.y[i]), 1.8, 1.8)
 
         pairs = list(zip(chart.traces, plan.strokes, strict=True))
+        if state.sensitivity:
+            zero = box.bottom() + yl * dy
+            for trace, stroke in pairs:
+                if trace.emphasis:
+                    p.fillPath(
+                        band_path(stroke.x, stroke.y, np.full_like(stroke.y, zero)),
+                        wash(stroke.key.color),
+                    )
         for band in BAND_Z:
             edges = [s for t, s in pairs if t.band == band]
             if len(edges) == 2:
