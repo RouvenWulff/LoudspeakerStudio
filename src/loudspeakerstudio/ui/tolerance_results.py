@@ -8,12 +8,20 @@ import numpy as np
 from PySide6.QtCore import QSettings, QTimer
 
 from loudspeakerstudio.application.component_fields import FIELDS, tolerance_values
+from loudspeakerstudio.application.simulation import effective_project
 from loudspeakerstudio.application.spatial import SpatialCache
 from loudspeakerstudio.application.tolerance import (
+    Envelope,
     SensitivityRow,
     participants,
 )
-from loudspeakerstudio.application.tolerance_jobs import Experiment, Jobs, Outcome, Work
+from loudspeakerstudio.application.tolerance_jobs import (
+    Experiment,
+    Jobs,
+    Outcome,
+    Task,
+    Work,
+)
 from loudspeakerstudio.models import Capacitor, Inductor, Project, Resistor
 
 from .diagram_layout import Kind, Presentation
@@ -63,9 +71,9 @@ class ToleranceResults:
         self.preview = False
         self.curves: list[Curve] = []
         self._selection: dict[SolvedDiagram, str] = {}
-        self._highlight: dict[SolvedDiagram, UUID | None] = {}
+        self._failed: dict[Task, str] = {}
         self.computing: set[SolvedDiagram] = set()
-        self._partial: Outcome | None = None
+        self._partial: Envelope | None = None
         self._retained: tuple[Project, object, Outcome] | None = None
         self._settings()
         owner.workspace.destroyed.connect(self.jobs.shutdown)
@@ -101,18 +109,23 @@ class ToleranceResults:
         self.jobs.cancel()
 
     def suspend(self) -> None:
+        self._collect()
         self.invalidate()
         self.selection_timer.stop()
+        if self.project and self.sound:
+            self._retained = (self.project, self.sound, self.data)
         self.project = self.sound = None
-        self._retained = None
+        self._failed.clear()
         self.data = Outcome()
         self.curves = []
         self._partial = None
+        self.preview = False
         for label in self.labels.values():
             label.finish()
 
     def shutdown(self) -> None:
         self.suspend()
+        self._retained = None
         self.timer.stop()
         self.jobs.shutdown()
 
@@ -176,12 +189,9 @@ class ToleranceResults:
         if not owner.active or self.jobs.closed:
             return
         self._settings()
-        if self._retained and (
-            self._retained[0] is not owner.session.project
-            or self._retained[1] is not owner.model.current.acoustic
-        ):
+        if self._retained:
+            self.project, self.sound, self.data = self._retained
             self._retained = None
-        old_selection = self.selected
         if owner.canvas:
             view = owner.canvas.view
             chosen = view.selected()
@@ -214,123 +224,157 @@ class ToleranceResults:
                     self.band_issue = self.rank_issue
                     exp = Experiment(selected=exp.selected) if exp.selected else None
         rank = rank and not self.rank_issue
-        changed = self.project is not p or self.sound is not sound
-        display = self.options.display if exp and exp.samples else 95
-        if (
-            not changed
-            and exp == self.experiment
-            and rank == self.rank
-            and display == self.display
-            and self.busy
-        ):
-            if old_selection != self.selected or not interactive:
-                self._render()
-            return
         previous = self.project
-        if self._partial is not None:
-            self.data = self._partial
-            if self.preview:
-                self.data = replace(self.data, envelope=None)
-        self.invalidate()
-        self._partial = None
-        self.error = ""
-        self.preview = False
-        if changed:
-            self.data = self._retained[2] if self._retained else Outcome()
-            self._retained = None
-        else:
-            old = self.experiment
-            if exp is None:
-                self.data = Outcome(rows=self.data.rows, witnesses=self.data.witnesses)
-            else:
-                if not old or old.selected != exp.selected:
-                    self.data = replace(self.data, edges=None)
-                if not old or (exp.samples, exp.seed, exp.normal) != (
-                    old.samples,
-                    old.seed,
-                    old.normal,
-                ):
-                    self.data = replace(
-                        self.data, envelope=None, samples=None, refined=False
-                    )
-                if not exp.worst:
-                    self.data = replace(self.data, worst=None, refined=False)
-                if display != self.display:
-                    self.data = replace(self.data, envelope=None)
-        if not rank:
-            self.data = replace(self.data, rows=None)
-        self.experiment, self.rank, self.display = exp, rank, display
-        self.project = p if (rank or exp) else None
-        self.sound = sound if self.project else None
-        if not self.project and self.data.witnesses:
-            self._retained = (p, sound, Outcome(witnesses=self.data.witnesses))
-            self.data = Outcome()
-        need = exp and (
-            (exp.selected and not self.data.edges)
-            or (exp.samples and not self.data.envelope)
-            or (
-                exp.worst
-                and (not self.data.worst or (exp.samples and not self.data.refined))
-            )
-        )
-        if need or (rank and self.data.rows is None):
-            if interactive and (not exp or exp.selected is None):
-                self.delay.start(160)
-            else:
-                self._submit()
-        keep = bool(
+        same_version = bool(
             previous
             and previous.project_id == p.project_id
             and previous.active_version.version_id == p.active_version.version_id
         )
-        self._render(keep)
+        # Nominal simulation deliberately ignores tolerance edits. Its acoustic
+        # identity covers the circuit, recordings, simulation settings and grid.
+        if not same_version or self.sound is not sound:
+            self.invalidate()
+            self.data = Outcome()
+            self._failed.clear()
+        elif previous and previous is not p:
+            before = self._tolerances(previous)
+            after = self._tolerances(p)
+            if before != after:
+                self._tolerances_changed(before, after)
+        self.project, self.sound = p, sound
+        self.experiment, self.rank, self.display = exp, rank, self.options.display
+        # An action may arrive between worker completion and the next timer tick.
+        self._collect()
+        self._schedule(interactive)
+        self._render(same_version)
+        if not (
+            exp
+            or rank
+            or self.data.endpoints
+            or self.data.rows
+            or self.data.samples
+            or self.data.worst
+        ):
+            self.project = self.sound = None
+
+    @staticmethod
+    def _tolerances(project: Project) -> dict[UUID, float]:
+        return {
+            part.component_id: float(part.tolerance_percent)
+            for part in effective_project(project).active_version.circuit.components
+            if isinstance(part, (Resistor, Inductor, Capacitor))
+            and part.tolerance_percent is not None
+        }
+
+    def _tolerances_changed(
+        self, before: dict[UUID, float], after: dict[UUID, float]
+    ) -> None:
+        # Zero and unspecified both exclude a part from the joint experiments.
+        joint = any(
+            before.get(k, 0) != after.get(k, 0) for k in before.keys() | after.keys()
+        )
+        changed = {
+            k for k in before.keys() | after.keys() if before.get(k) != after.get(k)
+        }
+        active = self.jobs.pending or self.jobs.running
+        if active and (
+            active.task in changed if isinstance(active.task, UUID) else joint
+        ):
+            self.invalidate()
+        self._failed.clear()
+        edges = {k: v for k, v in self.data.endpoints.items() if k not in changed}
+        self.data = replace(Outcome() if joint else self.data, endpoints=edges)
+
+    def _schedule(self, interactive: bool = False) -> None:
+        exp = self.experiment or Experiment()
+        self.data = self.data.reuse(exp, self.display)
+        needed = self.data.missing(exp, self.rank)
+        self._failed = {k: v for k, v in self._failed.items() if k in needed}
+        self.error = next(iter(self._failed.values()), "")
+        tasks = [task for task in needed if task not in self._failed]
+        current = self.jobs.pending or self.jobs.running
+        self._partial = None
+        self.preview = False
+        if current and not current.cancelled.is_set() and current.task in tasks:
+            # Finish compatible work first. Derive remaining work from the
+            # latest demand after publication, never from a queued snapshot.
+            if current.display == self.display:
+                self._partial = current.partial
+                self.preview = self._partial is not None
+            return
+        self.invalidate()
+        if tasks:
+            if interactive and exp.selected is None:
+                self.delay.start(160)
+            else:
+                self._submit()
 
     def _submit(self) -> None:
         if self.project is None or self.jobs.closed:
             return
-        self.jobs.request(
-            Work(
-                self.project,
-                self.owner.model.detached(SpatialCache()),
-                self.experiment,
-                self.display,
-                self.rank,
-                self.data,
-            )
-        )
-        self.timer.start()
+        exp = self.experiment or Experiment()
+        for task in self.data.missing(exp, self.rank):
+            if task not in self._failed:
+                self.jobs.request(
+                    Work(
+                        self.project,
+                        self.owner.model.detached(SpatialCache()),
+                        task,
+                        self.display,
+                        self.data,
+                    )
+                )
+                self.timer.start()
+                break
 
-    def poll(self) -> None:
+    def _collect(self) -> bool:
+        current = self.jobs.running
         try:
             done = self.jobs.poll()
         except (ValueError, ArithmeticError, MemoryError) as error:
-            self.error = str(error) or "Tolerance analysis unavailable."
-            done = Outcome()
-        if self.jobs.future is None:
-            self.timer.stop()
+            assert current
+            self._failed[current.task] = str(error) or "Tolerance analysis unavailable."
+            return True
+        if done is None:
+            return False
+        assert current
+        # Unrelated tolerance edits can preserve a running endpoint solve.
+        # Publish only that pair, never the old snapshot it started with.
+        if isinstance(current.task, UUID):
+            uid = current.task
+            self.data = replace(
+                self.data, endpoints={**self.data.endpoints, uid: done.endpoints[uid]}
+            )
+        else:
+            self.data = replace(done, endpoints=self.data.endpoints)
+        return True
+
+    def poll(self) -> None:
         if (
             self.project is not self.owner.session.project
             or self.sound is not self.owner.model.current.acoustic
             or not self.owner.active
         ):
+            if not self.jobs.busy:
+                self.jobs.poll()
+                if self.jobs.future is None:
+                    self.timer.stop()
             return
-        if done is not None:
-            self.data = done
-            self._partial = None
-            self.preview = False
+        if self._collect():
+            self._schedule()
             self._render()
-            return
+        if self.jobs.future is None:
+            self.timer.stop()
         current = self.jobs.running
         if current and not current.cancelled.is_set():
             partial = current.partial
-            if partial and partial is not self._partial:
+            if (
+                partial
+                and partial is not self._partial
+                and current.display == self.display
+            ):
                 self._partial = partial
-                self.preview = bool(
-                    partial.samples is None
-                    and partial.envelope
-                    and self.experiment
-                    and self.experiment.samples
-                )
+                self.preview = True
                 self._render()
             title, count, total = current.progress
             if total:
@@ -362,10 +406,14 @@ class ToleranceResults:
             indicator.finish()
 
     def _render(self, retain: bool = True) -> None:
-        state = self._partial or self.data
-        waiting = self.busy and not self.error
+        state = (
+            replace(self.data, envelope=self._partial) if self._partial else self.data
+        )
+        waiting = self.jobs.busy
+        active = self.jobs.pending or self.jobs.running
+        ranking_active = active is not None and active.task == "rank"
         ranking = state.rows or ()
-        status = self.error or self.rank_issue
+        status = self._failed.get("rank", self.rank_issue)
         if not status and any(not np.isfinite(r.deviation).all() for r in ranking):
             status = "Undefined at pressure nulls. Peaks cover finite frequencies only."
         if not status and any(r.precision_warning for r in ranking):
@@ -377,7 +425,9 @@ class ToleranceResults:
             self.labels[panel].finish()
         for pos, binding in self.owner._active.items():
             if spl := binding.spl:
-                issue = self.error or self.band_issue
+                issue = next(
+                    (v for k, v in self._failed.items() if k != "rank"), self.band_issue
+                )
                 hint = issue if self.experiment or self.band_issue else ""
                 if self.curves and any(
                     not np.isfinite(c.magnitude).all() for c in self.curves
@@ -385,7 +435,9 @@ class ToleranceResults:
                     hint = "Undefined levels at pressure nulls appear as gaps."
                 self._status(
                     spl.panel,
-                    "Updating…" if waiting and self.experiment else hint,
+                    "Updating…"
+                    if waiting and self.experiment and not ranking_active
+                    else hint,
                 )
                 if spl.available:
                     spl._display()
@@ -416,7 +468,7 @@ class ToleranceResults:
                     menu.panel,
                     (
                         "Updating…"
-                        if waiting and not ranking
+                        if waiting and not ranking and ranking_active
                         else status
                         if ranking
                         else ""
@@ -426,13 +478,6 @@ class ToleranceResults:
                     menu.panel.inspection.pause()
                     continue
                 menu.panel.inspection.paused = False
-                if ranking:
-                    if self.selected is not None and (
-                        self._highlight.get(menu.panel) != self.selected
-                        or not self.store.contains(key)
-                    ):
-                        menu.hidden.discard(self.selected)
-                    self._highlight[menu.panel] = self.selected
                 menu.update(self._ranked(ranking), "dB", status or "Updating…", [])
 
     def _ranked(self, rows: tuple[SensitivityRow, ...]) -> dict[UUID, Curve]:
@@ -488,7 +533,7 @@ class ToleranceResults:
                     )
                 )
 
-        if state.worst and cfg.worst and (not cfg.monte or state.refined):
+        if state.worst and cfg.worst:
             title = "Estimated Worst Case"
             pair(
                 state.worst.lower,

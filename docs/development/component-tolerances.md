@@ -88,7 +88,11 @@ both levels and complete normalized component vectors as witnesses.
 3. Include the realizing vectors of empirical minima and maxima of
    completed Monte Carlo samples for the current snapshot. These
    observations enter the objective and supply additional starting points
-   before optimization. A new search can improve them. No plot operation
+   if available before optimization. Later completed samples can improve
+   the stored estimates pointwise without restarting the search. Each
+   improvement replaces both the level and the entire realizing vector.
+   Search order can therefore affect the estimate. A certified limit
+   would require reporting an exceedance as an error. No plot operation
    adjusts the numerical bounds.
 4. Refine several paths in parallel per frequency. Use the best vertex,
    best interior or axis point, nominal and available sample witnesses.
@@ -188,10 +192,23 @@ is (N − 1) p with linear interpolation between adjacent observations.
 Interpolation involving undefined levels may leave gaps. Min/Max uses
 the observed sample alone.
 
-One worker processes bounded batches with at most one waiting
-replacement. The batch limit is 48 trials, reduced by grid and circuit
-size with a 16 MiB scratch estimate. The UI cancels superseded work and checks the project and
-nominal identities before publication. Continuous input defers joint work for 160 ms when no
+One worker runs one task at a time with at most one waiting replacement.
+Compatible work finishes first. Each publication checks the current
+snapshot and schedules only the tasks still missing. A preview never
+enters the result cache. The batch limit is 48 trials, reduced by grid
+and circuit size with a 16 MiB scratch estimate.
+
+The cache holds one project/version and nominal acoustic result. The
+nominal solver tracks the active circuit, measurements, settings and grid
+but ignores tolerance metadata. Compare the effective passive tolerances
+separately. Changing a positive tolerance invalidates the joint results,
+their witnesses and the ranking, while other parts' endpoint results
+remain valid. Zero and unspecified both exclude a part from joint trials.
+Hiding an overlay preserves completed data. Count, seed and distribution
+identify the one retained sample matrix. Coverage changes only the
+displayed summary. The estimate retains earlier improvements across draws.
+
+Continuous input defers joint work for 160 ms when no
 selected endpoint needs immediate calculation. A preview uses the first 24 samples. Display changes
 can reuse the completed matrix. Draws and levels have a combined 128 MiB
 allocation guard per experiment. Quantiles process 64 frequency columns
@@ -212,6 +229,10 @@ and other program memory. Graphics export waits for final results.
   cancellation, interior resonance and invalidation of nominal inputs.
 - [Sampling tests](../../tests/test_tolerance_statistics.py) check
   distributions, streams, pointwise intervals and individual full solves.
+- [Cache tests](../../tests/test_tolerance_cache.py) count searches and
+  draws, replay improved extrema and exercise both activation orders.
+  [Invalidation tests](../../tests/test_tolerance_invalidation.py) compare
+  with fresh simulations and force late worker results.
 - [Interaction](../../tests/test_tolerance_workflow.py),
   [properties](../../tests/test_tolerance_properties.py) and
   [graphics](../../tests/test_tolerance_plot.py) cover edits, selection,

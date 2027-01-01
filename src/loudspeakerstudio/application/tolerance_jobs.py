@@ -1,9 +1,9 @@
 """Bounded latest-request execution for optional crossover analysis."""
 
-from collections.abc import Callable
 from concurrent.futures import CancelledError, Future, ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 from threading import Event
+from typing import Literal
 from uuid import UUID
 
 from loudspeakerstudio.models import Project
@@ -14,6 +14,17 @@ from .tolerance import Analysis, Envelope, SampleSet, SensitivityRow
 
 
 @dataclass(frozen=True)
+class Sampling:
+    count: int
+    seed: int
+    normal: bool
+
+
+# A UUID requests the endpoints of just that component.
+type Task = Literal["rank", "worst"] | UUID | Sampling
+
+
+@dataclass(frozen=True)
 class Experiment:
     selected: UUID | None = None
     samples: int = 0
@@ -21,79 +32,123 @@ class Experiment:
     normal: bool = False
     worst: bool = False
 
+    @property
+    def sampling(self) -> Sampling | None:
+        return Sampling(self.samples, self.seed, self.normal) if self.samples else None
+
 
 @dataclass(frozen=True)
 class Outcome:
     rows: tuple[SensitivityRow, ...] | None = None
     envelope: Envelope | None = None
     samples: SampleSet | None = None
-    edges: Envelope | None = None
+    endpoints: dict[UUID, Envelope] = field(default_factory=dict)
     worst: Extremes | None = None
-    refined: bool = False
     witnesses: Extremes | None = None
+    sampling: Sampling | None = None
+    coverage: int | None = None
+    selected: UUID | None = None
+
+    @property
+    def edges(self) -> Envelope | None:
+        return self.endpoints.get(self.selected) if self.selected else None
+
+    def reuse(self, exp: Experiment, display: int) -> "Outcome":
+        """Keep hidden analyses for this snapshot, excluding stale inputs."""
+        state = (
+            self
+            if exp.selected == self.selected
+            else replace(self, selected=exp.selected)
+        )
+        if exp.sampling and exp.sampling != self.sampling:
+            state = replace(
+                state, samples=None, envelope=None, sampling=None, coverage=None
+            )
+        elif exp.samples and display != self.coverage:
+            state = replace(state, envelope=None, coverage=None)
+        return state
+
+    def missing(self, exp: Experiment, rank: bool) -> list[Task]:
+        tasks: list[Task] = []
+        if exp.selected and exp.selected not in self.endpoints:
+            tasks.append(exp.selected)
+        if rank and self.rows is None:
+            tasks.append("rank")
+        if exp.sampling and not self.envelope:
+            tasks.append(exp.sampling)
+        if exp.worst and not self.worst:
+            tasks.append("worst")
+        return tasks
 
 
 @dataclass
 class Work:
     project: Project
     owner: WorkspaceSimulation
-    experiment: Experiment | None
+    task: Task
     display: int
-    rank: bool
     previous: Outcome
     cancelled: Event = field(default_factory=Event)
     progress: tuple[str, int, int] = ("", 0, 0)
-    partial: Outcome | None = None
+    partial: Envelope | None = None
 
     def calculate(self) -> Outcome:
         state = self.previous
 
-        def progress(stage: str) -> Callable[[int, int], None]:
-            def update(done: int, count: int) -> None:
-                self.progress = (stage, done, count)
+        task = self.task
+        if isinstance(task, Sampling) and state.samples is not None:
+            return replace(
+                state,
+                envelope=state.samples.display(self.display),
+                coverage=self.display,
+            )
 
-            return update
+        def progress(done: int, count: int) -> None:
+            self.progress = (stage, done, count)
 
         analysis = Analysis(self.project, self.owner, self.cancelled.is_set)
         analysis.witnesses = state.witnesses
-        exp = self.experiment
-        if exp and exp.selected is not None and not state.edges:
-            state = replace(state, edges=Envelope(*analysis.endpoints(exp.selected)))
-            self.partial = state
-        if self.rank and state.rows is None:
-            analysis.progress = progress("Tolerance Analysis")
-            state = replace(state, rows=analysis.sensitivity())
-            self.partial = state
-        if exp:
-            if exp.samples and state.envelope is None:
-                analysis.progress = progress("Monte Carlo")
+        if isinstance(task, UUID):
+            pair = Envelope(*analysis.endpoints(task))
+            return replace(state, endpoints={**state.endpoints, task: pair})
+        analysis.progress = progress
+        if task == "rank":
+            stage = "Tolerance Analysis"
+            return replace(state, rows=analysis.sensitivity())
+        if task == "worst":
+            stage = "Estimated Worst Case"
+            return replace(state, worst=analysis.worst_case())
 
-                def preview(samples: SampleSet) -> None:
-                    self.partial = replace(
-                        state, envelope=samples.display(self.display)
-                    )
+        stage = "Monte Carlo"
 
-                draws = state.samples or analysis.monte_carlo(
-                    exp.samples, exp.seed, exp.normal, preview
-                )
-                if self.cancelled.is_set():
-                    raise CancelledError
-                state = replace(
-                    state,
-                    samples=draws,
-                    envelope=draws.display(self.display),
-                    witnesses=analysis.witnesses,
-                )
-                self.partial = state
-            if exp.worst and (
-                state.worst is None or (exp.samples and not state.refined)
-            ):
-                analysis.progress = progress("Estimated Worst Case")
-                bounds = analysis.worst_case()
-                if state.worst is not None:
-                    bounds = include(state.worst, bounds)
-                state = replace(state, worst=bounds, refined=state.samples is not None)
-        return state
+        def preview(samples: SampleSet) -> None:
+            self.partial = samples.display(self.display)
+
+        draws = analysis.monte_carlo(task.count, task.seed, task.normal, preview)
+        if self.cancelled.is_set():
+            raise CancelledError
+        worst = state.worst
+        evidence = analysis.witnesses
+        # These are feasible estimates, never certified bounds. Carry the
+        # realizing offsets with improved levels, without another search.
+        if (
+            worst
+            and evidence
+            and (
+                (evidence.lower < worst.lower).any()
+                or (evidence.upper > worst.upper).any()
+            )
+        ):
+            worst = include(worst, evidence)
+        return replace(
+            state,
+            samples=draws,
+            sampling=task,
+            envelope=draws.display(self.display),
+            coverage=self.display,
+            witnesses=evidence,
+            worst=worst,
+        )
 
 
 class Jobs:
