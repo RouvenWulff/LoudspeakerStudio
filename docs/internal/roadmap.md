@@ -72,8 +72,8 @@ chambers, geometry, volume balance, tuning, driver assignments and
 [sealed](../science/closed-box.md), [vented](../science/bass-reflex.md) and
 [passive radiator](../science/passive-radiator.md) responses in Alpha 8. **Crossover** combines schematic editing, passive networks,
 complex driver responses, coherent summation and directional analysis.
-The [tolerance tools](../user-guide/component-tolerances.md) are ready for
-manual evaluation on the feature branch.
+The [tolerance tools](../user-guide/component-tolerances.md) are part
+of Alpha 13 development following [manual acceptance on Intel macOS](development-status.md#alpha-13-component-tolerances).
 Multiple versions support alternative designs. Six independently selectable
 diagrams can inspect shared simulation results. Available-domain, partial
 and estimated spatial results have different meanings and coverage limits.

@@ -1,20 +1,28 @@
 # Current development status
 
-## Component tolerances · revised local candidate
+## Alpha 13 component tolerances
+
+The maintainer completed manual product acceptance of the
+[tolerance tools](../user-guide/component-tolerances.md) and their
+interaction at `8089325f1ffbf47f45d4d8563bb6060fd81fd4c2` on Intel
+macOS with Qt 6.12.1 and software rendering. This acceptance covers
+the current feature scope on that platform. Development continues on
+`develop`. Alpha 12 remains the published release.
 
 The maintainer reviewed the initial candidate at `b67ce6a` on a real
 project and requested interface changes. The [new design](../user-guide/component-tolerances.md)
 keeps Component Properties in place and combines three independent SPL
 overlays with a selectable, ranked Tolerance Analysis legend. Numerical
 extrema are estimates. The maintainer accepted the neutral SPL bands at
-`96b152f` and the visual design at `7d7d77f`. Manual review of the
-revised interaction is pending. No release change.
+`96b152f` and the visual design at `7d7d77f`.
 
 The chart uses the shared screen-space picker and hover stroke. Only
 explicit selection changes the fill, peak and legend row. Component IDs
 keep focus independent of row order, repeated schematic notifications
 and worker completion. A click on empty plot space or on the active
 trace or row clears focus while retaining the schematic selection.
+
+### Automated checks for the interaction revision
 
 On Intel macOS with Qt 6.12.1, 531 affected and neighboring tests
 passed, plus 91 focused checks at 2× and 40 private chart and export
@@ -30,13 +38,13 @@ another search when sampling followed an existing estimate. Completed
 trials now update any improved extrema together with their realizing
 vectors. The [invalidation checks](../../tests/test_tolerance_invalidation.py)
 compare reused data and fresh solves and exercise delayed publication.
-Selection previews leave stored settings, project history and export
-selection unchanged. See the [focus tests](../../tests/test_tolerance_focus.py)
+Curve hover leaves stored settings, project history and export selection
+unchanged. See the [focus tests](../../tests/test_tolerance_focus.py)
 and [interaction checks](../../tests/test_tolerance_hover.py).
 
 During deferred chart deletion the legend could receive a layout event
 after Qt destroyed its ViewBox. It now checks the native view lifetime
-before fitting or updating a preview on hide. The original 75-test
+before fitting or updating the peak on hide. The original 75-test
 sequence and a separate regression for delayed layout events passed.
 An external interrupt during an earlier run coincided with a separate
 native crash in Qt style handling. Alpha 10 also observed crashes during

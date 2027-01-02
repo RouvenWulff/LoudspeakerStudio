@@ -2,19 +2,16 @@
 
 ## Active development
 
-Continue local acceptance on `feature/component-tolerance-analysis`.
-The maintainer reviewed the first interface at `b67ce6a` and requested
-revisions. The [updated controls](../user-guide/component-tolerances.md)
-use the SPL Curves menu and the interactive Tolerance Analysis legend.
-The maintainer accepted the neutral SPL bands at `96b152f` and the
-visual design at `7d7d77f`. Review direct curve clicks, legend clicks
-and clearing the chart highlight while retaining schematic selection.
-Hover should only emphasize a trace. Use a private project copy. See
-[calculation limits](../development/component-tolerances.md) for the
-effect of sampling before or after a search. Final approval is pending.
+Continue Alpha 13 development on `develop`. The maintainer completed
+manual acceptance of [Tolerance Analysis](../user-guide/component-tolerances.md)
+at `8089325f1ffbf47f45d4d8563bb6060fd81fd4c2` on Intel macOS with
+Qt 6.12.1 and software rendering. Preserve the six application commits
+on `feature/component-tolerance-analysis` above `ece899d`.
+The [calculation limits](../development/component-tolerances.md)
+explain why the estimated envelope can depend on search order.
 
-The accepted Intel
-baseline is `425a90a` on `technical/alpha13-performance-engineering`.
+The earlier Intel performance baseline is `425a90a` on
+`technical/alpha13-performance-engineering`.
 The default GitHub branch `main` remains at the published Alpha 12.
 Follow the [workspace rules](../development/workspace.md) before resuming.
 Check both local changes and the active interpreter. The earlier transfer

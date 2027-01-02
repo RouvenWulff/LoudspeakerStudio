@@ -96,9 +96,16 @@ leave the type selectable with a diagnostic. A comparison curve alone
 cannot replace missing primary data. Check partial layouts for
 unavailable plots.
 
-[Tolerance bands and sensitivity curves](component-tolerances.md) use the
-same visible lines, shading and legend choices in PNG and PDF. The dialog
-waits for the final calculation. A Monte Carlo preview cannot be exported.
+[Component tolerances](component-tolerances.md) appear in PNG and PDF.
+For SPL, check the selected component limits, Monte Carlo display and
+Estimated Worst Case shading before exporting. The dialog waits for
+final results. A Monte Carlo preview cannot be exported.
+
+For a visible Tolerance Analysis diagram, the export follows the
+permanent highlight, including the fill and the peak within the current
+view. Hovering has no effect on the output. Click empty plot space before
+exporting to give all visible curves equal emphasis. The schematic
+selection and its SPL comparison remain in place.
 
 Curve samples, phase gaps, projected DI, units, axes and selections come
 from the individual plots. Grid labels adapt to output size. Control

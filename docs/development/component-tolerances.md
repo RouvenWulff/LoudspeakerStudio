@@ -24,8 +24,10 @@ stored resistance and detach the automatic catalog link in the trial only.
 The project, nominal cache and measurements remain unchanged. The solver
 rejects invalid impedances and unresolved networks.
 
-The single-part comparison includes the existing nominal solve and two
-fresh endpoint solves. The one-component influence plot also uses the
+Selected Component uses the existing nominal solve and caches the two
+endpoint responses by component ID. These traces identify component
+limits. An interior SPL extremum can lie outside both traces. The
+one-component influence plot also uses the
 general solver. Both retain the original nominal cache. No angular sweep,
 impedance plot, sonogram or other unrelated result is requested for a
 tolerance trial.
@@ -214,6 +216,24 @@ can reuse the completed matrix. Draws and levels have a combined 128 MiB
 allocation guard per experiment. Quantiles process 64 frequency columns
 at a time. This guard excludes the solver, UI, temporary work buffers
 and other program memory. Graphics export waits for final results.
+
+## Selection and graphics
+
+The [controller](../../src/loudspeakerstudio/ui/tolerance_results.py)
+tracks the single schematic selection separately from chart focus.
+Selected Component follows the former. Curve and legend clicks resolve
+to the same component ID. Clearing focus leaves the endpoint request
+intact. Repeated selection notifications and late worker results cannot
+reinstate a dismissed highlight. The next explicit symbol click can.
+
+The [shared picker](../../src/loudspeakerstudio/ui/curve_highlight.py)
+measures distances to visible segments in logical viewport pixels.
+Hover paints a temporary stroke above the cached plot. Only persistent
+focus controls the shading, legend emphasis and global peak. A zoom
+that excludes the peak never substitutes a local maximum. PNG and PDF
+use the [chart snapshot](../../src/loudspeakerstudio/ui/export_chart.py)
+without the cursor or hover overlay. See the [interaction regressions](../../tests/test_tolerance_hover.py)
+and [export checks](../../tests/test_tolerance_focus.py).
 
 ## Verification
 

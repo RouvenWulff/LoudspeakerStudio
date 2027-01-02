@@ -12,11 +12,18 @@ Use the [same passive model and coherent sum](../development/component-tolerance
 for every trial. Prefer checked series/parallel batches where applicable
 and retain general network solves for bridges and numerical safeguards.
 Label the joint search Estimated Worst Case. Keep only the original
-properties area, SPL Curves controls and the Tolerance Analysis legend. Vary only the primary R, L or C specification. Keep
+properties area, SPL Curves controls and the Tolerance Analysis legend.
+Vary only the primary R, L or C specification. Keep
 losses and prepared measurements fixed. Report pointwise statistics and
 numerical peak estimates explicitly. Local analysis preferences and seed
 are scoped by project and crossover version. Store no trial results in
 project files.
+
+Manage Monte Carlo and Estimated Worst Case independently. Retain the
+realizing component vector whenever an observed level improves an
+estimate. Clearing the chart focus leaves the schematic selection and
+its Selected Component comparison intact. Use the shared trace picker
+for hover and clicks. Export only the persistent focus.
 
 ## Alpha 13 rendering decision
 

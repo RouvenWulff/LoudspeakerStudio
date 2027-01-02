@@ -632,12 +632,20 @@ three off and keep the solid nominal sum visible while in use.
 Use distinct paired dashed boundaries, one shaded legend key per joint
 range and visible shading in both themes. Support combined display and
 graphics export. Keep preliminary results out of final exports.
+Reuse completed results and finish compatible work when another overlay
+is enabled. A new sample may extend the estimate with feasible results
+without restarting the joint search. A display change must reuse the
+sample and leave the estimate intact.
 
 Offer Tolerance Analysis in every diagram position. Estimate the maximum
 absolute SPL change per component with the others held nominal. Rank
 legend entries by finite peak, show its frequency and synchronize clicks
 and highlighting with the schematic. Keep every relevant component
 available. Edit tolerances only through Component Properties.
+Clicking a curve or its legend row selects the same component. A second
+click or a click in empty plot space clears only the chart highlight.
+Keep hover transient and limited to the trace. The fill, peak marker,
+legend emphasis and graphics export follow the persistent selection.
 
 | Selected component value | Frequency response line |
 | --- | --- |
